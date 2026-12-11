@@ -22,6 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 ALINA = os.path.join(ROOT, "assets-src", "sketchfab", "people", "alina_ip_realistic_asian_woman_animated.glb")
 ROOT_SRGB = (22, 17, 16)
 TIP_SRGB = (92, 36, 29)
+TINT_MODE = False
 GAIN = 55.0         # the card texture is dark (mean linear luminance about 0.009 where opaque): times GAIN plus 0.35 is about 1
 
 
@@ -159,6 +160,21 @@ def recolour(hair, top, length):
         B = [x for x in mix.inputs if x.name == "B" and x.type == "RGBA"][0]
         R = [x for x in mix.outputs if x.name == "Result" and x.type == "RGBA"][0]
         # the card texture's luminance carries strand detail; the attribute carries Sky's colour
+        if TINT_MODE and src:
+            # keep the cards' own colour and strand detail; the attribute (normalised to the card's own colour)
+            # shifts it from Sky's near-black roots to her mahogany ends
+            nt.links.new(src, A)
+            nt.links.new(att.outputs["Color"], B)
+            nt.links.new(R, b.inputs["Base Color"])
+            for l in list(b.inputs["Roughness"].links):
+                nt.links.remove(l)
+            b.inputs["Roughness"].default_value = 0.55
+            for k in ("Specular IOR Level", "Coat Weight", "Sheen Weight"):
+                if k in b.inputs:
+                    for l in list(b.inputs[k].links):
+                        nt.links.remove(l)
+                    b.inputs[k].default_value = 0.12 if k == "Specular IOR Level" else 0.0
+            continue
         bw = nt.nodes.new("ShaderNodeRGBToBW")
         if src:
             nt.links.new(src, bw.inputs[0])

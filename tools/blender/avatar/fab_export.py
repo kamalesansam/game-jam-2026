@@ -14,13 +14,28 @@ BUILD = os.path.abspath(argv[0])
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 OUTDIR = os.path.abspath(argv[1]) if len(argv) > 1 else os.path.join(ROOT, "public", "characters")
-bpy.ops.wm.open_mainfile(filepath=os.path.join(BUILD, "tanu_game.blend"))
+bpy.ops.wm.open_mainfile(filepath=os.path.join(BUILD, os.environ.get("SRC_BLEND", "tanu_game.blend")))
 rig = bpy.data.objects["tanu_rig"]
 for n in ("tanu_eyeocclusion", "tanu_tearline"):
     if n in bpy.data.objects:
         bpy.data.objects.remove(bpy.data.objects[n], do_unlink=True)
+# every mesh is reduced to its share of the game budget (hair cards keep theirs: decimating cards tears them)
+SHARE = {"tanu_body": int(os.environ.get("BODY_TRIS", "11000")), "tanu_turtleneck": 3000, "tanu_suit": 3000, "tanu_kneeboots": 1600}
+for name, tgt in SHARE.items():
+    o = bpy.data.objects.get(name)
+    if o is None or name == "tanu_body":
+        continue
+    n = sum(len(p.vertices) - 2 for p in o.data.polygons)
+    if n > tgt:
+        bpy.ops.object.select_all(action="DESELECT")
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        d = o.modifiers.new("dec", "DECIMATE")
+        d.ratio = tgt / n
+        bpy.ops.object.modifier_move_to_index(modifier="dec", index=0)
+        bpy.ops.object.modifier_apply(modifier="dec")
 body = bpy.data.objects["tanu_body"]
-target = int(os.environ.get("BODY_TRIS", "11000"))
+target = SHARE["tanu_body"]
 tris = sum(len(p.vertices) - 2 for p in body.data.polygons)
 bpy.ops.object.select_all(action="DESELECT")
 body.select_set(True)

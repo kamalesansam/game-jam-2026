@@ -8,7 +8,7 @@ Run:  tools/blender/avatar/bl.sh --python tools/blender/avatar/fab_lobby.py -- <
 import bpy, sys, os
 argv = sys.argv[sys.argv.index("--") + 1:]
 BUILD, OUT = os.path.abspath(argv[0]), os.path.abspath(argv[1])
-bpy.ops.wm.open_mainfile(filepath=os.path.join(BUILD, "tanu_still.blend"))
+bpy.ops.wm.open_mainfile(filepath=os.path.join(BUILD, os.environ.get("SRC_BLEND", "tanu_still.blend")))
 scene = bpy.context.scene
 rig = bpy.data.objects["tanu_rig"]
 keep = {rig} | {o for o in bpy.data.objects if o.parent == rig}

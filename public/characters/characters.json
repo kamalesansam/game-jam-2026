@@ -13,10 +13,10 @@
   },
   "tanu": {
     "file": "tanu.glb",
-    "height": 1.72,
+    "height": 1.7,
     "clips": "tanu.glb",
     "hair": "Hair bones HairNN_0..3 under Bip01 Head; swing them with src/engine/hairsway.js",
-    "note": "Fab 'Free Rigged Female 3D Character' by NoEdge (Personal licence) carried onto the stand-in skeleton, with face, outfit and hair built from the HAIRLINE Sky sheet. 24.5k triangles. Clips: idle, walk, jog, reach."
+    "note": "Fab 'Modern Female: Cat Girl' by BOXTANK2025 (Personal licence), own face and skin, carried onto the stand-in skeleton; turtleneck from 'Women Turtleneck' (Juan Ledezma, CC BY); hair recoloured toward Sky's sheet. About 30k triangles. Clips: idle, walk, jog, reach."
   },
   "grace": {
     "file": "grace.glb",

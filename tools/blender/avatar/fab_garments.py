@@ -131,7 +131,7 @@ def place(g, kind, lm):
         torso = band[np.abs(band[:, 0] - bc) < np.percentile(np.abs(band[:, 0] - bc), 60)]
         tw = max(np.ptp(torso[:, 0]), 1e-6)
         s = 1.0                               # made for a body of her size: only placed
-        top_z = lm["head"].z + 0.02          # the roll of the neck sits under the jaw
+        top_z = lm["head"].z + float(os.environ.get("TN_TOP", "0.02"))   # the roll of the neck sits under the jaw
         M = Matrix.Translation(Vector((lm["pelvis"].x, lm["chest_y"], top_z))) @ Matrix.Scale(s, 4) @ Matrix.Translation(Vector((-bc, -c[1], -z1)))
     else:
         g.data.transform(Matrix.Identity(4))
