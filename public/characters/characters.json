@@ -7,9 +7,9 @@
   },
   "sam": {
     "file": "sam.glb",
-    "height": 1.79,
+    "height": 1.78,
     "clips": "sam.glb",
-    "note": "Built in Blender from the HAIRLINE reference pack sheet Characters/Sam. 22k triangles, one 1024 texture. Clips inside the GLB: idle, walk, jog, reach."
+    "note": "Manuel Animated 001. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach."
   },
   "tanu": {
     "file": "tanu.glb",
@@ -20,26 +20,26 @@
   },
   "grace": {
     "file": "grace.glb",
-    "height": 1.67,
+    "height": 1.65,
     "clips": "grace.glb",
-    "note": "Built in Blender from the HAIRLINE reference pack sheet Supporting NPCs/Grace. 22k triangles, one 1024 texture. Clips inside the GLB: idle, walk, jog, reach."
+    "note": "Claudia Rigged 002. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach."
   },
   "joel": {
     "file": "joel.glb",
-    "height": 1.81,
+    "height": 1.8,
     "clips": "joel.glb",
-    "note": "Built in Blender from the HAIRLINE reference pack sheet Supporting NPCs/Joel. 22k triangles, one 1024 texture. Clips inside the GLB: idle, walk, jog, reach."
+    "note": "Nathan Animated 003. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach."
   },
   "frank": {
     "file": "frank.glb",
-    "height": 1.79,
+    "height": 1.83,
     "clips": "frank.glb",
-    "note": "Built in Blender from the HAIRLINE reference pack sheet Supporting NPCs/Frank. 22k triangles, one 1024 texture. Clips inside the GLB: idle, walk, jog, reach."
+    "note": "Microsoft Rocketbox Security_Male_01 (MIT), on the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach."
   },
   "claire": {
     "file": "claire.glb",
-    "height": 1.69,
+    "height": 1.68,
     "clips": "claire.glb",
-    "note": "Built in Blender from the HAIRLINE reference pack sheet Supporting NPCs/Claire. 22k triangles, one 1024 texture. Clips inside the GLB: idle, walk, jog, reach."
+    "note": "Carla Rigged 001. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach."
   }
 }
