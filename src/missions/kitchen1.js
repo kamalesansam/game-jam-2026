@@ -18,7 +18,7 @@ const TEXT = {
   stepWalk: (where) => `Now walk to the ${where} and face it.`,
   stepWait: 'Stay here. When the ring pulses, press E.', stepNow: 'Press E when the ring pulses.', stepCut: 'Cut. Hold still.',
   saved: 'Grace never looked up.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
-  nobody: 'Nobody was at the knots.', again: 'One more try. Press R.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
+  nobody: 'Nobody was at the knots.', again: 'Press R to try again.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
   next: 'The thread has not stopped. Follow it. Press M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
 };
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -270,7 +270,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (phase === 'read') { resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; play.input.release(); sound.bed('rain', true); sound.bed('hum', true); }
     if (phase === 'live') { hud.clock(''); graceU = graceWant = 12; }
     if (phase === 'saved') { sound.play('saved'); const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); hud.result(TEXT.saved, `Cut with ${spare.toFixed(2)} s to spare.`); }
-    if (phase === 'miss') { sound.play('freeze'); st.tries -= 1; hud.result(st.result, st.tries > 0 ? TEXT.again : '');  }
+    if (phase === 'miss') { sound.play('freeze'); hud.result(st.result, TEXT.again);  }
     if (phase === 'lost') sound.play('freeze');
     if (phase === 'lost') hud.result(TEXT.lost, TEXT.lostSmall, true);
     if (phase === 'done') { hud.result(null); hud.tip(TEXT.next, 6); }
@@ -344,7 +344,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       cues(t - dt, t, st.cut);
       const { falls } = pose(t, st.cut);
       if (t >= T.peg && !falls && st.phase === 'live') { enter('saved'); return; }
-      if (t >= T.freeze) { st.result = outcome() || TEXT.one; enter(st.tries > 1 ? 'miss' : 'lost'); if (st.phase === 'lost') st.tries = 0; }
+      if (t >= T.freeze) { st.result = outcome() || TEXT.one; enter('miss'); }   // every miss restarts the level: there is no limit on tries
       return;
     }
     if (st.phase === 'saved') { stepGrace(dt, true); stepPartner(dt); pose(T.peg + st.t, st.cut); if (st.t >= 3) enter('done'); return; }

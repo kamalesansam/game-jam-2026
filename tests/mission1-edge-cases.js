@@ -14,11 +14,11 @@ toLive(3.5); m.partner.teleport(s.start_b[0],s.start_b[2],0); st.cut.breaker=3.5
 const tipNow=()=>{m.frame(0.016,0); return document.getElementById('m-tip').textContent;};
 toRead(); const i1=tipNow(); m.send(m.partner,m.knots.breaker.stand,'breaker'); const i2=tipNow(); face(m.player,s.lever_stand,m.knots.lever.at); pl.update(1/60); const i3=tipNow();
 ok(7,'one instruction at a time: send, then walk, then wait',/press Q/.test(i1)&&/walk to the steam lever/.test(i2)&&/Stay here/.test(i3),[i1,i2,i3].map(x=>x.slice(0,28)).join(' > '));
-toRead(); run(5); key('KeyR'); ok(10,'R in the read phase restarts its clock and keeps the tries',st.phase==='read'&&st.t<0.1&&st.tries===2,`t=${st.t.toFixed(2)} tries=${st.tries}`);
+toRead(); run(5); key('KeyR'); ok(10,'R in the read phase restarts its clock',st.phase==='read'&&st.t<0.1,`t=${st.t.toFixed(2)} tries=${st.tries}`);
 toLive(1.0); key('KeyR'); ok(11,'R during the live chain is ignored',st.phase==='live'&&st.t>1);
 toLive(3.1); E(); run(1.9); const ph=st.phase; key('KeyR'); ok(12,'R during the saved freeze is ignored',ph==='saved'&&st.phase==='saved',ph);
 m.start(); inp.keys.add('KeyW'); run(5.1); const held=inp.keys.has('KeyW'); const p0=m.player.pos.clone(); run(0.5); ok(13,'keys held into a phase change are released',!held&&m.player.pos.distanceTo(p0)<0.05,`held=${held} moved=${m.player.pos.distanceTo(p0).toFixed(2)}`); inp.keys.clear();
-toLive(5.0); run(0.5); const a=st.phase; key('KeyR'); run(0.7); const b=st.phase; st.t=39.99; run(0.05); run(5.5); ok(28,'second miss loses Grace',a==='miss'&&b==='read'&&st.phase==='lost',[a,b,st.phase].join());
+toLive(5.0); run(0.5); const a=st.phase; key('KeyR'); run(0.7); const b=st.phase; st.t=39.99; run(0.05); run(5.5); ok(28,'a second miss restarts again (no limit on tries)',a==='miss'&&b==='read'&&st.phase==='miss',[a,b,st.phase].join());
 toLive(5.0); run(0.5); key('KeyR'); run(0.7); placeBoth(); st.t=39.99; run(0.05); run(3.1-st.t); E(); run(2); ok(29,'a save on the second try counts',st.phase==='saved'||st.phase==='done',st.phase);
 m.start(); run(0.5); key('Space'); ok(30,'Space skips the card',st.phase==='read');
 toLive(3.1); m.partner.teleport(s.start_b[0],s.start_b[2],0); E(); run(2.5); ok(31,'partner never sent: one strand cut',st.phase==='miss'&&/ONE STRAND/i.test(st.result),st.result);

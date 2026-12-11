@@ -208,3 +208,4 @@ Missions 2 to 5, the lift ride, the room code, the title screen, the intro video
 - 12 Dec, Sam: use the libraries from his resource list. Movement and collision use Jolt Physics, the partner's route uses Recast Navigation.
 - Found while building: a cut holds the lead for 0.6 s; a lone cut ties itself again after 1.0 s; result lines are sentence case.
 - Miss lines now read: "Too soon. The knot slipped.", "One strand cut. The other held.", "Nobody was at the knots.", "0.1 s late. The thread held."
+- 11 Dec, Sam (relayed): no limit on tries. Every miss restarts the level with R; the "lost" ending is gone. The chain starts from a bead on a cold water pipe (option B) and the card reads 11:14 PM.
