@@ -19,6 +19,8 @@ export function makeCursor(host, reduced) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     if (!fine.matches) return;
+    // a jump (the pointer entering the window, a teleport) restarts the thread instead of drawing a long line
+    if (pts.length && Math.hypot(pts[0][0] - x, pts[0][1] - y) > 160) pts.length = 0;
     pts.unshift([x, y]); if (pts.length > N) pts.pop();
     if (!reduced()) {
       // each point eases toward the one ahead, so the thread swings and settles
