@@ -10,6 +10,7 @@ import { sound } from './engine/sound.js';
 const BUDGET = { triangles: 350000, calls: 300 };
 
 const canvas = document.getElementById('stage');
+if (new URLSearchParams(location.search).has('stats')) document.documentElement.classList.add('stats');
 const hudView = document.getElementById('hud-view');
 const hudStats = document.getElementById('hud-stats');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -27,13 +28,18 @@ const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 
 hudView.textContent = 'Loading the kitchen.';
-const kitchen = await buildKitchen(renderer, (n, total) => { hudStats.textContent = `${n} of ${total} models`; });
+// loading progress, for the loading screen (src/ui): models first, then the people, then the mission
+let loadTotal = 4;
+const loadStep = (done, label) => window.dispatchEvent(new CustomEvent('bat:load', { detail: { done, total: loadTotal, label } }));
+const kitchen = await buildKitchen(renderer, (n, total) => { hudStats.textContent = `${n} of ${total} models`; loadTotal = total + 3; loadStep(n, 'Loading the kitchen'); });
 scene.environment = kitchen.env;
-scene.environmentIntensity = 0.9;
+scene.environmentIntensity = kitchen.look.env ?? 0.9;
+if (kitchen.look.exposure !== undefined) renderer.toneMappingExposure = kitchen.look.exposure;
+if (kitchen.look.fog) { scene.fog.color.setRGB(...kitchen.look.fog.color); scene.fog.density = kitchen.look.fog.density; }
 scene.add(kitchen.group);
 renderer.shadowMap.needsUpdate = true;
 
-const post = makePost(renderer, scene, camera);
+const post = makePost(renderer, scene, camera, kitchen.look.post || {});
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   const dpr = Math.min(window.devicePixelRatio, 1.25);
@@ -57,8 +63,11 @@ function show(name) {
   controls.update();
   hudView.textContent = `Cafe kitchen, ${name} view. Keys 1 2 3 change the shot. Drag to look. Enter to walk.`;
 }
+loadStep(loadTotal - 3, 'Waking the people');
 const play = await makePlay({ canvas, camera, room: kitchen, scene });
+loadStep(loadTotal - 2, 'Setting the chain');
 const mission = await makeKitchenMission({ room: kitchen, play, scene, camera, renderer, cameras: kitchen.cameras });
+loadStep(loadTotal - 1, 'Almost there');
 let lastDt = 0;
 function walk() {
   controls.enabled = false;
@@ -103,7 +112,7 @@ function applySettings(v) {
 window.addEventListener('bat:settings', (e) => applySettings(e.detail));
 const clock = new THREE.Clock();
 let frames = 0, acc = 0, warm = 0, slow = 0, lowQuality = false;
-function dropQuality() { lowQuality = true; kitchen.mirror.visible = false; renderer.shadowMap.enabled = false; scene.traverse((m) => { if (m.material) m.material.needsUpdate = true; }); }
+function dropQuality() { lowQuality = true; kitchen.mirror.visible = false; if (kitchen.topMirror) kitchen.topMirror.visible = false; renderer.shadowMap.enabled = false; scene.traverse((m) => { if (m.material) m.material.needsUpdate = true; }); }
 applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null'));
 renderer.info.autoReset = false;
 renderer.setAnimationLoop(() => {
@@ -127,4 +136,5 @@ renderer.setAnimationLoop(() => {
 });
 
 window.__game = { scene, renderer, camera, controls, kitchen, post, show, play, walk, mission };
+loadStep(loadTotal, 'Ready');
 canvas.addEventListener('click', () => { if (!play.active) return; if (mission.st.paused) mission.pause(false); play.input.lock(); });

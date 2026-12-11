@@ -1,0 +1,128 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { makePost } from './engine/post.js';
+import { buildSkywalk, SKY_TURN } from './rooms/skywalk.js';
+import { makePlay } from './play.js';
+import { makeSkywalkLevel } from './levels/skywalk1.js';
+import { sound } from './engine/sound.js';
+
+// Level 1, the skywalk, on its own page (skywalk.html) until the menu loads levels by name.
+// ?view: orbit the empty skywalk (keys 1 to 4 change the shot). ?live: skip the opening. ?stats: frame time and budget.
+const BUDGET = { triangles: 350000, calls: 300 };
+const q = new URLSearchParams(location.search);
+const canvas = document.getElementById('stage');
+if (q.has('stats')) document.documentElement.classList.add('stats');
+const hudView = document.getElementById('hud-view'), hudStats = document.getElementById('hud-stats');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x060a10, 0.02);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 400);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+
+hudView.textContent = 'Loading the skywalk.';
+let loadTotal = 4;
+const loadStep = (done, label) => window.dispatchEvent(new CustomEvent('bat:load', { detail: { done, total: loadTotal, label } }));
+const room = await buildSkywalk(renderer, (n, total) => { loadTotal = total + 3; loadStep(n, 'Loading the skywalk'); });
+scene.background = room.sky;
+SKY_TURN.value = Number(q.get('turn') || room.look.skyTurn || 0);
+scene.backgroundRotation.y = SKY_TURN.value;
+scene.environment = room.env;
+scene.environmentIntensity = room.look.env ?? 0.7;
+renderer.toneMappingExposure = room.look.exposure ?? 1;
+if (room.look.fog) { scene.fog.color.setRGB(...room.look.fog.color); scene.fog.density = room.look.fog.density; }
+scene.add(room.group);
+
+const post = makePost(renderer, scene, camera, room.look.post || {});
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio, 1.25);
+  renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); post.setSize(w, h, dpr);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+function show(name) {
+  if (play.active) { level.stop?.(); play.stop(); }
+  controls.enabled = true;
+  const c = room.cameras[name];
+  camera.position.set(...c.pos); controls.target.set(...c.look); camera.fov = c.fov; camera.updateProjectionMatrix(); controls.update();
+  hudView.textContent = `The skywalk, ${name} view. Keys 1 to 4 change the shot. Drag to look. Enter to play.`;
+}
+
+// the walkway: the tube between the two doors. Three solids wait far below for the pieces that land on it.
+room.data.spots = { start_a: [4.0, 0, -0.35], start_b: [3.85, 0, 0.45] };
+room.data.colliders.push(
+  { half: [0.62, 0.1, 0.14], pos: [0, -40, 0], rotY: 0 },
+  { half: [0.7, 0.5, 0.45], pos: [0, -43, 0], rotY: 0 },
+  { half: [0.7, 0.5, 0.45], pos: [0, -46, 0], rotY: 0 },
+);
+loadStep(loadTotal - 3, 'Waking the people');
+const play = await makePlay({ canvas, camera, room, scene });
+loadStep(loadTotal - 2, 'Setting the chain');
+const level = await makeSkywalkLevel({ room, play, scene, camera, renderer });
+loadStep(loadTotal - 1, 'Almost there');
+
+function begin() {
+  controls.enabled = false;
+  play.start();
+  room.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });   // the light is baked in: only people cast live shadows
+  play.input.lock();
+  hudView.textContent = ''; hudStats.hidden = !q.has('stats'); document.getElementById('hud-title').hidden = true;
+  level.start();
+}
+play.input.onLockLost = () => { if (play.active && level.st.phase === 'live') level.pause(true); };
+window.addEventListener('blur', () => { if (play.active && level.st.phase === 'live') level.pause(true); });
+const names = Object.keys(room.cameras);
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !play.active) return begin();
+  if (play.active) {
+    if ((e.code === 'Space' || e.key === 'Enter') && level.st.phase === 'premo') { level.skip(); return; }
+    if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && level.st.phase === 'live') { const on = !level.st.paused; level.pause(on); if (!on) play.input.lock(); }
+    else if (level.st.paused && (e.key === 'r' || e.key === 'R')) { level.restart(); play.input.lock(); }
+    // after the escape: on to level 2 (the menu opens the kitchen straight away), or back to the menu
+    else if (level.st.phase === 'done' && e.key === 'Enter') location.assign('/?level=2');
+    else if ((level.st.paused || level.st.phase === 'done') && (e.key === 'm' || e.key === 'M')) location.assign('/');
+    return;
+  }
+  const i = '1234'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);
+});
+canvas.addEventListener('click', () => { if (!play.active) return; if (level.st.paused) level.pause(false); play.input.lock(); });
+const small = () => { const on = window.innerWidth < 900; document.getElementById('small').hidden = !on; if (on && play.active) level.pause(true); };
+window.addEventListener('resize', small); small();
+
+function applySettings(v) {
+  v = { master: 80, effects: 80, sensitivity: 50, reducedMotion: false, ...(v || {}) };
+  sound.volume((v.master / 100) * (v.effects / 100) * 0.9);
+  play.follow.sens = 0.0008 + (v.sensitivity / 100) * 0.0032;
+  level.st.calm = !!v.reducedMotion;
+}
+window.addEventListener('bat:settings', (e) => applySettings(e.detail));
+try { applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null')); } catch { applySettings(null); }
+
+const clock = new THREE.Clock();
+let frames = 0, acc = 0, warm = 0;
+renderer.info.autoReset = false;
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta(), t = clock.elapsedTime;
+  room.tick(t, camera);
+  if (play.active) { play.update(dt * level.timeScale); level.frame(dt, t); } else controls.update();
+  renderer.info.reset();
+  post.render(t);
+  warm += dt; if (warm < 1.5) return;
+  frames += 1; acc += dt;
+  if (acc >= 0.5) {
+    const info = renderer.info.render;
+    hudStats.textContent = `${Math.round(frames / acc)} fps. ${info.triangles.toLocaleString('en')} of ${BUDGET.triangles.toLocaleString('en')} triangles. ${info.calls} of ${BUDGET.calls} draw calls.`;
+    frames = 0; acc = 0;
+  }
+});
+
+window.__game = { scene, renderer, camera, controls, room, post, show, play, level, begin, mission: level };
+loadStep(loadTotal, 'Ready');
+if (q.has('view')) show(q.get('view') || 'hero'); else show('hero');
+if (q.has('play')) begin();

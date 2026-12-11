@@ -11,7 +11,7 @@ export class Input {
     this.dragging = false;
     window.addEventListener('keydown', (e) => {
       if (!this.enabled) return;
-      if (['Tab', 'Space'].includes(e.code)) e.preventDefault();
+      if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();   // the page must not scroll
       if (!e.repeat) this.pressed.add(e.code);
       this.keys.add(e.code);
     });
@@ -35,8 +35,9 @@ export class Input {
   down(code) { return this.keys.has(code); }
   hit(code) { return this.pressed.has(code); }
   axis() {   // x: right, z: forward
-    const x = (this.down('KeyD') ? 1 : 0) - (this.down('KeyA') ? 1 : 0);
-    const z = (this.down('KeyW') ? 1 : 0) - (this.down('KeyS') ? 1 : 0);
+    // W A S D or the arrow keys
+    const x = (this.down('KeyD') || this.down('ArrowRight') ? 1 : 0) - (this.down('KeyA') || this.down('ArrowLeft') ? 1 : 0);
+    const z = (this.down('KeyW') || this.down('ArrowUp') ? 1 : 0) - (this.down('KeyS') || this.down('ArrowDown') ? 1 : 0);
     const n = Math.hypot(x, z) || 1;
     return { x: x / n, z: z / n, any: x !== 0 || z !== 0 };
   }

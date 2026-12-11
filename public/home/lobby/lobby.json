@@ -1,0 +1,44 @@
+{
+  "frame": [
+    1680,
+    720
+  ],
+  "sizes": [
+    1680
+  ],
+  "leads": {
+    "sam": {
+      "x": 0.7519,
+      "feet": 0.8674,
+      "head": 0.1946,
+      "box": [
+        0.6976,
+        0.1946,
+        0.8061,
+        0.8674
+      ],
+      "height_m": 1.772
+    },
+    "tanu": {
+      "x": 0.762,
+      "feet": 0.8565,
+      "head": 0.2129,
+      "box": [
+        0.7147,
+        0.2129,
+        0.8092,
+        0.8565
+      ],
+      "height_m": 1.74
+    }
+  },
+  "camera": {
+    "pos": [
+      -5.0,
+      0.3,
+      0.95
+    ],
+    "fov_y_deg": 40
+  },
+  "scene": "skywalk rebuilt from the reference pack (tools/blender/skywalk.py --cam lobby)"
+}

@@ -1,11 +1,15 @@
 import * as THREE from 'three';
+import { makeRig } from './ozz.js';
+import { HairSway } from './hairsway.js';
 
 // A person in the room: a physics character for where they can go, a rigged model and clips for how they look.
 // Movement is made to look natural the way games usually do it:
 //  - speed builds up and dies away instead of switching on and off
 //  - the body turns at a human rate, and slows through a sharp turn
-//  - idle, walk and jog are blended by ground speed, with the two gaits kept in step with each other
-//  - each gait plays at the rate that matches the ground covered, so feet do not slide
+//  - idle, walk and jog are blended by ground speed, and the two gaits share one step cycle so feet stay in step
+//  - the step cycle runs at the rate that matches the ground covered, so feet do not slide
+// The blending itself is done by ozz-animation when its WebAssembly build is present (src/engine/ozz.js),
+// and by three.js's animation mixer otherwise. Both are fed the same clips, times and weights.
 const ACCEL = 7.5, BRAKE = 11, TURN = 9.5;   // m/s^2, m/s^2, rad/s
 
 export class Actor {
@@ -22,46 +26,63 @@ export class Actor {
     this.jogSpeed = jog;
     this.moving = 0;            // metres a second actually covered last step
     this.held = 0;              // how long a direction has been held, to ease from a walk into a jog
-    this.mixer = null;
-    this.actions = {};
-    this.loco = null;           // { idle, walk, jog } actions, always playing, blended by weight
-    this.current = null;        // a one-off action over the top (reach)
+    this.look = null;           // the model, its clips and whichever animation engine drives it
+    this.current = null;        // a one-off or held action over the gaits: { name, once, timeScale }
     this.busy = false;
     this.ghost = false;
-    this.height = 1.75;
     this.root.position.copy(this.pos);
   }
+
+  get id() { return this.look ? this.look.id : undefined; }
+  set id(v) { if (this.look) this.look.id = v; }
+  get model() { return this.look ? this.look.model : null; }
+  get height() { return this.look ? this.look.height : 1.75; }
+  get w() { return this.look ? this.look.w : null; }
+  get currentName() { return this.current ? this.current.name : null; }
+  get engine() { return this.look ? (this.look.rig ? 'ozz' : 'mixer') : 'none'; }
 
   // model: a THREE.Object3D with a skeleton. clips: { idle, walk, jog, reach, ... } of THREE.AnimationClip.
   setModel(model, clips = {}, height = 1.75) {
     this.root.add(model);
-    this.model = model;
-    this.height = height;
     model.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; } });
-    this.mixer = new THREE.AnimationMixer(model);
-    for (const [k, clip] of Object.entries(clips)) if (clip) this.actions[k] = this.mixer.clipAction(clip);
-    const { idle, walk, jog } = this.actions;
-    this.loco = { idle, walk, jog: jog || walk };
-    for (const a of new Set([idle, walk, jog].filter(Boolean))) { a.setLoop(THREE.LoopRepeat, Infinity); a.enabled = true; a.setEffectiveWeight(0); a.play(); }
-    if (idle) idle.setEffectiveWeight(1);
-    this.w = { idle: 1, walk: 0, jog: 0, over: 0 };
-    // ground covered by one cycle of each gait, from the person's height (two steps to a cycle)
+    const have = {}, dur = {};
+    for (const [k, clip] of Object.entries(clips)) if (clip) { have[k] = clip; dur[k] = clip.duration; }
+    if (!have.jog && have.walk) { have.jog = have.walk; dur.jog = dur.walk; }
+    const rig = makeRig(model, have);   // ozz-animation, if its module is loaded
+    let mixer = null; const actions = {};
+    if (!rig) {
+      mixer = new THREE.AnimationMixer(model);
+      for (const [k, clip] of Object.entries(have)) {
+        if (actions[k]) continue;
+        const a = mixer.clipAction(clip);
+        a.setLoop(THREE.LoopRepeat, Infinity); a.enabled = true; a.setEffectiveTimeScale(0); a.setEffectiveWeight(0); a.play();
+        actions[k] = a;
+      }
+    }
     const k = height / 1.8;
-    this.stride = { walk: 1.42 * k, jog: 2.05 * k };
+    this.look = {
+      id: undefined, model, height, rig, mixer, actions, dur, sameGait: have.jog === have.walk, sway: null,
+      w: { idle: 1, walk: 0, jog: 0, over: 0 },
+      ph: { idle: 0, loco: 0, over: 0 },
+      // ground covered by one cycle of each gait, from the person's height (two steps to a cycle)
+      stride: { walk: 1.42 * k, jog: 2.05 * k },
+    };
+  }
+
+  // Trade looks with another actor (the lead chosen in the menu takes the player's place, the other becomes the partner).
+  swapLook(other) {
+    const t = this.look; this.look = other.look; other.look = t;
+    if (this.look) this.root.add(this.look.model);
+    if (other.look) other.root.add(other.look.model);
+    this.current = other.current = null; this.busy = other.busy = false;
   }
 
   // a one-off action over the walking blend (reaching for a switch), or a held one (wiping a counter)
-  play(name, { once = false, fade = 0.15 } = {}) {
-    const next = this.actions[name];
-    if (!next) return;
-    if (this.loco && Object.values(this.loco).includes(next)) return;   // gaits are driven by speed, not by hand
-    if (next === this.current && !once) return;
-    if (this.current && this.current !== next) this.current.fadeOut(fade);
-    next.reset();
-    next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
-    next.clampWhenFinished = once;
-    next.setEffectiveWeight(1); next.fadeIn(fade).play();
-    this.current = next; this.currentName = name;
+  play(name, { once = false } = {}) {
+    if (!this.look || this.look.dur[name] === undefined || name === 'idle' || name === 'walk' || name === 'jog') return;
+    if (this.current && this.current.name === name && !once) return;
+    this.current = { name, once, timeScale: 1 };
+    this.look.ph.over = 0;
   }
 
   // dir: unit vector on the floor (or zero). Moves through the physics character, turns to face the way it goes.
@@ -73,8 +94,7 @@ export class Actor {
       // turn at a human rate, and take a sharp turn slowly: you pivot, then go
       const want = Math.atan2(dirX, dirZ);
       let d = want - this.facing; d = Math.atan2(Math.sin(d), Math.cos(d));
-      const step = Math.sign(d) * Math.min(Math.abs(d), TURN * dt);
-      this.facing += step;
+      this.facing += Math.sign(d) * Math.min(Math.abs(d), TURN * dt);
       top *= Math.max(0.15, Math.cos(Math.min(Math.abs(d), Math.PI / 2)));
     }
     const tx = dirX * top, tz = dirZ * top;
@@ -117,34 +137,51 @@ export class Actor {
     this.pos.y = Math.max(0, this.pos.y);
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.facing;
-    if (!this.mixer || !this.loco) return;
-    const s = this.moving, { idle, walk, jog } = this.loco;
+    const L = this.look;
+    if (!L) return;
+    const s = this.moving, { w, ph, dur, stride } = L;
     // how much of each gait at this speed
     const go = Math.min(1, s / 0.45);
-    const run = jog !== walk ? Math.min(1, Math.max(0, (s - this.speed * 1.12) / (this.jogSpeed * 0.9 - this.speed * 1.12))) : 0;
+    const run = L.sameGait ? 0 : Math.min(1, Math.max(0, (s - this.speed * 1.12) / (this.jogSpeed * 0.9 - this.speed * 1.12)));
     const over = this.busy && this.current ? 1 : 0;
     const k = Math.min(1, dt * 9);
-    this.w.over += (over - this.w.over) * k;
-    this.w.idle += ((1 - go) - this.w.idle) * k;
-    this.w.walk += (go * (1 - run) - this.w.walk) * k;
-    this.w.jog += (go * run - this.w.jog) * k;
-    const base = 1 - this.w.over;
-    if (idle) idle.setEffectiveWeight(this.w.idle * base);
-    if (walk) {
-      walk.setEffectiveWeight((jog === walk ? this.w.walk + this.w.jog : this.w.walk) * base);
-      const dur = walk.getClip().duration;
-      // feet keep pace with the ground: one cycle covers one stride
-      walk.timeScale = go > 0.05 ? THREE.MathUtils.clamp(s / (this.stride.walk / dur), 0.55, 1.7) : 1;
-      if (jog && jog !== walk) {
-        jog.setEffectiveWeight(this.w.jog * base);
-        const jd = jog.getClip().duration;
-        if (this.w.jog > 0.5) {   // the jog leads: it keeps pace with the ground and the walk follows its step
-          jog.timeScale = THREE.MathUtils.clamp(s / (this.stride.jog / jd), 0.6, 1.5);
-          walk.time = (jog.time / jd) * dur; walk.timeScale = jog.timeScale * dur / jd;
-        } else { jog.time = (walk.time / dur) * jd; jog.timeScale = walk.timeScale * jd / dur; }
-      }
+    w.over += (over - w.over) * k;
+    w.idle += ((1 - go) - w.idle) * k;
+    w.walk += (go * (1 - run) - w.walk) * k;
+    w.jog += (go * run - w.jog) * k;
+    if (this.current && !this.busy && w.over < 0.02) this.current = null;   // the one-off has faded: back to the gaits
+    // clocks: idle runs at its own pace; walk and jog share one step cycle whose rate matches the ground covered
+    if (dur.idle) ph.idle = (ph.idle + dt / dur.idle) % 1;
+    if (dur.walk) {
+      const walkRate = THREE.MathUtils.clamp(s / stride.walk, 0.55 / dur.walk, 1.7 / dur.walk);   // cycles a second
+      const jogRate = THREE.MathUtils.clamp(s / stride.jog, 0.6 / dur.jog, 1.5 / dur.jog);
+      const mix = w.jog / (w.walk + w.jog + 1e-6);
+      ph.loco = (ph.loco + dt * (go > 0.05 ? walkRate + (jogRate - walkRate) * mix : 1 / dur.walk)) % 1;
     }
-    if (this.current && !this.busy) { this.current.fadeOut(0.2); this.current = null; }   // the one-off is over: back to the gaits
-    this.mixer.update(dt);
+    let overName = null;
+    if (this.current && dur[this.current.name]) {
+      overName = this.current.name;
+      ph.over += dt * this.current.timeScale / dur[overName];
+      ph.over = this.current.once ? Math.min(ph.over, 0.999) : ph.over % 1;
+    }
+    const base = 1 - (overName ? w.over : 0);
+    const layers = [['idle', ph.idle, w.idle * base], ['walk', ph.loco, (L.sameGait ? w.walk + w.jog : w.walk) * base]];
+    if (!L.sameGait) layers.push(['jog', ph.loco, w.jog * base]);
+    if (overName) layers.push([overName, ph.over, w.over]);
+    if (L.rig) L.rig.pose(layers);
+    else {
+    // three.js mixer: every action is parked at the time and weight worked out above, then evaluated once
+    for (const a of Object.values(L.actions)) a.setEffectiveWeight(0);
+    for (const [name, ratio, weight] of layers) {
+      const a = L.actions[name];
+      if (!a) continue;
+      a.time = ratio * dur[name];
+      a.setEffectiveWeight(a.getEffectiveWeight() + weight);
+    }
+    L.mixer.update(0);
+    }
+    // hair that swings (Tanu): after the pose, so it follows the head
+    L.sway ||= new HairSway(L.model);
+    L.sway.update(dt);
   }
 }

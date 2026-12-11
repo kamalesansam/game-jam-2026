@@ -1,23 +1,27 @@
-// The mark of By a Thread: four upright strokes, read as 11:11 and as the four people on the span,
-// with one red thread woven through them, in front of the first and third and behind the second and fourth.
-// The thread ends loose on the right. Drawn by us; used in the header, the footer and the pause screen.
-const BARS = [13, 23.5, 37.5, 48];
-const THREAD = 'M3 41 C9 41 11 25 16.5 25 S23 41 26.5 41 S35 23 40.5 23 S47 39 50.5 39 S56 30 61 29';
-const FRAY = 'M61 29 l3 -2.4 M61 29 l3.4 0.4 M61 29 l2.6 2.6';
+// The mark of By a Thread: four upright strokes, paired like the digits of 11:11 and standing for the four people
+// on the span, with one red thread woven through them: behind the first and third, in front of the second and fourth.
+// The thread makes one slow fall and rise, passes between the dots of the colon, and runs out loose on the right.
+// Drawn by us; used in the footer, on the credits sheet and, as an outline, on the pause screen.
+// The loading screen in index.html draws the same shapes inline: keep the numbers below and that markup the same.
+const BOX = [66, 64];
+const BARS = [10.5, 21.5, 36, 47];   // left edges; each bar is BAR_W wide and runs from y 9 to y 55
+const BAR_W = 6.4;
+const COLON = { x: 30.15, y: [21.5, 38.9], side: 3.6 };   // between the pairs; left out under 64 px, where it is two specks
+const THREAD = 'M3 28 C9 28 12.5 39.5 19.2 39.5 C27 39.5 37 24.5 44.7 24.5 C51 24.5 55 29 63 28';
 
 export function emblem({ size = 32, wire = false, title = 'By a Thread' } = {}) {
   const ink = 'currentColor';
-  const bar = (x, extra = '') => (wire
-    ? `<rect x="${x}" y="9" width="3.4" height="46" fill="none" stroke="${ink}" stroke-width="0.5" ${extra}/>`
-    : `<rect x="${x}" y="9" width="5" height="46" fill="${ink}" ${extra}/>`);
-  const dots = wire
-    ? `<rect x="31.3" y="24" width="2.6" height="2.6" fill="none" stroke="${ink}" stroke-width="0.5"/><rect x="31.3" y="38" width="2.6" height="2.6" fill="none" stroke="${ink}" stroke-width="0.5"/>`
-    : `<rect x="31.200" y="23" width="3.600" height="3.600" fill="${ink}"/><rect x="31.200" y="38" width="3.600" height="3.600" fill="${ink}"/>`;
-  const thread = (w) => `<path d="${THREAD}" fill="none" stroke="#d8392b" stroke-width="${w}" stroke-linecap="round"/><path d="${FRAY}" fill="none" stroke="#d8392b" stroke-width="${w * 0.6}" stroke-linecap="round"/>`;
-  // order gives the weave: bars 1 and 3, then the thread, then bars 2 and 4 over it
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 66 64" width="${size * 66 / 64}" height="${size}" role="img" aria-label="${title}">
+  const bar = (x) => (wire
+    ? `<rect x="${x + 0.3}" y="9.3" width="${BAR_W - 0.6}" height="45.4" fill="none" stroke="${ink}" stroke-width="0.6"/>`
+    : `<rect x="${x}" y="9" width="${BAR_W}" height="46" fill="${ink}"/>`);
+  const colon = wire || size >= 64 ? COLON.y.map((y) => (wire
+    ? `<rect x="${COLON.x + 0.5}" y="${y + 0.5}" width="${COLON.side - 1}" height="${COLON.side - 1}" fill="none" stroke="${ink}" stroke-width="0.5"/>`
+    : `<rect x="${COLON.x}" y="${y}" width="${COLON.side}" height="${COLON.side}" fill="${ink}"/>`)).join('') : '';
+  const thread = `<path d="${THREAD}" fill="none" stroke="var(--accent, #d8392b)" stroke-width="${wire ? 1.3 : 3.4}" stroke-linecap="round"/>`;
+  // the drawing order gives the weave: bars two and four, then the thread, then bars one and three over it
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${BOX[0]} ${BOX[1]}" width="${size * BOX[0] / BOX[1]}" height="${size}" role="img" aria-label="${title}">
     ${wire ? `<circle cx="33" cy="32" r="30.5" fill="none" stroke="${ink}" stroke-width="0.35" stroke-dasharray="1 2.2"/>` : ''}
-    ${bar(BARS[1])}${bar(BARS[3])}${dots}${thread(wire ? 1.1 : 2.8)}${bar(BARS[0])}${bar(BARS[2])}
+    ${bar(BARS[1])}${bar(BARS[3])}${colon}${thread}${bar(BARS[0])}${bar(BARS[2])}
   </svg>`;
   const span = document.createElement('span');
   span.className = 'emblem'; span.innerHTML = svg;

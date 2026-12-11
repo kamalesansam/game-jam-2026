@@ -1,21 +1,38 @@
-// The home screen, its menus, the pause screen, the intro and the cursor. Loaded by index.html next to src/main.js.
+// The home screen, its menus, the pause screen and the intro. Loaded by index.html next to src/main.js.
 // It talks to the game only through window.__game (walk, show, mission.stop) and exposes window.__home.
 import './menu.css';
-import { makeCursor } from './cursor.js';
+import './cursor.js';
+import { boot } from './loader.js';
 import { emblem, glyph } from './emblem.js';
 
-const MISSIONS = [
-  { id: 1, name: 'The cafe kitchen', who: 'Grace', time: '11:20 PM', open: true, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
-  { id: 2, name: 'The gym', who: 'Joel', time: '11:31 PM', open: false, img: '/home/tile-howto.jpg', text: 'Not open yet.' },
-  { id: 3, name: 'The car park', who: 'Frank', time: '11:42 PM', open: false, img: '/home/tile-missions.jpg', text: 'Not open yet.' },
-  { id: 4, name: 'The studio', who: 'Claire', time: '11:53 PM', open: false, img: '/home/tile-missions.jpg', text: 'Not open yet.' },
-  { id: 5, name: 'The landing', who: 'Sam and Tanu', time: '12:04 AM', open: false, img: '/home/skywalk.jpg', text: 'Not open yet.' },
+// one mission in six levels, in the order the four would have died. A level opens when the one before it is done:
+// a level page records that by adding its id to localStorage 'bat.saved' (a JSON array). ?all opens every built level.
+const LEVELS = [
+  { id: 1, name: 'The skywalk', who: 'Four strangers', time: '11:10 PM', built: true, page: '/skywalk.html', img: '/home/lobby/lobby-empty-1680.jpg', text: 'A bolt, a pebble and one hairline crack. The span is about to go with four people on it.' },
+  { id: 2, name: 'The cafe kitchen', who: 'Grace', time: '11:20 PM', built: true, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
+  { id: 3, name: 'The gym', who: 'Joel', time: '11:31 PM', built: false, img: '/home/tile-howto.jpg', text: 'Not built yet.' },
+  { id: 4, name: 'The car park', who: 'Frank', time: '11:42 PM', built: false, img: '/home/tile-missions.jpg', text: 'Not built yet.' },
+  { id: 5, name: 'The studio', who: 'Claire', time: '11:53 PM', built: false, img: '/home/tile-missions.jpg', text: 'Not built yet.' },
+  { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '12:04 AM', built: false, img: '/home/skywalk.jpg', text: 'Not built yet.' },
 ];
-const OPEN = MISSIONS.filter((m) => m.open);
+const doneLevels = () => { try { const v = JSON.parse(localStorage.getItem('bat.saved')); return Array.isArray(v) ? v : []; } catch { return []; } };
+const ALL_OPEN = new URLSearchParams(location.search).has('all');
+// a level opens when every built level before it is done (a level that is not built yet does not hold the next one back)
+for (const l of LEVELS) Object.defineProperty(l, 'open', { get: () => l.built && (ALL_OPEN || LEVELS.every((p) => p.id >= l.id || !p.built || doneLevels().includes(p.id))) });
+// a level with its own page counts as built only when that page is really there: a missing page falls back to the menu,
+// which looked like Start doing nothing. The page names its own script, so the check is exact.
+for (const l of LEVELS) if (l.page) {
+  l.built = false;
+  fetch(l.page, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => { l.built = /skywalk-main|data-level/.test(t); })
+    .catch(() => {}).finally(() => { if (!root.hidden && state.tab === 'home') home(); });
+}
+const firstLevel = () => openLevels()[0]?.id || 2;
+const MISSIONS = LEVELS;
+const openLevels = () => LEVELS.filter((l) => l.open);
 const INTRO = { src: '/intro/intro.mp4', poster: '/home/skywalk.jpg' };
 const LEADS = [
-  { id: 'sam', name: 'Sam', role: 'Sees the thread in missions 1 and 3', img: '/home/lead-sam.jpg' },
-  { id: 'tanu', name: 'Tanu', role: 'Sees the thread in missions 2 and 4', img: '/home/lead-tanu.jpg' },
+  { id: 'sam', name: 'Sam', role: 'Leads levels 1 and 3', img: '/home/lead-sam.jpg' },
+  { id: 'tanu', name: 'Tanu', role: 'Leads levels 2 and 4', img: '/home/lead-tanu.jpg' },
 ];
 const OTHERS = ['Grace', 'Joel', 'Frank', 'Claire'];
 const DEFAULTS = { master: 80, music: 60, effects: 80, sensitivity: 50, quality: 'high', reducedMotion: false, font: 'barlow' };
@@ -46,9 +63,83 @@ const savedCount = () => store.get('saved', []).length;
 
 // ------------------------------------------------------------------ the shell
 const TABS = [
-  ['home', 'Home', () => home()], ['missions', 'Missions', () => missions()], ['together', 'Play together', () => together()],
+  ['home', 'Home', () => home()], ['missions', 'Levels', () => missions()], ['together', 'Play together', () => together()],
   ['settings', 'Settings', () => settingsScreen()], ['howto', 'How to play', () => howTo()], ['credits', 'Credits', () => credits()],
 ];
+// ------------------------------------------------------------------ the lobby
+// Blender renders of the skywalk from one camera: the empty span, and the same frame with a lead standing in it.
+// public/home/lobby/lobby.json says which leads have a picture, where each one stands in it, and which widths were
+// rendered. The values below stand in until that file arrives, and stay if it never does.
+const LOBBY = { dir: '/home/lobby/', frame: [1680, 720], sizes: [1680], leads: { sam: { x: 0.762, box: [0.7146, 0.2769, 0.8094, 0.88] } }, lost: new Set() };
+const NARROW = window.matchMedia('(max-width: 899.98px)');   // the one-column layout of menu.css
+// two layers on the same rectangle: the empty skywalk underneath, the lead on top. The top layer shows on the home
+// screen only, so no one peers through the panels of the other screens.
+const lobbyLayer = (cls, alt) => el('picture', { class: cls }, el('source', { type: 'image/avif' }), el('img', { alt, decoding: 'async' }));
+const lobbyBase = lobbyLayer('base', 'The glass skywalk at night. Rain runs down the windows.');
+const lobbyLead = lobbyLayer('lead', '');
+lobbyLead.hidden = true;
+const leadImg = lobbyLead.querySelector('img');
+leadImg.addEventListener('load', () => lobbyLead.classList.add('ready'));
+leadImg.addEventListener('error', () => { LOBBY.lost.add(leadImg.dataset.name); lobbyLead.hidden = true; });   // it cannot be fetched: the empty skywalk
+const lobbyEl = el('div', { class: 'lobby' }, lobbyBase, lobbyLead);
+// how large the picture is drawn: fitted to the height of the screen, or to its width where the screen is wider than the frame
+function lobbySize() {
+  const W = root.clientWidth, H = root.clientHeight, ar = LOBBY.frame[0] / LOBBY.frame[1];
+  return H * ar < W ? { W, H, w: W, h: W / ar } : { W, H, w: H * ar, h: H };
+}
+// every rendered width goes in srcset, and sizes is the drawn width, so the browser takes the smallest file that is sharp
+function setPicture(layer, name) {
+  const [source, img] = layer.children;
+  const key = `${name} ${LOBBY.sizes.join(' ')}`;
+  if (img.dataset.key === key) return false;
+  img.dataset.key = key; img.dataset.name = name;
+  const set = (ext) => LOBBY.sizes.map((px) => `${LOBBY.dir}lobby-${name}-${px}.${ext} ${px}w`).join(', ');
+  source.sizes = img.sizes = `${Math.ceil(lobbySize().w) || LOBBY.sizes[0]}px`;
+  source.srcset = set('avif'); img.srcset = set('jpg'); img.src = `${LOBBY.dir}lobby-${name}-${LOBBY.sizes[0]}.jpg`;
+  return true;
+}
+function setLobby(lead) {
+  setPicture(lobbyBase, 'empty');
+  const has = !!LOBBY.leads[lead] && !LOBBY.lost.has(lead);   // a lead without a picture: the empty skywalk
+  lobbyLead.hidden = !has;
+  if (!has || !setPicture(lobbyLead, lead)) return;
+  lobbyLead.classList.remove('ready');   // it fades in once it has arrived
+  leadImg.alt = `${LEADS.find((l) => l.id === lead)?.name || 'The lead'} stands in the skywalk.`;
+}
+let lobbyAt = null;   // where the lead stands, as a fraction of the screen's width. Kept between screens, so the backdrop stays put
+function layoutLobby() {
+  const { W, H, w, h } = lobbySize();
+  if (!W || !H) return;
+  const lead = LOBBY.leads[state.lead] || Object.values(LOBBY.leads)[0] || { x: 0.762 };
+  const col = stage.querySelector('.lead-col');
+  if (col && col.offsetParent) {
+    // two thirds of the way across the third column; in the one-column layout, the middle. The whole figure stays inside the column.
+    const c = col.getBoundingClientRect(), left = c.left - root.getBoundingClientRect().left;
+    const before = lead.box ? (lead.x - lead.box[0]) * w : 0, after = lead.box ? (lead.box[2] - lead.x) * w : 0;
+    const want = left + c.width * (NARROW.matches ? 0.5 : 0.66);
+    lobbyAt = (before + after < c.width ? Math.min(Math.max(want, left + before), left + c.width - after) : want) / W;
+  } else if (lobbyAt == null) lobbyAt = NARROW.matches ? 0.5 : 0.83;
+  // slid sideways to put the lead there, but never so far that the picture leaves an edge of the screen bare
+  const tx = Math.max(Math.ceil(W - w), Math.min(0, Math.round(lobbyAt * W - lead.x * w)));
+  lobbyEl.style.width = `${w}px`; lobbyEl.style.height = `${h}px`;
+  lobbyEl.style.transform = `translate3d(${tx}px, ${Math.ceil(H - h)}px, 0)`;   // the floor stays on the bottom edge
+  const sizes = `${Math.ceil(w)}px`;
+  for (const n of [...lobbyBase.children, ...lobbyLead.children]) if (n.sizes !== sizes) n.sizes = sizes;
+}
+fetch(`${LOBBY.dir}lobby.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`lobby.json: ${r.status}`)))).then((j) => {
+  const leads = {};
+  for (const [id, v] of Object.entries(j?.leads || {})) {
+    if (!/^[a-z0-9-]+$/.test(id) || !(v?.x > 0 && v.x < 1)) continue;
+    leads[id] = { x: v.x, box: Array.isArray(v.box) && v.box.length === 4 && v.box.every(Number.isFinite) ? v.box : null };
+  }
+  const sizes = Array.isArray(j?.sizes) ? [...new Set(j.sizes.filter((n) => Number.isInteger(n) && n > 0))].sort((a, b) => a - b) : [];
+  if (Array.isArray(j?.frame) && j.frame[0] > 0 && j.frame[1] > 0) LOBBY.frame = [j.frame[0], j.frame[1]];
+  if (sizes.length) LOBBY.sizes = sizes;
+  LOBBY.leads = leads;
+  setLobby(state.lead); layoutLobby();
+}).catch(() => { /* the values above stand */ });
+
+const fsBtn = el('button', { class: 'fs', type: 'button', 'aria-pressed': 'false', tabindex: '-1', on: { click: () => setFull(!document.fullscreenElement) } }, el('kbd', { text: 'F' }), el('span', { text: 'Full screen' }));
 const root = el('div', { id: 'home', 'data-font': settings.font, role: 'dialog', 'aria-label': 'By a Thread' });
 const meName = el('strong'); const meSub = el('span');
 const tabBtns = TABS.map(([id, label, fn]) => el('button', { class: 'tab', type: 'button', 'aria-label': label, 'data-tab': id, on: { click: fn } }, glyph(id === 'home' ? 'home' : id, 22)));
@@ -59,14 +150,35 @@ const stage = el('main', { class: 'stage' });
 const keys = el('div', { class: 'keys', 'aria-hidden': 'true' });
 const resumeBtn = el('button', { class: 'resume', type: 'button', hidden: true, on: { click: () => resume() } }, el('span', { text: '‹' }), kbd('Esc'), 'Resume');
 root.append(
-  el('img', { class: 'bg', src: '/home/skywalk.jpg', alt: '' }), el('div', { class: 'veil' }),
+  lobbyEl, el('div', { class: 'veil' }),
   el('header', { class: 'hud' }, el('div', { class: 'me' }, meName, meSub), tabsEl, el('div', { class: 'wallet' }, el('span', { class: 'lbl', text: 'Saved' }), wSaved, wClock)),
   el('div', { class: 'ticker' }, ticker), resumeBtn,
   stage,
-  el('footer', { class: 'foot' }, el('div', { class: 'mark' }, emblem({ size: 40 }), el('b', { text: 'By a Thread' })), keys),
+  el('footer', { class: 'foot' }, el('div', { class: 'mark' }, emblem({ size: 40 }), el('b', { text: 'By a Thread' })), el('div', { class: 'foot-r' }, keys, fsBtn)),
 );
 document.body.append(root);
-const cursor = makeCursor(root, reduced);
+const cursor = { on() {}, off() {} };   // the pointer is a CSS cursor (src/ui/cursor.css): nothing to switch here
+window.addEventListener('resize', layoutLobby);
+// the pointer selects what it moves over, as the arrow keys do, so one thing is selected at a time
+let pointerAt = '';
+stage.addEventListener('pointermove', (e) => {
+  const at = `${e.clientX},${e.clientY}`;
+  if (e.pointerType !== 'mouse' || at === pointerAt) return;   // a screen redrawn under a resting pointer is not a move
+  pointerAt = at;
+  const b = e.target.closest?.('button:not([disabled]):not([tabindex="-1"])');
+  if (b && b !== document.activeElement && document.activeElement?.tagName !== 'INPUT') { b.focus({ preventScroll: true }); byPointer = b; }
+  else if (!b && document.activeElement?.tagName === 'BUTTON' && stage.contains(document.activeElement)) {   // the pointer left it: no stale highlight
+    document.activeElement.blur(); byPointer = null;
+  }
+});
+let byPointer = null;
+// leaving the menu area, or the window, clears a selection the pointer made; the arrow keys pick up from the last one
+const dropPointerFocus = () => { const a = document.activeElement; if (a?.tagName === 'BUTTON' && stage.contains(a)) a.blur(); byPointer = null; pointerAt = ''; };
+stage.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') dropPointerFocus(); });
+document.addEventListener('mouseleave', dropPointerFocus);
+window.addEventListener('keydown', () => { byPointer = null; }, true);   // a key press makes the selection the keyboard's own
+// a click on the backdrop or on a panel keeps the selection where it is. The room code stays selectable.
+stage.addEventListener('mousedown', (e) => { if (!e.target.closest?.('button, input, label, .code')) e.preventDefault(); });
 const applyMotion = () => root.classList.toggle('still', reduced());
 applyMotion(); motionQuery.addEventListener('change', applyMotion);
 
@@ -80,27 +192,29 @@ function tickClock() {
 function drawHud() {
   const lead = LEADS.find((l) => l.id === state.lead);
   meName.textContent = lead.name;
-  meSub.replaceChildren('Mission', el('i', { text: String(store.get('progress', { mission: 1 }).mission) }), `of ${MISSIONS.length}`, el('i', { text: state.mode === 'solo' ? 'Solo' : 'Two' }));
+  meSub.replaceChildren('Level', el('i', { text: String(store.get('progress', { mission: 1 }).mission) }), `of ${MISSIONS.length}`, el('i', { text: state.mode === 'solo' ? 'Solo' : 'Two' }));
   wSaved.textContent = `${savedCount()} / ${MISSIONS.length}`;
   for (const b of tabBtns) b.dataset.tab === state.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
 }
 function setKeys(list) { keys.replaceChildren(...list.map(([k, t]) => el('span', { class: 'key' }, kbd(k), t))); }
-function screen(kids, { backTo = null, hints = [['Enter', 'OK']], tab = state.tab, say = 'It is 11:10 at night. Four strangers are about to cross the skywalk.' } = {}) {
+function screen(name, kids, { backTo = null, hints = [['Enter', 'OK']], tab = state.tab, say = 'It is 11:10 at night. Four strangers are about to cross the skywalk.', lobby = false } = {}) {
   state.backTo = backTo; state.tab = tab;
+  root.classList.toggle('behind', !lobby); setLobby(state.lead);
   ticker.textContent = say;
-  stage.replaceChildren(el('div', { class: 'wrap' }, kids));
+  stage.replaceChildren(el('div', { class: 'wrap', 'data-screen': name }, kids));
+  stage.classList.toggle('open', name === 'pause');   // the dial of the pause screen runs on past the stage
+  stage.scrollTop = 0;
   setKeys(backTo ? [...hints, ['Esc', state.paused ? 'Back to pause' : 'Back']] : hints);
-  drawHud();
+  drawHud(); layoutLobby();
   const first = stage.querySelector('[data-first]') || stage.querySelector('button:not([disabled]), input');
   if (first) first.focus({ preventScroll: true });
 }
 
 // ------------------------------------------------------------------ parts
-// the path: stepped tabs back up the tree, then a light title bar, then the rows
+// the path: stepped tabs back up the tree, then a light title bar, then the rows, then the rest of the column
+const pathEl = (path) => el('div', { class: 'path' }, path.map(([label, to], i) => el('button', { type: 'button', tabindex: '-1', on: { click: () => to() } }, i === 0 ? glyph('home', 12) : null, label)));
 function listCol(path, title, rows) {
-  return el('div', { class: 'list' },
-    el('div', { class: 'path' }, path.map(([label, to], i) => el('button', { type: 'button', tabindex: '-1', on: { click: to } }, i === 0 ? glyph('home', 12) : null, label))),
-    el('div', { class: 'title', text: title }), rows);
+  return el('div', { class: 'list' }, pathEl(path), el('div', { class: 'title', text: title }), rows, el('div', { class: 'rest' }));
 }
 function row(label, fn, { sub, value, chev = true, disabled, first, onFocus } = {}) {
   const r = el('button', { class: 'row', type: 'button', disabled, 'data-first': first || null, on: { click: fn } },
@@ -109,13 +223,14 @@ function row(label, fn, { sub, value, chev = true, disabled, first, onFocus } = 
   if (onFocus) { r.addEventListener('focus', onFocus); r.addEventListener('mouseenter', onFocus); }
   return r;
 }
-function box(title, { note, sub, text = [], pic, alt = '', kids = [] } = {}) {
-  return el('section', { class: 'box' },
+const picEl = (src, alt = '') => el('div', { class: 'pic' }, el('img', { src, alt }));
+function box(title, { note, sub, text = [], pic, alt = '', kids = [], wide = false } = {}) {
+  return el('section', { class: `box${wide ? ' wide' : ''}` },
     el('div', { class: 'hd' }, el('span', { text: title }), note ? el('small', { text: note }) : null),
     sub ? el('div', { class: 'sub', text: sub }) : null,
     text.length ? el('div', { class: 'tx' }, text.map((t) => (typeof t === 'string' ? el('p', { text: t }) : t))) : null,
     kids,
-    pic ? el('img', { class: 'pic', src: pic, alt }) : null);
+    pic ? picEl(pic, alt) : null);
 }
 const kv = (k, v, hot) => el('div', { class: `kv${hot ? ' hot' : ''}` }, el('span', { text: k }), el('span', { text: v }));
 const subStrip = (t) => el('div', { class: 'sub', text: t });
@@ -129,19 +244,19 @@ function tile(cls, icon, img, name, help, fn) {
 function home() {
   const saved = store.get('progress', null);
   const m = MISSIONS.find((x) => x.id === (saved?.mission || 1));
-  screen([
+  const lead = LEADS.find((l) => l.id === state.lead);
+  screen('home', [
     el('div', { class: 'hub' },
-      tile('banner', 'play', m.img, saved ? 'Continue' : 'Start the story', `Mission ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, () => (saved ? start(m.id) : modePick())),
+      tile('banner', 'play', m.img, saved ? 'Continue' : 'Start the story', `Level ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, () => (saved ? start(m.id) : modePick())),
       tile('', 'fresh', '/home/skywalk.jpg', 'New game', 'Play alone or with a partner', modePick),
       tile('', 'together', '/home/tile-together.jpg', 'Play together', 'Two laptops, one room code', together),
-      tile('', 'missions', '/home/tile-missions.jpg', 'Missions', `${OPEN.length} of ${MISSIONS.length} open`, missions),
+      tile('', 'missions', '/home/tile-missions.jpg', 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions),
       tile('', 'howto', '/home/tile-howto.jpg', 'How to play', 'The keys and the thread', howTo),
-      el('aside', { class: 'side' },
-        el('div', { class: 'when' }, 'The span falls at:', el('b', { text: '11:11:00 PM' })),
-        el('img', { src: '/home/skywalk.jpg', alt: 'The glass skywalk at night in the rain, with a red clock over the far door.' }),
-        el('div', { class: 'txt' }, el('h3', { text: 'The skywalk' }), el('p', { text: 'One flaw, a millimetre wide, runs the length of the span. You have nine seconds and one small thing you can do.' }))),
+      el('div', { class: 'lead-col' },
+        el('button', { class: 'lead-strip', type: 'button', 'aria-label': `You are ${lead.name}. Change lead`, on: { click: leadPick } },
+          el('strong', { text: lead.name }), el('span', {}, 'Change lead', el('span', { class: 'chev', text: '›' })))),
     ),
-  ], { tab: 'home', hints: [['Q', 'E'], ['Arrows', 'Move'], ['Enter', 'OK']] });
+  ], { tab: 'home', lobby: true, hints: [['Q', 'E'], ['Arrows', 'Move'], ['Enter', 'OK']] });
   keys.firstChild.replaceChildren(kbd('Q'), kbd('E'), 'Sections');
 }
 
@@ -150,14 +265,14 @@ function modePick() {
   const d = { solo: ['Solo', 'You play one lead. The other follows your call: press Q to send them to a knot.', '/home/tile-story.jpg'],
     together: ['Together', 'Two laptops and one room code. One of you sees the thread. The other walks the room with a map.', '/home/tile-together.jpg'] };
   const desc = box('Description', { text: [''], pic: d.solo[2], alt: '' });
-  const showD = (k) => () => { desc.querySelector('.tx p').textContent = d[k][1]; desc.querySelector('.pic').src = d[k][2]; };
-  screen([el('div', { class: 'cols' },
+  const showD = (k) => () => { desc.querySelector('.tx p').textContent = d[k][1]; desc.querySelector('.pic img').src = d[k][2]; };
+  screen('newgame', [el('div', { class: 'cols' },
     listCol([['Home', home], ['New game', modePick]], 'New game', [
       row('Solo', () => { state.mode = 'solo'; leadPick(); }, { first: true, onFocus: showD('solo') }),
       row('Together', () => { state.mode = 'together'; together(); }, { onFocus: showD('together') }),
     ]),
     desc,
-    box('Your game', { kids: [subStrip('Story'), kv('Opens on', 'The skywalk'), kv('First mission', OPEN[0].name), subStrip('Progress'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`), kv('Missions open', `${OPEN.length} of ${MISSIONS.length}`)] }),
+    box('Your game', { kids: [subStrip('Story'), kv('Opens on', 'The skywalk'), kv('First level', openLevels()[0].name), subStrip('Progress'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`), kv('Levels open', `${openLevels().length} of ${MISSIONS.length}`)] }),
   )], { backTo: home, tab: 'home', say: 'New game. Choose how you play.' });
 }
 
@@ -165,19 +280,19 @@ function leadPick() {
   const lead = LEADS.find((l) => l.id === state.lead);
   const faces = [
     ...LEADS.map((l) => el('button', { class: 'face', type: 'button', 'aria-pressed': String(state.lead === l.id), 'aria-label': l.name, 'data-first': state.lead === l.id || null,
-      on: { click: () => { state.lead = l.id; store.set('lead', l.id); leadPick(); } } }, el('img', { src: l.img, alt: '' }))),
-    ...OTHERS.map((n) => el('button', { class: 'face', type: 'button', disabled: true, 'aria-label': `${n}, one of the four you save` }, glyph('lock', 22))),
+      on: { click: () => { state.lead = l.id; store.set('lead', l.id); leadPick(); } } }, el('img', { src: l.img, alt: '' }), el('span', { class: 'nm', text: l.name }))),
+    ...OTHERS.map((n) => el('button', { class: 'face', type: 'button', disabled: true, 'aria-label': `${n}, one of the four you save` }, glyph('lock', 22), el('span', { class: 'nm', text: n }))),
   ];
-  screen([el('div', { class: 'split' },
+  screen('leadpick', [el('div', { class: 'split pick' },
     el('div', { class: 'list' },
-      el('div', { class: 'path' }, [['Home', home], ['New game', modePick]].map(([label, to], i) => el('button', { type: 'button', tabindex: '-1', on: { click: to } }, i === 0 ? glyph('home', 12) : null, label))),
+      pathEl([['Home', home], ['New game', modePick]]),
       el('section', { class: 'grid-panel' },
         el('div', { class: 'title' }, el('span', { text: 'Who are you' }), el('small', { text: `${LEADS.indexOf(lead) + 1}/${LEADS.length}` })),
-        el('div', { class: 'faces' }, faces))),
+        el('div', { class: 'faces-box' }, el('div', { class: 'faces' }, faces)))),
     el('section', { class: 'detail' },
       el('div', { class: 'top' }, el('img', { src: lead.img, alt: `${lead.name}, close up` }), el('strong', { text: lead.name }), el('span', { text: 'Lead' })),
       el('div', { class: 'body' }, el('p', { text: `${lead.role}.` }), el('p', { text: 'In solo, the other lead goes where you send them.' }),
-        el('button', { class: 'primary', type: 'button', text: 'Begin', on: { click: () => intro(() => start(1)) } })),
+        el('button', { class: 'primary', type: 'button', text: 'Begin', on: { click: () => intro(() => start(firstLevel())) } })),
       el('div', { class: 'cond' }, el('span', { text: 'The other four' }), el('span', { text: 'Grace, Joel, Frank and Claire are the people you save.' }))),
   )], { backTo: modePick, tab: 'home', hints: [['Arrows', 'Choose'], ['Enter', 'OK']], say: 'Choose your lead. The looks are the latest options, until the final pair is picked.' });
 }
@@ -187,7 +302,7 @@ function together() {
   const d = { host: 'You get a four-letter code. Read it out to your partner.', join: 'Type the four-letter code your partner reads out.' };
   const desc = box('Description', { text: [d.host], pic: '/home/tile-together.jpg', alt: 'Two people in the kitchen with the thread of light between them.' });
   const showD = (k) => () => { desc.querySelector('.tx p').textContent = d[k]; };
-  screen([el('div', { class: 'cols' },
+  screen('together', [el('div', { class: 'cols' },
     listCol([['Home', home], ['Play together', together]], 'Room', [row('Host a room', host, { first: true, onFocus: showD('host') }), row('Join a room', join, { onFocus: showD('join') })]),
     desc,
     box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), kv('Here', '1'), subStrip('Roles'), kv('The seer', 'Sees the thread'), kv('The other', 'Walks with a map'), subStrip('Server'), kv('Status', 'Being set up')] }),
@@ -201,7 +316,7 @@ function host() {
     try { await navigator.clipboard.writeText(code); lab.textContent = 'Copied'; } catch { lab.textContent = 'Select the code to copy it'; }
     setTimeout(() => { lab.textContent = 'Copy the code'; }, 2000);
   }, { first: true, chev: false });
-  screen([el('div', { class: 'cols' },
+  screen('host', [el('div', { class: 'cols' },
     listCol([['Home', home], ['Play together', together], ['Host', host]], 'Your room', [copy, row('Start without them', () => { state.mode = 'solo'; leadPick(); })]),
     box('Room code', { text: [el('p', { class: 'code', text: code, 'aria-label': `Room code ${code.split('').join(' ')}` }), 'The room server is still being set up, so for now this code works only on this laptop.'] }),
     box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), kv('Here', '1', true), subStrip('Server'), kv('Status', 'Being set up')] }),
@@ -217,7 +332,7 @@ function join() {
   };
   input.addEventListener('blur', () => { if (input.value) check(); });
   const go = (e) => { e?.preventDefault(); if (check()) msg.replaceChildren(el('b', { text: 'Could not reach the room server.' }), ' It is still being set up. Try again later, or play solo.'); };
-  screen([el('div', { class: 'cols' },
+  screen('join', [el('div', { class: 'cols' },
     listCol([['Home', home], ['Play together', together], ['Join', join]], 'Join a room', [row('Join', go, { chev: true }), row('Play solo instead', () => { state.mode = 'solo'; leadPick(); })]),
     box('Room code', { text: [el('form', { on: { submit: go }, novalidate: true }, el('label', { class: 'lbl', for: 'room-code' }, 'Type the four letters', input)), msg] }),
     box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), kv('Here', '1'), subStrip('Server'), kv('Status', 'Being set up')] }),
@@ -226,28 +341,29 @@ function join() {
 
 // ------------------------------------------------------------------ missions: a table, and the facts of the one in focus
 function missions() {
-  const info = box('Mission info', { kids: [] });
+  const info = box('Level info', { kids: [] });
   const showM = (m) => () => {
     info.replaceChildren(
-      el('div', { class: 'hd' }, el('span', { text: 'Mission info' })), subStrip(`Mission ${m.id}`),
-      kv('Place', m.name), kv('Person', m.who), kv('Clock', m.time), kv('Status', m.open ? 'Open' : 'Not open yet', true),
-      subStrip('The thread'), el('div', { class: 'tx' }, el('p', { text: m.text })), m.open ? el('img', { class: 'pic', src: m.img, alt: m.name }) : null);
+      el('div', { class: 'hd' }, el('span', { text: 'Level info' })), subStrip(`Level ${m.id}`),
+      kv('Place', m.name), kv('Person', m.who), kv('Clock', m.time), kv('Status', m.open ? 'Open' : (m.built ? `Finish level ${m.id - 1} first` : 'Not built yet'), true),
+      subStrip('The thread'), el('div', { class: 'tx' }, el('p', { text: m.text })), m.open ? picEl(m.img, m.name) : null);
   };
-  const head = el('div', { class: 'tr th' }, ...['No.', 'Place', 'Person', 'Clock', 'Status'].map((t) => el('span', { text: t })));
+  const cells = (list) => list.map((t, i) => el('span', { class: i === 3 ? 'clock' : null, text: t }));
+  const head = el('div', { class: 'tr th' }, cells(['No.', 'Place', 'Person', 'Clock', 'Status']));
   const rows = MISSIONS.map((m, i) => {
     const r = el('button', { class: 'tr', type: 'button', disabled: !m.open, 'data-first': i === 0 || null, on: { click: () => start(m.id) } },
-      ...[String(m.id), m.name, m.who, m.time, m.open ? 'Open' : 'Locked'].map((t) => el('span', { text: t })));
+      cells([String(m.id), m.name, m.who, m.time, m.open ? 'Open' : 'Locked']));
     r.addEventListener('focus', showM(m)); r.addEventListener('mouseenter', showM(m));
     return r;
   });
   showM(MISSIONS[0])();
-  screen([el('div', { class: 'split' },
+  screen('levels', [el('div', { class: 'split' },
     el('section', { class: 'table' },
-      el('div', { class: 'hd' }, el('span', { text: 'Missions' }), el('small', { text: 'In the order they would have fallen' })),
+      el('div', { class: 'hd' }, el('span', { text: 'Levels' }), el('small', { text: 'One mission, in the order they would have fallen' })),
       head, rows,
-      el('div', { class: 'ft' }, el('span', { text: `${OPEN.length} of ${MISSIONS.length} open` }), el('span', { text: `${savedCount()} saved` }))),
+      el('div', { class: 'ft' }, el('span', { text: `${openLevels().length} of ${MISSIONS.length} open` }), el('span', { text: `${savedCount()} saved` }))),
     info,
-  )], { backTo: home, tab: 'missions', say: 'Five people, five places, one tower.' });
+  )], { backTo: home, tab: 'missions', say: 'One mission. Six levels, one tower, one night.' });
 }
 
 // ------------------------------------------------------------------ settings: list, description, summary
@@ -257,11 +373,31 @@ const SETTINGS = [
   { group: 'Sound', key: 'effects', label: 'Effects', kind: 'num', desc: 'Rain, steps, and the chain as it runs.' },
   { group: 'Controls', key: 'sensitivity', label: 'Mouse speed', kind: 'num', desc: 'How far the view turns when you move the mouse.' },
   { group: 'Picture', key: 'quality', label: 'Picture', kind: 'pick', options: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], desc: 'Lower it if the game stutters on your laptop. High draws every reflection and the full rain.' },
+  { group: 'Picture', key: 'fullscreen', label: 'Full screen', kind: 'pick', options: [[false, 'Off'], [true, 'On']], desc: 'Fills the whole screen. Press F at any time to switch. Esc leaves full screen.' },
   { group: 'Picture', key: 'reducedMotion', label: 'Less motion', kind: 'pick', options: [[false, 'Off'], [true, 'On']], desc: 'Stops the drifting backdrop and the trailing thread on the cursor.' },
-  { group: 'Menus', key: 'font', label: 'Menu type', kind: 'pick', options: [['barlow', 'Barlow'], ['archivo', 'Archivo'], ['plex', 'Plex']], desc: 'The typeface of the menus.' },
 ];
-const fmt = (s) => (s.kind === 'num' ? String(settings[s.key]) : (s.options.find(([v]) => v === settings[s.key]) || s.options[0])[1]);
+const fmt = (s) => (s.key === 'fullscreen' ? (isFull() ? 'On' : 'Off') : s.kind === 'num' ? String(settings[s.key]) : (s.options.find(([v]) => v === settings[s.key]) || s.options[0])[1]);
+// full screen: the browser only allows it inside a click or a key press, so every switch happens in one
+const isFull = () => !!document.fullscreenElement;
+function setFull(on) {
+  try {
+    if (on && !isFull()) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {});
+    if (!on && isFull()) document.exitFullscreen?.()?.catch(() => {});
+  } catch { /* not allowed here: the setting stays as it was */ }
+}
+document.addEventListener('fullscreenchange', () => {
+  settings.fullscreen = isFull(); store.set('settings', settings);
+  fsBtn.setAttribute('aria-pressed', String(isFull())); fsBtn.lastChild.textContent = isFull() ? 'Exit full screen' : 'Full screen';
+  if (state.tab === 'settings' && !root.hidden) settingsScreen('fullscreen');
+  layoutLobby();
+});
+// a player who left full screen on stays in it: the first click or key of a new visit goes back in
+if (settings.fullscreen) {
+  const again = () => { setFull(true); window.removeEventListener('pointerdown', again, true); window.removeEventListener('keydown', again, true); };
+  window.addEventListener('pointerdown', again, true); window.addEventListener('keydown', again, true);
+}
 function step(s, dir) {
+  if (s.key === 'fullscreen') { setFull(!isFull()); return; }
   if (s.kind === 'num') settings[s.key] = Math.max(0, Math.min(100, settings[s.key] + dir * 10));
   else { const i = Math.max(0, s.options.findIndex(([v]) => v === settings[s.key])); settings[s.key] = s.options[(i + dir + s.options.length) % s.options.length][0]; }
   store.set('settings', settings); root.dataset.font = settings.font; applyMotion();
@@ -278,20 +414,20 @@ function settingsScreen(focusKey = 'master') {
   };
   const rows = SETTINGS.map((s) => {
     const val = el('span', { class: 'val' });
-    const draw = () => val.replaceChildren(el('i', { text: '‹' }), fmt(s), el('i', { text: '›' }));
+    const draw = () => val.replaceChildren(el('i', { text: '‹', 'data-dir': '-1' }), el('b', { text: fmt(s) }), el('i', { text: '›', 'data-dir': '1' }));
     draw();
     const r = el('button', { class: 'row', type: 'button', 'data-key': s.key, 'data-first': s.key === focusKey || null }, el('span', { class: 'lab' }, el('span', { text: s.label })), val);
     const say = () => r.setAttribute('aria-label', `${s.label}: ${fmt(s)}. Left and right arrows change it.`);
     r._change = (dir) => { step(s, dir); draw(); drawSum(); say(); };
     say();
-    r.addEventListener('click', (e) => { const b = r.getBoundingClientRect(); r._change(e.detail && e.clientX < b.right - 78 && e.clientX > b.right - 130 ? -1 : 1); });
+    r.addEventListener('click', (e) => r._change(Number(e.target.closest?.('i')?.dataset.dir) || 1));   // the left arrow steps back; anywhere else steps on
     const focus = () => { cur = s.key; desc.querySelector('.tx p').textContent = s.desc; for (const o of rows) o.removeAttribute('aria-current'); r.setAttribute('aria-current', 'true'); drawSum(); };
     r.addEventListener('focus', focus); r.addEventListener('mouseenter', focus);
     return r;
   });
   drawSum();
   const back = state.paused ? pause : home;
-  screen([el('div', { class: 'cols' },
+  screen('settings', [el('div', { class: 'cols' },
     listCol([['Home', back], ['Settings', () => settingsScreen()]], 'General', [...rows, row('Reset all', () => { Object.assign(settings, DEFAULTS); step(SETTINGS[0], 0); settingsScreen(); }, { chev: false })]),
     desc, sum,
   )], { backTo: back, tab: 'settings', hints: [['Up Down', 'Move'], ['Left Right', 'Change']], say: 'Settings are saved on this laptop as you change them.' });
@@ -299,44 +435,46 @@ function settingsScreen(focusKey = 'master') {
 
 // ------------------------------------------------------------------ how to play
 function howTo() {
+  // the keys and wording come from the level's own team, so they match what the game says on screen
   const K = [
-    ['Walk', 'W A S D', 'Walk the room. Your partner walks it too.'],
-    ['Look', 'Mouse', 'Turn your head. Click once to take the mouse.'],
-    ['See the thread', 'Shift', 'Hold it. The room dims and the thread shows, from the small thing that starts it to the person it ends at. Only the seer has this.'],
-    ['Send your partner', 'Q', 'Look at a knot and press it. Your partner goes and stands there.'],
-    ['Cut a knot', 'E', 'Press it when the knot glows, not before. A thread has two strands, so both knots must be cut in the same second.'],
-    ['Pause', 'Esc', 'Frees the mouse. Press it again for the pause screen.'],
+    ['Walk', 'W A S D or arrows', 'W A S D or the arrow keys to walk. Keep going and you break into a jog.'],
+    ['Look', 'Mouse', 'Look around.'],
+    ['Send your partner', 'Q', 'Look at a knot and press Q to send your partner to it.'],
+    ['Cut a knot', 'E', 'At your own knot, press E when the ring on the floor pulses. Your partner cuts a moment after you.'],
+    ['Try again', 'R', 'After a miss, one more try.'],
+    ['Skip', 'Space', 'Skip the opening card.'],
+    ['Pause', 'Esc', 'Frees the mouse and pauses. Click the game to carry on, or press Esc again for the pause screen.'],
   ];
-  const desc = box('Description', { text: [''], pic: '/home/tile-together.jpg', alt: 'The thread of light running through the kitchen.' });
+  const desc = box('Description', { text: [''], pic: '/home/tile-together.jpg', alt: 'The cafe kitchen at night, the street outside the window.' });
   const rows = K.map(([a, k, d], i) => row(a, () => {}, { value: k, first: i === 0, onFocus: () => { desc.querySelector('.tx p').textContent = d; } }));
   const back = state.paused ? pause : home;
-  screen([el('div', { class: 'cols' },
+  screen('howto', [el('div', { class: 'cols' },
     listCol([['Home', back], ['How to play', howTo]], 'Keys', rows),
     desc,
-    box('The rules', { kids: [subStrip('The chain'), kv('Starts with', 'Something small'), kv('Ends at', 'A person'), subStrip('The cut'), kv('Knots', '2'), kv('Window', 'The same second'), subStrip('If you miss'), kv('Too early', 'It finds another way'), kv('Too late', 'Time runs back')] }),
-  )], { backTo: back, tab: 'howto', hints: [['Up Down', 'Move']], say: 'Something small is about to start a chain that ends at a person.' });
+    box('The goal', { kids: [el('div', { class: 'tx' }, el('p', { text: 'Two knots hold the thread. Cut both in the same second and Grace never knows. You get two tries.' })),
+      subStrip('The knots'), kv('One', 'Steam lever'), kv('Two', 'Breaker switch'), subStrip('If you miss'), kv('Tries', '2'), kv('Again', 'Press R')] }),
+  )], { backTo: back, tab: 'howto', hints: [['Up Down', 'Move']], say: 'Something small is about to start a chain that ends at a person. The game tells you one step at a time.' });
 }
 
 // ------------------------------------------------------------------ credits: one sheet
 function credits() {
   const st = (k, v) => el('div', { class: 'st' }, el('span', { text: k }), el('span', { text: v }));
   const fig = (src, cap) => el('figure', {}, el('img', { src, alt: '' }), el('figcaption', { text: cap }));
-  const card = el('section', { class: 'card' },
+  const card = el('section', { class: 'card', tabindex: '-1', 'aria-label': 'Credits', 'data-first': true },
     el('div', { class: 'who' }, el('div', { class: 'em' }, emblem({ size: 40 })), el('div', { class: 'nm' }, 'By a Thread', el('small', { text: 'Game Jam Hyderabad 2026' })),
-      el('div', { class: 'bar', style: `--p:${OPEN.length / MISSIONS.length}` }, el('span', { text: 'Missions' }), el('i'), el('span', { text: `${OPEN.length} / ${MISSIONS.length}` }))),
-    el('div', { class: 'col' }, el('div', { class: 'hd', text: 'Rooms' }),
+      el('div', { class: 'bar', style: `--p:${openLevels().length / MISSIONS.length}` }, el('span', { text: 'Levels' }), el('i'), el('span', { text: `${openLevels().length} / ${MISSIONS.length}` }))),
+    el('div', { class: 'col shots' }, el('div', { class: 'hd', text: 'Rooms' }),
       el('div', { class: 'pics' }, fig('/home/tile-story.jpg', 'Cafe kitchen'), fig('/home/skywalk.jpg', 'Skywalk'), fig('/home/tile-missions.jpg', 'Studio')),
       el('div', { class: 'hd', text: 'People' }),
       el('div', { class: 'pics' }, fig('/home/lead-sam.jpg', 'Sam'), fig('/home/lead-tanu.jpg', 'Tanu'), fig('/home/tile-together.jpg', 'The thread'))),
     el('div', { class: 'col' }, el('div', { class: 'hd', text: 'Credits' }),
-      st('Made by', 'Sam'), st('Engine', 'three.js, Rapier, Vite'), st('Scenes', 'Blender, rendered in Cycles'),
+      st('Made by', 'Sam'), st('Engine', 'three.js, Vite'), st('Physics', 'Jolt Physics, Recast Navigation'), st('Scenes', 'Blender, rendered in Cycles'),
       st('Models', 'Poly Haven (CC0)'), st('Models', 'Sketchfab artists (CC BY 4.0)'), st('People', 'Microsoft Rocketbox (MIT)'),
       st('Textures', 'Poly Haven, ambientCG (CC0)'), st('Type', 'DM Serif Display, Barlow, Archivo'), st('Type', 'IBM Plex Sans, DSEG7 (OFL)'),
       st('Code help', 'Claude'),
       el('div', { class: 'rank' }, el('span', { text: 'Every artist by name' }), el('span', { text: 'CREDITS.md' }))),
   );
-  screen([card], { backTo: home, tab: 'credits', hints: [], say: 'Every picture in the game is a Blender render of real models.' });
-  stage.querySelector('.wrap').append(el('button', { style: 'position:absolute;opacity:0;pointer-events:none', 'aria-label': 'Credits', 'data-first': true }));
+  screen('credits', [card], { backTo: home, tab: 'credits', hints: [], say: 'Every picture in the game is a Blender render of real models.' });
 }
 
 // ------------------------------------------------------------------ pause: the mark and its tally on the left, a wheel on the right
@@ -346,42 +484,48 @@ function pause() {
   const m = MISSIONS.find((x) => x.id === store.get('progress', { mission: 1 }).mission) || MISSIONS[0];
   const items = [
     ['resume', 'Resume', 'Game', resume],
-    ['restart', 'Restart the mission', 'Game', () => { const g = window.__game; leavePause(); hide(); g?.mission?.stop?.(); g?.walk?.(); }],
+    ['restart', 'Restart the level', 'Game', () => { const g = window.__game; leavePause(); hide(); g?.mission?.stop?.(); g?.walk?.(); }],
     ['settings', 'Settings', 'Options', () => settingsScreen()],
     ['howto', 'How to play', 'Options', () => howTo()],
     ['quit', 'Quit to home', 'Game', () => { leavePause(); show(); }],
   ];
   const wheel = el('div', { class: 'wheel' });
   const label = el('div', { class: 'label' }, el('small'), el('b'));
+  const place = (k) => { label.style.left = `${parseFloat(k.style.left) - k.offsetWidth * 0.68}px`; label.style.top = k.style.top; };   // beside the knob, clear of it when it is selected
   const knobs = items.map(([icon, name, group, fn], i) => {
     const k = el('button', { class: 'knob', type: 'button', 'aria-label': name, 'data-first': i === 0 || null, on: { click: fn } }, glyph(icon, 20));
-    const pick = () => { for (const o of knobs) o.removeAttribute('aria-current'); k.setAttribute('aria-current', 'true'); label.children[0].textContent = group; label.children[1].textContent = name; label.style.left = `${parseFloat(k.style.left) - 30}px`; label.style.top = k.style.top; };
-    k.addEventListener('focus', pick); k.addEventListener('mouseenter', () => k.focus());
+    k.addEventListener('focus', () => { for (const o of knobs) o.removeAttribute('aria-current'); k.setAttribute('aria-current', 'true'); label.children[0].textContent = group; label.children[1].textContent = name; place(k); });
     return k;
   });
   const arc = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); arc.setAttribute('class', 'arc');
   wheel.append(arc, ...knobs, label);
   const lay = () => {
-    const w = wheel.clientWidth, h = wheel.clientHeight; if (!w) return;
-    const R = h * 1.05, cx = w * 0.56 + R, cy = h / 2;
+    const w = wheel.clientWidth, h = wheel.clientHeight; if (!w || !h) return;
+    const u = knobs[0].offsetWidth / 50;   // the frame's unit, read back from a knob (menu.css: --knob)
+    const R = h * 1.05, cx = w * (NARROW.matches ? 0.8 : 0.56) + R, cy = h / 2;
     arc.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    arc.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="currentColor" stroke-width="1"/><circle cx="${cx}" cy="${cy}" r="${R - 34}" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="2 14" opacity="0.5"/><circle cx="${cx}" cy="${cy}" r="${R + 30}" fill="none" stroke="currentColor" stroke-width="0.6" opacity="0.6"/>`;
+    arc.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="currentColor" stroke-width="1"/><circle cx="${cx}" cy="${cy}" r="${R - 36 * u}" fill="none" stroke="currentColor" stroke-width="${5 * u}" stroke-dasharray="${2 * u} ${14 * u}" opacity="0.5"/><circle cx="${cx}" cy="${cy}" r="${R + 32 * u}" fill="none" stroke="currentColor" stroke-width="0.6" opacity="0.6"/>`;
     knobs.forEach((k, i) => { const a = (i - (knobs.length - 1) / 2) * 0.165; k.style.left = `${cx - R * Math.cos(a)}px`; k.style.top = `${cy + R * Math.sin(a)}px`; });
-    (knobs.find((k) => k.hasAttribute('aria-current')) || knobs[0]).dispatchEvent(new Event('focus'));
+    place(knobs.find((k) => k.hasAttribute('aria-current')) || knobs[0]);
   };
   const tally = el('div', { class: 'tally' },
-    el('div', { class: 't' }, kbd(String(m.id)), `Mission. ${m.name}`),
+    el('div', { class: 't' }, kbd(String(m.id)), `Level. ${m.name}`),
     el('div', { class: 'n' }, el('span', { text: 'Saved' }), el('span', { text: String(savedCount()) })),
     el('div', { class: 'n' }, el('span', { text: 'In progress' }), el('span', { text: '1' })),
     el('div', { class: 'n' }, el('span', { text: 'Still to come' }), el('span', { text: String(MISSIONS.length - savedCount() - 1) })));
-  screen([el('div', { class: 'pausewrap' }, el('div', { class: 'crest' }, emblem({ size: 260, wire: true }), tally), wheel)], { backTo: resume, hints: [['Up Down', 'Move'], ['Enter', 'OK']] });
+  screen('pause', [el('div', { class: 'pausewrap' }, el('div', { class: 'crest' }, emblem({ size: 260, wire: true }), tally), wheel)], { backTo: resume, hints: [['Up Down', 'Move'], ['Enter', 'OK']] });
   setKeys([['Up Down', 'Move'], ['Enter', 'OK'], ['Esc', 'Resume']]);
   lay(); requestAnimationFrame(lay);
   pause._lay = lay;
 }
 window.addEventListener('resize', () => { if (state.paused && !root.hidden) pause._lay?.(); });
 function leavePause() { state.paused = false; root.classList.remove('pause'); resumeBtn.hidden = true; }
-function resume() { leavePause(); hide(); }
+function resume(how) {
+  leavePause(); hide();
+  if (how === 'esc') return;   // the level stays on its own "click to carry on" card
+  const g = window.__game;
+  try { g?.mission?.pause?.(false); g?.play?.input?.lock?.(); } catch { /* the level's own card still works */ }
+}
 
 // ------------------------------------------------------------------ intro and start
 function intro(next) {
@@ -401,9 +545,18 @@ function intro(next) {
 }
 
 function start(id) {
+  if (LEVELS.find((l) => l.id === id && l.page && !l.built)) id = firstLevel();   // its page is not in this build
   const g = window.__game;
-  if (!g) { screen([el('div', { class: 'cols' }, el('div'), box('Still loading', { text: ['The kitchen takes a few seconds on the first visit. Try again in a moment.'] }), el('div'))], { backTo: home }); return; }
+  if (!g && !LEVELS.find((l) => l.id === id)?.page) {
+    screen('loading', [el('div', { class: 'cols' },
+      listCol([['Home', home]], 'Still loading', [row('Try again', () => start(id), { first: true }), row('Back to home', home)]),
+      box('Still loading', { wide: true, text: ['The kitchen takes a few seconds on the first visit. Try again in a moment.'] }),
+    )], { backTo: home, say: 'The game is still loading.' });
+    return;
+  }
   store.set('progress', { mission: id });
+  const level = LEVELS.find((l) => l.id === id);
+  if (level?.page) { hide(); location.assign(level.page); return; }   // a level with its own page: it starts itself on Enter
   hide();
   // walk() captures the mouse, so it has to run inside a click or key press
   const card = el('div', { id: 'begin' }, el('button', { type: 'button', text: 'Click to begin' }));
@@ -434,13 +587,19 @@ function moveFocus(dir) {
     const b = n.getBoundingClientRect(), dx = b.left + b.width / 2 - ax, dy = b.top + b.height / 2 - ay;
     const along = { ArrowRight: dx, ArrowLeft: -dx, ArrowDown: dy, ArrowUp: -dy }[dir];
     if (along <= 2) continue;
-    const d = along + (dir === 'ArrowLeft' || dir === 'ArrowRight' ? Math.abs(dy) : Math.abs(dx)) * 2;
+    // things that share a row (or column) with the current one come first; among those the nearest, then the leftmost or topmost
+    const horiz = dir === 'ArrowLeft' || dir === 'ArrowRight';
+    const overlap = horiz ? Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) : Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const gap = horiz ? (dir === 'ArrowRight' ? b.left - a.right : a.left - b.right) : (dir === 'ArrowDown' ? b.top - a.bottom : a.top - b.bottom);
+    const d = overlap > 0 ? Math.max(0, gap) * 4 + (horiz ? b.top : b.left) * 0.001 : 1e6 + along + (horiz ? Math.abs(dy) : Math.abs(dx)) * 2;
     if (d < bestD) { bestD = d; best = n; }
   }
   best?.focus();
 }
 // while the menu or the begin card is up, the game's own keys (Enter walks, 1 2 3 change the shot) stay quiet.
 window.addEventListener('keydown', (e) => {
+  // F switches full screen anywhere: in the menus, in a level, on the pause screen (never while typing)
+  if ((e.key === 'f' || e.key === 'F') && !e.repeat && !e.metaKey && !e.ctrlKey && document.activeElement?.tagName !== 'INPUT') { setFull(!document.fullscreenElement); }
   if (document.getElementById('intro')) return;
   if (root.hidden) {
     if (document.getElementById('begin')) e.stopPropagation();
@@ -450,7 +609,7 @@ window.addEventListener('keydown', (e) => {
   }
   e.stopPropagation();
   const inText = document.activeElement?.tagName === 'INPUT';
-  if (e.key === 'Escape' && state.backTo) { e.preventDefault(); state.backTo(); return; }
+  if (e.key === 'Escape' && state.backTo) { e.preventDefault(); state.backTo('esc'); return; }
   if (inText) return;
   if (!state.paused && (e.key === 'q' || e.key === 'Q' || e.key === 'e' || e.key === 'E')) {
     const i = TABS.findIndex(([id]) => id === state.tab), d = e.key.toLowerCase() === 'q' ? -1 : 1;
@@ -464,4 +623,11 @@ window.addEventListener('keydown', (e) => {
 }, true);
 
 window.__home = { show, hide, pause, resume, settings };
-show();
+// ?noboot skips the loading screen: automated layout checks use it
+// ?level=2 comes from the end of the skywalk page: go straight to the kitchen's start card, not the menu
+const goLevel = Number(new URLSearchParams(location.search).get('level'));
+(new URLSearchParams(location.search).has('noboot') ? Promise.resolve() : boot()).then(() => {
+  show();
+  const l = LEVELS.find((x) => x.id === goLevel && !x.page);
+  if (l && l.open) start(l.id);
+});

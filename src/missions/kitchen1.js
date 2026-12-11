@@ -12,13 +12,13 @@ export const T = {
   leverOpen: 2.9, breakerOpen: 3.0, together: 1.0, cutHold: 0.6, partnerDelay: 0.2, reach: 0.9, facing: Math.PI / 3,
 };
 const TEXT = {
-  card1: '11:08 PM. The cafe kitchen.', card2: 'Grace is closing up. She has done this round a thousand times.',
+  card1: '11:14 PM. The cafe kitchen.', card2: 'Grace is closing up. She has done this round a thousand times.',
   // one instruction at a time; the next appears when the last is done
   stepSend: 'Look at the breaker box by the door and press Q. Your partner will go to it.',
   stepWalk: (where) => `Now walk to the ${where} and face it.`,
   stepWait: 'Stay here. When the ring pulses, press E.', stepNow: 'Press E when the ring pulses.', stepCut: 'Cut. Hold still.',
   saved: 'Grace never looked up.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
-  nobody: 'Nobody was at the knots.', again: 'One more try. Press R.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
+  nobody: 'Nobody was at the knots.', again: 'Press R to try again.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
   next: 'The thread has not stopped. Follow it. Press M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
 };
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -46,7 +46,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const player = play.player;
   const mk = async (name, at, tint) => {
     const a = new Actor(name, play.physics, at[0], at[2]);
-    const p = await loadPerson(name, tint); a.setModel(p.model, p.clips, p.height);
+    const p = await loadPerson(name, tint); a.setModel(p.model, p.clips, p.height); a.id = p.id;
     scene.add(a.root); play.actors.push(a); return a;
   };
   const partner = await mk(player.id === 'tanu' ? 'sam' : 'tanu', s.start_b);
@@ -78,8 +78,21 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const steamFrom = V(s.steam), pegAt = V(s.peg), stripAt = V(s.strip), brkAt = V(s.breaker_box), leverAt = V(s.lever), breakerAt = V(s.breaker);
   // every path is worked out from the places the room names, so the chain follows the room wherever its things stand
   const glassAt = V(room.data.glass), toStrip = stripAt.clone().sub(glassAt).setY(0).normalize();
-  const beadPath = new THREE.CatmullRomCurve3([V(room.data.bead), glassAt.clone().addScaledVector(toStrip, 0.05).setY(glassAt.y + 0.004),
-    glassAt.clone().lerp(stripAt, 0.4).setY(isl.top + 0.04), stripAt.clone()]);
+  // the bead: either it runs off the glass to the strip, or (as built now) it hangs from the cold pipe and drops straight in
+  const drip = room.data.drip;
+  const beadPath = drip
+    ? new THREE.LineCurve3(V(drip.start), stripAt.clone().setY(isl.top + 0.035))
+    : new THREE.CatmullRomCurve3([V(room.data.bead), glassAt.clone().addScaledVector(toStrip, 0.05).setY(glassAt.y + 0.004),
+      glassAt.clone().lerp(stripAt, 0.4).setY(isl.top + 0.04), stripAt.clone()]);
+  // a falling drop: it swells on the pipe, lets go, and falls under gravity to land at T.strip
+  const fallTime = drip ? Math.sqrt(2 * (drip.start[1] - isl.top) / 9.81) : 0;
+  const beadAt = (t) => {
+    if (!drip) return ease(span(t, 0, T.strip));
+    const t0 = T.strip - fallTime;
+    if (t < t0) return 0;
+    const f = Math.min(t - t0, fallTime);
+    return (0.5 * 9.81 * f * f) / (drip.start[1] - isl.top);
+  };
   const trayFrom = V(s.tray), skilletFrom = V(s.skillet).setY(isl.top);
   const skilletTo = (s.skillet_end ? V(s.skillet_end) : leverAt.clone().add(new THREE.Vector3(-0.17, 0, 0.02))).setY(isl.top);
   const trayTo = skilletFrom.clone().addScaledVector(trayFrom.clone().sub(skilletFrom).setY(0).normalize(), 0.25).setY(isl.top + 0.03);
@@ -94,7 +107,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     // bead
     const kb = span(t, 0, T.strip);
     room.beadBusy = t > 0;
-    P.bead.position.copy(beadPath.getPoint(ease(kb))); P.bead.visible = kb < 1; if (t > 0) P.bead.scale.setScalar(1.4);
+    P.bead.position.copy(beadPath.getPoint(Math.min(1, beadAt(t)))); P.bead.visible = kb < 1;
+    if (t > 0) P.bead.scale.set(1.4, drip && t > T.strip - fallTime ? 2.2 : 1.4 + (drip ? span(t, 0, T.strip - fallTime) * 0.6 : 0), 1.4);
     // spark at the strip, and the lights dip
     const dip = t > T.strip && t < T.strip + 0.3 ? 0.35 + 0.65 * Math.abs(Math.sin((t - T.strip) * 40)) : 1;
     flash.position.copy(stripAt); flash.intensity = t > T.strip && t < T.strip + 0.18 ? 14 * (1 - span(t, T.strip, T.strip + 0.18)) : 0;
@@ -229,8 +243,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     const wiping = u < 4 && grace.moving < 0.2;
     if (wiping) {   // at the mat she faces the counter and wipes it down
       grace.face(counter()[0], counter()[1], dt);
-      if (!grace.busy) { grace.busy = true; grace.play('reach', { fade: 0.3 }); if (grace.current) grace.current.timeScale = 0.45; }
-    } else if (grace.busy) { if (grace.current) grace.current.timeScale = 1; grace.busy = false; }
+      if (!grace.busy) { grace.busy = true; grace.play('reach'); if (grace.current) grace.current.timeScale = 0.45; }
+    } else if (grace.busy) grace.busy = false;
   }
 
   // ------------------------------------------------------------ state
@@ -256,7 +270,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (phase === 'read') { resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; play.input.release(); sound.bed('rain', true); sound.bed('hum', true); }
     if (phase === 'live') { hud.clock(''); graceU = graceWant = 12; }
     if (phase === 'saved') { sound.play('saved'); const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); hud.result(TEXT.saved, `Cut with ${spare.toFixed(2)} s to spare.`); }
-    if (phase === 'miss') { sound.play('freeze'); st.tries -= 1; hud.result(st.result, st.tries > 0 ? TEXT.again : '');  }
+    if (phase === 'miss') { sound.play('freeze'); hud.result(st.result, TEXT.again);  }
     if (phase === 'lost') sound.play('freeze');
     if (phase === 'lost') hud.result(TEXT.lost, TEXT.lostSmall, true);
     if (phase === 'done') { hud.result(null); hud.tip(TEXT.next, 6); }
@@ -265,7 +279,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   function tryCut(actor, id, t) {
     const k = knots[id];
     if (st.cut[id] !== null || st.burned[id] || st.held === id) return false;
-    actor.busy = true; actor.locked = true; actor.lockUntil = t + T.cutHold; actor.play('reach', { once: true, fade: 0.08 });
+    actor.busy = true; actor.locked = true; actor.lockUntil = t + T.cutHold; actor.play('reach', { once: true });
     if (t < k.open) { st.burned[id] = true; say('early ' + id); sound.play('early'); return false; }
     if (t > k.close) { st.late = Math.max(st.late || 0, t - k.close); say('late ' + id); return false; }
     st.cut[id] = t; say('cut ' + id); sound.play('cut'); return true;
@@ -330,7 +344,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       cues(t - dt, t, st.cut);
       const { falls } = pose(t, st.cut);
       if (t >= T.peg && !falls && st.phase === 'live') { enter('saved'); return; }
-      if (t >= T.freeze) { st.result = outcome() || TEXT.one; enter(st.tries > 1 ? 'miss' : 'lost'); if (st.phase === 'lost') st.tries = 0; }
+      if (t >= T.freeze) { st.result = outcome() || TEXT.one; enter('miss'); }   // every miss restarts the level: there is no limit on tries
       return;
     }
     if (st.phase === 'saved') { stepGrace(dt, true); stepPartner(dt); pose(T.peg + st.t, st.cut); if (st.t >= 3) enter('done'); return; }
@@ -389,8 +403,13 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   const mission = {
     st, T, knots, hud, pose, player, partner, grace, send,
-    start() { for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); enter('card'); },
-    stop() { for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
+    start() {
+      // the lead picked on the home screen plays; the other one is the partner
+      let lead = player.id;
+      try { lead = JSON.parse(localStorage.getItem('bat.lead') || 'null') || lead; } catch { /* keep */ }
+      if (lead !== player.id && lead === partner.id) player.swapLook(partner);
+      for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); enter('card'); },
+    stop() { for (const k of Object.values(knots)) k.ring.visible = false; marker.visible = false; hud.clearLabels(); for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
     restart() { st.paused = false; play.frozen = false; this.start(); },
     step, frame,

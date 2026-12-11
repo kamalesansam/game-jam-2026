@@ -34,3 +34,7 @@ html, body { margin: 0; height: 100%; background: var(--dark); overflow: hidden;
 @media (prefers-reduced-motion: reduce) { #m-keys { transition: none; } }
 #small { position: fixed; inset: 0; margin: 0; display: grid; place-items: center; padding: var(--s4); background: var(--dark); color: var(--page); font-family: var(--font-ui); font-size: 17px; line-height: 1.45; text-align: center; }
 #small[hidden] { display: none; }
+
+/* the developer read-out (frame rate, triangles) only shows with ?stats in the address */
+#hud { display: none; }
+html.stats #hud { display: flex; }

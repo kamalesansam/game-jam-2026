@@ -1,0 +1,559 @@
+import * as THREE from 'three';
+import { Actor } from '../engine/actor.js';
+import { loadPerson } from '../engine/people.js';
+import { makeHud } from '../missions/hud.js';
+import { sound } from '../engine/sound.js';
+import { makeDeathCard, portraitOf } from '../ui/deathcard.js';
+import { HairSway } from '../engine/hairsway.js';
+
+// Level 1, the glass skywalk, 24 floors up. Design: docs/superpowers/specs (draft 5), section "Level 1".
+// The collapse is one continuous chain. Every moving thing is posed from the chain clock alone (pose(t)), with each
+// piece following a falling-body or hinged-rod curve worked out once at load. So the chain runs the same on every
+// machine, can be slowed for the cut-aways and wound back for the restart, and a death can be seen coming:
+// a hazard is checked at t + LEAD, so the slow motion starts before contact and the card cuts in just before it.
+export const T = {
+  crack: 0.4, bolt: 2.2, react: 2.5, strip: 2.6, stripLet: 2.78, holdFrom: 2.0, power: 3.0, brace: 3.4,
+  rail: 4.8, railEnd: 5.4, rib: 6.2, bearing: 7.4, partner: 8.4, you: 9.0, end: 9.8,
+};
+const LEAD = 0.2;               // chain seconds between a death being certain and the contact
+const SLOW = 0.12, RAMP = 0.25, HOLD = 0.5;   // design doc 5.1: ramp to 0.12 speed over 0.25 s, hold half a second
+const REACH = 0.95, FACING = Math.PI / 3;
+const G = 9.81;
+const TEXT = {
+  card1: '11:10:51 PM. The skywalk.', card2: 'It has not happened yet. Get off the glass.',
+  send: 'Look at the button by the door and press Q. Your partner will hold it.',
+  near: 'Stay by the door. It opens when the floor moves.',
+  holdWait: 'Stay here. When the floor moves, hold E.', holdNow: 'Hold E.',
+  go: 'Through the door. Now.', wait: 'Wait for your partner.',
+  win: 'You made it off the glass.', winSmall: 'Press Enter for the kitchen. R plays it again. M for the menu.',
+  paused: 'Paused', pausedSmall: 'Click to carry on. R starts again. M for the menu.',
+  dead: { strip: 'The light strip came down.', brace: 'The cross brace came in.', rail: 'The handrail tore loose.', door: 'The door stayed shut.', rib: 'The roof rib came down.', span: 'The span went.' },
+};
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const span01 = (t, a, b) => clamp01((t - a) / (b - a));
+const ease = (k) => k * k * (3 - 2 * k);
+const V = (a) => new THREE.Vector3().fromArray(a);
+
+// A rod of length L hinged at one end, let go at angle a0 from upright (or, with fromLevel, a0 down from level):
+// theta'' = (3g / 2L) * sin(theta), starting at angular speed w0 (the kick of whatever let it go). Integrated once, read back as a table.
+function hingedRod(L, a0, until, stop = Math.PI / 2, w0 = 0, fromLevel = false) {
+  const dt = 1 / 600, k = (3 * G) / (2 * L), out = [a0];
+  let a = a0, w = w0;
+  for (let t = dt; t <= until; t += dt) { w += k * (fromLevel ? Math.cos(a) : Math.sin(a)) * dt; a = Math.min(stop, a + w * dt); out.push(a); }
+  return (tau) => (tau <= 0 ? a0 : out[Math.min(out.length - 1, Math.floor(tau / dt))]);
+}
+
+export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) {
+  const d = room.data, hud = makeHud(camera), card = makeDeathCard();
+  const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const st = { phase: 'off', t: 0, paused: false, calm: false, log: [], dead: {}, doom: null, hold: null, jammed: false,
+    doorK: 0, through: {}, said: null, slow: 1, sent: false, timeScale: 1, shot: null, winT: 0 };
+  const reduced = { get matches() { return media.matches || st.calm; } };
+  const say = (e) => st.log.push([+st.t.toFixed(3), st.phase, e]);
+  const x0 = d.span.x0, x1 = d.span.x1, doorX = d.door.x, btn = V(d.button);
+  const span = room.span, parts = room.parts;
+
+  // ------------------------------------------------------------ the pieces, each on its own pivot
+  span.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const pivotFor = (obj, at) => {   // a pivot inside the span at a world point; the piece hangs from it
+    const p = new THREE.Group(); p.position.copy(span.worldToLocal(at.clone())); span.add(p); span.updateMatrixWorld(true);
+    p.attach(obj); return p;
+  };
+  // light strip: hangs from its east hanger, swings down, then that hanger rips too
+  const stripL = d.strip.p1[0] - d.strip.p0[0];
+  const stripPivot = pivotFor(parts.strip_w, V(d.strip.p1));
+  if (parts.strip_w_glow) stripPivot.attach(parts.strip_w_glow);
+  // the two web braces (south panel: the cross brace, north panel: the roof rib), each hinged at its bottom chord
+  const braceOf = (obj, south) => {
+    box.setFromObject(obj);
+    const at = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, south ? box.max.z : box.min.z);
+    const piv = pivotFor(obj, at);
+    return { piv, south, x: [box.min.x, box.max.x], h: box.max.y - box.min.y, z: at.z };
+  };
+  const brace = braceOf(parts.brace_s, true), rib = braceOf(parts.brace_n, false);
+  // the handrail, seven runs between the posts, each torn free and whipped in about the rail line
+  const rails = [];
+  for (let i = 0; parts['rail_' + i]; i++) {
+    const at = new THREE.Vector3(d.posts[i + 1], d.rail.y, d.rail.z);
+    rails.push({ piv: pivotFor(parts['rail_' + i], at), xa: d.posts[i], xb: d.posts[i + 1] });
+  }
+  const railFront = (t) => x0 + (x1 - x0) * span01(t, T.rail, T.railEnd);
+  // the crack runs from the bolt along the floor glass: shown up to a moving plane
+  const crackEnd = d.crack[d.crack.length - 1][0];
+  const crackPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), x0);
+  renderer.localClippingEnabled = true;
+  // the pack's red glow in the crack, held under the lamps' brightness so it reads as light in the glass, not a mark on screen
+  for (const n of ['sw_crack', 'sw_crack_edge']) parts[n]?.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.clippingPlanes = [crackPlane]; m.material.emissiveIntensity = Math.min(m.material.emissiveIntensity ?? 1, 1) * 0.35; } });
+  const pebbleRest = parts.sw_pebble ? parts.sw_pebble.position.clone() : null;
+
+  // motion curves, once
+  const stripSwing = hingedRod(stripL, 0.0, 1.2, Math.PI / 2, 0, true);           // from level, about the east hanger
+  const braceFall = hingedRod(brace.h, 0.04, 2.0, Math.acos(Math.min(1, 1.6 / brace.h)), 1.1);   // sheared at the top, kicked in   // comes to rest across the tube
+  const ribFall = hingedRod(rib.h, 0.04, 2.0, Math.acos(Math.min(1, 1.6 / rib.h)), 1.1);
+  const spanFall = hingedRod(x1 - x0, 0.0055, 4.0, 1.35, 0.3);   // the bearing lets go with a lurch                    // about the east bearing, west end first
+  // the strip: swings down about its east hanger, that hanger rips while it swings, it falls turning, the low end
+  // lands, and the high end comes down after it until the strip lies on the walkway
+  const pv = d.span.pivot, yP = d.strip.p1[1], xP = d.strip.p1[0];
+  const sw1 = stripSwing(T.stripLet - T.strip), swW = (stripSwing(T.stripLet - T.strip + 0.01) - sw1) / 0.01;
+  const freeFall = (tau) => ({ a: Math.min(Math.PI / 2, sw1 + swW * tau), y: yP - 0.5 * G * tau * tau });
+  let landT = 1;
+  for (let tau = 0; tau < 2; tau += 0.001) { const f = freeFall(tau); if (f.y - stripL * Math.sin(f.a) < 0.03) { landT = tau; break; } }
+  const land = freeFall(landT), lowX = xP - stripL * Math.cos(land.a);
+  const stripAt = (t) => {   // where the east hanger end is (x, y) and the strip's angle down from level
+    if (t < T.strip) return { x: xP, y: yP, a: 0 };
+    if (t < T.stripLet) return { x: xP, y: yP, a: stripSwing(t - T.strip) };
+    const tau = t - T.stripLet;
+    if (tau < landT) { const f = freeFall(tau); return { x: xP, y: f.y, a: f.a }; }
+    const s2 = tau - landT, y = Math.max(0.04, land.y - G * landT * s2 - 0.5 * G * s2 * s2);
+    const a = Math.asin(clamp01((y - 0.03) / stripL));
+    return { x: lowX + stripL * Math.cos(a), y, a };
+  };
+  const stripRest = stripAt(T.stripLet + landT + 2);
+  const spanAngle = (t) => (t < T.bolt ? 0 : t < T.bearing ? 0.05 / (x1 - x0) : spanFall(t - T.bearing));
+
+  // ------------------------------------------------------------ people
+  const player = play.player;
+  const mk = async (id, x, z, tint = null, look = id) => {
+    const a = new Actor(id, play.physics, x, z);
+    const p = await loadPerson(look, tint); a.setModel(p.model, p.clips, p.height); a.id = id; a.ghost = true;
+    scene.add(a.root); play.actors.push(a); return a;
+  };
+  const partner = await mk(player.id === 'tanu' ? 'sam' : 'tanu', 3.9, 0.4); partner.ghost = false;
+  const start = { player: [4.0, -0.35], partner: [3.85, 0.45] };
+  // the four from the lobby step onto the glass at the west end, then run back the way they came. They get out.
+  const four = [
+    { a: await mk('grace', -6.2, -0.5), x: -6.2, z: -0.5, delay: 0.0 },
+    { a: await mk('joel', -6.6, 0.4), x: -6.6, z: 0.4, delay: 0.15 },
+    { a: await mk('frank', -7.0, -0.1), x: -7.0, z: -0.1, delay: 0.35 },
+    { a: await mk('claire', -6.0, 0.6), x: -6.0, z: 0.6, delay: 0.25 },
+  ];
+  // the strangers on the span: each is where one link of the chain lands. They stand in on the temporary body,
+  // recoloured, until the four stranger models arrive.
+  const strangers = [
+    { a: await mk('stranger_strip', 0, 0, 0x9c8f86, 'temp'), x: -4.0, z: -1.02, v: 0.26, hit: 'strip' },
+    { a: await mk('stranger_brace', 0, 0, 0x7f8a95, 'temp'), x: -2.75, z: 0.62, v: 0.25, hit: 'brace' },
+    { a: await mk('stranger_rail', 0, 0, 0xa0927e, 'temp'), x: 0.3, z: 0.86, v: 0.3, hit: 'rail' },
+    { a: await mk('stranger_rib', 0, 0, 0x8c9a9c, 'temp'), x: 1.7, z: -0.7, v: 0.28, hit: 'rib' },
+  ];
+  const crowd = [...four.map((f) => f.a), ...strangers.map((s) => s.a)];
+  // long hair swings after the body has been posed (the avatar thread's hair bones; inert on a model without them)
+  const sways = [player, partner, ...crowd].map((a) => [a, new HairSway(a.look.model)]);
+  const portraits = new Map();
+  const portrait = (a) => { if (!portraits.has(a)) portraits.set(a, portraitOf(renderer, a.look)); return portraits.get(a); };
+
+  // where the four are at chain time t: a slow walk east onto the glass, then back west and through the lobby door
+  function fourAt(f, t, out) {
+    const turn = T.bolt + 0.3 + f.delay, walkTo = f.x + 0.42 * Math.min(t, turn);
+    if (t < turn) return out.set(walkTo, 0, f.z);
+    const run = (t - turn) * 3.0, back = walkTo - run;
+    return out.set(Math.max(back, -9.5), 0, f.z * (back < -6.4 ? 0.4 : 1));
+  }
+  // a stranger walks east until the bolt goes, then stands looking back at the noise
+  const strangerAt = (s, t, out) => out.set(s.x + s.v * Math.min(t, T.bolt), 0, s.z);
+
+  // ------------------------------------------------------------ hazards: does this piece reach someone standing at (x, z) at time t?
+  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+  const HEAD = 1.7, R = 0.28;
+  const hazards = {
+    strip(x, z, t) {
+      if (t < T.strip || z > -0.62) return false;
+      const s = stripAt(t), low = s.y - stripL * Math.sin(s.a), reachX = s.x - stripL * Math.cos(s.a);
+      return low < HEAD && s.y > 0.3 && x > reachX - R && x < s.x + R;
+    },
+    brace: (x, z, t) => braceHits(brace, braceFall, T.brace, x, z, t),
+    rib: (x, z, t) => braceHits(rib, ribFall, T.rib, x, z, t),
+    rail: (x, z, t) => t >= T.rail && x > x0 && x < x1 && z > -0.25 && x < railFront(t) + R,
+    door: (x, z, t, a) => !!a && !st.through[a.id] && (t >= T.railEnd + LEAD + 0.05 || (t >= T.railEnd && !(st.doorK > 0.7 && x > doorX - 1.0 && Math.abs(z) < 0.7))),
+  };
+  function braceHits(b, fall, t0, x, z, t) {
+    if (t < t0 || x < b.x[0] - R || x > b.x[1] + R) return false;
+    const ang = fall(t - t0), across = b.south ? b.z - z : z - b.z;   // how far in from its wall
+    if (across < 0 || across > b.h * Math.sin(ang) + R) return false;
+    return across / Math.max(Math.tan(ang), 1e-3) < HEAD;   // the brace's height above this point is under a head
+  }
+
+  // ------------------------------------------------------------ pose: every moving thing at chain time t
+  const lamps = Object.entries(room.lights).filter(([n]) => n.startsWith('lamp_')).map(([, l]) => [l, l.intensity]);
+  const doorLeaves = [[parts.door_n, -1], [parts.door_s, 1]].filter(([p]) => p).map(([p, s]) => [p, p.position.clone(), s]);
+  const fallen = { strip: null, brace: null, rib: null };
+  function pose(t) {
+    // pebble: drops from the roof seam, pings on the glass, skitters a hand's width
+    if (parts.sw_pebble && pebbleRest) {
+      const p = parts.sw_pebble.position.copy(pebbleRest);
+      if (t < 0) p.y += Math.min(0.9, 0.5 * G * t * t); else { const k = Math.min(t, 0.5); p.y += Math.abs(Math.sin(k * 14)) * 0.03 * Math.exp(-k * 8); p.x += 0.09 * (1 - Math.exp(-t * 5)); }
+    }
+    // crack: a hairline from the bolt, then running
+    const kc = ease(span01(t, T.crack, T.bolt));
+    crackPlane.constant = d.bolt[0] + (crackEnd - d.bolt[0]) * kc + (kc > 0 ? 0.02 : -0.05);
+    // the span: drops five centimetres at the bolt, then goes about the east bearing
+    span.rotation.z = spanAngle(t);
+    // strip
+    const s = stripAt(t);
+    stripPivot.position.set(s.x - pv[0], s.y - pv[1], d.strip.p1[2] - pv[2]);
+    stripPivot.rotation.z = s.a;
+    // the two braces
+    for (const [b, fall, t0] of [[brace, braceFall, T.brace], [rib, ribFall, T.rib]]) b.piv.rotation.x = (b.south ? -1 : 1) * (t < t0 ? 0 : fall(t - t0));
+    // the handrail tears free run by run, whips in across the tube and hangs there
+    for (const r of rails) {
+      const go = T.rail + (T.railEnd - T.rail) * ((r.xa - x0) / (x1 - x0)), tau = t - go;
+      // torn from its west post, it swings in about the east one like a gate thrown open, overshoots and hangs
+      const k = tau <= 0 ? 0 : 1.45 - 1.45 * Math.exp(-tau * 5) * Math.cos(tau * 11);
+      r.piv.rotation.set(0, -k, tau > 0 ? -0.35 * (1 - Math.exp(-tau * 3)) : 0);
+    }
+    // power: a dip at the bolt, a stutter as the strip goes, then dark at three seconds
+    let p = 1;
+    if (t > T.bolt && t < T.bolt + 0.25) p = 0.4 + 0.6 * Math.abs(Math.sin((t - T.bolt) * 31));
+    if (t > T.strip && t < T.power) p = 0.25 + 0.75 * (Math.sin(t * 57) > 0.1 ? 1 : 0.15);
+    if (t >= T.power) p = 0;
+    for (const [l, i0] of lamps) l.intensity = i0 * p;
+    for (const m of room.lampGlow) m.material.emissiveIntensity = m.userData.glow * p;
+    const lit = 0.3 + 0.7 * p;   // what is left without the lamps: the city through the glass
+    for (const [mat, e, c] of room.spanBaked) { if (mat.emissiveIntensity !== undefined) mat.emissiveIntensity = e * lit; if (c && mat.isMeshBasicMaterial) mat.color.copy(c).multiplyScalar(lit); }
+    // the door
+    for (const [leaf, rest, side] of doorLeaves) leaf.position.set(rest.x, rest.y, rest.z + side * 0.88 * ease(st.doorK));
+    // fallen pieces become things to walk round
+    block('strip', t > T.stripLet + landT, [(lowX + stripRest.x) / 2, 0.1, -1.05]);
+    block('brace', t > T.brace + 0.7, [(brace.x[0] + brace.x[1]) / 2, 0.5, 0.95]);
+    block('rib', t > T.rib + 0.7, [(rib.x[0] + rib.x[1]) / 2, 0.5, -0.95]);
+  }
+  // colliders for pieces that land on the walkway: built far below the floor at load, moved up when they land
+  const solids = play.physics.solids.slice(-3);
+  const blockIx = { strip: 0, brace: 1, rib: 2 };
+  function block(name, on, pos) {
+    if (fallen[name] === on || !solids[blockIx[name]]) return;
+    fallen[name] = on;
+    const body = solids[blockIx[name]], rv = play.physics.rv;
+    rv.Set(pos[0], on ? pos[1] : -40 - blockIx[name] * 3, pos[2]);
+    play.physics.bodies.SetPosition(body.GetID(), rv, 1);
+  }
+
+  // sounds fire once, when the chain clock crosses their moment
+  const CUES = [[0.0, 'drop'], [T.crack, 'freeze'], [T.bolt, 'bang'], [T.strip, 'spark'], [T.stripLet, 'tray'], [T.power, 'surge'], [T.brace, 'bang'], [T.rail, 'slide'], [T.rail + 0.3, 'peg'], [T.rib, 'bang'], [T.bearing, 'bang'], [T.bearing + 0.6, 'slide']];
+  function cues(t0, t1) {
+    for (const [at, name] of CUES) if (t0 < at && t1 >= at) sound.play(name);
+    if (t0 < T.power && t1 >= T.power && !st.jammed) sound.play('locked');
+  }
+  // the camera shakes with what the span takes, measured from where the camera is
+  function shake(t) {
+    let a = 0;
+    const hit = (at, size, fade) => { if (t >= at) a += size * Math.exp(-(t - at) / fade); };
+    hit(T.bolt, 0.05, 0.35); hit(T.stripLet + landT, 0.012, 0.2); hit(T.brace + 0.5, 0.025, 0.3); hit(T.rib + 0.5, 0.02, 0.3);
+    if (t > T.rail && t < T.railEnd + 0.2) a += 0.008;
+    if (t > T.bearing) a += Math.min(0.05, (t - T.bearing) * 0.03);
+    return a;
+  }
+
+  // ------------------------------------------------------------ the door release
+  const holdSpot = [btn.x - 0.45, btn.z + 0.32];
+  const inReach = (a) => {
+    const dx = btn.x - a.pos.x, dz = btn.z - a.pos.z;
+    if (Math.hypot(dx, dz) > REACH) return false;
+    let k = Math.atan2(dx, dz) - a.facing; k = Math.atan2(Math.sin(k), Math.cos(k));
+    return Math.abs(k) <= FACING;
+  };
+  const errand = { to: null, hold: false };
+  function send(to, hold) { errand.to = to; errand.hold = hold; }
+  function stepPartner(dt, t) {
+    if (st.dead[partner.id] || st.through[partner.id]) return;
+    // when the way is open and nobody needs them at the button, they go
+    const open = st.doorK > 0.6 && (st.jammed || st.hold !== partner.id);
+    if (open && !errand.through) { errand.to = [doorX + 0.2, 0.0]; errand.hold = false; errand.through = true; }
+    if (!errand.to) { partner.walk(0, 0, dt); return; }
+    const dx = errand.to[0] - partner.pos.x, dz = errand.to[1] - partner.pos.z, dd = Math.hypot(dx, dz);
+    if (dd < 0.08) { partner.walk(0, 0, dt); if (errand.hold) partner.face(btn.x, btn.z, dt); return; }
+    partner.walk(dx / dd, dz / dd, dt, { cap: errand.through ? Infinity : Math.max(0.4, dd * 2.6) });
+  }
+  function stepDoor(dt, t) {
+    // a hold counts while someone is at the button with a hand on it
+    if (t >= T.power && !st.jammed && st.hold) { st.jammed = true; say('jammed'); }
+    const pHold = inReach(player) && play.input.down('KeyE') && !player.locked;
+    const qHold = errand.hold && inReach(partner) && !st.through[partner.id];
+    const live = t >= T.holdFrom && !st.jammed && t < T.power;
+    const who = live ? (pHold ? player.id : qHold && t >= T.holdFrom ? partner.id : null) : null;
+    if (who !== st.hold) { if (who) { say('hold ' + who); sound.play('cut'); } else if (st.hold) say('let go ' + st.hold); st.hold = who; }
+    for (const a of [player, partner]) { const on = st.hold === a.id; if (on && !a.busy) { a.busy = true; a.play('reach'); } else if (!on && a.busy && !a.locked) a.busy = false; }
+    if (t >= T.power && st.hold) { st.hold = null; for (const a of [player, partner]) a.busy = false; }
+    const want = st.jammed || st.hold ? 1 : 0;
+    st.doorK += Math.sign(want - st.doorK) * Math.min(Math.abs(want - st.doorK), dt / 0.7);   // the leaves take 0.7 s
+  }
+  // through: past the door line while it is open; from there they walk into the lobby and turn to look back
+  function stepThrough(dt) {
+    for (const a of [player, partner]) {
+      if (st.dead[a.id]) continue;
+      if (!st.through[a.id] && a.pos.x > doorX - 0.42 && Math.abs(a.pos.z) < 0.62 && st.doorK > 0.7) { st.through[a.id] = st.t; say('through ' + a.id); a.locked = true; }
+      if (st.through[a.id]) {
+        const k = Math.min(1, (st.t - st.through[a.id]) / 1.1), z = a === player ? -0.45 : 0.45;
+        a.glide(doorX + 0.25 + 1.3 * ease(k), a.pos.z + (z - a.pos.z) * Math.min(1, dt * 3), dt);
+        if (k >= 1) a.face(x0, 0, dt);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ crowd
+  function stepCrowd(dt, t, premo, owned = null) {
+    for (const f of four) { fourAt(f, t, tmp); f.a.root.visible = tmp.x > -9.3; f.a.glide(tmp.x, tmp.z, dt); }
+    for (const s of strangers) {
+      const a = s.a;
+      if (st.dead[a.id]) continue;
+      strangerAt(s, t, tmp); a.glide(tmp.x, tmp.z, dt);
+      if (t > T.bolt + 0.15) a.face(d.bolt[0], d.bolt[2], dt);
+      if (s !== owned && hazards[s.hit](tmp.x, tmp.z, t)) kill(a, s.hit, t, premo);
+    }
+  }
+  // the dead lie on the span and go with it. No marks on anyone: the card carries the death.
+  function kill(a, how, t, premo) {
+    if (st.dead[a.id]) return;
+    const onSpan = a.pos.x < x1 && a.pos.x > x0;
+    st.dead[a.id] = { how, t, onSpan, world: a.pos.clone(), local: span.worldToLocal(a.pos.clone()), facing: a.facing };
+    a.locked = true; a.busy = false; say('dead ' + a.id + ' ' + how);
+    if (!premo && a !== player && a !== partner) sound.play('freeze');
+  }
+  // once a frame, after the people have moved: the dead lie down and ride the span
+  const q = new THREE.Quaternion(), qy = new THREE.Quaternion(), qx = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+  function layDead() {
+    for (const a of [...crowd, player, partner]) {
+      const k = st.dead[a.id];
+      if (!k) continue;
+      const fall = ease(clamp01((st.t - k.t) / 0.55));
+      qy.setFromAxisAngle(Y, k.facing); qx.setFromAxisAngle(X, -fall * Math.PI * 0.48);
+      if (k.onSpan) { a.root.position.copy(span.localToWorld(tmp.copy(k.local))); a.root.quaternion.copy(span.quaternion).multiply(qy).multiply(qx); }
+      else { a.root.position.copy(k.world); a.root.quaternion.copy(qy).multiply(qx); }
+      a.root.position.y += 0.05 * fall;
+    }
+  }
+
+  // ------------------------------------------------------------ the opening: how it goes if nobody moves
+  // A run of shots over the chain. Each says where the camera is for chain time t; `slow` marks a death
+  // the film slows into and cuts away from, card first.
+  const P = (x, y, z) => [x, y, z];
+  const wsx = (s) => strangerAt(s, T.bolt, new THREE.Vector3()).x;
+  const SHOTS = [
+    { to: T.crack, cam: (t) => ({ pos: P(d.bolt[0] + 0.55, 0.16, d.bolt[2] + 0.5), look: P(d.bolt[0], 0.02, d.bolt[2]), fov: 30 }) },
+    { to: T.bolt, cam: (t) => { const x = crackPlane.constant; return { pos: P(x + 0.7 - 0.25 * span01(t, T.crack, T.bolt), 0.22, 0.85), look: P(x - 0.1, 0.0, 0.25), fov: 34 }; } },
+    { to: T.strip, cam: (t) => ({ pos: P(-4.9 + 0.4 * span01(t, T.bolt, T.strip), 2.55, 1.12), look: P(0.5, 0.8, -0.3), fov: 50 }) },   // high, over the four, as the span drops
+    { to: T.power, cam: (t) => ({ pos: P(wsx(strangers[0]) + 3.0 - 0.3 * span01(t, T.bolt, T.power), 1.1, 0.25), look: P(wsx(strangers[0]) - 0.3, 2.0 - 0.5 * span01(t, T.stripLet, T.power + 0.3), -1.1), fov: 52 }), slow: strangers[0] },
+    { to: T.brace, cam: (t) => ({ pos: P(5.2, 1.6, 0.9), look: P(doorX, 1.2, -0.2), fov: 44 }) },
+    { to: T.rail, cam: (t) => ({ pos: P(wsx(strangers[1]) + 1.9, 1.5, -0.9), look: P(wsx(strangers[1]) - 0.2, 1.4, 0.8), fov: 42 }), slow: strangers[1] },
+    { to: T.railEnd + 0.2, cam: (t) => { const f = railFront(t); return { pos: P(f + 1.2, 1.35, -0.75), look: P(f - 1.4, 1.05, 1.1), fov: 48 }; }, slow: strangers[2] },
+    { to: T.bearing, cam: (t) => ({ pos: P(3.9, 1.7, 0.9), look: P(2.2, 1.3, -1.0), fov: 44 }), slow: strangers[3] },
+    { to: T.partner, cam: (t) => ({ pos: P(-2 + 2 * span01(t, T.bearing, T.partner), 2.6, 18), look: P(0.5, 0.2, 0), fov: 34 }) },
+    { to: T.you, cam: () => ({ pos: P(doorX - 1.1, 1.55, 0.9), look: P(doorX - 0.1, 1.3, -0.7), fov: 40 }), cardFor: 'partner' },
+    { to: T.end, cam: () => ({ pos: P(doorX - 1.3, 1.6, -0.2), look: P(doorX - 0.1, 1.35, 0.6), fov: 38 }), cardFor: 'player' },
+  ];
+  const premoSpots = { player: [doorX - 0.5, -0.7], partner: [doorX - 0.55, 0.5] };
+  // a soft cool fill riding just above the camera, the way a film crew lights faces against a bright doorway: it only
+  // reaches people within a few metres, so the baked walls keep their own light
+  const fill = new THREE.PointLight(0xc4d4ec, 0, 6, 2); fill.castShadow = false; scene.add(fill);
+  const white = document.createElement('div');
+  Object.assign(white.style, { position: 'fixed', inset: '0', background: '#f3f1ec', opacity: '0', pointerEvents: 'none', zIndex: 31, transition: 'none' });
+  document.body.appendChild(white);
+
+  // ------------------------------------------------------------ phases
+  function resetWorld() {
+    st.dead = {}; st.doom = null; st.hold = null; st.jammed = false; st.doorK = 0; st.through = {}; st.said = null; st.sent = false;
+    errand.to = null; errand.hold = false; errand.through = false; st.timeScale = 1; st.slowing = null; st.cardOn = false; st.whiteT = null; st.rewind = 0; card.hide();
+    for (const k of Object.keys(fallen)) fallen[k] = null;
+    pose(-0.6);
+    for (const a of [player, partner, ...crowd]) { a.busy = false; a.locked = false; a.root.quaternion.identity(); }
+    hud.result(null); hud.card(null); white.style.opacity = '0';
+  }
+  function place(premo) {
+    const sp = premo ? premoSpots : start;
+    player.teleport(sp.player[0], sp.player[1], Math.PI / 2); partner.teleport(sp.partner[0], sp.partner[1], Math.PI / 2);
+    for (const f of four) { fourAt(f, 0, tmp); f.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
+    for (const s of strangers) { strangerAt(s, 0, tmp); s.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
+    play.follow.yaw = Math.PI / 2; play.follow.pitch = -0.06;
+  }
+  function enter(phase) {
+    st.phase = phase; say('enter');
+    if (phase === 'premo') { resetWorld(); place(true); st.t = -0.6; st.shot = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
+    if (phase === 'title') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
+    if (phase === 'live') {
+      resetWorld(); place(false); st.t = -0.6; play.cinema = null; player.locked = false; partner.locked = false;
+      camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('W A S D or the arrow keys to move. Mouse to look. Q sends your partner. E uses what is in front of you.', 6);
+    }
+    if (phase === 'won') { sound.play('saved'); st.winT = 0; st.said = null; hud.tip('', 0.01); hud.unlabel('release'); }
+    if (phase === 'done') {
+      hud.result(TEXT.win, TEXT.winSmall);
+      // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
+      try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const done = Array.isArray(v) ? v : []; if (!done.includes(1)) localStorage.setItem('bat.saved', JSON.stringify([...done, 1])); } catch { /* storage off: the menu keeps level 2 shut */ }
+    }
+  }
+
+  // a lead's death: slow into it, cut to the card before the contact, then wind back and go again
+  function doom(a, how) {
+    if (st.doom) return;
+    st.doom = { a, how, at: st.t, real: 0 }; say('doom ' + a.id + ' ' + how); player.locked = true;
+  }
+  // Slow motion and the cards run on real time (frame), because the chain clock itself is what slows down.
+  function realTime(dt) {
+    const k = st.doom;
+    if (k) {
+      if (k.card) {
+        if (!card.tick(dt)) { card.hide(); st.doom = null; st.rewind = 1; st.timeScale = 1; sound.play('rewind'); }
+        return;
+      }
+      k.real += dt;
+      if (reduced.matches || k.real > RAMP + HOLD) {
+        kill(k.a, k.how, st.t, false); sound.play('freeze');
+        k.card = true; st.timeScale = 0;
+        card.show({ portrait: portrait(k.a), name: k.a.id === 'tanu' ? 'Tanu' : 'Sam', line: TEXT.dead[k.how] || '', len: 'level', reduced: reduced.matches, seed: k.a.id.length * 13 + 5 });
+      } else st.timeScale = 1 + (SLOW - 1) * ease(clamp01(k.real / RAMP));
+      return;
+    }
+    if (st.phase !== 'premo') return;
+    if (st.cardOn) {
+      if (!card.tick(dt)) { card.hide(); st.cardOn = false; st.timeScale = 1; if (st.cardFor === 'player') { st.whiteT = 0; st.timeScale = 0; } }
+      return;
+    }
+    if (st.whiteT !== null && st.whiteT !== undefined) {
+      st.whiteT += dt; white.style.opacity = String(clamp01(st.whiteT / 0.08));
+      if (st.whiteT > 0.9) { st.whiteT = null; st.timeScale = 1; enter('title'); }
+      return;
+    }
+    if (st.slowing) {   // slow into a stranger's death; the card cuts in a few frames before the contact
+      st.slowReal += dt;
+      st.timeScale = reduced.matches ? 1 : 1 + (SLOW - 1) * ease(clamp01(st.slowReal / RAMP));
+      if (reduced.matches || st.slowReal > RAMP + HOLD) {
+        const s = st.slowing; st.slowing = null; st.slowReal = 0; kill(s.a, s.hit, st.t, true);
+        st.cardOn = true; st.timeScale = 0;
+        card.show({ portrait: portrait(s.a), name: '', len: 'film', reduced: reduced.matches, seed: st.shot * 17 + 3 });
+      }
+    }
+  }
+
+  function step(dt) {
+    if (st.phase === 'off' || st.paused) return;
+    const input = play.input;
+    if (st.phase === 'premo') return stepPremo(dt, input);
+    if (st.phase === 'title') {
+      st.t += dt; pose(-0.6);
+      if (st.t > (reduced.matches ? 1.5 : 3.0) || input.hit('Space') || input.hit('Enter')) { hud.card(null); enter('live'); }
+      return;
+    }
+    if (st.phase === 'live') {
+      if (st.rewind) {   // the chain runs backwards to the start, then the night goes again
+        st.t -= dt * (Math.max(st.t, 1) / (reduced.matches ? 0.01 : 0.6));
+        pose(Math.max(-0.6, st.t)); if (st.t <= -0.6) { st.rewind = 0; enter('live'); }
+        return;
+      }
+      const t0 = st.t; st.t += dt; const t = st.t;
+      if (!st.doom) {
+        if (input.hit('KeyR')) { enter('live'); return; }
+        if (input.hit('KeyQ')) command();
+      }
+      stepDoor(dt, t); stepPartner(dt, t); stepThrough(dt); stepCrowd(dt, t, false);
+      cues(t0, t);
+      pose(t);
+      // the leads: is anything about to reach them?
+      if (!st.doom) for (const a of [player, partner]) {
+        if (st.through[a.id] || st.dead[a.id]) continue;
+        for (const [how, hits] of Object.entries(hazards)) if (hits(a.pos.x, a.pos.z, t + LEAD, a)) { doom(a, how); break; }
+        if (st.doom) break;
+      }
+      if (!st.doom && st.through[player.id] && st.through[partner.id]) enter('won');
+      return;
+    }
+    if (st.phase === 'won') {
+      st.t += dt; st.winT += dt; stepThrough(dt); stepCrowd(dt, st.t, false); cues(st.t - dt, st.t); pose(Math.min(st.t, T.end + 1.5));
+      if (st.winT > 1.2 && st.t > T.end + 1.2) enter('done');
+      return;
+    }
+    if (st.phase === 'done') { stepThrough(dt); if (input.hit('KeyR')) enter('live'); }
+  }
+
+  function stepPremo(dt, input) {
+    if (input.hit('Space') || input.hit('Enter')) { skip(); return; }
+    const shot = SHOTS[st.shot];
+    if (st.cardOn || st.slowing || st.whiteT != null) { if (st.slowing) { const t0 = st.t; st.t += dt; stepCrowd(dt, st.t, true, st.slowing); cues(t0, st.t); pose(st.t); aim(); } return; }
+    if (shot.slow && !st.dead[shot.slow.a.id]) {
+      strangerAt(shot.slow, st.t + LEAD, tmp);
+      if (hazards[shot.slow.hit](tmp.x, tmp.z, st.t + LEAD)) { st.slowing = shot.slow; st.slowReal = 0; }
+    }
+    if (shot.cardFor) {
+      const a = shot.cardFor === 'player' ? player : partner;
+      if (st.t > shot.to - 0.35) st.timeScale = reduced.matches ? 1 : SLOW;
+      if (st.t > shot.to - 0.3) {
+        st.cardFor = shot.cardFor; st.cardOn = true; st.timeScale = 0; kill(a, 'span', st.t, true);
+        if (shot.cardFor === 'partner') st.shot += 1;
+        card.show({ portrait: portrait(a), name: a.id === 'tanu' ? 'Tanu' : 'Sam', line: '', len: 'film', reduced: reduced.matches, seed: a.id.length * 7 + 1 });
+        return;
+      }
+    }
+    const t0 = st.t; st.t += dt;
+    stepCrowd(dt, st.t, true, shot.slow); cues(t0, st.t); pose(st.t);
+    if (st.t >= shot.to && !shot.cardFor && (!shot.slow || st.dead[shot.slow.a.id] || st.t > shot.to + 1.5)) st.shot = Math.min(SHOTS.length - 1, st.shot + 1);
+    aim();
+  }
+  function aim() {
+    const c = SHOTS[st.shot].cam(st.t);
+    play.cinema = { pos: c.pos, look: c.look };
+    if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
+  }
+  function skip() { if (st.phase !== 'premo') return; card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.timeScale = 1; white.style.opacity = '0'; enter('title'); }
+
+  // Q: send the partner to the door release when you are looking at it (or at the door)
+  function command() {
+    camera.getWorldDirection(tmp2);
+    const aim = (p) => Math.acos(Math.min(1, tmp.copy(p).sub(camera.position).normalize().dot(tmp2)));
+    if (aim(btn) < 0.32 || aim(tmp.set(doorX, 1.2, 0)) < 0.3) { send(holdSpot, true); st.sent = true; say('send hold'); sound.play('send'); }
+  }
+
+  // one instruction at a time
+  function guide() {
+    const t = st.t;
+    if (st.through[player.id]) return st.through[partner.id] ? null : TEXT.wait;
+    if (st.jammed || (st.doorK > 0.6 && st.hold !== player.id)) return TEXT.go;
+    if (st.sent) return TEXT.near;
+    if (inReach(player)) return t >= T.holdFrom ? TEXT.holdNow : TEXT.holdWait;
+    return TEXT.send;
+  }
+
+  function frame(dt, time) {
+    realTime(dt);
+    hud.tick(dt, tmp);
+    layDead();
+    for (const [a, sw] of sways) if (a.root.visible) sw.update(dt * st.timeScale);
+    fill.intensity = st.phase === 'off' ? 0 : st.phase === 'premo' ? 2.2 : 1.2;
+    fill.position.copy(camera.position).y += 0.35;
+    if (st.phase === 'live' && !st.doom && !st.rewind) {
+      const g = guide();
+      if (g !== st.said) { st.said = g; hud.tip(g || '', g ? 1e9 : 0.01); if (g) sound.play('send'); }
+      const clock = 51 + Math.max(0, Math.floor(st.t));
+      hud.clock(`11:${String(10 + Math.floor(clock / 60)).padStart(2, '0')}:${String(clock % 60).padStart(2, '0')} PM`);
+      hud.label('release', 'Door release', btn.toArray(), 'knot');
+    } else hud.unlabel('release');
+    if (st.phase === 'premo' || st.phase === 'live' || st.phase === 'won') {
+      const a = reduced.matches ? 0 : shake(st.t);
+      if (a > 0) { camera.position.x += Math.sin(time * 71) * a; camera.position.y += Math.cos(time * 83) * a * 0.7; camera.rotation.z += Math.sin(time * 47) * a * 0.15; }
+    }
+    if (st.phase === 'won' || st.phase === 'done') {   // from the doorway, the span goes
+      play.cinema = { pos: [doorX + 0.9, 1.62, 0.55], look: [-1.5, 0.6 - 0.3 * span01(st.t, T.bearing, T.end), 0] };
+      if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
+    }
+  }
+
+  const level = {
+    st, T, hud, card, pose, player, partner, four, strangers, hazards, send, kill,
+    get timeScale() { return st.timeScale; },
+    start() {
+      let lead = player.id;
+      try { lead = JSON.parse(localStorage.getItem('bat.lead') || 'null') || lead; } catch { /* keep */ }
+      if (lead !== player.id && lead === partner.id) { player.swapLook(partner); const id = player.id; player.id = partner.id; partner.id = id; }
+      for (const a of [player, partner, ...crowd]) a.root.visible = true;
+      sound.unlock(); sound.bed('rain', true); sound.bed('hum', true);
+      st.paused = false; play.frozen = false; hud.show(true);
+      enter(new URLSearchParams(location.search).has('live') ? 'live' : 'premo');
+    },
+    pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },
+    restart() { st.paused = false; play.frozen = false; hud.card(null); enter('live'); },
+    step, frame, skip,
+    skipTo(phase, t = 0) { enter(phase); st.t = t; pose(t); },
+  };
+  hud.show(false);
+  for (const a of [player, partner, ...crowd]) a.root.visible = false;
+  pose(-0.6);
+  play.hooks.push(step);
+  return level;
+}

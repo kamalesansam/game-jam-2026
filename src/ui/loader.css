@@ -1,0 +1,13 @@
+/* The loading screen, once src/ui/loader.js has taken over: its motion and nothing else.
+   How it looks at rest is inline in index.html, so that it paints before any module arrives. Spec: docs/specs/loading.md
+   Three things move, with transform and opacity only: the bars fill, the colon lights, the screen leaves. The red thread is still. */
+#boot .boot-mark .f { transition: transform var(--dur-fade) var(--ease-standard); }
+#boot .boot-mark .d { transition: opacity var(--dur-fade) var(--ease-standard); }
+#boot.half .boot-mark .d { opacity: 1; }
+#boot.leaving { opacity: 0; pointer-events: none; transition: opacity var(--dur-fade) var(--ease-standard); }
+
+/* less motion, from the system or from Settings (loader.js sets .still): every change is a cut */
+#boot.still .boot-mark .f, #boot.still .boot-mark .d, #boot.still .boot-act, #boot.still.leaving { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  #boot .boot-mark .f, #boot .boot-mark .d, #boot.leaving { transition: none; }
+}
