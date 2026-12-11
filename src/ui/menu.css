@@ -348,6 +348,8 @@
 
 /* ------------------------------------------------ under 900 px: one column. The game asks for a laptop here, but the menu holds together */
 @media (max-width: 899.98px) {
+  #home .wrap[data-screen="levels"] .pic { display: none; }
+  #home .wrap[data-screen="levels"] .tr:not(.th) { flex: 0 0 auto; min-height: 40px; }   /* six rows and the facts fill a phone; the picture is on the home screen */
   #home { --u: 1px; --inset: 16px; --gutter: 10px; --rowh: 46px; }
   #home .hud { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; row-gap: 6px; height: auto; padding: 14px var(--inset) 6px; }
   #home .tabs { grid-column: 1 / -1; grid-row: 2; align-self: auto; justify-content: space-between; gap: 0; }

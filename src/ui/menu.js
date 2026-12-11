@@ -5,14 +5,21 @@ import './cursor.js';
 import { boot } from './loader.js';
 import { emblem, glyph } from './emblem.js';
 
-const MISSIONS = [
-  { id: 1, name: 'The cafe kitchen', who: 'Grace', time: '11:20 PM', open: true, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
-  { id: 2, name: 'The gym', who: 'Joel', time: '11:31 PM', open: false, img: '/home/tile-howto.jpg', text: 'Not open yet.' },
-  { id: 3, name: 'The car park', who: 'Frank', time: '11:42 PM', open: false, img: '/home/tile-missions.jpg', text: 'Not open yet.' },
-  { id: 4, name: 'The studio', who: 'Claire', time: '11:53 PM', open: false, img: '/home/tile-missions.jpg', text: 'Not open yet.' },
-  { id: 5, name: 'The landing', who: 'Sam and Tanu', time: '12:04 AM', open: false, img: '/home/skywalk.jpg', text: 'Not open yet.' },
+// one mission in six levels, in the order the four would have died. A level opens when the one before it is done:
+// a level page records that by adding its id to localStorage 'bat.saved' (a JSON array). ?all opens every built level.
+const LEVELS = [
+  { id: 1, name: 'The skywalk', who: 'Four strangers', time: '11:10 PM', built: true, page: '/skywalk.html', img: '/home/lobby/lobby-empty-1680.jpg', text: 'A bolt, a pebble and one hairline crack. The span is about to go with four people on it.' },
+  { id: 2, name: 'The cafe kitchen', who: 'Grace', time: '11:20 PM', built: true, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
+  { id: 3, name: 'The gym', who: 'Joel', time: '11:31 PM', built: false, img: '/home/tile-howto.jpg', text: 'Not built yet.' },
+  { id: 4, name: 'The car park', who: 'Frank', time: '11:42 PM', built: false, img: '/home/tile-missions.jpg', text: 'Not built yet.' },
+  { id: 5, name: 'The studio', who: 'Claire', time: '11:53 PM', built: false, img: '/home/tile-missions.jpg', text: 'Not built yet.' },
+  { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '12:04 AM', built: false, img: '/home/skywalk.jpg', text: 'Not built yet.' },
 ];
-const OPEN = MISSIONS.filter((m) => m.open);
+const doneLevels = () => { try { const v = JSON.parse(localStorage.getItem('bat.saved')); return Array.isArray(v) ? v : []; } catch { return []; } };
+const ALL_OPEN = new URLSearchParams(location.search).has('all');
+for (const l of LEVELS) Object.defineProperty(l, 'open', { get: () => l.built && (ALL_OPEN || l.id === 1 || doneLevels().includes(l.id - 1)) });
+const MISSIONS = LEVELS;
+const openLevels = () => LEVELS.filter((l) => l.open);
 const INTRO = { src: '/intro/intro.mp4', poster: '/home/skywalk.jpg' };
 const LEADS = [
   { id: 'sam', name: 'Sam', role: 'Leads levels 1 and 3', img: '/home/lead-sam.jpg' },
@@ -224,7 +231,7 @@ function home() {
       tile('banner', 'play', m.img, saved ? 'Continue' : 'Start the story', `Level ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, () => (saved ? start(m.id) : modePick())),
       tile('', 'fresh', '/home/skywalk.jpg', 'New game', 'Play alone or with a partner', modePick),
       tile('', 'together', '/home/tile-together.jpg', 'Play together', 'Two laptops, one room code', together),
-      tile('', 'missions', '/home/tile-missions.jpg', 'Levels', `${OPEN.length} of ${MISSIONS.length} open`, missions),
+      tile('', 'missions', '/home/tile-missions.jpg', 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions),
       tile('', 'howto', '/home/tile-howto.jpg', 'How to play', 'The keys and the thread', howTo),
       el('div', { class: 'lead-col' },
         el('button', { class: 'lead-strip', type: 'button', 'aria-label': `You are ${lead.name}. Change lead`, on: { click: leadPick } },
@@ -246,7 +253,7 @@ function modePick() {
       row('Together', () => { state.mode = 'together'; together(); }, { onFocus: showD('together') }),
     ]),
     desc,
-    box('Your game', { kids: [subStrip('Story'), kv('Opens on', 'The skywalk'), kv('First level', OPEN[0].name), subStrip('Progress'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`), kv('Levels open', `${OPEN.length} of ${MISSIONS.length}`)] }),
+    box('Your game', { kids: [subStrip('Story'), kv('Opens on', 'The skywalk'), kv('First level', openLevels()[0].name), subStrip('Progress'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`), kv('Levels open', `${openLevels().length} of ${MISSIONS.length}`)] }),
   )], { backTo: home, tab: 'home', say: 'New game. Choose how you play.' });
 }
 
@@ -319,7 +326,7 @@ function missions() {
   const showM = (m) => () => {
     info.replaceChildren(
       el('div', { class: 'hd' }, el('span', { text: 'Level info' })), subStrip(`Level ${m.id}`),
-      kv('Place', m.name), kv('Person', m.who), kv('Clock', m.time), kv('Status', m.open ? 'Open' : 'Not open yet', true),
+      kv('Place', m.name), kv('Person', m.who), kv('Clock', m.time), kv('Status', m.open ? 'Open' : (m.built ? `Finish level ${m.id - 1} first` : 'Not built yet'), true),
       subStrip('The thread'), el('div', { class: 'tx' }, el('p', { text: m.text })), m.open ? picEl(m.img, m.name) : null);
   };
   const cells = (list) => list.map((t, i) => el('span', { class: i === 3 ? 'clock' : null, text: t }));
@@ -335,9 +342,9 @@ function missions() {
     el('section', { class: 'table' },
       el('div', { class: 'hd' }, el('span', { text: 'Levels' }), el('small', { text: 'One mission, in the order they would have fallen' })),
       head, rows,
-      el('div', { class: 'ft' }, el('span', { text: `${OPEN.length} of ${MISSIONS.length} open` }), el('span', { text: `${savedCount()} saved` }))),
+      el('div', { class: 'ft' }, el('span', { text: `${openLevels().length} of ${MISSIONS.length} open` }), el('span', { text: `${savedCount()} saved` }))),
     info,
-  )], { backTo: home, tab: 'missions', say: 'One mission. Five levels, five people, one tower.' });
+  )], { backTo: home, tab: 'missions', say: 'One mission. Six levels, one tower, one night.' });
 }
 
 // ------------------------------------------------------------------ settings: list, description, summary
@@ -416,7 +423,7 @@ function credits() {
   const fig = (src, cap) => el('figure', {}, el('img', { src, alt: '' }), el('figcaption', { text: cap }));
   const card = el('section', { class: 'card', tabindex: '-1', 'aria-label': 'Credits', 'data-first': true },
     el('div', { class: 'who' }, el('div', { class: 'em' }, emblem({ size: 40 })), el('div', { class: 'nm' }, 'By a Thread', el('small', { text: 'Game Jam Hyderabad 2026' })),
-      el('div', { class: 'bar', style: `--p:${OPEN.length / MISSIONS.length}` }, el('span', { text: 'Levels' }), el('i'), el('span', { text: `${OPEN.length} / ${MISSIONS.length}` }))),
+      el('div', { class: 'bar', style: `--p:${openLevels().length / MISSIONS.length}` }, el('span', { text: 'Levels' }), el('i'), el('span', { text: `${openLevels().length} / ${MISSIONS.length}` }))),
     el('div', { class: 'col shots' }, el('div', { class: 'hd', text: 'Rooms' }),
       el('div', { class: 'pics' }, fig('/home/tile-story.jpg', 'Cafe kitchen'), fig('/home/skywalk.jpg', 'Skywalk'), fig('/home/tile-missions.jpg', 'Studio')),
       el('div', { class: 'hd', text: 'People' }),
@@ -500,7 +507,7 @@ function intro(next) {
 
 function start(id) {
   const g = window.__game;
-  if (!g) {
+  if (!g && !LEVELS.find((l) => l.id === id)?.page) {
     screen('loading', [el('div', { class: 'cols' },
       listCol([['Home', home]], 'Still loading', [row('Try again', () => start(id), { first: true }), row('Back to home', home)]),
       box('Still loading', { wide: true, text: ['The kitchen takes a few seconds on the first visit. Try again in a moment.'] }),
@@ -508,6 +515,8 @@ function start(id) {
     return;
   }
   store.set('progress', { mission: id });
+  const level = LEVELS.find((l) => l.id === id);
+  if (level?.page) { hide(); location.assign(level.page); return; }   // a level with its own page: it starts itself on Enter
   hide();
   // walk() captures the mouse, so it has to run inside a click or key press
   const card = el('div', { id: 'begin' }, el('button', { type: 'button', text: 'Click to begin' }));
