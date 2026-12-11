@@ -92,3 +92,6 @@ This table is updated as the game grows. Music, voices and writing will be added
 | Just man (look-dev option) | vrimen | CC BY 4.0 | https://sketchfab.com/3d-models/just-man-e77a26778dc14b3c8f4838fe6a827dc3 | option render only |
 
 The `reach` clip is keyed by hand in `tools/blender/export_character.py`.
+- Alina Ip, realistic Asian woman (Animated) by Jungle Jim, CC BY 4.0. https://sketchfab.com/3d-models/600d4d4aa71c4181b2567a3605ce8c57 (Tanu option 6)
+- Security Guard – Rigged 3D Model by Q.SARDOR, CC BY 4.0. https://sketchfab.com/3d-models/1e3307732bbf4453b30f021bfec5bcaf (Frank option)
+- Carla Rigged 001, Claudia Rigged 002, Sophia Animated 003 and Nathan Animated 003 by Renderpeople, CC BY 4.0. https://sketchfab.com/renderpeople (Claire, Grace and Joel options)
