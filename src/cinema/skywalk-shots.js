@@ -12,7 +12,7 @@ export function makeShots(k) {
     // 2. inside, the line walking east: long lens from the east door, everyone stacked. Slow pull back. Calm: nothing can fail yet.
     { from: -6, to: -4.6, cam: (t) => ({ pos: P(doorX - 0.6 + 0.3 * span01(t, -6, -4.6), 1.6, 0.25), look: P(-3.0, 1.45, 0), fov: fov(85) }) },
     // 3. the east door, its lock light green
-    { to: -3.6, cam: () => ({ pos: P(doorX - 1.3, 1.45, 0.4), look: P(doorX, 1.25, -0.6), fov: fov(50) }) },
+    { to: -3.6, cam: () => ({ pos: P(doorX - 0.35, 1.55, 0.55), look: P(doorX - 4.0, 1.5, -0.1), fov: fov(50) }) },
     // 4. plants: the light strip's clips overhead, a slow drift
     { to: -2.4, cam: (t) => ({ pos: P(wsx(s[0]) + 0.9 - 0.2 * span01(t, -3.6, -2.4), 2.2, 0.6), look: P(wsx(s[0]), 3.3, 1.3), fov: fov(85) }) },
     // 5. the pebble by the bolt cover; feet pass it
@@ -30,11 +30,11 @@ export function makeShots(k) {
     // 12-13. stranger 1 turning toward the bang, the strip swinging down above him. Slows into the card.
     { to: T.power, cam: (t) => ({ pos: P(wsx(s[0]) + 2.2, 1.55, 0.55), look: P(wsx(s[0]), 1.7 + 0.4 * (1 - span01(t, T.strip, T.power)), -0.2), fov: fov(50) }), slow: s[0] },
     // 15. blackout: the east door's lock light snaps from green to red
-    { to: T.brace, cam: () => ({ pos: P(doorX - 1.4, 1.5, 0.35), look: P(doorX, 1.25, -0.6), fov: fov(50) }) },
+    { to: T.brace, cam: () => ({ pos: P(doorX - 0.35, 1.55, -0.5), look: P(doorX - 3.5, 1.45, 0.2), fov: fov(35) }) },
     // 16-17. low and wide: the brace springs across at chest height toward stranger 2
     { to: T.rail, cam: (t) => ({ pos: P(wsx(s[1]) + 1.6, 0.7, 0.6), look: P(wsx(s[1]) - 0.3, 1.5, -0.5), fov: fov(24) }), slow: s[1] },
     // 19-20. you two at the east door, pushing it: locked
-    { to: T.rail + 0.6, cam: () => ({ pos: P(doorX - 2.1, 1.65, 0.75), look: P(doorX, 1.3, -0.3), fov: fov(50) }) },
+    { to: T.rail + 0.6, cam: () => ({ pos: P(doorX - 0.3, 1.6, 0.6), look: P(doorX - 2.6, 1.5, -0.1), fov: fov(50) }) },
     // 22-23. long lens, compressed down the handrail as it rips out of its posts toward camera
     { to: T.railEnd + 0.2, cam: (t) => { const f = railFront(t); return { pos: P(f + 3.2, 1.15, -1.2), look: P(f - 2.0, 1.05, -1.2), fov: fov(135) }; }, slow: s[2] },
     // 21. held breath: the whole span, dark, wind through the open bay. Nothing moves.
