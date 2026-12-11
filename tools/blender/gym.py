@@ -307,13 +307,17 @@ def spots():
         rail=to_game(((RAIL['x0'] + RAIL['x1']) / 2, RAIL['y'], RAIL['z'])), joel=to_game((PLAT['x'] + 0.2, PLAT['y'] - 0.5, 0.04)))
 
 
+# Live effects the game adds on top of the bake (src/rooms/fx.js reads these), tuned so the live room matches this render.
+FX = {"rain": {"lamp": "rail_spot_1", "ledge": False, "depth": 6, "spill": [0.35, 0.5, 1.0], "haze": 0.35, "hazeGlow": 1.4, "hazeTint": [0.02, 0.035, 0.06]}, "wetFloor": {"strength": 1.25}, "beams": [{"light": "rail_spot_0", "intensity": 0.1, "spread": 0.55, "pool": 0.16}, {"light": "rail_spot_1", "intensity": 0.1, "spread": 0.55, "pool": 0.16}, {"light": "rail_spot_2", "intensity": 0.1, "spread": 0.55, "pool": 0.16}], "shadow": "rail_spot_1", "bakeGain": {"floor": 2.2, "walls": 0.55, "dark": 1.4}, "exposure": 1.0, "fog": {"color": [0.012, 0.016, 0.026], "density": 0.035}, "envIntensity": 0.9, "lights": {"window_fill": 0.25, "neon_glow_0": 0.5, "neon_glow_1": 0.5, "rail_spot_0": 0.45, "rail_spot_1": 0.45, "rail_spot_2": 0.45}}
+
+
 def write_json(out, backdrop):
     room_json(os.path.join(out, 'room.json'), extra=dict(
         size=[W, H, D], window=dict(center=to_game((0, D / 2, (GL['z0'] + GL['z1']) / 2)), width=W, height=GL['z1'] - GL['z0']), backdrop=backdrop,
         door=dict(pos=to_game((DOOR['x'], -D / 2, 0)), width=DOOR['w']), lift=dict(pos=to_game((LX, -D / 2, 0)), width=LW),
         platform=dict(x=PLAT['x'], z=-PLAT['y'], w=PLAT['w'], d=PLAT['d']),
         rail=dict(a=to_game((RAIL['x0'], RAIL['y'], RAIL['z'])), b=to_game((RAIL['x1'], RAIL['y'], RAIL['z'])), spots=[f'track_spot_{i}' for i in range(3)]),
-        spots=spots()))
+        spots=spots(), fx=FX))
 
 
 BD_DIST, BD_FOV = 6.0, 110.0

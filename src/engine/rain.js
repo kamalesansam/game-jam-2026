@@ -40,7 +40,7 @@ function backdropUniforms(room) {
 // Each bead is a small lens: the shader bends the view ray by the bead's normal and reads the street picture
 // where the bent ray lands, so every drop holds a tiny, upside-down, softened copy of the lamps outside.
 // Bead rims go dark where the light inside the drop reflects away, and the kitchen lamp glints on the tops.
-export function rainGlass(room, base, { lamp = new THREE.Vector3(), lampColor = new THREE.Color(1, 0.6, 0.3) } = {}) {
+export function rainGlass(room, base, { lamp = new THREE.Vector3(), lampColor = new THREE.Color(1, 0.6, 0.3), haze = 0.12, hazeGlow = 1.2, hazeTint = new THREE.Color(0, 0, 0) } = {}) {
   const w = room.data.window;
   const material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
@@ -48,7 +48,7 @@ export function rainGlass(room, base, { lamp = new THREE.Vector3(), lampColor = 
       uTime: { value: 0 }, uSize: { value: new THREE.Vector2(w.width, w.height) },
       uBeads: { value: load(`${base}/rain_beads.png`, { repeat: true }) },
       uRuns: { value: load(`${base}/rain_runs.png`) },
-      uLamp: { value: lamp.clone() }, uLampColor: { value: lampColor.clone() },
+      uLamp: { value: lamp.clone() }, uLampColor: { value: lampColor.clone() }, uHaze: { value: haze }, uHazeGlow: { value: hazeGlow }, uHazeTint: { value: hazeTint },
       ...backdropUniforms(room),
     },
     vertexShader: `
@@ -56,7 +56,7 @@ export function rainGlass(room, base, { lamp = new THREE.Vector3(), lampColor = 
       void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
     fragmentShader: `
       uniform float uTime; uniform vec2 uSize; uniform sampler2D uBeads; uniform sampler2D uRuns;
-      uniform vec3 uLamp; uniform vec3 uLampColor;
+      uniform vec3 uLamp; uniform vec3 uLampColor; uniform float uHaze; uniform float uHazeGlow; uniform vec3 uHazeTint;
       ${BACKDROP_GLSL}
       varying vec2 vUv; varying vec3 vWorld;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -116,8 +116,8 @@ export function rainGlass(room, base, { lamp = new THREE.Vector3(), lampColor = 
         float a = smoothstep(0.02, 0.35, cover);
 
         // the glass itself: a thin film of wet haze, cleared where drops have run down
-        float haze = 0.12 * (1.0 - smoothstep(0.0, 0.2, rn.a));
-        vec3 hazeCol = textureLod(uBackdrop, clamp(backdropUv(vWorld, view), 0.0, 1.0), 5.0).rgb * 1.2;
+        float haze = uHaze * (1.0 - smoothstep(0.0, 0.2, rn.a));
+        vec3 hazeCol = textureLod(uBackdrop, clamp(backdropUv(vWorld, view), 0.0, 1.0), 5.0).rgb * uHazeGlow + uHazeTint;   // tint: the room's own light caught in the mist on the glass
         col = mix(hazeCol, col, a);
         a = max(a, haze);
         gl_FragColor = vec4(col, a);
@@ -166,7 +166,7 @@ export function rainFall(room, base, { count = 4200, box = [9, 6.5, 4.2], window
         float speed = 7.0 + aSeed.w * 2.5;                       // metres a second, about terminal speed
         float y = uBox.y - mod(aSeed.y * uBox.y + uTime * speed, uBox.y) - 0.4;
         float depth = aSeed.z * uBox.z;                           // metres out from the glass
-        vec3 c = uOrigin + vec3((aSeed.x - 0.5) * uBox.x - y * 0.05, y, -depth)   // a slight lean, from the wind;
+        vec3 c = uOrigin + vec3((aSeed.x - 0.5) * uBox.x - y * 0.05, y, -depth);   // a slight lean, from the wind
         // a quad 3 cm wide and 24 cm long (the drop's 1/50 s smear), standing upright, turned to face the camera
         vec3 toCam = cameraPosition - c; toCam.y = 0.0; toCam = normalize(toCam);
         vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), toCam));
@@ -327,15 +327,25 @@ export function rainLedge(room, base, { count = 26, ledge = 0.16, windowLight = 
 }
 
 // Everything above, placed at the room's window. Returns the objects and one tick for the frame loop.
-export function addRain(room, base) {
-  const lamp = room.lights.key ? room.lights.key.position.clone() : new THREE.Vector3(0, 2.5, 0);
-  const lampColor = room.lights.key ? room.lights.key.color.clone() : new THREE.Color(1, 0.6, 0.3);
+// opts (all optional, from a room's room.json "fx.rain"): lamp (a light name for the glint on the drops),
+// ledge (false for a window with no sill, such as a glass wall high up), count, depth (metres of rain outside),
+// spill ([r, g, b], the room's light falling on the rain just outside the glass), haze, hazeGlow and hazeTint (how misted the glass is, and the room light caught in it).
+export function addRain(room, base, opts = {}) {
+  const key = room.lights[opts.lamp || 'key'];
+  const lamp = key ? key.position.clone() : new THREE.Vector3(0, 2.5, 0);
+  const lampColor = key ? key.color.clone() : new THREE.Color(1, 0.6, 0.3);
   const w = room.data.window;
-  const glass = rainGlass(room, base, { lamp, lampColor });
+  const glass = rainGlass(room, base, { lamp, lampColor, haze: opts.haze ?? 0.12, hazeGlow: opts.hazeGlow ?? 1.2,
+    hazeTint: opts.hazeTint ? new THREE.Color().setRGB(...opts.hazeTint) : undefined });
   glass.position.set(w.center[0], w.center[1], w.center[2] - 0.04);
-  const fall = rainFall(room, base);
+  const spill = opts.spill ? new THREE.Color().setRGB(...opts.spill) : undefined;
+  const fallOpts = {};
+  if (opts.count) fallOpts.count = opts.count;
+  if (opts.depth || opts.wide) fallOpts.box = [Math.max(9, w.width + 3), Math.max(6.5, w.height + 3.5), opts.depth || 4.2];
+  if (spill) fallOpts.windowLight = spill;
+  const fall = rainFall(room, base, fallOpts);
   const mist = rainMist(room);
-  const ledge = rainLedge(room, base);
-  const parts = [glass, fall, mist, ledge];
+  const parts = [glass, fall, mist];
+  if (opts.ledge !== false) parts.push(rainLedge(room, base, spill ? { windowLight: spill } : {}));
   return { parts, tick: (t) => { for (const p of parts) p.userData.tick(t); } };
 }
