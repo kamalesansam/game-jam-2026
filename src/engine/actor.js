@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeRig } from './ozz.js';
+import { HairSway } from './hairsway.js';
 
 // A person in the room: a physics character for where they can go, a rigged model and clips for how they look.
 // Movement is made to look natural the way games usually do it:
@@ -60,7 +61,7 @@ export class Actor {
     }
     const k = height / 1.8;
     this.look = {
-      id: undefined, model, height, rig, mixer, actions, dur, sameGait: have.jog === have.walk,
+      id: undefined, model, height, rig, mixer, actions, dur, sameGait: have.jog === have.walk, sway: null,
       w: { idle: 1, walk: 0, jog: 0, over: 0 },
       ph: { idle: 0, loco: 0, over: 0 },
       // ground covered by one cycle of each gait, from the person's height (two steps to a cycle)
@@ -167,7 +168,8 @@ export class Actor {
     const layers = [['idle', ph.idle, w.idle * base], ['walk', ph.loco, (L.sameGait ? w.walk + w.jog : w.walk) * base]];
     if (!L.sameGait) layers.push(['jog', ph.loco, w.jog * base]);
     if (overName) layers.push([overName, ph.over, w.over]);
-    if (L.rig) { L.rig.pose(layers); return; }
+    if (L.rig) L.rig.pose(layers);
+    else {
     // three.js mixer: every action is parked at the time and weight worked out above, then evaluated once
     for (const a of Object.values(L.actions)) a.setEffectiveWeight(0);
     for (const [name, ratio, weight] of layers) {
@@ -177,5 +179,9 @@ export class Actor {
       a.setEffectiveWeight(a.getEffectiveWeight() + weight);
     }
     L.mixer.update(0);
+    }
+    // hair that swings (Tanu): after the pose, so it follows the head
+    L.sway ||= new HairSway(L.model);
+    L.sway.update(dt);
   }
 }
