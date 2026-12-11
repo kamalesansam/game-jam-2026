@@ -1,6 +1,6 @@
 # By a Thread: the opening, every level, every death
 
-Draft 2, 12 Dec 2026. Status: working draft for Sam to react to. Only level 1 (the kitchen) is built. Nothing in this document is built yet except where it says so.
+Draft 3, 12 Dec 2026. Status: working draft for Sam to react to. Only level 1 (the kitchen) is built. Nothing in this document is built yet except where it says so.
 
 It sits on top of `2026-12-11-by-a-thread-story.md` (version 3) and replaces draft 1 of this file.
 
@@ -12,12 +12,16 @@ All on 11 Dec 2026, in Sam's words.
 |---|---|---|
 | 1 | "there are no seperate missions, these all come under one mission only, it's just levels" | One mission, five levels. The word "mission" for a room is retired. |
 | 2 | "all these people die in the premoniotion, u can make that premonition animation video once the avatars are ready, i mean ready complettely perfectly" | Everyone dies in the opening premonition. The film is made later, only once the avatars are finished. Section 7 is its shot list. |
-| 3 | "they all die in the same scene in the start when their in a sky walk" | All six die on the skywalk, in one scene, at the start. Draft 1 had five deaths in five rooms. That is withdrawn. |
+| 3 | "they all die in the same scene in the start when their in a sky walk" | The deaths happen on the skywalk, in one scene, at the start. Draft 1 had five deaths in five rooms. That is withdrawn. Refined by decision 9. |
 | 4 | "it should hace an entire chain reaction animation" | The skywalk does not just fall. It is a full chain from one small thing, link by link, one death at a time (section 2). |
 | 5 | "all the premonition of each mission animation or video also should be coming once they enter each of the next phase in the mission, after saving each of them" | Each level opens with its own premonition when the players walk in (section 4). |
 | 6 | "study how the premonition clues happen in final destination movies, and how the first premonitions happen, how the chain reaction happen, and then proceed to make the premonition" | Done. What we took from the films, and what we must not take, is in section 8. |
 | 7 | "it shouldnt be a cartoon, it should have insane effects, right exactly when someone is about to die, the animation should go to slow motion, few frames before they die, and then have a full red animation which shows their avatar and it has like an X mark slash animation ... mix both" | Every death: real time, then slow motion a few frames before, then a hard cut to the red death card with their avatar and the X (section 5). A motion mock exists. |
-| 8 | "show me visually" | The gym and studio chains are drawn on the built rooms (`boards/`). |
+| 8 | "show me visually" | Every level's chain is drawn on its built room (`boards/`). |
+| 9 | On the skywalk chain: "looks good but those are the people who will be escaping that accident, only npc's will die in that" | Sam and Tanu escape the skywalk in the premonition. Only Grace, Joel, Frank and Claire die there (section 2). Draft 2 had all six. |
+| 10 | On who dies last: "yes", the lead you play | Applies where the leads are in danger: the level 5 premonition, where the lead you play is the last card. |
+| 11 | On the death card: "perfect, just add the name, with some animation", then "yes yes" | Approved. The name now builds letter by letter (section 5.2). |
+| 12 | On the kitchen's first link and on faces or silhouettes: "show me both" | Both shown as boards: `boards/compare-kitchen-bead.jpg` and `boards/compare-faces-silhouettes.jpg`. Waiting on Sam's pick. |
 
 Standing rules from earlier: ultra realistic, not cartoon. No animated red line of light on screen as guidance. One instruction at a time. No gore (jam rule 9). Keep it original (plagiarism disqualifies).
 
@@ -27,7 +31,7 @@ Standing rules from earlier: ultra realistic, not cartoon. No animated red line 
 |---|---|
 | 11:10:42 PM | Six people meet at the west end of the skywalk, on the 24th floor. After 11 the only way out of the building is the night exit in the east tower, so everyone crosses. |
 | 11:10:51 | The last of them steps onto the glass. The premonition starts (section 2). |
-| 11:11:00 | In the premonition, the span goes. Everyone on it is gone. |
+| 11:11:00 | In the premonition, the span goes with Grace, Joel, Frank and Claire. Sam and Tanu are through the east door. |
 | | Snap back to 11:10:51. Nobody has stepped on yet. Nine seconds. Sam and Tanu stop everyone (version 3's opening: drag the closed sign across, call the lift so its chime turns them round). |
 | 11:11:00 | The span falls, empty, into the street. |
 | about 11:14 | Grace has gone back down to close the cafe. She pours herself a glass of iced water. Level 1. |
@@ -42,7 +46,7 @@ Change for the build: the kitchen card says "11:08 PM. The cafe kitchen." It mus
 
 ### 2.1 Who is where
 
-They walk east in one line. Position on the span is the order they die in, so the order reads without words.
+They walk east in one line. Position on the span is the order they die in, so the order reads without words. Sam and Tanu are at the front, nearest the east door, which is why they get out.
 
 | Order | Who | At 11:10:51 | What they carry (a clue for their level) |
 |---|---|---|---|
@@ -50,10 +54,9 @@ They walk east in one line. Position on the span is the order they die in, so th
 | 2 | Joel | 3 m in | His steel gym flask, clipped to his bag |
 | 3 | Frank | Mid span, on his round, torch in hand | A ring of keys and a radio |
 | 4 | Claire | 9 m in | A drawing tube, and a coffee on a steel coaster lid |
-| 5 | The lead you are not playing | 11 m in, near the front | |
-| 6 | The lead you play | At the front, a step from the east door | |
+| Escape | Sam and Tanu | At the front, a step from the east door | |
 
-In solo you pick Sam or Tanu. Your lead dies last, and the last image is through their eyes. In co-op, the host's lead dies last.
+Nobody but the four dies in the opening. The leads see it all happen behind them and get through the east door as the span goes.
 
 ### 2.2 The chain
 
@@ -72,8 +75,8 @@ Times are seconds after 11:10:51. The whole chain is nine seconds of real time. 
 | 5.60 | Roof rib | The wind through the open bay lifts the span's roof. A bolted splice in the steel roof rib above the east third opens. |
 | 6.20 | **Roof rib** (Claire) | The rib's upper section swings down from its last bolt over the east third. Claire has stopped to grab the rail. Card 4. |
 | 7.40 | East bearing | Everything now hangs on the east bearing. Its pad squeals. The span begins to hinge down from the east end. The floor tilts west. |
-| 8.40 | **The span** (the lead you are not playing) | The floor is steep. Your partner reaches back for your hand. Card 5. |
-| 9.00 | **The span** (you) | 11:11:00. Through your eyes: your partner's empty hand, the east door light rising away above you. Cut on the snap. Card 6. |
+| 8.40 | Escape | The floor is steep. Sam and Tanu, at the front, scramble up the tilt and through the east door. One reaches back and pulls the other through. |
+| 9.00 | **The span** | 11:11:00. From the east doorway, looking back: the span hinges away into the rain with the four on it. Cut on the snap to white. |
 
 Then the snap back (section 7, shots 20 to 22).
 
@@ -87,7 +90,6 @@ Each person, in the premonition, is caught by the same kind of thing that comes 
 | Joel | A steel cross brace springing loose | The light rail's fixings walking out of the ceiling |
 | Frank | A rail swinging across at waist height | The barrier arm swinging up, and the sign coming down |
 | Claire | A roof rib coming down from its last bolt | The chain hoist coming off its hook in the roof |
-| The leads | The span itself | The landing edge where the span was (level 5) |
 
 ## 3. How the chain reaches each room
 
@@ -147,7 +149,7 @@ On a retry, the premonition does not replay in full. The failed run was itself a
 
 ## 5. The death moment: slow motion and the red death card
 
-Used for all six deaths in the opening and for the end of every level premonition. Never used for a failed attempt in play: a miss still freezes in clear air, as built.
+Used for the four deaths in the opening and for the end of every level premonition. Never used for a failed attempt in play: a miss still freezes in clear air, as built.
 
 ### 5.1 Slow motion
 
@@ -171,12 +173,12 @@ Matched to Sam's two references, frame by frame for the X.
 | 1.20 | The second stroke starts at the upper right. |
 | 1.43 | They cross. The lines under the X are cut, the dots near the crossing jolt outward and settle, a dark red haze swells at the crossing. |
 | 1.60 | Both strokes complete. The X breathes very slightly. |
-| 1.75 | Name, then order and time, fade in at lower left: "Grace", "1 of 6, 11:10:53 PM". |
+| 1.75 | The name builds letter by letter: each letter rises out of a red blur and settles to off-white, 0.06 s apart. Then a thin red line draws under it left to right, like one stroke of the X. Then the order and time fade up below: "Grace", "1 of 4, 11:10:53 PM". |
 | 2.90 to 3.30 | The dots fall away, the X fades last, black. |
 
-Opening film length: the same card in 2.0 s, because six play in a row. Reduced motion: no building, no jolt, no falling; cut to the finished card, hold 1.2 s, cut to black.
+Opening film length: the same card in about 2.3 s, because four play in a row. Reduced motion: no building, no jolt, no falling; cut to the finished card, hold 1.2 s, cut to black.
 
-Safety: the cut lowers the mean brightness (measured in the mock: 0.068 to 0.018), the card never goes above 0.054 mean brightness, and nothing flashes. Six cards in the opening are each held about two seconds, far below three flashes a second.
+Safety: the cut lowers the mean brightness (measured in the mock: 0.068 to 0.018), the card never goes above 0.054 mean brightness, and nothing flashes. Four cards in the opening are each held about two seconds, far below three flashes a second.
 
 Motion mock: `boards/death-card-grace.mp4` and stills on all three built avatars in `boards/death-card-stills.jpg`. It is a throwaway page, not game code. In the game it would be one full-screen layer over the frozen frame, drawn the same way.
 
@@ -262,7 +264,7 @@ What is there: the open edge, the closed sign the players dragged across in the 
 | 3.90 | Knot: the stub's last bolt walks. Slide the quick-release sleeve so it parts cleanly, 3.20 to 3.90. |
 | 4.60 | Either one: a live cable across the flooded landing, or the stub swinging back across it. Freeze at 5.00. |
 
-Each lead stands at the other's danger, so each must cut on the other's call. As version 3 says, in the finale each player sees only the partner's chain. Saved people each hold one extra knot for you; every person lost adds one more for the two of you.
+Each lead stands at the other's danger, so each must cut on the other's call. In this level's premonition the lead you play is the last card (Sam's decision 10). As version 3 says, in the finale each player sees only the partner's chain. Saved people each hold one extra knot for you; every person lost adds one more for the two of you.
 
 The ending: the pebble is still in the threshold, under where the bolt was. One of you lifts the bolt cover. The other picks the pebble up. Nothing else happens.
 
@@ -288,12 +290,12 @@ For later. It is made only when the avatars are finished. About 60 seconds. One 
 | 14 | 39 to 41 | Held breath. Wind. Three people left. Silence except the rain. |
 | 15 | 41 to 45 | The roof splice opens above. Claire grabbing the rail. Slow motion. Card 4, Claire. |
 | 16 | 45 to 48 | The east bearing pad squealing. The floor tilting. Everything loose slides west past camera: a coaster lid, a flask. |
-| 17 | 48 to 51 | Your partner reaching back for your hand. Slow motion. Card 5. |
-| 18 | 51 to 53 | Through your eyes: their empty hand, the east door light rising away. 11:11:00. Cut on the snap. Card 6, you. |
+| 17 | 48 to 51 | Sam and Tanu scrambling up the tilting floor. One reaches back and pulls the other through the east door. |
+| 18 | 51 to 53 | From the doorway, looking back: the span hinges away into the rain. 11:11:00. Cut on the snap to white. |
 | 19 | 53 to 54 | Black. Silence. |
 | 20 | 54 to 56 | Snap back. The west landing, the first frame of shot 2 again, exactly. The same line of small talk. 11:10:51. |
 | 21 | 56 to 58 | Macro. The pebble by the bolt cover, whole, and the bead running down Grace's cup. |
-| 22 | 58 to 60 | Your lead's face. The countdown starts: nine seconds. Play begins. |
+| 22 | 58 to 60 | Your lead's face: they saw it. The countdown starts: nine seconds. Play begins. |
 
 ## 8. What we took from the films, and what we must not take
 
@@ -322,11 +324,11 @@ What is fully ours, worth saying to the jury first: no unseen will, a visible ph
 
 ## 9. Decisions for Sam
 
-1. **The skywalk chain (section 2).** Six deaths, six different parts of the structure, west to east. Right shape?
-2. **Who dies last.** I propose the lead you are playing, seen through their eyes.
-3. **The kitchen's first link.** It is close to a known scene in the films. Options: (a) keep the bead but have it form on the cold steam pipe above the strip instead of a glass, the same animation with a different source; (b) keep the glass and have the bead land in the toaster's crumb tray instead of a power strip; (c) keep it as built. I would take (a). The kitchen belongs to another thread, so this is only a recommendation.
-4. **Faces in the film.** With finished avatars I would show faces, alive and busy, and never contact.
-5. **The death card.** Is the motion mock right: darker, faster, more of the face?
+Answered on 11 Dec: the skywalk chain (yes, but only the four die), who dies last (the lead you play), the death card (yes, with the name animated).
+
+Still open:
+1. **The kitchen's first link.** Board: `boards/compare-kitchen-bead.jpg`. A is as built, a bead from an iced glass. B is a bead from a cold pipe overhead. A is very close to a known scene in the third film; I would take B. The kitchen belongs to the game thread, so this is only a recommendation.
+2. **Faces or silhouettes in the film.** Board: `boards/compare-faces-silhouettes.jpg`. I would take faces, with figures in shadow until each turns.
 
 ## 10. Out of scope
 
