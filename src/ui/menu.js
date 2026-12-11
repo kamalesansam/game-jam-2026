@@ -4,6 +4,7 @@ import './menu.css';
 import './cursor.js';
 import { boot } from './loader.js';
 import { emblem, glyph } from './emblem.js';
+import { makeLiveLobby } from './lobby3d.js';
 
 // one mission in six levels, in the order the four would have died. A level opens when the one before it is done:
 // a level page records that by adding its id to localStorage 'bat.saved' (a JSON array). ?all opens every built level.
@@ -82,6 +83,7 @@ const leadImg = lobbyLead.querySelector('img');
 leadImg.addEventListener('load', () => lobbyLead.classList.add('ready'));
 leadImg.addEventListener('error', () => { LOBBY.lost.add(leadImg.dataset.name); lobbyLead.hidden = true; });   // it cannot be fetched: the empty skywalk
 const lobbyEl = el('div', { class: 'lobby' }, lobbyBase, lobbyLead);
+let live = null;   // the live lobby (lobby3d.js), once the game has loaded
 // how large the picture is drawn: fitted to the height of the screen, or to its width where the screen is wider than the frame
 function lobbySize() {
   const W = root.clientWidth, H = root.clientHeight, ar = LOBBY.frame[0] / LOBBY.frame[1];
@@ -200,6 +202,7 @@ function setKeys(list) { keys.replaceChildren(...list.map(([k, t]) => el('span',
 function screen(name, kids, { backTo = null, hints = [['Enter', 'OK']], tab = state.tab, say = 'It is 11:10 at night. Four strangers are about to cross the skywalk.', lobby = false } = {}) {
   state.backTo = backTo; state.tab = tab;
   root.classList.toggle('behind', !lobby); setLobby(state.lead);
+  if (live) { live.wanted = lobby && !root.hidden; if (live.wanted) { live.setLead(state.lead); live.start(); } else live.stop(); }
   ticker.textContent = say;
   stage.replaceChildren(el('div', { class: 'wrap', 'data-screen': name }, kids));
   stage.classList.toggle('open', name === 'pause');   // the dial of the pause screen runs on past the stage
@@ -573,7 +576,7 @@ function show() {
   if (document.pointerLockElement) document.exitPointerLock();
   root.hidden = false; cursor.on(); clockStart = performance.now(); tickClock(); home();
 }
-function hide() { root.hidden = true; cursor.off(); }
+function hide() { root.hidden = true; cursor.off(); if (live) { live.wanted = false; live.stop(); } }
 
 // ------------------------------------------------------------------ keys: arrows move, Q and E change section, Esc goes back
 function moveFocus(dir) {
@@ -628,6 +631,12 @@ window.__home = { show, hide, pause, resume, settings };
 const goLevel = Number(new URLSearchParams(location.search).get('level'));
 (new URLSearchParams(location.search).has('noboot') ? Promise.resolve() : boot()).then(() => {
   show();
+  // the live lobby starts loading once the game is in; until it draws its first frame, the pictures show
+  if (!new URLSearchParams(location.search).has('still')) {
+    live = makeLiveLobby(lobbyEl, { reduced });
+    live?.onChange(() => lobbyEl.classList.toggle('live-on', !!(live.ready() && live.hasLead() && !live.failed)));
+    live?.loaded.then(() => { if (state.tab === 'home' && !root.hidden && !root.classList.contains('behind')) { live.wanted = true; live.setLead(state.lead); live.start(); } });
+  }
   const l = LEVELS.find((x) => x.id === goLevel && !x.page);
   if (l && l.open) start(l.id);
 });
