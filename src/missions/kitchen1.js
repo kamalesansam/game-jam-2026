@@ -229,8 +229,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     const wiping = u < 4 && grace.moving < 0.2;
     if (wiping) {   // at the mat she faces the counter and wipes it down
       grace.face(counter()[0], counter()[1], dt);
-      if (!grace.busy) { grace.busy = true; grace.play('reach', { fade: 0.3 }); if (grace.current) grace.current.timeScale = 0.45; }
-    } else if (grace.busy) { if (grace.current) grace.current.timeScale = 1; grace.busy = false; }
+      if (!grace.busy) { grace.busy = true; grace.play('reach'); if (grace.current) grace.current.timeScale = 0.45; }
+    } else if (grace.busy) grace.busy = false;
   }
 
   // ------------------------------------------------------------ state
@@ -265,7 +265,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   function tryCut(actor, id, t) {
     const k = knots[id];
     if (st.cut[id] !== null || st.burned[id] || st.held === id) return false;
-    actor.busy = true; actor.locked = true; actor.lockUntil = t + T.cutHold; actor.play('reach', { once: true, fade: 0.08 });
+    actor.busy = true; actor.locked = true; actor.lockUntil = t + T.cutHold; actor.play('reach', { once: true });
     if (t < k.open) { st.burned[id] = true; say('early ' + id); sound.play('early'); return false; }
     if (t > k.close) { st.late = Math.max(st.late || 0, t - k.close); say('late ' + id); return false; }
     st.cut[id] = t; say('cut ' + id); sound.play('cut'); return true;

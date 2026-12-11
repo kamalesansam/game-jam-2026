@@ -4,12 +4,14 @@ import { Input } from './engine/input.js';
 import { FollowCamera } from './engine/follow.js';
 import { Actor } from './engine/actor.js';
 import { loadPerson } from './engine/people.js';
+import { initOzz } from './engine/ozz.js';
 
 const STEP = 1 / 60;   // the world advances in fixed steps, so a chain takes the same time on every machine
 
 // Walking around a room as one of the leads. The mission logic sits on top of this.
 export async function makePlay({ canvas, camera, room, scene }) {
   await initPhysics();
+  await initOzz();   // ozz-animation blends the clips when its build is present
   const physics = new Physics(room.data);
   const input = new Input(canvas);
   const follow = new FollowCamera(camera, physics);
