@@ -67,3 +67,14 @@ Tools used: Claude (Anthropic), through Claude Code.
 | Scene layout, lighting and materials | Written as Blender and three.js code by Claude under Sam's direction. |
 
 This table is updated as the game grows. Music, voices and writing will be added here when they exist.
+
+## Characters and animation
+
+| Asset | Author | Licence | Source | Used as |
+|---|---|---|---|---|
+| Rocketbox avatars (Male_Adult_17 and look-dev options) and in-place clips (idle_neutral_01, walk_neutral_01, run_slow_01) | Microsoft | MIT | https://github.com/microsoft/Microsoft-Rocketbox | `public/characters/temp.glb` stand-in; option renders |
+| Riya-Realistic girl (look-dev option) | giyas3dartist | Fab Standard License | https://www.fab.com/listings/40fcda7b-ca5b-4d0a-a8d1-eef4d79867e7 | option render only |
+| Scanned rigged man Eric (look-dev option) | 1-3D.com | CC BY 4.0 | https://sketchfab.com/3d-models/scanned-rigged-man-eric-d9ee4f1001af42c0a071a390ba187287 | option render only |
+| Just man (look-dev option) | vrimen | CC BY 4.0 | https://sketchfab.com/3d-models/just-man-e77a26778dc14b3c8f4838fe6a827dc3 | option render only |
+
+The `reach` clip is keyed by hand in `tools/blender/export_character.py`.
