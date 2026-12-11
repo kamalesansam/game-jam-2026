@@ -44,8 +44,8 @@ const ASSETS = {"grace": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAjAAAAII
 const W = 1280, H = 720;
 const PEOPLE = { grace: { name: 'Grace', line: '1 of 6, 11:10:53 PM' }, sam: { name: 'Sam', line: '5 of 6, 11:10:59 PM' }, tanu: { name: 'Tanu', line: '6 of 6, 11:11:00 PM' } };
 const TIMES = {
-  level: { asm: 0.70, hold: 0.40, x1: 0.50, x2: 0.40, gap: 0.10, text: 0.15, after: 1.30, out: 0.40 },
-  film:  { asm: 0.40, hold: 0.10, x1: 0.50, x2: 0.40, gap: 0.10, text: 0.10, after: 0.70, out: 0.30 },
+  level: { asm: 0.70, hold: 0.40, x1: 0.50, x2: 0.40, gap: 0.10, text: 0.15, after: 1.70, out: 0.40 },
+  film:  { asm: 0.40, hold: 0.10, x1: 0.50, x2: 0.40, gap: 0.10, text: 0.05, after: 1.00, out: 0.30 },
 };
 const opt = { who: 'grace', look: 'B', len: 'level', reduced: false, pre: true };
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -208,11 +208,33 @@ function theX(t, P, fade) {
   ctx.globalAlpha = 1;
 }
 function words(t, P, k) {
-  const a = sstep(P.text, P.text + 0.2, t) * k; if (a <= 0) return;
-  const p = PEOPLE[opt.who];
-  ctx.globalAlpha = a; ctx.fillStyle = '#ece7dd';
-  ctx.font = '600 34px "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif'; ctx.fillText(p.name, 56, 630);
-  ctx.font = '400 16px "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif'; ctx.fontVariantNumeric = 'tabular-nums'; ctx.fillText(p.line, 56, 660);
+  // the name builds letter by letter: each one slides up out of a red blur and settles to off-white,
+  // then a thin red stroke draws under it left to right, like one stroke of the X, then the order and time
+  if (k <= 0 || t < P.text) return;
+  const p = PEOPLE[opt.who], x0 = 56, y0 = 624, F = '"Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
+  ctx.font = `600 52px ${F}`; ctx.textBaseline = 'alphabetic';
+  let x = x0; const each = 0.06, rise = 0.28;
+  for (let i = 0; i < p.name.length; i++) {
+    const ch = p.name[i], w = ctx.measureText(ch).width, u = clamp((t - P.text - i * each) / rise);
+    if (u > 0) {
+      const e = 1 - Math.pow(1 - u, 3), red = 1 - sstep(0.35, 1, u);
+      ctx.globalAlpha = e * k;
+      ctx.filter = red > 0.02 ? `blur(${(6 * red).toFixed(2)}px)` : 'none';
+      ctx.fillStyle = `rgb(${236 + 19 * red | 0},${231 - 190 * red | 0},${221 - 195 * red | 0})`;
+      ctx.fillText(ch, x, y0 + 18 * (1 - e));
+      ctx.filter = 'none';
+    }
+    x += w;
+  }
+  const lineStart = P.text + p.name.length * each + 0.12, lu = clamp((t - lineStart) / 0.35), lw = (x - x0) * (1 - Math.pow(1 - lu, 3));
+  if (lu > 0) {
+    ctx.globalAlpha = k;
+    const g = ctx.createLinearGradient(x0, 0, x0 + lw, 0); g.addColorStop(0, 'rgba(255,36,20,0.15)'); g.addColorStop(1, 'rgba(255,36,20,1)');
+    ctx.fillStyle = g; ctx.fillRect(x0, y0 + 14, lw, 3);
+    ctx.globalCompositeOperation = 'lighter'; ctx.filter = 'blur(5px)'; ctx.fillRect(x0, y0 + 12, lw, 7); ctx.filter = 'none'; ctx.globalCompositeOperation = 'source-over';
+  }
+  const su = sstep(lineStart + 0.2, lineStart + 0.45, t);
+  if (su > 0) { ctx.globalAlpha = su * k; ctx.fillStyle = '#ece7dd'; ctx.font = `400 17px ${F}`; ctx.fontVariantNumeric = 'tabular-nums'; ctx.fillText(p.line, x0, y0 + 46 + 6 * (1 - su)); }
   ctx.globalAlpha = 1;
 }
 function drawReduced(t, who, P) {
