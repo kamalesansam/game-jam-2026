@@ -1,0 +1,21 @@
+/* The pointer: a bevelled silver arrow rendered in Blender (tools/blender/cursor.py), in public/cursor/.
+   arrow: the default. arrow-hot: over anything clickable (the hollow fills with the accent red). text: over text fields.
+   The arrow's hotspot is its tip at (2, 2) of the 32 px image; the text bar's is its centre. */
+:root {
+  --cur-arrow: url("/cursor/arrow-32.png") 2 2, auto;
+  --cur-hot: url("/cursor/arrow-hot-32.png") 2 2, pointer;
+  --cur-text: url("/cursor/text-32.png") 16 16, text;
+}
+@supports (cursor: image-set(url("/cursor/arrow-32.png") 1x) 2 2, auto) {
+  :root {
+    --cur-arrow: image-set(url("/cursor/arrow-32.png") 1x, url("/cursor/arrow-64.png") 2x) 2 2, auto;
+    --cur-hot: image-set(url("/cursor/arrow-hot-32.png") 1x, url("/cursor/arrow-hot-64.png") 2x) 2 2, pointer;
+    --cur-text: image-set(url("/cursor/text-32.png") 1x, url("/cursor/text-64.png") 2x) 16 16, text;
+  }
+}
+html, body { cursor: var(--cur-arrow); }
+/* the same specificity as the menu's own button rules, and loaded after them, so these win without !important */
+#home button, #begin button, #boot button, #intro button,
+a[href], [role="button"], label[for], select, summary, input[type="checkbox"], input[type="range"] { cursor: var(--cur-hot); }
+#home button[disabled] { cursor: var(--cur-arrow); }
+input[type="text"], input:not([type]), textarea { cursor: var(--cur-text); }

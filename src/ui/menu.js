@@ -1,6 +1,8 @@
-// The home screen, its menus, the pause screen, the intro and the cursor. Loaded by index.html next to src/main.js.
+// The home screen, its menus, the pause screen and the intro. Loaded by index.html next to src/main.js.
 // It talks to the game only through window.__game (walk, show, mission.stop) and exposes window.__home.
 import './menu.css';
+import './cursor.js';
+import { boot } from './loader.js';
 import { emblem, glyph } from './emblem.js';
 
 const MISSIONS = [
@@ -48,41 +50,78 @@ const TABS = [
   ['home', 'Home', () => home()], ['missions', 'Levels', () => missions()], ['together', 'Play together', () => together()],
   ['settings', 'Settings', () => settingsScreen()], ['howto', 'How to play', () => howTo()], ['credits', 'Credits', () => credits()],
 ];
-// the lobby: one Blender render of the skywalk with the chosen lead standing in it. It is 21:9, fitted to the
-// height of the screen and slid sideways so the lead stands in the third column of the home screen.
-const LOBBY = { x: 0.762, pictures: { sam: 'lobby-sam-1680' }, empty: 'lobby-empty-1680' };
-// two layers from the same camera: the empty skywalk underneath, and the same frame with the lead standing in it on top.
-// The top layer shows on the home screen only, so no one peers through the panels of the other screens.
-const lobbyBase = el('picture', { class: 'base' }, el('source', { type: 'image/avif', srcset: `/home/lobby/${LOBBY.empty}.avif` }),
-  el('img', { src: `/home/lobby/${LOBBY.empty}.jpg`, alt: 'The glass skywalk at night. Rain runs down the windows.', decoding: 'async' }));
-const lobbySrc = el('source', { type: 'image/avif' });
-const lobbyImg = el('img', { alt: '', decoding: 'async' });
-const lobbyLead = el('picture', { class: 'lead' }, lobbySrc, lobbyImg);
+// ------------------------------------------------------------------ the lobby
+// Blender renders of the skywalk from one camera: the empty span, and the same frame with a lead standing in it.
+// public/home/lobby/lobby.json says which leads have a picture, where each one stands in it, and which widths were
+// rendered. The values below stand in until that file arrives, and stay if it never does.
+const LOBBY = { dir: '/home/lobby/', frame: [1680, 720], sizes: [1680], leads: { sam: { x: 0.762, box: [0.7146, 0.2769, 0.8094, 0.88] } }, lost: new Set() };
+const NARROW = window.matchMedia('(max-width: 899.98px)');   // the one-column layout of menu.css
+// two layers on the same rectangle: the empty skywalk underneath, the lead on top. The top layer shows on the home
+// screen only, so no one peers through the panels of the other screens.
+const lobbyLayer = (cls, alt) => el('picture', { class: cls }, el('source', { type: 'image/avif' }), el('img', { alt, decoding: 'async' }));
+const lobbyBase = lobbyLayer('base', 'The glass skywalk at night. Rain runs down the windows.');
+const lobbyLead = lobbyLayer('lead', '');
+lobbyLead.hidden = true;
+const leadImg = lobbyLead.querySelector('img');
+leadImg.addEventListener('load', () => lobbyLead.classList.add('ready'));
+leadImg.addEventListener('error', () => { LOBBY.lost.add(leadImg.dataset.name); lobbyLead.hidden = true; });   // it cannot be fetched: the empty skywalk
 const lobbyEl = el('div', { class: 'lobby' }, lobbyBase, lobbyLead);
-let lobbyFrac = null;
-function setLobby(lead) {
-  const name = LOBBY.pictures[lead];
-  lobbyLead.hidden = !name;
-  if (!name || lobbyImg.dataset.name === name) return;
-  lobbyImg.dataset.name = name;
-  lobbySrc.srcset = `/home/lobby/${name}.avif`;
-  lobbyImg.src = `/home/lobby/${name}.jpg`;
-  lobbyImg.alt = `${lead === 'sam' ? 'Sam' : 'Tanu'} stands in the skywalk.`;
+// how large the picture is drawn: fitted to the height of the screen, or to its width where the screen is wider than the frame
+function lobbySize() {
+  const W = root.clientWidth, H = root.clientHeight, ar = LOBBY.frame[0] / LOBBY.frame[1];
+  return H * ar < W ? { W, H, w: W, h: W / ar } : { W, H, w: H * ar, h: H };
 }
+// every rendered width goes in srcset, and sizes is the drawn width, so the browser takes the smallest file that is sharp
+function setPicture(layer, name) {
+  const [source, img] = layer.children;
+  const key = `${name} ${LOBBY.sizes.join(' ')}`;
+  if (img.dataset.key === key) return false;
+  img.dataset.key = key; img.dataset.name = name;
+  const set = (ext) => LOBBY.sizes.map((px) => `${LOBBY.dir}lobby-${name}-${px}.${ext} ${px}w`).join(', ');
+  source.sizes = img.sizes = `${Math.ceil(lobbySize().w) || LOBBY.sizes[0]}px`;
+  source.srcset = set('avif'); img.srcset = set('jpg'); img.src = `${LOBBY.dir}lobby-${name}-${LOBBY.sizes[0]}.jpg`;
+  return true;
+}
+function setLobby(lead) {
+  setPicture(lobbyBase, 'empty');
+  const has = !!LOBBY.leads[lead] && !LOBBY.lost.has(lead);   // a lead without a picture: the empty skywalk
+  lobbyLead.hidden = !has;
+  if (!has || !setPicture(lobbyLead, lead)) return;
+  lobbyLead.classList.remove('ready');   // it fades in once it has arrived
+  leadImg.alt = `${LEADS.find((l) => l.id === lead)?.name || 'The lead'} stands in the skywalk.`;
+}
+let lobbyAt = null;   // where the lead stands, as a fraction of the screen's width. Kept between screens, so the backdrop stays put
 function layoutLobby() {
-  const W = root.clientWidth, H = root.clientHeight;
+  const { W, H, w, h } = lobbySize();
   if (!W || !H) return;
-  let sw = H * 21 / 9, sh = H;
-  if (sw < W) { sw = W; sh = W * 9 / 21; }   // wider than 21:9: fit the width and keep the floor
+  const lead = LOBBY.leads[state.lead] || Object.values(LOBBY.leads)[0] || { x: 0.762 };
   const col = stage.querySelector('.lead-col');
   if (col && col.offsetParent) {
-    const r = col.getBoundingClientRect(), rr = root.getBoundingClientRect();
-    lobbyFrac = (r.left - rr.left + r.width * 0.66) / W;
-  } else if (lobbyFrac == null) lobbyFrac = W < 900 ? 0.5 : 0.838;
-  const tx = Math.max(W - sw, Math.min(0, lobbyFrac * W - LOBBY.x * sw));
-  lobbyEl.style.width = `${sw}px`; lobbyEl.style.height = `${sh}px`;
-  lobbyEl.style.transform = `translate3d(${Math.round(tx)}px, ${Math.round(H - sh)}px, 0)`;
+    // two thirds of the way across the third column; in the one-column layout, the middle. The whole figure stays inside the column.
+    const c = col.getBoundingClientRect(), left = c.left - root.getBoundingClientRect().left;
+    const before = lead.box ? (lead.x - lead.box[0]) * w : 0, after = lead.box ? (lead.box[2] - lead.x) * w : 0;
+    const want = left + c.width * (NARROW.matches ? 0.5 : 0.66);
+    lobbyAt = (before + after < c.width ? Math.min(Math.max(want, left + before), left + c.width - after) : want) / W;
+  } else if (lobbyAt == null) lobbyAt = NARROW.matches ? 0.5 : 0.83;
+  // slid sideways to put the lead there, but never so far that the picture leaves an edge of the screen bare
+  const tx = Math.max(Math.ceil(W - w), Math.min(0, Math.round(lobbyAt * W - lead.x * w)));
+  lobbyEl.style.width = `${w}px`; lobbyEl.style.height = `${h}px`;
+  lobbyEl.style.transform = `translate3d(${tx}px, ${Math.ceil(H - h)}px, 0)`;   // the floor stays on the bottom edge
+  const sizes = `${Math.ceil(w)}px`;
+  for (const n of [...lobbyBase.children, ...lobbyLead.children]) if (n.sizes !== sizes) n.sizes = sizes;
 }
+fetch(`${LOBBY.dir}lobby.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`lobby.json: ${r.status}`)))).then((j) => {
+  const leads = {};
+  for (const [id, v] of Object.entries(j?.leads || {})) {
+    if (!/^[a-z0-9-]+$/.test(id) || !(v?.x > 0 && v.x < 1)) continue;
+    leads[id] = { x: v.x, box: Array.isArray(v.box) && v.box.length === 4 && v.box.every(Number.isFinite) ? v.box : null };
+  }
+  const sizes = Array.isArray(j?.sizes) ? [...new Set(j.sizes.filter((n) => Number.isInteger(n) && n > 0))].sort((a, b) => a - b) : [];
+  if (Array.isArray(j?.frame) && j.frame[0] > 0 && j.frame[1] > 0) LOBBY.frame = [j.frame[0], j.frame[1]];
+  if (sizes.length) LOBBY.sizes = sizes;
+  LOBBY.leads = leads;
+  setLobby(state.lead); layoutLobby();
+}).catch(() => { /* the values above stand */ });
 
 const root = el('div', { id: 'home', 'data-font': settings.font, role: 'dialog', 'aria-label': 'By a Thread' });
 const meName = el('strong'); const meSub = el('span');
@@ -101,8 +140,19 @@ root.append(
   el('footer', { class: 'foot' }, el('div', { class: 'mark' }, emblem({ size: 40 }), el('b', { text: 'By a Thread' })), keys),
 );
 document.body.append(root);
-const cursor = { on() {}, off() {} };   // the system pointer, until the rendered silver arrow is in
+const cursor = { on() {}, off() {} };   // the pointer is a CSS cursor (src/ui/cursor.css): nothing to switch here
 window.addEventListener('resize', layoutLobby);
+// the pointer selects what it moves over, as the arrow keys do, so one thing is selected at a time
+let pointerAt = '';
+stage.addEventListener('pointermove', (e) => {
+  const at = `${e.clientX},${e.clientY}`;
+  if (e.pointerType !== 'mouse' || at === pointerAt) return;   // a screen redrawn under a resting pointer is not a move
+  pointerAt = at;
+  const b = e.target.closest?.('button:not([disabled]):not([tabindex="-1"])');
+  if (b && b !== document.activeElement && document.activeElement?.tagName !== 'INPUT') b.focus({ preventScroll: true });
+});
+// a click on the backdrop or on a panel keeps the selection where it is. The room code stays selectable.
+stage.addEventListener('mousedown', (e) => { if (!e.target.closest?.('button, input, label, .code')) e.preventDefault(); });
 const applyMotion = () => root.classList.toggle('still', reduced());
 applyMotion(); motionQuery.addEventListener('change', applyMotion);
 
@@ -121,11 +171,13 @@ function drawHud() {
   for (const b of tabBtns) b.dataset.tab === state.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
 }
 function setKeys(list) { keys.replaceChildren(...list.map(([k, t]) => el('span', { class: 'key' }, kbd(k), t))); }
-function screen(kids, { backTo = null, hints = [['Enter', 'OK']], tab = state.tab, say = 'It is 11:10 at night. Four strangers are about to cross the skywalk.', lobby = false } = {}) {
+function screen(name, kids, { backTo = null, hints = [['Enter', 'OK']], tab = state.tab, say = 'It is 11:10 at night. Four strangers are about to cross the skywalk.', lobby = false } = {}) {
   state.backTo = backTo; state.tab = tab;
   root.classList.toggle('behind', !lobby); setLobby(state.lead);
   ticker.textContent = say;
-  stage.replaceChildren(el('div', { class: 'wrap' }, kids));
+  stage.replaceChildren(el('div', { class: 'wrap', 'data-screen': name }, kids));
+  stage.classList.toggle('open', name === 'pause');   // the dial of the pause screen runs on past the stage
+  stage.scrollTop = 0;
   setKeys(backTo ? [...hints, ['Esc', state.paused ? 'Back to pause' : 'Back']] : hints);
   drawHud(); layoutLobby();
   const first = stage.querySelector('[data-first]') || stage.querySelector('button:not([disabled]), input');
@@ -133,11 +185,10 @@ function screen(kids, { backTo = null, hints = [['Enter', 'OK']], tab = state.ta
 }
 
 // ------------------------------------------------------------------ parts
-// the path: stepped tabs back up the tree, then a light title bar, then the rows
+// the path: stepped tabs back up the tree, then a light title bar, then the rows, then the rest of the column
+const pathEl = (path) => el('div', { class: 'path' }, path.map(([label, to], i) => el('button', { type: 'button', tabindex: '-1', on: { click: () => to() } }, i === 0 ? glyph('home', 12) : null, label)));
 function listCol(path, title, rows) {
-  return el('div', { class: 'list' },
-    el('div', { class: 'path' }, path.map(([label, to], i) => el('button', { type: 'button', tabindex: '-1', on: { click: to } }, i === 0 ? glyph('home', 12) : null, label))),
-    el('div', { class: 'title', text: title }), rows);
+  return el('div', { class: 'list' }, pathEl(path), el('div', { class: 'title', text: title }), rows, el('div', { class: 'rest' }));
 }
 function row(label, fn, { sub, value, chev = true, disabled, first, onFocus } = {}) {
   const r = el('button', { class: 'row', type: 'button', disabled, 'data-first': first || null, on: { click: fn } },
@@ -146,13 +197,14 @@ function row(label, fn, { sub, value, chev = true, disabled, first, onFocus } = 
   if (onFocus) { r.addEventListener('focus', onFocus); r.addEventListener('mouseenter', onFocus); }
   return r;
 }
-function box(title, { note, sub, text = [], pic, alt = '', kids = [] } = {}) {
-  return el('section', { class: 'box' },
+const picEl = (src, alt = '') => el('div', { class: 'pic' }, el('img', { src, alt }));
+function box(title, { note, sub, text = [], pic, alt = '', kids = [], wide = false } = {}) {
+  return el('section', { class: `box${wide ? ' wide' : ''}` },
     el('div', { class: 'hd' }, el('span', { text: title }), note ? el('small', { text: note }) : null),
     sub ? el('div', { class: 'sub', text: sub }) : null,
     text.length ? el('div', { class: 'tx' }, text.map((t) => (typeof t === 'string' ? el('p', { text: t }) : t))) : null,
     kids,
-    pic ? el('img', { class: 'pic', src: pic, alt }) : null);
+    pic ? picEl(pic, alt) : null);
 }
 const kv = (k, v, hot) => el('div', { class: `kv${hot ? ' hot' : ''}` }, el('span', { text: k }), el('span', { text: v }));
 const subStrip = (t) => el('div', { class: 'sub', text: t });
@@ -167,7 +219,7 @@ function home() {
   const saved = store.get('progress', null);
   const m = MISSIONS.find((x) => x.id === (saved?.mission || 1));
   const lead = LEADS.find((l) => l.id === state.lead);
-  screen([
+  screen('home', [
     el('div', { class: 'hub' },
       tile('banner', 'play', m.img, saved ? 'Continue' : 'Start the story', `Level ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, () => (saved ? start(m.id) : modePick())),
       tile('', 'fresh', '/home/skywalk.jpg', 'New game', 'Play alone or with a partner', modePick),
@@ -187,8 +239,8 @@ function modePick() {
   const d = { solo: ['Solo', 'You play one lead. The other follows your call: press Q to send them to a knot.', '/home/tile-story.jpg'],
     together: ['Together', 'Two laptops and one room code. One of you sees the thread. The other walks the room with a map.', '/home/tile-together.jpg'] };
   const desc = box('Description', { text: [''], pic: d.solo[2], alt: '' });
-  const showD = (k) => () => { desc.querySelector('.tx p').textContent = d[k][1]; desc.querySelector('.pic').src = d[k][2]; };
-  screen([el('div', { class: 'cols' },
+  const showD = (k) => () => { desc.querySelector('.tx p').textContent = d[k][1]; desc.querySelector('.pic img').src = d[k][2]; };
+  screen('newgame', [el('div', { class: 'cols' },
     listCol([['Home', home], ['New game', modePick]], 'New game', [
       row('Solo', () => { state.mode = 'solo'; leadPick(); }, { first: true, onFocus: showD('solo') }),
       row('Together', () => { state.mode = 'together'; together(); }, { onFocus: showD('together') }),
@@ -202,15 +254,15 @@ function leadPick() {
   const lead = LEADS.find((l) => l.id === state.lead);
   const faces = [
     ...LEADS.map((l) => el('button', { class: 'face', type: 'button', 'aria-pressed': String(state.lead === l.id), 'aria-label': l.name, 'data-first': state.lead === l.id || null,
-      on: { click: () => { state.lead = l.id; store.set('lead', l.id); leadPick(); } } }, el('img', { src: l.img, alt: '' }))),
-    ...OTHERS.map((n) => el('button', { class: 'face', type: 'button', disabled: true, 'aria-label': `${n}, one of the four you save` }, glyph('lock', 22))),
+      on: { click: () => { state.lead = l.id; store.set('lead', l.id); leadPick(); } } }, el('img', { src: l.img, alt: '' }), el('span', { class: 'nm', text: l.name }))),
+    ...OTHERS.map((n) => el('button', { class: 'face', type: 'button', disabled: true, 'aria-label': `${n}, one of the four you save` }, glyph('lock', 22), el('span', { class: 'nm', text: n }))),
   ];
-  screen([el('div', { class: 'split' },
+  screen('leadpick', [el('div', { class: 'split pick' },
     el('div', { class: 'list' },
-      el('div', { class: 'path' }, [['Home', home], ['New game', modePick]].map(([label, to], i) => el('button', { type: 'button', tabindex: '-1', on: { click: to } }, i === 0 ? glyph('home', 12) : null, label))),
+      pathEl([['Home', home], ['New game', modePick]]),
       el('section', { class: 'grid-panel' },
         el('div', { class: 'title' }, el('span', { text: 'Who are you' }), el('small', { text: `${LEADS.indexOf(lead) + 1}/${LEADS.length}` })),
-        el('div', { class: 'faces' }, faces))),
+        el('div', { class: 'faces-box' }, el('div', { class: 'faces' }, faces)))),
     el('section', { class: 'detail' },
       el('div', { class: 'top' }, el('img', { src: lead.img, alt: `${lead.name}, close up` }), el('strong', { text: lead.name }), el('span', { text: 'Lead' })),
       el('div', { class: 'body' }, el('p', { text: `${lead.role}.` }), el('p', { text: 'In solo, the other lead goes where you send them.' }),
@@ -224,7 +276,7 @@ function together() {
   const d = { host: 'You get a four-letter code. Read it out to your partner.', join: 'Type the four-letter code your partner reads out.' };
   const desc = box('Description', { text: [d.host], pic: '/home/tile-together.jpg', alt: 'Two people in the kitchen with the thread of light between them.' });
   const showD = (k) => () => { desc.querySelector('.tx p').textContent = d[k]; };
-  screen([el('div', { class: 'cols' },
+  screen('together', [el('div', { class: 'cols' },
     listCol([['Home', home], ['Play together', together]], 'Room', [row('Host a room', host, { first: true, onFocus: showD('host') }), row('Join a room', join, { onFocus: showD('join') })]),
     desc,
     box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), kv('Here', '1'), subStrip('Roles'), kv('The seer', 'Sees the thread'), kv('The other', 'Walks with a map'), subStrip('Server'), kv('Status', 'Being set up')] }),
@@ -238,7 +290,7 @@ function host() {
     try { await navigator.clipboard.writeText(code); lab.textContent = 'Copied'; } catch { lab.textContent = 'Select the code to copy it'; }
     setTimeout(() => { lab.textContent = 'Copy the code'; }, 2000);
   }, { first: true, chev: false });
-  screen([el('div', { class: 'cols' },
+  screen('host', [el('div', { class: 'cols' },
     listCol([['Home', home], ['Play together', together], ['Host', host]], 'Your room', [copy, row('Start without them', () => { state.mode = 'solo'; leadPick(); })]),
     box('Room code', { text: [el('p', { class: 'code', text: code, 'aria-label': `Room code ${code.split('').join(' ')}` }), 'The room server is still being set up, so for now this code works only on this laptop.'] }),
     box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), kv('Here', '1', true), subStrip('Server'), kv('Status', 'Being set up')] }),
@@ -254,7 +306,7 @@ function join() {
   };
   input.addEventListener('blur', () => { if (input.value) check(); });
   const go = (e) => { e?.preventDefault(); if (check()) msg.replaceChildren(el('b', { text: 'Could not reach the room server.' }), ' It is still being set up. Try again later, or play solo.'); };
-  screen([el('div', { class: 'cols' },
+  screen('join', [el('div', { class: 'cols' },
     listCol([['Home', home], ['Play together', together], ['Join', join]], 'Join a room', [row('Join', go, { chev: true }), row('Play solo instead', () => { state.mode = 'solo'; leadPick(); })]),
     box('Room code', { text: [el('form', { on: { submit: go }, novalidate: true }, el('label', { class: 'lbl', for: 'room-code' }, 'Type the four letters', input)), msg] }),
     box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), kv('Here', '1'), subStrip('Server'), kv('Status', 'Being set up')] }),
@@ -268,17 +320,18 @@ function missions() {
     info.replaceChildren(
       el('div', { class: 'hd' }, el('span', { text: 'Level info' })), subStrip(`Level ${m.id}`),
       kv('Place', m.name), kv('Person', m.who), kv('Clock', m.time), kv('Status', m.open ? 'Open' : 'Not open yet', true),
-      subStrip('The thread'), el('div', { class: 'tx' }, el('p', { text: m.text })), m.open ? el('img', { class: 'pic', src: m.img, alt: m.name }) : null);
+      subStrip('The thread'), el('div', { class: 'tx' }, el('p', { text: m.text })), m.open ? picEl(m.img, m.name) : null);
   };
-  const head = el('div', { class: 'tr th' }, ...['No.', 'Place', 'Person', 'Clock', 'Status'].map((t) => el('span', { text: t })));
+  const cells = (list) => list.map((t, i) => el('span', { class: i === 3 ? 'clock' : null, text: t }));
+  const head = el('div', { class: 'tr th' }, cells(['No.', 'Place', 'Person', 'Clock', 'Status']));
   const rows = MISSIONS.map((m, i) => {
     const r = el('button', { class: 'tr', type: 'button', disabled: !m.open, 'data-first': i === 0 || null, on: { click: () => start(m.id) } },
-      ...[String(m.id), m.name, m.who, m.time, m.open ? 'Open' : 'Locked'].map((t) => el('span', { text: t })));
+      cells([String(m.id), m.name, m.who, m.time, m.open ? 'Open' : 'Locked']));
     r.addEventListener('focus', showM(m)); r.addEventListener('mouseenter', showM(m));
     return r;
   });
   showM(MISSIONS[0])();
-  screen([el('div', { class: 'split' },
+  screen('levels', [el('div', { class: 'split' },
     el('section', { class: 'table' },
       el('div', { class: 'hd' }, el('span', { text: 'Levels' }), el('small', { text: 'One mission, in the order they would have fallen' })),
       head, rows,
@@ -315,20 +368,20 @@ function settingsScreen(focusKey = 'master') {
   };
   const rows = SETTINGS.map((s) => {
     const val = el('span', { class: 'val' });
-    const draw = () => val.replaceChildren(el('i', { text: '‹' }), fmt(s), el('i', { text: '›' }));
+    const draw = () => val.replaceChildren(el('i', { text: '‹', 'data-dir': '-1' }), el('b', { text: fmt(s) }), el('i', { text: '›', 'data-dir': '1' }));
     draw();
     const r = el('button', { class: 'row', type: 'button', 'data-key': s.key, 'data-first': s.key === focusKey || null }, el('span', { class: 'lab' }, el('span', { text: s.label })), val);
     const say = () => r.setAttribute('aria-label', `${s.label}: ${fmt(s)}. Left and right arrows change it.`);
     r._change = (dir) => { step(s, dir); draw(); drawSum(); say(); };
     say();
-    r.addEventListener('click', (e) => { const b = r.getBoundingClientRect(); r._change(e.detail && e.clientX < b.right - 78 && e.clientX > b.right - 130 ? -1 : 1); });
+    r.addEventListener('click', (e) => r._change(Number(e.target.closest?.('i')?.dataset.dir) || 1));   // the left arrow steps back; anywhere else steps on
     const focus = () => { cur = s.key; desc.querySelector('.tx p').textContent = s.desc; for (const o of rows) o.removeAttribute('aria-current'); r.setAttribute('aria-current', 'true'); drawSum(); };
     r.addEventListener('focus', focus); r.addEventListener('mouseenter', focus);
     return r;
   });
   drawSum();
   const back = state.paused ? pause : home;
-  screen([el('div', { class: 'cols' },
+  screen('settings', [el('div', { class: 'cols' },
     listCol([['Home', back], ['Settings', () => settingsScreen()]], 'General', [...rows, row('Reset all', () => { Object.assign(settings, DEFAULTS); step(SETTINGS[0], 0); settingsScreen(); }, { chev: false })]),
     desc, sum,
   )], { backTo: back, tab: 'settings', hints: [['Up Down', 'Move'], ['Left Right', 'Change']], say: 'Settings are saved on this laptop as you change them.' });
@@ -336,44 +389,46 @@ function settingsScreen(focusKey = 'master') {
 
 // ------------------------------------------------------------------ how to play
 function howTo() {
+  // the keys and wording come from the level's own team, so they match what the game says on screen
   const K = [
-    ['Walk', 'W A S D', 'Walk the room. Your partner walks it too.'],
-    ['Look', 'Mouse', 'Turn your head. Click once to take the mouse.'],
-    ['See the thread', 'Shift', 'Hold it. The room dims and the thread shows, from the small thing that starts it to the person it ends at. Only the seer has this.'],
-    ['Send your partner', 'Q', 'Look at a knot and press it. Your partner goes and stands there.'],
-    ['Cut a knot', 'E', 'Press it when the knot glows, not before. A thread has two strands, so both knots must be cut in the same second.'],
-    ['Pause', 'Esc', 'Frees the mouse. Press it again for the pause screen.'],
+    ['Walk', 'W A S D', 'Walk. Keep going and you break into a jog.'],
+    ['Look', 'Mouse', 'Look around.'],
+    ['Send your partner', 'Q', 'Look at a knot and press Q to send your partner to it.'],
+    ['Cut a knot', 'E', 'At your own knot, press E when the ring on the floor pulses. Your partner cuts a moment after you.'],
+    ['Try again', 'R', 'After a miss, one more try.'],
+    ['Skip', 'Space', 'Skip the opening card.'],
+    ['Pause', 'Esc', 'Frees the mouse and pauses. Click the game to carry on, or press Esc again for the pause screen.'],
   ];
-  const desc = box('Description', { text: [''], pic: '/home/tile-together.jpg', alt: 'The thread of light running through the kitchen.' });
+  const desc = box('Description', { text: [''], pic: '/home/tile-together.jpg', alt: 'The cafe kitchen at night, the street outside the window.' });
   const rows = K.map(([a, k, d], i) => row(a, () => {}, { value: k, first: i === 0, onFocus: () => { desc.querySelector('.tx p').textContent = d; } }));
   const back = state.paused ? pause : home;
-  screen([el('div', { class: 'cols' },
+  screen('howto', [el('div', { class: 'cols' },
     listCol([['Home', back], ['How to play', howTo]], 'Keys', rows),
     desc,
-    box('The rules', { kids: [subStrip('The chain'), kv('Starts with', 'Something small'), kv('Ends at', 'A person'), subStrip('The cut'), kv('Knots', '2'), kv('Window', 'The same second'), subStrip('If you miss'), kv('Too early', 'It finds another way'), kv('Too late', 'Time runs back')] }),
-  )], { backTo: back, tab: 'howto', hints: [['Up Down', 'Move']], say: 'Something small is about to start a chain that ends at a person.' });
+    box('The goal', { kids: [el('div', { class: 'tx' }, el('p', { text: 'Two knots hold the thread. Cut both in the same second and Grace never knows. You get two tries.' })),
+      subStrip('The knots'), kv('One', 'Steam lever'), kv('Two', 'Breaker switch'), subStrip('If you miss'), kv('Tries', '2'), kv('Again', 'Press R')] }),
+  )], { backTo: back, tab: 'howto', hints: [['Up Down', 'Move']], say: 'Something small is about to start a chain that ends at a person. The game tells you one step at a time.' });
 }
 
 // ------------------------------------------------------------------ credits: one sheet
 function credits() {
   const st = (k, v) => el('div', { class: 'st' }, el('span', { text: k }), el('span', { text: v }));
   const fig = (src, cap) => el('figure', {}, el('img', { src, alt: '' }), el('figcaption', { text: cap }));
-  const card = el('section', { class: 'card' },
+  const card = el('section', { class: 'card', tabindex: '-1', 'aria-label': 'Credits', 'data-first': true },
     el('div', { class: 'who' }, el('div', { class: 'em' }, emblem({ size: 40 })), el('div', { class: 'nm' }, 'By a Thread', el('small', { text: 'Game Jam Hyderabad 2026' })),
       el('div', { class: 'bar', style: `--p:${OPEN.length / MISSIONS.length}` }, el('span', { text: 'Levels' }), el('i'), el('span', { text: `${OPEN.length} / ${MISSIONS.length}` }))),
-    el('div', { class: 'col' }, el('div', { class: 'hd', text: 'Rooms' }),
+    el('div', { class: 'col shots' }, el('div', { class: 'hd', text: 'Rooms' }),
       el('div', { class: 'pics' }, fig('/home/tile-story.jpg', 'Cafe kitchen'), fig('/home/skywalk.jpg', 'Skywalk'), fig('/home/tile-missions.jpg', 'Studio')),
       el('div', { class: 'hd', text: 'People' }),
       el('div', { class: 'pics' }, fig('/home/lead-sam.jpg', 'Sam'), fig('/home/lead-tanu.jpg', 'Tanu'), fig('/home/tile-together.jpg', 'The thread'))),
     el('div', { class: 'col' }, el('div', { class: 'hd', text: 'Credits' }),
-      st('Made by', 'Sam'), st('Engine', 'three.js, Rapier, Vite'), st('Scenes', 'Blender, rendered in Cycles'),
+      st('Made by', 'Sam'), st('Engine', 'three.js, Vite'), st('Physics', 'Jolt Physics, Recast Navigation'), st('Scenes', 'Blender, rendered in Cycles'),
       st('Models', 'Poly Haven (CC0)'), st('Models', 'Sketchfab artists (CC BY 4.0)'), st('People', 'Microsoft Rocketbox (MIT)'),
       st('Textures', 'Poly Haven, ambientCG (CC0)'), st('Type', 'DM Serif Display, Barlow, Archivo'), st('Type', 'IBM Plex Sans, DSEG7 (OFL)'),
       st('Code help', 'Claude'),
       el('div', { class: 'rank' }, el('span', { text: 'Every artist by name' }), el('span', { text: 'CREDITS.md' }))),
   );
-  screen([card], { backTo: home, tab: 'credits', hints: [], say: 'Every picture in the game is a Blender render of real models.' });
-  stage.querySelector('.wrap').append(el('button', { style: 'position:absolute;opacity:0;pointer-events:none', 'aria-label': 'Credits', 'data-first': true }));
+  screen('credits', [card], { backTo: home, tab: 'credits', hints: [], say: 'Every picture in the game is a Blender render of real models.' });
 }
 
 // ------------------------------------------------------------------ pause: the mark and its tally on the left, a wheel on the right
@@ -390,28 +445,29 @@ function pause() {
   ];
   const wheel = el('div', { class: 'wheel' });
   const label = el('div', { class: 'label' }, el('small'), el('b'));
+  const place = (k) => { label.style.left = `${parseFloat(k.style.left) - k.offsetWidth * 0.68}px`; label.style.top = k.style.top; };   // beside the knob, clear of it when it is selected
   const knobs = items.map(([icon, name, group, fn], i) => {
     const k = el('button', { class: 'knob', type: 'button', 'aria-label': name, 'data-first': i === 0 || null, on: { click: fn } }, glyph(icon, 20));
-    const pick = () => { for (const o of knobs) o.removeAttribute('aria-current'); k.setAttribute('aria-current', 'true'); label.children[0].textContent = group; label.children[1].textContent = name; label.style.left = `${parseFloat(k.style.left) - 30}px`; label.style.top = k.style.top; };
-    k.addEventListener('focus', pick); k.addEventListener('mouseenter', () => k.focus());
+    k.addEventListener('focus', () => { for (const o of knobs) o.removeAttribute('aria-current'); k.setAttribute('aria-current', 'true'); label.children[0].textContent = group; label.children[1].textContent = name; place(k); });
     return k;
   });
   const arc = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); arc.setAttribute('class', 'arc');
   wheel.append(arc, ...knobs, label);
   const lay = () => {
-    const w = wheel.clientWidth, h = wheel.clientHeight; if (!w) return;
-    const R = h * 1.05, cx = w * 0.56 + R, cy = h / 2;
+    const w = wheel.clientWidth, h = wheel.clientHeight; if (!w || !h) return;
+    const u = knobs[0].offsetWidth / 50;   // the frame's unit, read back from a knob (menu.css: --knob)
+    const R = h * 1.05, cx = w * (NARROW.matches ? 0.8 : 0.56) + R, cy = h / 2;
     arc.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    arc.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="currentColor" stroke-width="1"/><circle cx="${cx}" cy="${cy}" r="${R - 34}" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="2 14" opacity="0.5"/><circle cx="${cx}" cy="${cy}" r="${R + 30}" fill="none" stroke="currentColor" stroke-width="0.6" opacity="0.6"/>`;
+    arc.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="currentColor" stroke-width="1"/><circle cx="${cx}" cy="${cy}" r="${R - 36 * u}" fill="none" stroke="currentColor" stroke-width="${5 * u}" stroke-dasharray="${2 * u} ${14 * u}" opacity="0.5"/><circle cx="${cx}" cy="${cy}" r="${R + 32 * u}" fill="none" stroke="currentColor" stroke-width="0.6" opacity="0.6"/>`;
     knobs.forEach((k, i) => { const a = (i - (knobs.length - 1) / 2) * 0.165; k.style.left = `${cx - R * Math.cos(a)}px`; k.style.top = `${cy + R * Math.sin(a)}px`; });
-    (knobs.find((k) => k.hasAttribute('aria-current')) || knobs[0]).dispatchEvent(new Event('focus'));
+    place(knobs.find((k) => k.hasAttribute('aria-current')) || knobs[0]);
   };
   const tally = el('div', { class: 'tally' },
     el('div', { class: 't' }, kbd(String(m.id)), `Level. ${m.name}`),
     el('div', { class: 'n' }, el('span', { text: 'Saved' }), el('span', { text: String(savedCount()) })),
     el('div', { class: 'n' }, el('span', { text: 'In progress' }), el('span', { text: '1' })),
     el('div', { class: 'n' }, el('span', { text: 'Still to come' }), el('span', { text: String(MISSIONS.length - savedCount() - 1) })));
-  screen([el('div', { class: 'pausewrap' }, el('div', { class: 'crest' }, emblem({ size: 260, wire: true }), tally), wheel)], { backTo: resume, hints: [['Up Down', 'Move'], ['Enter', 'OK']] });
+  screen('pause', [el('div', { class: 'pausewrap' }, el('div', { class: 'crest' }, emblem({ size: 260, wire: true }), tally), wheel)], { backTo: resume, hints: [['Up Down', 'Move'], ['Enter', 'OK']] });
   setKeys([['Up Down', 'Move'], ['Enter', 'OK'], ['Esc', 'Resume']]);
   lay(); requestAnimationFrame(lay);
   pause._lay = lay;
@@ -444,7 +500,13 @@ function intro(next) {
 
 function start(id) {
   const g = window.__game;
-  if (!g) { screen([el('div', { class: 'cols' }, el('div'), box('Still loading', { text: ['The kitchen takes a few seconds on the first visit. Try again in a moment.'] }), el('div'))], { backTo: home }); return; }
+  if (!g) {
+    screen('loading', [el('div', { class: 'cols' },
+      listCol([['Home', home]], 'Still loading', [row('Try again', () => start(id), { first: true }), row('Back to home', home)]),
+      box('Still loading', { wide: true, text: ['The kitchen takes a few seconds on the first visit. Try again in a moment.'] }),
+    )], { backTo: home, say: 'The game is still loading.' });
+    return;
+  }
   store.set('progress', { mission: id });
   hide();
   // walk() captures the mouse, so it has to run inside a click or key press
@@ -476,7 +538,11 @@ function moveFocus(dir) {
     const b = n.getBoundingClientRect(), dx = b.left + b.width / 2 - ax, dy = b.top + b.height / 2 - ay;
     const along = { ArrowRight: dx, ArrowLeft: -dx, ArrowDown: dy, ArrowUp: -dy }[dir];
     if (along <= 2) continue;
-    const d = along + (dir === 'ArrowLeft' || dir === 'ArrowRight' ? Math.abs(dy) : Math.abs(dx)) * 2;
+    // things that share a row (or column) with the current one come first; among those the nearest, then the leftmost or topmost
+    const horiz = dir === 'ArrowLeft' || dir === 'ArrowRight';
+    const overlap = horiz ? Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) : Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const gap = horiz ? (dir === 'ArrowRight' ? b.left - a.right : a.left - b.right) : (dir === 'ArrowDown' ? b.top - a.bottom : a.top - b.bottom);
+    const d = overlap > 0 ? Math.max(0, gap) * 4 + (horiz ? b.top : b.left) * 0.001 : 1e6 + along + (horiz ? Math.abs(dy) : Math.abs(dx)) * 2;
     if (d < bestD) { bestD = d; best = n; }
   }
   best?.focus();
@@ -506,4 +572,5 @@ window.addEventListener('keydown', (e) => {
 }, true);
 
 window.__home = { show, hide, pause, resume, settings };
-show();
+// ?noboot skips the loading screen: automated layout checks use it
+(new URLSearchParams(location.search).has('noboot') ? Promise.resolve() : boot()).then(show);
