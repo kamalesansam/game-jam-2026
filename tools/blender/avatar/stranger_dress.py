@@ -89,14 +89,18 @@ def join(objs, name):
 
 
 def to_bone(obj, rig, bone, world_matrix):
-    """Parent obj rigidly to a bone, placed at world_matrix in the rig's rest pose."""
+    """Fix obj to a bone as a skinned mesh (every vertex fully on that bone), placed at world_matrix in the
+    rig's rest pose. Skinned rather than bone-parented: the glTF exporter keeps skinned meshes exactly."""
     obj.matrix_world = world_matrix
-    pb = rig.pose.bones[bone]
+    bpy.context.view_layer.update()
+    obj.data.transform(obj.matrix_world)            # world coordinates in the mesh itself
+    obj.matrix_world = Matrix.Identity(4)
     obj.parent = rig
-    obj.parent_type = "BONE"
-    obj.parent_bone = bone
-    bone_tail_world = rig.matrix_world @ Matrix.Translation(pb.tail) @ pb.matrix.to_3x3().normalized().to_4x4() if False else None
-    obj.matrix_world = world_matrix
+    obj.matrix_parent_inverse = rig.matrix_world.inverted()
+    g = obj.vertex_groups.new(name=bone)
+    g.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
+    m = obj.modifiers.new("Armature", "ARMATURE")
+    m.object = rig
 
 
 def frame_of(rig, bone):
