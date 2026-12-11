@@ -93,12 +93,17 @@ export async function loadRoom(name, renderer, onProgress) {
         m.userData.roughnessMap = mat.roughnessMap;
         m.material = new THREE.MeshBasicMaterial({ map: mat.emissiveMap, color: new THREE.Color().setScalar(mat.emissiveIntensity) });
       }
-    } else if (mat.name.startsWith('x_steel')) {
+    } else if (mat.name.startsWith('x_')) {   // plain metals: steel, bronze, copper, brass
       mat.envMapIntensity = data.steelEnv ?? 0.8;
       mat.roughness = 1;                 // the map below carries the real value
       mat.roughnessMap = steelGrain();
       mat.metalnessMap = null;
       m.castShadow = true;
+    }
+    const fix = data.shellLook && data.shellLook[mat.name];   // the room can trim any shell material for the live view
+    if (fix) { if (fix.color) mat.color.setRGB(fix.color[0], fix.color[1], fix.color[2]); if (fix.env !== undefined) mat.envMapIntensity = fix.env; }
+    if (mat.name.startsWith('baked_') || mat.name.startsWith('x_')) {
+      // handled above
     } else if (mat.emissiveIntensity > 6) {
       mat.emissiveIntensity = 6;   // lamps: bright enough to bloom, not to blind
     }

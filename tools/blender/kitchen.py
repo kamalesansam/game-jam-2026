@@ -37,11 +37,13 @@ M_FLOOR = tiled('floor', tex_ph('granite_tile', 'diff'), tex_ph('granite_tile', 
                 metres=2.0, tint=(0.2, 0.2, 0.22), rough_mul=0.7, metallic=0.0, coat=0.3, wet=dict(amount=0.6, scale=0.8))
 M_WALL = tiled('wall', pk('concrete', 'diff'), pk('concrete', 'nor_gl'), arm_path=pk('concrete', 'arm'),
                metres=1.6, tint=(0.2, 0.2, 0.215), rough_mul=0.85, metallic=0.0, coat=0.12, coat_rough=0.3, grime=dict(amount=0.75, scale=2.0))
+M_BRICK = tiled('brick', tex_ph('red_brick_03', 'diff'), tex_ph('red_brick_03', 'nor'), arm_path=tex_ph('red_brick_03', 'arm'),
+                metres=1.3, tint=(0.42, 0.36, 0.34), rough_mul=0.9, metallic=0.0, grime=dict(amount=0.6, scale=2.4))
 M_MARBLE = tiled('marble', pk('marble', 'diff'), pk('marble', 'nor_gl'), arm_path=pk('marble', 'arm'), metres=1.5, tint=(1.6, 1.45, 1.3),
                  rough_mul=0.8, metallic=0.0, coat=1.0, coat_rough=0.04, normal_strength=0.4)
 M_STEEL = steel('steel', (0.60, 0.62, 0.64), rough=0.22, smudge=0.22)
 M_STEEL_DARK = steel('steel_dark', (0.20, 0.21, 0.23), rough=0.3, smudge=0.25)
-M_BRONZE = steel('bronze_steel', (0.23, 0.2, 0.17), rough=0.3, smudge=0.25)
+M_BRONZE = steel('bronze_steel', (0.12, 0.105, 0.09), rough=0.34, smudge=0.25)
 M_FILTER = steel('filter_steel', (0.32, 0.33, 0.35), rough=0.38, smudge=0.2)
 M_BRASS = steel('brass', (0.78, 0.57, 0.24), rough=0.25, smudge=0.15)
 M_COPPER = steel('copper', (0.82, 0.42, 0.24), rough=0.28, smudge=0.2)
@@ -92,14 +94,14 @@ M_PANE = glass_mat('window_pane', drops=True)
 WIN = dict(x=0.0, z=2.05, w=4.8, h=2.1)
 plane('floor', (W, D), (0, 0, 0), mat=M_FLOOR)
 plane('ceiling', (W, D), (0, 0, H), rot=(PI, 0, 0), mat=M_CEIL)
-plane('wall_s', (W, H), (0, -D / 2, H / 2), rot=(PI / 2, 0, PI), mat=M_WALL)
+plane('wall_s', (W, H), (0, -D / 2, H / 2), rot=(PI / 2, 0, PI), mat=M_BRICK)   # brick on the door wall and the window wall, as in the pack
 plane('wall_e', (D, H), (W / 2, 0, H / 2), rot=(PI / 2, 0, -PI / 2), mat=M_WALL)
 plane('wall_w', (D, H), (-W / 2, 0, H / 2), rot=(PI / 2, 0, PI / 2), mat=M_WALL)
 x0, x1 = WIN['x'] - WIN['w'] / 2, WIN['x'] + WIN['w'] / 2
 z0, z1 = WIN['z'] - WIN['h'] / 2, WIN['z'] + WIN['h'] / 2
 for name, sx, sz, cx, cz in [('wall_n_l', x0 + W / 2, H, (x0 - W / 2) / 2, H / 2), ('wall_n_r', W / 2 - x1, H, (x1 + W / 2) / 2, H / 2),
                               ('wall_n_b', WIN['w'], z0, WIN['x'], z0 / 2), ('wall_n_t', WIN['w'], H - z1, WIN['x'], (H + z1) / 2)]:
-    plane(name, (sx, sz), (cx, D / 2, cz), rot=(PI / 2, 0, 0), mat=M_WALL)
+    plane(name, (sx, sz), (cx, D / 2, cz), rot=(PI / 2, 0, 0), mat=M_BRICK)
 for nm, sz_, pos in [('skirting_n', (W, 0.03, 0.12), (0, D / 2 - 0.015, 0.06)), ('skirting_s', (W, 0.03, 0.12), (0, -D / 2 + 0.015, 0.06)),
                      ('skirting_w', (0.03, D, 0.12), (-W / 2 + 0.015, 0, 0.06)), ('skirting_e', (0.03, D, 0.12), (W / 2 - 0.015, 0, 0.06))]:
     box(nm, sz_, pos, M_BLACK, bevel=0.004)
@@ -256,7 +258,8 @@ for dx in (-0.22, 0.22):
         c.rotation_euler = d.to_track_quat('Z', 'Y').to_euler()
         _cables.append(c)
 bridle = loose(_cables, 'bridle', origin=RING)
-for name, (dx, dy, rz, w) in {'pan_a': (-0.24, 0.55, 0.3, 0.52), 'pan_b': (0.26, -0.5, 2.1, 0.44), 'pan_c': (0.24, 0.2, 1.2, 0.4), 'pan_d': (-0.26, -0.3, 2.6, 0.46)}.items():
+for name, (dx, dy, rz, w) in {'pan_a': (-0.24, 0.55, 0.3, 0.52), 'pan_b': (0.26, -0.5, 2.1, 0.44), 'pan_c': (0.24, 0.2, 1.2, 0.4), 'pan_d': (-0.26, -0.3, 2.6, 0.46),
+                               'pan_e': (0.25, 0.72, 0.7, 0.36), 'pan_f': (-0.25, -0.75, 1.9, 0.5), 'pan_g': (-0.26, 0.12, 2.9, 0.38), 'pan_h': (0.26, -0.15, 0.1, 0.48)}.items():
     p = place(name, 'brass_pan_01', (RACK['x'] + dx, RACK['y'] + dy, RACK['z'] - 0.36), depth=w)
     p.rotation_euler = (PI / 2, 0, rz)
     look(p, tint=(1.0, 0.62, 0.42))
@@ -313,6 +316,10 @@ place('jug', 'jug_01', (XW + 0.2, -1.95, 1.965), rz=1.2, height=0.22)
 place('bowl', 'wooden_bowl_01', (XW + 0.45, -1.2, 0.9), width=0.3)
 place('pot_b', 'brass_pot_02', (XW + 0.45, 1.6, 0.9), rz=1.0, width=0.38)
 plates('plates_t', XW + 0.42, 0.4, 0.9, n=12, r=0.14)
+plates('plates_t2', XW + 0.42, -0.3, 0.9, n=7, r=0.12)
+place('copper_set_b', 'copper_pots', (XW + 0.3, 2.55, 0.9), rz=PI / 2, width=0.8)
+place('pot_c', 'brass_pot_01', (XW + 0.2, -0.75, 1.465), rz=0.7, height=0.22)
+place('enamel_b', 'pot_enamel_01', (XW + 0.2, 2.25, 1.465), rz=2.0, width=0.26)
 place('crate', 'plastic_crate_01', (XW + 0.45, -4.1, 0), rz=0.3, width=0.34)
 place('carton', 'cardboard_box_01', (XW + 0.5, -4.55, 0), rz=-0.2, width=0.42)
 place('stool', 'metal_stool_01', (-1.9, 3.3, 0), rz=0.4, height=0.78)
@@ -346,7 +353,7 @@ box('strip_switch', (0.022, 0.014, 0.008), (STRIP[0] + 0.02, STRIP[1] + 0.2, T +
 # ---------------------------------------------------------------- lighting (step 5): warm lamp over the island, warm practicals round the room, cool rain light from the window
 light('key', 'SPOT', (RACK['x'], RACK['y'], RACK['z'] - 0.3), 3000, WARM, target=(RACK['x'] + 0.2, RACK['y'] + 0.5, 0),
       spot_size=math.radians(118), spot_blend=0.9, shadow_soft_size=0.05)
-light('rack_glow', 'POINT', (RACK['x'], RACK['y'], RACK['z'] - 0.12), 110, WARM, shadow_soft_size=0.08)
+light('rack_glow', 'POINT', (RACK['x'], RACK['y'], RACK['z'] - 0.12), 170, WARM, shadow_soft_size=0.08)
 PENDANTS = [(-2.35, 2.3), (-2.35, -2.6), (2.1, 3.3), (2.0, -3.4), (0.1, 2.9)]
 for i, (px, py) in enumerate(PENDANTS):
     pl_ = place(f'pendant_{i}', 'hanging_industrial_lamp', (px, py, H - 0.02), height=1.0, hang=True)
@@ -354,10 +361,10 @@ for i, (px, py) in enumerate(PENDANTS):
         for o in pl_.children_recursive: o.visible_shadow = False
     bpy.ops.mesh.primitive_uv_sphere_add(radius=0.03, location=(px, py, H - 0.9))
     b_ = bpy.context.active_object; b_.name = f'bulb_p{i}'; b_.data.materials.append(M_BULB); b_.visible_shadow = False
-    light(f'pendant_light_{i}', 'SPOT', (px, py, H - 0.98), 420, WARM, target=(px, py, 0), spot_size=math.radians(125), spot_blend=0.9, shadow_soft_size=0.05)
-wf = light('window_fill', 'AREA', (WIN['x'], D / 2 + 0.7, WIN['z'] + 0.2), 620, COOL, target=(WIN['x'] + 0.4, 1.0, 0.7), shape='RECTANGLE', size=4.4, size_y=1.8)
+    light(f'pendant_light_{i}', 'SPOT', (px, py, H - 0.98), 680, WARM, target=(px, py, 0), spot_size=math.radians(125), spot_blend=0.9, shadow_soft_size=0.05)
+wf = light('window_fill', 'AREA', (WIN['x'], D / 2 + 0.7, WIN['z'] + 0.2), 400, COOL, target=(WIN['x'] + 0.4, 1.0, 0.7), shape='RECTANGLE', size=4.4, size_y=1.8)
 wf.visible_camera = False; wf.visible_glossy = False; wf.visible_transmission = False
-light('moon', 'SPOT', (WIN['x'] - 1.4, D / 2 + 3.2, 4.6), 9000, (0.34, 0.5, 1.0), target=(WIN['x'] + 0.6, 1.2, 0.2),
+light('moon', 'SPOT', (WIN['x'] - 1.4, D / 2 + 3.2, 4.6), 6000, (0.34, 0.5, 1.0), target=(WIN['x'] + 0.6, 1.2, 0.2),
       spot_size=math.radians(40), spot_blend=0.35, shadow_soft_size=0.12)
 light('street_lamp', 'POINT', (1.6, D / 2 + 2.4, 3.0), 220, WARM, shadow_soft_size=0.1)
 for j, (hx, hy, hz) in enumerate(hood_lights):
@@ -366,7 +373,12 @@ light('dish_strip_light', 'AREA', (XW + 0.2, 0, 1.4), 150, (1.0, 0.72, 0.42), ta
 sc = place('sconce', 'industrial_wall_sconce', (DOOR['x'] - 0.75, -D / 2 + 0.05, 2.35), rz=PI, height=0.36)
 light('door_light', 'POINT', (DOOR['x'] - 0.75, -D / 2 + 0.35, 2.3), 55, WARM, shadow_soft_size=0.06)
 place('sconce_n', 'industrial_wall_sconce', (-3.0, D / 2 - 0.05, 2.9), rz=0, height=0.36)
-light('sconce_light', 'POINT', (-3.0, D / 2 - 0.35, 2.85), 45, WARM, shadow_soft_size=0.06)
+light('sconce_light', 'POINT', (-3.0, D / 2 - 0.35, 2.85), 70, WARM, shadow_soft_size=0.06)
+# warm bulkhead lamps round the walls: the pack's room glows from every side
+for i, (wx, wy, wrz) in enumerate([(3.0, D / 2 - 0.05, 0), (XW + 0.05, 3.6, PI / 2), (XW + 0.05, -3.9, PI / 2), (-2.6, -D / 2 + 0.05, PI), (XE - 0.05, -3.6, -PI / 2)]):
+    place(f'sconce_{i}', 'industrial_wall_sconce', (wx, wy, 2.95), rz=wrz, height=0.36)
+    ox, oy = (0, -0.3) if abs(wy) > D / 2 - 0.2 and wy > 0 else (0, 0.3) if abs(wy) > D / 2 - 0.2 else ((0.3, 0) if wx < 0 else (-0.3, 0))
+    light(f'wall_light_{i}', 'POINT', (wx + ox, wy + oy, 2.88), 75, WARM, shadow_soft_size=0.06)
 for sx_ in (-1, 1):
     light(f'island_glow_light_{sx_}', 'AREA', (sx_ * (ISL['w'] / 2 + 0.02), 0, T - 0.06), 22, (1.0, 0.7, 0.4), target=(sx_ * (ISL['w'] / 2 + 0.3), 0, 0), shape='RECTANGLE', size=0.04, size_y=ISL['d'] - 0.4)
 world = bpy.data.worlds.new('night'); world.use_nodes = True
@@ -445,7 +457,8 @@ def write_json(out, backdrop, parts=None):
         parts=parts if parts is not None else [o.name for o in LOOSE],
         # live lamps for people and props; every other lamp is only in the baked light
         live=['key', 'window_fill'] + [f'pendant_light_{i}' for i in range(len(PENDANTS))],
-        bakeGain=dict(floor=0.9, walls=0.6, marble=0.28, dark=0.75), steelEnv=0.5,
+        bakeGain=dict(floor=1.0, walls=0.75, brick=0.8, marble=0.1, dark=0.8), steelEnv=0.3,
+        shellLook={'x_bronze_steel': dict(color=[0.05, 0.044, 0.038], env=0.2), 'baked_marble': dict(env=0.6)},
         fall=[0, 0, 0.32],   # the rack tips west, towards the mat (radians about game x, y, z at the freeze)
         lever_swing=['x', -0.85], breaker_swing=['x', -1.9],
         spots=dict(   # named places the mission script uses
@@ -512,6 +525,7 @@ if '--export' in argv:
         'floor': dict(mats=[M_FLOOR], size=(2048, 2048), normal=tex_ph('granite_tile', 'nor'), metres=2.0),
         'walls': dict(mats=[M_WALL], size=(2048, 2048), normal=pk('concrete', 'nor_gl'), metres=1.6),
         'marble': dict(mats=[M_MARBLE], size=(1024, 1024), normal=pk('marble', 'nor_gl'), metres=1.5, strength=0.4),
+        'brick': dict(mats=[M_BRICK], size=(2048, 2048), normal=tex_ph('red_brick_03', 'nor'), metres=1.3),
         'dark': dict(mats=[M_BLACK, M_DOOR, M_SHUTTER, M_WOOD, M_CEIL, M_CERAMIC], size=(2048, 2048)),
     }
     exported = []
@@ -522,7 +536,7 @@ if '--export' in argv:
         set_material(obj, baked_material('baked_' + gname, lit, rough, k, g.get('normal'), g.get('metres', 1.0), g.get('strength', 1.0)))
         exported.append(obj)
     METALS = {'steel': ((0.6, 0.62, 0.64), 0.26), 'steel_dark': ((0.2, 0.21, 0.23), 0.36), 'filter_steel': ((0.32, 0.33, 0.35), 0.38),
-              'bronze_steel': ((0.23, 0.2, 0.17), 0.32), 'brass': ((0.78, 0.57, 0.24), 0.28), 'copper': ((0.82, 0.42, 0.24), 0.3)}
+              'bronze_steel': ((0.12, 0.105, 0.09), 0.36), 'brass': ((0.78, 0.57, 0.24), 0.28), 'copper': ((0.82, 0.42, 0.24), 0.3)}
     metal = join_group('shell_metal', [M_STEEL, M_STEEL_DARK, M_FILTER, M_BRONZE, M_BRASS, M_COPPER])
     if metal:
         # metals stay plain: their look comes from reflections, which the game draws live
