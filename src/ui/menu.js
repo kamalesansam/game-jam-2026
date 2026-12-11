@@ -1,7 +1,6 @@
 // The home screen, its menus, the pause screen, the intro and the cursor. Loaded by index.html next to src/main.js.
 // It talks to the game only through window.__game (walk, show, mission.stop) and exposes window.__home.
 import './menu.css';
-import { makeCursor } from './cursor.js';
 import { emblem, glyph } from './emblem.js';
 
 const MISSIONS = [
@@ -14,8 +13,8 @@ const MISSIONS = [
 const OPEN = MISSIONS.filter((m) => m.open);
 const INTRO = { src: '/intro/intro.mp4', poster: '/home/skywalk.jpg' };
 const LEADS = [
-  { id: 'sam', name: 'Sam', role: 'Sees the thread in missions 1 and 3', img: '/home/lead-sam.jpg' },
-  { id: 'tanu', name: 'Tanu', role: 'Sees the thread in missions 2 and 4', img: '/home/lead-tanu.jpg' },
+  { id: 'sam', name: 'Sam', role: 'Leads levels 1 and 3', img: '/home/lead-sam.jpg' },
+  { id: 'tanu', name: 'Tanu', role: 'Leads levels 2 and 4', img: '/home/lead-tanu.jpg' },
 ];
 const OTHERS = ['Grace', 'Joel', 'Frank', 'Claire'];
 const DEFAULTS = { master: 80, music: 60, effects: 80, sensitivity: 50, quality: 'high', reducedMotion: false, font: 'barlow' };
@@ -46,9 +45,45 @@ const savedCount = () => store.get('saved', []).length;
 
 // ------------------------------------------------------------------ the shell
 const TABS = [
-  ['home', 'Home', () => home()], ['missions', 'Missions', () => missions()], ['together', 'Play together', () => together()],
+  ['home', 'Home', () => home()], ['missions', 'Levels', () => missions()], ['together', 'Play together', () => together()],
   ['settings', 'Settings', () => settingsScreen()], ['howto', 'How to play', () => howTo()], ['credits', 'Credits', () => credits()],
 ];
+// the lobby: one Blender render of the skywalk with the chosen lead standing in it. It is 21:9, fitted to the
+// height of the screen and slid sideways so the lead stands in the third column of the home screen.
+const LOBBY = { x: 0.762, pictures: { sam: 'lobby-sam-1680' }, empty: 'lobby-empty-1680' };
+// two layers from the same camera: the empty skywalk underneath, and the same frame with the lead standing in it on top.
+// The top layer shows on the home screen only, so no one peers through the panels of the other screens.
+const lobbyBase = el('picture', { class: 'base' }, el('source', { type: 'image/avif', srcset: `/home/lobby/${LOBBY.empty}.avif` }),
+  el('img', { src: `/home/lobby/${LOBBY.empty}.jpg`, alt: 'The glass skywalk at night. Rain runs down the windows.', decoding: 'async' }));
+const lobbySrc = el('source', { type: 'image/avif' });
+const lobbyImg = el('img', { alt: '', decoding: 'async' });
+const lobbyLead = el('picture', { class: 'lead' }, lobbySrc, lobbyImg);
+const lobbyEl = el('div', { class: 'lobby' }, lobbyBase, lobbyLead);
+let lobbyFrac = null;
+function setLobby(lead) {
+  const name = LOBBY.pictures[lead];
+  lobbyLead.hidden = !name;
+  if (!name || lobbyImg.dataset.name === name) return;
+  lobbyImg.dataset.name = name;
+  lobbySrc.srcset = `/home/lobby/${name}.avif`;
+  lobbyImg.src = `/home/lobby/${name}.jpg`;
+  lobbyImg.alt = `${lead === 'sam' ? 'Sam' : 'Tanu'} stands in the skywalk.`;
+}
+function layoutLobby() {
+  const W = root.clientWidth, H = root.clientHeight;
+  if (!W || !H) return;
+  let sw = H * 21 / 9, sh = H;
+  if (sw < W) { sw = W; sh = W * 9 / 21; }   // wider than 21:9: fit the width and keep the floor
+  const col = stage.querySelector('.lead-col');
+  if (col && col.offsetParent) {
+    const r = col.getBoundingClientRect(), rr = root.getBoundingClientRect();
+    lobbyFrac = (r.left - rr.left + r.width * 0.66) / W;
+  } else if (lobbyFrac == null) lobbyFrac = W < 900 ? 0.5 : 0.838;
+  const tx = Math.max(W - sw, Math.min(0, lobbyFrac * W - LOBBY.x * sw));
+  lobbyEl.style.width = `${sw}px`; lobbyEl.style.height = `${sh}px`;
+  lobbyEl.style.transform = `translate3d(${Math.round(tx)}px, ${Math.round(H - sh)}px, 0)`;
+}
+
 const root = el('div', { id: 'home', 'data-font': settings.font, role: 'dialog', 'aria-label': 'By a Thread' });
 const meName = el('strong'); const meSub = el('span');
 const tabBtns = TABS.map(([id, label, fn]) => el('button', { class: 'tab', type: 'button', 'aria-label': label, 'data-tab': id, on: { click: fn } }, glyph(id === 'home' ? 'home' : id, 22)));
@@ -59,14 +94,15 @@ const stage = el('main', { class: 'stage' });
 const keys = el('div', { class: 'keys', 'aria-hidden': 'true' });
 const resumeBtn = el('button', { class: 'resume', type: 'button', hidden: true, on: { click: () => resume() } }, el('span', { text: '‹' }), kbd('Esc'), 'Resume');
 root.append(
-  el('img', { class: 'bg', src: '/home/skywalk.jpg', alt: '' }), el('div', { class: 'veil' }),
+  lobbyEl, el('div', { class: 'veil' }),
   el('header', { class: 'hud' }, el('div', { class: 'me' }, meName, meSub), tabsEl, el('div', { class: 'wallet' }, el('span', { class: 'lbl', text: 'Saved' }), wSaved, wClock)),
   el('div', { class: 'ticker' }, ticker), resumeBtn,
   stage,
   el('footer', { class: 'foot' }, el('div', { class: 'mark' }, emblem({ size: 40 }), el('b', { text: 'By a Thread' })), keys),
 );
 document.body.append(root);
-const cursor = makeCursor(root, reduced);
+const cursor = { on() {}, off() {} };   // the system pointer, until the rendered silver arrow is in
+window.addEventListener('resize', layoutLobby);
 const applyMotion = () => root.classList.toggle('still', reduced());
 applyMotion(); motionQuery.addEventListener('change', applyMotion);
 
@@ -80,17 +116,18 @@ function tickClock() {
 function drawHud() {
   const lead = LEADS.find((l) => l.id === state.lead);
   meName.textContent = lead.name;
-  meSub.replaceChildren('Mission', el('i', { text: String(store.get('progress', { mission: 1 }).mission) }), `of ${MISSIONS.length}`, el('i', { text: state.mode === 'solo' ? 'Solo' : 'Two' }));
+  meSub.replaceChildren('Level', el('i', { text: String(store.get('progress', { mission: 1 }).mission) }), `of ${MISSIONS.length}`, el('i', { text: state.mode === 'solo' ? 'Solo' : 'Two' }));
   wSaved.textContent = `${savedCount()} / ${MISSIONS.length}`;
   for (const b of tabBtns) b.dataset.tab === state.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
 }
 function setKeys(list) { keys.replaceChildren(...list.map(([k, t]) => el('span', { class: 'key' }, kbd(k), t))); }
-function screen(kids, { backTo = null, hints = [['Enter', 'OK']], tab = state.tab, say = 'It is 11:10 at night. Four strangers are about to cross the skywalk.' } = {}) {
+function screen(kids, { backTo = null, hints = [['Enter', 'OK']], tab = state.tab, say = 'It is 11:10 at night. Four strangers are about to cross the skywalk.', lobby = false } = {}) {
   state.backTo = backTo; state.tab = tab;
+  root.classList.toggle('behind', !lobby); setLobby(state.lead);
   ticker.textContent = say;
   stage.replaceChildren(el('div', { class: 'wrap' }, kids));
   setKeys(backTo ? [...hints, ['Esc', state.paused ? 'Back to pause' : 'Back']] : hints);
-  drawHud();
+  drawHud(); layoutLobby();
   const first = stage.querySelector('[data-first]') || stage.querySelector('button:not([disabled]), input');
   if (first) first.focus({ preventScroll: true });
 }
@@ -129,19 +166,19 @@ function tile(cls, icon, img, name, help, fn) {
 function home() {
   const saved = store.get('progress', null);
   const m = MISSIONS.find((x) => x.id === (saved?.mission || 1));
+  const lead = LEADS.find((l) => l.id === state.lead);
   screen([
     el('div', { class: 'hub' },
-      tile('banner', 'play', m.img, saved ? 'Continue' : 'Start the story', `Mission ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, () => (saved ? start(m.id) : modePick())),
+      tile('banner', 'play', m.img, saved ? 'Continue' : 'Start the story', `Level ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, () => (saved ? start(m.id) : modePick())),
       tile('', 'fresh', '/home/skywalk.jpg', 'New game', 'Play alone or with a partner', modePick),
       tile('', 'together', '/home/tile-together.jpg', 'Play together', 'Two laptops, one room code', together),
-      tile('', 'missions', '/home/tile-missions.jpg', 'Missions', `${OPEN.length} of ${MISSIONS.length} open`, missions),
+      tile('', 'missions', '/home/tile-missions.jpg', 'Levels', `${OPEN.length} of ${MISSIONS.length} open`, missions),
       tile('', 'howto', '/home/tile-howto.jpg', 'How to play', 'The keys and the thread', howTo),
-      el('aside', { class: 'side' },
-        el('div', { class: 'when' }, 'The span falls at:', el('b', { text: '11:11:00 PM' })),
-        el('img', { src: '/home/skywalk.jpg', alt: 'The glass skywalk at night in the rain, with a red clock over the far door.' }),
-        el('div', { class: 'txt' }, el('h3', { text: 'The skywalk' }), el('p', { text: 'One flaw, a millimetre wide, runs the length of the span. You have nine seconds and one small thing you can do.' }))),
+      el('div', { class: 'lead-col' },
+        el('button', { class: 'lead-strip', type: 'button', 'aria-label': `You are ${lead.name}. Change lead`, on: { click: leadPick } },
+          el('strong', { text: lead.name }), el('span', {}, 'Change lead', el('span', { class: 'chev', text: '›' })))),
     ),
-  ], { tab: 'home', hints: [['Q', 'E'], ['Arrows', 'Move'], ['Enter', 'OK']] });
+  ], { tab: 'home', lobby: true, hints: [['Q', 'E'], ['Arrows', 'Move'], ['Enter', 'OK']] });
   keys.firstChild.replaceChildren(kbd('Q'), kbd('E'), 'Sections');
 }
 
@@ -157,7 +194,7 @@ function modePick() {
       row('Together', () => { state.mode = 'together'; together(); }, { onFocus: showD('together') }),
     ]),
     desc,
-    box('Your game', { kids: [subStrip('Story'), kv('Opens on', 'The skywalk'), kv('First mission', OPEN[0].name), subStrip('Progress'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`), kv('Missions open', `${OPEN.length} of ${MISSIONS.length}`)] }),
+    box('Your game', { kids: [subStrip('Story'), kv('Opens on', 'The skywalk'), kv('First level', OPEN[0].name), subStrip('Progress'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`), kv('Levels open', `${OPEN.length} of ${MISSIONS.length}`)] }),
   )], { backTo: home, tab: 'home', say: 'New game. Choose how you play.' });
 }
 
@@ -226,10 +263,10 @@ function join() {
 
 // ------------------------------------------------------------------ missions: a table, and the facts of the one in focus
 function missions() {
-  const info = box('Mission info', { kids: [] });
+  const info = box('Level info', { kids: [] });
   const showM = (m) => () => {
     info.replaceChildren(
-      el('div', { class: 'hd' }, el('span', { text: 'Mission info' })), subStrip(`Mission ${m.id}`),
+      el('div', { class: 'hd' }, el('span', { text: 'Level info' })), subStrip(`Level ${m.id}`),
       kv('Place', m.name), kv('Person', m.who), kv('Clock', m.time), kv('Status', m.open ? 'Open' : 'Not open yet', true),
       subStrip('The thread'), el('div', { class: 'tx' }, el('p', { text: m.text })), m.open ? el('img', { class: 'pic', src: m.img, alt: m.name }) : null);
   };
@@ -243,11 +280,11 @@ function missions() {
   showM(MISSIONS[0])();
   screen([el('div', { class: 'split' },
     el('section', { class: 'table' },
-      el('div', { class: 'hd' }, el('span', { text: 'Missions' }), el('small', { text: 'In the order they would have fallen' })),
+      el('div', { class: 'hd' }, el('span', { text: 'Levels' }), el('small', { text: 'One mission, in the order they would have fallen' })),
       head, rows,
       el('div', { class: 'ft' }, el('span', { text: `${OPEN.length} of ${MISSIONS.length} open` }), el('span', { text: `${savedCount()} saved` }))),
     info,
-  )], { backTo: home, tab: 'missions', say: 'Five people, five places, one tower.' });
+  )], { backTo: home, tab: 'missions', say: 'One mission. Five levels, five people, one tower.' });
 }
 
 // ------------------------------------------------------------------ settings: list, description, summary
@@ -323,7 +360,7 @@ function credits() {
   const fig = (src, cap) => el('figure', {}, el('img', { src, alt: '' }), el('figcaption', { text: cap }));
   const card = el('section', { class: 'card' },
     el('div', { class: 'who' }, el('div', { class: 'em' }, emblem({ size: 40 })), el('div', { class: 'nm' }, 'By a Thread', el('small', { text: 'Game Jam Hyderabad 2026' })),
-      el('div', { class: 'bar', style: `--p:${OPEN.length / MISSIONS.length}` }, el('span', { text: 'Missions' }), el('i'), el('span', { text: `${OPEN.length} / ${MISSIONS.length}` }))),
+      el('div', { class: 'bar', style: `--p:${OPEN.length / MISSIONS.length}` }, el('span', { text: 'Levels' }), el('i'), el('span', { text: `${OPEN.length} / ${MISSIONS.length}` }))),
     el('div', { class: 'col' }, el('div', { class: 'hd', text: 'Rooms' }),
       el('div', { class: 'pics' }, fig('/home/tile-story.jpg', 'Cafe kitchen'), fig('/home/skywalk.jpg', 'Skywalk'), fig('/home/tile-missions.jpg', 'Studio')),
       el('div', { class: 'hd', text: 'People' }),
@@ -346,7 +383,7 @@ function pause() {
   const m = MISSIONS.find((x) => x.id === store.get('progress', { mission: 1 }).mission) || MISSIONS[0];
   const items = [
     ['resume', 'Resume', 'Game', resume],
-    ['restart', 'Restart the mission', 'Game', () => { const g = window.__game; leavePause(); hide(); g?.mission?.stop?.(); g?.walk?.(); }],
+    ['restart', 'Restart the level', 'Game', () => { const g = window.__game; leavePause(); hide(); g?.mission?.stop?.(); g?.walk?.(); }],
     ['settings', 'Settings', 'Options', () => settingsScreen()],
     ['howto', 'How to play', 'Options', () => howTo()],
     ['quit', 'Quit to home', 'Game', () => { leavePause(); show(); }],
@@ -370,7 +407,7 @@ function pause() {
     (knobs.find((k) => k.hasAttribute('aria-current')) || knobs[0]).dispatchEvent(new Event('focus'));
   };
   const tally = el('div', { class: 'tally' },
-    el('div', { class: 't' }, kbd(String(m.id)), `Mission. ${m.name}`),
+    el('div', { class: 't' }, kbd(String(m.id)), `Level. ${m.name}`),
     el('div', { class: 'n' }, el('span', { text: 'Saved' }), el('span', { text: String(savedCount()) })),
     el('div', { class: 'n' }, el('span', { text: 'In progress' }), el('span', { text: '1' })),
     el('div', { class: 'n' }, el('span', { text: 'Still to come' }), el('span', { text: String(MISSIONS.length - savedCount() - 1) })));
@@ -381,7 +418,12 @@ function pause() {
 }
 window.addEventListener('resize', () => { if (state.paused && !root.hidden) pause._lay?.(); });
 function leavePause() { state.paused = false; root.classList.remove('pause'); resumeBtn.hidden = true; }
-function resume() { leavePause(); hide(); }
+function resume(how) {
+  leavePause(); hide();
+  if (how === 'esc') return;   // the level stays on its own "click to carry on" card
+  const g = window.__game;
+  try { g?.mission?.pause?.(false); g?.play?.input?.lock?.(); } catch { /* the level's own card still works */ }
+}
 
 // ------------------------------------------------------------------ intro and start
 function intro(next) {
@@ -450,7 +492,7 @@ window.addEventListener('keydown', (e) => {
   }
   e.stopPropagation();
   const inText = document.activeElement?.tagName === 'INPUT';
-  if (e.key === 'Escape' && state.backTo) { e.preventDefault(); state.backTo(); return; }
+  if (e.key === 'Escape' && state.backTo) { e.preventDefault(); state.backTo('esc'); return; }
   if (inText) return;
   if (!state.paused && (e.key === 'q' || e.key === 'Q' || e.key === 'e' || e.key === 'E')) {
     const i = TABS.findIndex(([id]) => id === state.tab), d = e.key.toLowerCase() === 'q' ? -1 : 1;

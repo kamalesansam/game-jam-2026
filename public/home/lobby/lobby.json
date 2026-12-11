@@ -1,0 +1,10 @@
+{
+  "frame": [1680, 720],
+  "sizes": [1680],
+  "leads": {
+    "sam": { "x": 0.762, "feet": 0.88, "head": 0.2769, "box": [0.7146, 0.2769, 0.8094, 0.88], "height_m": 1.786 }
+  },
+  "clock": { "box": [0.635, 0.2722, 0.7089, 0.3368] },
+  "camera": { "pos": [-7.2, 0.6, 1.128], "yaw_deg": 10.2, "fov_y_deg": 24 },
+  "scene": "old skywalk, interim until the rebuild from the reference pack lands"
+}
