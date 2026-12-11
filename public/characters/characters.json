@@ -41,5 +41,41 @@
     "height": 1.68,
     "clips": "claire.glb",
     "note": "Carla Rigged 001. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach."
+  },
+  "stranger_technician": {
+    "file": "stranger_technician.glb",
+    "height": 1.8,
+    "clips": "stranger_technician.glb",
+    "note": "Night maintenance technician. Construction_Male_08. Microsoft Rocketbox (MIT) on the stand-in skeleton. Clips: idle, walk, jog, reach, react."
+  },
+  "stranger_courier": {
+    "file": "stranger_courier.glb",
+    "height": 1.8,
+    "clips": "stranger_courier.glb",
+    "note": "Food courier. Delivery_Male_01. Microsoft Rocketbox (MIT) on the stand-in skeleton. Clips: idle, walk, jog, reach, react."
+  },
+  "stranger_cleaner": {
+    "file": "stranger_cleaner.glb",
+    "height": 1.68,
+    "clips": "stranger_cleaner.glb",
+    "note": "Night cleaner (pairs with public/props/cleaning_trolley.glb). Female_Adult_14. Microsoft Rocketbox (MIT) on the stand-in skeleton. Clips: idle, walk, jog, reach, react."
+  },
+  "stranger_office": {
+    "file": "stranger_office.glb",
+    "height": 1.7,
+    "clips": "stranger_office.glb",
+    "note": "Office worker. Business_Female_01. Microsoft Rocketbox (MIT) on the stand-in skeleton. Clips: idle, walk, jog, reach, react, phone (hand at the ear)."
+  },
+  "crowd_man": {
+    "file": "crowd_man.glb",
+    "height": 1.8,
+    "clips": "crowd_man.glb",
+    "note": "Background figure, no card. Business_Male_05. Microsoft Rocketbox (MIT). Clips: idle, walk, jog, reach."
+  },
+  "crowd_woman": {
+    "file": "crowd_woman.glb",
+    "height": 1.68,
+    "clips": "crowd_woman.glb",
+    "note": "Background figure, no card. Female_Adult_09. Microsoft Rocketbox (MIT). Clips: idle, walk, jog, reach."
   }
 }
