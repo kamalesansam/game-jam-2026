@@ -27,7 +27,10 @@ const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 
 hudView.textContent = 'Loading the kitchen.';
-const kitchen = await buildKitchen(renderer, (n, total) => { hudStats.textContent = `${n} of ${total} models`; });
+// loading progress, for the loading screen (src/ui): models first, then the people, then the mission
+let loadTotal = 4;
+const loadStep = (done, label) => window.dispatchEvent(new CustomEvent('bat:load', { detail: { done, total: loadTotal, label } }));
+const kitchen = await buildKitchen(renderer, (n, total) => { hudStats.textContent = `${n} of ${total} models`; loadTotal = total + 3; loadStep(n, 'Loading the kitchen'); });
 scene.environment = kitchen.env;
 scene.environmentIntensity = 0.9;
 scene.add(kitchen.group);
@@ -57,8 +60,11 @@ function show(name) {
   controls.update();
   hudView.textContent = `Cafe kitchen, ${name} view. Keys 1 2 3 change the shot. Drag to look. Enter to walk.`;
 }
+loadStep(loadTotal - 3, 'Waking the people');
 const play = await makePlay({ canvas, camera, room: kitchen, scene });
+loadStep(loadTotal - 2, 'Setting the chain');
 const mission = await makeKitchenMission({ room: kitchen, play, scene, camera, renderer, cameras: kitchen.cameras });
+loadStep(loadTotal - 1, 'Almost there');
 let lastDt = 0;
 function walk() {
   controls.enabled = false;
@@ -127,4 +133,5 @@ renderer.setAnimationLoop(() => {
 });
 
 window.__game = { scene, renderer, camera, controls, kitchen, post, show, play, walk, mission };
+loadStep(loadTotal, 'Ready');
 canvas.addEventListener('click', () => { if (!play.active) return; if (mission.st.paused) mission.pause(false); play.input.lock(); });
