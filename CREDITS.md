@@ -32,7 +32,15 @@ Licence: https://creativecommons.org/licenses/by/4.0/
 | Low-Poly Exit light ceiling sign light | Shuckwaffles | https://sketchfab.com/3d-models/low-poly-exit-light-ceiling-sign-light-ca3070fa6fa240e6838638cb5c002c51 | `exit_light` |
 | Olympic Barbell And Weights | abdullahpowerfull | https://sketchfab.com/3d-models/olympic-barbell-and-weights-81b40d5e07e246e5b851c2f1a2ef60ab | `barbell` |
 | Basket Bullet 10 LB | basketbullet | https://sketchfab.com/3d-models/basket-bullet-10-lb-d18692ce01d74c368ab953812e3b80d0 | `medicine_ball` |
-| Low Poly Night City Building Skyline | 99.Miles | https://sketchfab.com/3d-models/low-poly-night-city-building-skyline-b0035b8713b048bb8ddf311ee67c28c8 | gym backdrop (baked into the picture) |
+| Low Poly Night City Building Skyline | 99.Miles | https://sketchfab.com/3d-models/low-poly-night-city-building-skyline-b0035b8713b048bb8ddf311ee67c28c8 | gym backdrop and the studio's city panorama (baked into pictures) |
+| Boiling Water Tap | dm3V | https://sketchfab.com/3d-models/b97e6b20be564f1e85c104c2e9e50766 | `boiling_tap` |
+| Blind curtain | Rotax125 | https://sketchfab.com/3d-models/80d0dc9b2cef4e898595d93779dee494 | `roller_blind` |
+| Ice Bucket | Saandy | https://sketchfab.com/3d-models/66fd712372f14a8f8d83d4d1e4ff6dce | `ice_bucket` |
+| Chain Hoist_1 | Mclarkie | https://sketchfab.com/3d-models/306da1935e084338b3400c0e1708bae2 | `chain_hoist` |
+| FLOOR LAMP - ARC | maksimych13 | https://sketchfab.com/3d-models/db8328315da645c3ba500ca7a46cc57e | `arc_lamp` |
+| Fire alarm system Sprinkler | tasha.kosaykina | https://sketchfab.com/3d-models/9416e1a971524b1a89b89cfcf7c2d33f | `sprinkler` |
+| Black leather sofa | riccardom | https://sketchfab.com/3d-models/f0d53296f9b44765aefeb5636b9ce476 | `leather_sofa` |
+| Cork Coaster | soloconART | https://sketchfab.com/3d-models/8a3dd816ff1c42cbb5090f5f26adce69 | `cork_coaster` |
 
 ## 3D models, textures and HDRIs from Poly Haven (CC0, public domain)
 
@@ -44,9 +52,11 @@ hanging_industrial_lamp, caged_hanging_light, industrial_wall_sconce, mounted_fl
 modular_airduct_rectangular_01, wine_bottles_01, tea_set_01, metal_jug, wooden_bowl_01, potted_plant_02, metal_trash_can,
 plastic_crate_01, wall_clock, fire_alarm, korean_fire_extinguisher_01, CashRegister_01, croissant, wooden_spoon,
 modular_industrial_pipes_01, exterior_aircon_unit, bar_chair_round_01, WetFloorSign_01, cardboard_box_01, jug_01, brass_goblets,
-modular_urban_apartments_facade, modular_factory_facade, street_lamp_01, modified_thermos, boombox, security_camera_01.
+modular_urban_apartments_facade, modular_factory_facade, street_lamp_01, modified_thermos, boombox, security_camera_01,
+modern_coffee_table_02, office_notepads, mid_century_lounge_chair, pachira_aquatica_01, potted_plant_04, metal_office_desk,
+desk_lamp_arm_01, modern_wooden_cabinet, horse_statue_01, industrial_pipe_lamp, ceramic_vase_03.
 
-Textures: granite_tile, long_white_tiles, metal_plate_02, rubber_tiles, concrete_wall_008.
+Textures: granite_tile, long_white_tiles, metal_plate_02, rubber_tiles, concrete_wall_008, marble_01, concrete_floor_02, dark_wood.
 
 HDRIs: warm_restaurant_night, shanghai_bund, hansaplatz.
 

@@ -57,6 +57,19 @@ const MODELS = [
   ['medicine_ball', sf('basket_bullet_10_lb_dark.glb'), 512, 0.05],
   // Gym, Poly Haven CC0
   ...['modified_thermos', 'boombox', 'security_camera_01'].map((id) => [id, ph(id), 512, 0.6]),
+  // Top-floor studio (mission 4). Sketchfab, CC BY 4.0; arc lamp and sprinkler cut to the parts the room uses
+  ['boiling_tap', sf('boiling_water_tap.glb'), 512, 0.6],
+  ['roller_blind', sf('blind_curtain.glb'), 512, 0.6],
+  ['ice_bucket', sf('ice_bucket.glb'), 512, 0.5],
+  ['chain_hoist', sf('chain_hoist_lite.glb'), 512, 0.05],
+  ['arc_lamp', sf('arc_floor_lamp_clean.glb'), 512, 0.5],
+  ['sprinkler', sf('sprinkler_head.glb'), 256, 0.5],
+  ['leather_sofa', sf('black_leather_sofa.glb'), 512, 0.1],
+  ['cork_coaster', sf('cork_coaster.glb'), 256, 0.5],
+  // Studio, Poly Haven CC0
+  ...['modern_coffee_table_02', 'office_notepads', 'mid_century_lounge_chair', 'pachira_aquatica_01', 'potted_plant_04',
+    'metal_office_desk', 'desk_lamp_arm_01', 'modern_wooden_cabinet', 'horse_statue_01', 'industrial_pipe_lamp',
+    'ceramic_vase_03'].map((id) => [id, ph(id), 1024, id === 'pachira_aquatica_01' ? 0.15 : 0.4]),
 ];
 
 const only = process.argv.slice(2);
