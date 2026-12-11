@@ -128,6 +128,10 @@
 #home .mark .emblem svg { height: calc(var(--u) * 38); width: auto; }
 #home .mark b { font-family: var(--title-font); font-weight: 400; font-size: max(16px, calc(var(--u) * 20)); line-height: 1; letter-spacing: -0.01em; white-space: nowrap; }
 #home .keys { display: flex; gap: calc(var(--u) * 24); justify-content: flex-end; }
+#home .foot-r { display: flex; align-items: center; gap: calc(var(--u) * 24); }
+#home .fs { appearance: none; border: 0; background: none; color: var(--page); padding: 0; min-height: 44px; display: flex; align-items: center; gap: var(--s1); font: inherit; font-size: var(--t-sm); letter-spacing: 0.06em; text-transform: uppercase; }
+#home .fs kbd { font: 600 12px/1 var(--menu-font); border: 1px solid var(--line-strong); min-width: 22px; height: 22px; display: inline-grid; place-items: center; box-sizing: border-box; padding: 0 5px; }
+#home .fs:hover kbd, #home .fs:focus-visible kbd, #home .fs[aria-pressed="true"] kbd { background: var(--page); color: var(--dark); }
 #home .key { display: flex; align-items: center; gap: calc(var(--u) * 8); font-size: var(--t-sm); line-height: 1; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
 
 /* ------------------------------------------------ home: a banner and four tiles on the left, the lead on the right */
@@ -349,7 +353,7 @@
 /* ------------------------------------------------ under 900 px: one column. The game asks for a laptop here, but the menu holds together */
 @media (max-width: 899.98px) {
   #home .wrap[data-screen="levels"] .pic { display: none; }
-  #home .wrap[data-screen="levels"] .tr:not(.th) { flex: 0 0 auto; min-height: 40px; }   /* six rows and the facts fill a phone; the picture is on the home screen */
+  #home .wrap[data-screen="levels"] .tr:not(.th) { flex: 0 0 auto; min-height: 36px; }   /* six rows and the facts fill a phone; the picture is on the home screen */
   #home { --u: 1px; --inset: 16px; --gutter: 10px; --rowh: 46px; }
   #home .hud { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; row-gap: 6px; height: auto; padding: 14px var(--inset) 6px; }
   #home .tabs { grid-column: 1 / -1; grid-row: 2; align-self: auto; justify-content: space-between; gap: 0; }
@@ -361,6 +365,7 @@
   #home .stage { padding: 14px var(--inset); }
   #home .foot { height: 40px; padding-bottom: 14px; }
   #home .keys { display: none; }
+  #home .fs { display: none; }
   #home .resume { top: 14px; }
   /* home: the lead shows through the top of the block, head and chest; the tiles stand under */
   #home .hub { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(120px, 1fr) repeat(3, clamp(84px, 12svh, 132px)); }

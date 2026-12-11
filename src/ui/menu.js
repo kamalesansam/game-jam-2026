@@ -17,7 +17,16 @@ const LEVELS = [
 ];
 const doneLevels = () => { try { const v = JSON.parse(localStorage.getItem('bat.saved')); return Array.isArray(v) ? v : []; } catch { return []; } };
 const ALL_OPEN = new URLSearchParams(location.search).has('all');
-for (const l of LEVELS) Object.defineProperty(l, 'open', { get: () => l.built && (ALL_OPEN || l.id === 1 || doneLevels().includes(l.id - 1)) });
+// a level opens when every built level before it is done (a level that is not built yet does not hold the next one back)
+for (const l of LEVELS) Object.defineProperty(l, 'open', { get: () => l.built && (ALL_OPEN || LEVELS.every((p) => p.id >= l.id || !p.built || doneLevels().includes(p.id))) });
+// a level with its own page counts as built only when that page is really there: a missing page falls back to the menu,
+// which looked like Start doing nothing. The page names its own script, so the check is exact.
+for (const l of LEVELS) if (l.page) {
+  l.built = false;
+  fetch(l.page, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => { l.built = /skywalk-main|data-level/.test(t); })
+    .catch(() => {}).finally(() => { if (!root.hidden && state.tab === 'home') home(); });
+}
+const firstLevel = () => openLevels()[0]?.id || 2;
 const MISSIONS = LEVELS;
 const openLevels = () => LEVELS.filter((l) => l.open);
 const INTRO = { src: '/intro/intro.mp4', poster: '/home/skywalk.jpg' };
@@ -130,6 +139,7 @@ fetch(`${LOBBY.dir}lobby.json`).then((r) => (r.ok ? r.json() : Promise.reject(ne
   setLobby(state.lead); layoutLobby();
 }).catch(() => { /* the values above stand */ });
 
+const fsBtn = el('button', { class: 'fs', type: 'button', 'aria-pressed': 'false', tabindex: '-1', on: { click: () => setFull(!document.fullscreenElement) } }, el('kbd', { text: 'F' }), el('span', { text: 'Full screen' }));
 const root = el('div', { id: 'home', 'data-font': settings.font, role: 'dialog', 'aria-label': 'By a Thread' });
 const meName = el('strong'); const meSub = el('span');
 const tabBtns = TABS.map(([id, label, fn]) => el('button', { class: 'tab', type: 'button', 'aria-label': label, 'data-tab': id, on: { click: fn } }, glyph(id === 'home' ? 'home' : id, 22)));
@@ -144,7 +154,7 @@ root.append(
   el('header', { class: 'hud' }, el('div', { class: 'me' }, meName, meSub), tabsEl, el('div', { class: 'wallet' }, el('span', { class: 'lbl', text: 'Saved' }), wSaved, wClock)),
   el('div', { class: 'ticker' }, ticker), resumeBtn,
   stage,
-  el('footer', { class: 'foot' }, el('div', { class: 'mark' }, emblem({ size: 40 }), el('b', { text: 'By a Thread' })), keys),
+  el('footer', { class: 'foot' }, el('div', { class: 'mark' }, emblem({ size: 40 }), el('b', { text: 'By a Thread' })), el('div', { class: 'foot-r' }, keys, fsBtn)),
 );
 document.body.append(root);
 const cursor = { on() {}, off() {} };   // the pointer is a CSS cursor (src/ui/cursor.css): nothing to switch here
@@ -156,8 +166,17 @@ stage.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse' || at === pointerAt) return;   // a screen redrawn under a resting pointer is not a move
   pointerAt = at;
   const b = e.target.closest?.('button:not([disabled]):not([tabindex="-1"])');
-  if (b && b !== document.activeElement && document.activeElement?.tagName !== 'INPUT') b.focus({ preventScroll: true });
+  if (b && b !== document.activeElement && document.activeElement?.tagName !== 'INPUT') { b.focus({ preventScroll: true }); byPointer = b; }
+  else if (!b && document.activeElement?.tagName === 'BUTTON' && stage.contains(document.activeElement)) {   // the pointer left it: no stale highlight
+    document.activeElement.blur(); byPointer = null;
+  }
 });
+let byPointer = null;
+// leaving the menu area, or the window, clears a selection the pointer made; the arrow keys pick up from the last one
+const dropPointerFocus = () => { const a = document.activeElement; if (a?.tagName === 'BUTTON' && stage.contains(a)) a.blur(); byPointer = null; pointerAt = ''; };
+stage.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') dropPointerFocus(); });
+document.addEventListener('mouseleave', dropPointerFocus);
+window.addEventListener('keydown', () => { byPointer = null; }, true);   // a key press makes the selection the keyboard's own
 // a click on the backdrop or on a panel keeps the selection where it is. The room code stays selectable.
 stage.addEventListener('mousedown', (e) => { if (!e.target.closest?.('button, input, label, .code')) e.preventDefault(); });
 const applyMotion = () => root.classList.toggle('still', reduced());
@@ -273,7 +292,7 @@ function leadPick() {
     el('section', { class: 'detail' },
       el('div', { class: 'top' }, el('img', { src: lead.img, alt: `${lead.name}, close up` }), el('strong', { text: lead.name }), el('span', { text: 'Lead' })),
       el('div', { class: 'body' }, el('p', { text: `${lead.role}.` }), el('p', { text: 'In solo, the other lead goes where you send them.' }),
-        el('button', { class: 'primary', type: 'button', text: 'Begin', on: { click: () => intro(() => start(1)) } })),
+        el('button', { class: 'primary', type: 'button', text: 'Begin', on: { click: () => intro(() => start(firstLevel())) } })),
       el('div', { class: 'cond' }, el('span', { text: 'The other four' }), el('span', { text: 'Grace, Joel, Frank and Claire are the people you save.' }))),
   )], { backTo: modePick, tab: 'home', hints: [['Arrows', 'Choose'], ['Enter', 'OK']], say: 'Choose your lead. The looks are the latest options, until the final pair is picked.' });
 }
@@ -354,11 +373,31 @@ const SETTINGS = [
   { group: 'Sound', key: 'effects', label: 'Effects', kind: 'num', desc: 'Rain, steps, and the chain as it runs.' },
   { group: 'Controls', key: 'sensitivity', label: 'Mouse speed', kind: 'num', desc: 'How far the view turns when you move the mouse.' },
   { group: 'Picture', key: 'quality', label: 'Picture', kind: 'pick', options: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], desc: 'Lower it if the game stutters on your laptop. High draws every reflection and the full rain.' },
+  { group: 'Picture', key: 'fullscreen', label: 'Full screen', kind: 'pick', options: [[false, 'Off'], [true, 'On']], desc: 'Fills the whole screen. Press F at any time to switch. Esc leaves full screen.' },
   { group: 'Picture', key: 'reducedMotion', label: 'Less motion', kind: 'pick', options: [[false, 'Off'], [true, 'On']], desc: 'Stops the drifting backdrop and the trailing thread on the cursor.' },
-  { group: 'Menus', key: 'font', label: 'Menu type', kind: 'pick', options: [['barlow', 'Barlow'], ['archivo', 'Archivo'], ['plex', 'Plex']], desc: 'The typeface of the menus.' },
 ];
-const fmt = (s) => (s.kind === 'num' ? String(settings[s.key]) : (s.options.find(([v]) => v === settings[s.key]) || s.options[0])[1]);
+const fmt = (s) => (s.key === 'fullscreen' ? (isFull() ? 'On' : 'Off') : s.kind === 'num' ? String(settings[s.key]) : (s.options.find(([v]) => v === settings[s.key]) || s.options[0])[1]);
+// full screen: the browser only allows it inside a click or a key press, so every switch happens in one
+const isFull = () => !!document.fullscreenElement;
+function setFull(on) {
+  try {
+    if (on && !isFull()) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {});
+    if (!on && isFull()) document.exitFullscreen?.()?.catch(() => {});
+  } catch { /* not allowed here: the setting stays as it was */ }
+}
+document.addEventListener('fullscreenchange', () => {
+  settings.fullscreen = isFull(); store.set('settings', settings);
+  fsBtn.setAttribute('aria-pressed', String(isFull())); fsBtn.lastChild.textContent = isFull() ? 'Exit full screen' : 'Full screen';
+  if (state.tab === 'settings' && !root.hidden) settingsScreen('fullscreen');
+  layoutLobby();
+});
+// a player who left full screen on stays in it: the first click or key of a new visit goes back in
+if (settings.fullscreen) {
+  const again = () => { setFull(true); window.removeEventListener('pointerdown', again, true); window.removeEventListener('keydown', again, true); };
+  window.addEventListener('pointerdown', again, true); window.addEventListener('keydown', again, true);
+}
 function step(s, dir) {
+  if (s.key === 'fullscreen') { setFull(!isFull()); return; }
   if (s.kind === 'num') settings[s.key] = Math.max(0, Math.min(100, settings[s.key] + dir * 10));
   else { const i = Math.max(0, s.options.findIndex(([v]) => v === settings[s.key])); settings[s.key] = s.options[(i + dir + s.options.length) % s.options.length][0]; }
   store.set('settings', settings); root.dataset.font = settings.font; applyMotion();
@@ -398,7 +437,7 @@ function settingsScreen(focusKey = 'master') {
 function howTo() {
   // the keys and wording come from the level's own team, so they match what the game says on screen
   const K = [
-    ['Walk', 'W A S D', 'Walk. Keep going and you break into a jog.'],
+    ['Walk', 'W A S D or arrows', 'W A S D or the arrow keys to walk. Keep going and you break into a jog.'],
     ['Look', 'Mouse', 'Look around.'],
     ['Send your partner', 'Q', 'Look at a knot and press Q to send your partner to it.'],
     ['Cut a knot', 'E', 'At your own knot, press E when the ring on the floor pulses. Your partner cuts a moment after you.'],
@@ -506,6 +545,7 @@ function intro(next) {
 }
 
 function start(id) {
+  if (LEVELS.find((l) => l.id === id && l.page && !l.built)) id = firstLevel();   // its page is not in this build
   const g = window.__game;
   if (!g && !LEVELS.find((l) => l.id === id)?.page) {
     screen('loading', [el('div', { class: 'cols' },
@@ -558,6 +598,8 @@ function moveFocus(dir) {
 }
 // while the menu or the begin card is up, the game's own keys (Enter walks, 1 2 3 change the shot) stay quiet.
 window.addEventListener('keydown', (e) => {
+  // F switches full screen anywhere: in the menus, in a level, on the pause screen (never while typing)
+  if ((e.key === 'f' || e.key === 'F') && !e.repeat && !e.metaKey && !e.ctrlKey && document.activeElement?.tagName !== 'INPUT') { setFull(!document.fullscreenElement); }
   if (document.getElementById('intro')) return;
   if (root.hidden) {
     if (document.getElementById('begin')) e.stopPropagation();
