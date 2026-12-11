@@ -1,5 +1,7 @@
 # The Design: story review
 
+Status: superseded on 11 Dec 2026 by 2026-12-11-by-a-thread-story.md. The rule 9, controls and failure notes still apply.
+
 Reviewed 11 Dec 2026 against Sam's "Master Storyline & Real-Time Gameplay Walkthrough" and the Game Jam Hyderabad 2026 rules. Story only. No tech stack, system design or graphics.
 
 ## 1. What I think
