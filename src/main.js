@@ -10,6 +10,7 @@ import { sound } from './engine/sound.js';
 const BUDGET = { triangles: 350000, calls: 300 };
 
 const canvas = document.getElementById('stage');
+if (new URLSearchParams(location.search).has('stats')) document.documentElement.classList.add('stats');
 const hudView = document.getElementById('hud-view');
 const hudStats = document.getElementById('hud-stats');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });

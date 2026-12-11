@@ -25,13 +25,13 @@ export async function buildKitchen(renderer, onProgress) {
   ticks.push(rain.tick);
 
   // the glass of iced water and the bead that starts the chain
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xdfeeff, roughness: 0.04, transparent: true, opacity: 0.25, envMapIntensity: 2.0, side: THREE.DoubleSide, depthWrite: false });
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xf2f8ff, roughness: 0.02, transmission: 1, thickness: 0.004, ior: 1.5, clearcoat: 1, envMapIntensity: 4.0, specularIntensity: 1.4, side: THREE.DoubleSide });
   const tumbler = new THREE.Group();
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.15, 32, 1, true), glassMat);
-  cup.position.y = 0.075;
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.038, 0.16, 32, 1, true), glassMat);
+  cup.position.y = 0.08;
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.01, 32), glassMat);
   base.position.y = 0.005;
-  const water = new THREE.Mesh(new THREE.CylinderGeometry(0.0365, 0.0365, 0.1, 32), new THREE.MeshPhysicalMaterial({ color: 0x9fc4e8, roughness: 0.05, transparent: true, opacity: 0.3, envMapIntensity: 1.5 }));
+  const water = new THREE.Mesh(new THREE.CylinderGeometry(0.0365, 0.0365, 0.1, 32), new THREE.MeshPhysicalMaterial({ color: 0xcfe2f5, roughness: 0.03, transmission: 1, thickness: 0.07, ior: 1.33, envMapIntensity: 3.0 }));
   water.position.y = 0.056;
   tumbler.add(cup, base, water);
   tumbler.position.fromArray(data.glass);
