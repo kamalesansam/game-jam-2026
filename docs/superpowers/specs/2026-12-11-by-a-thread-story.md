@@ -68,7 +68,7 @@ Rules:
 | # | Where | Who | Seer | Small beginning | The chain | The two cuts |
 |---|---|---|---|---|---|---|
 | 0 | Skywalk landing | All four | Both | A pebble under a bolt | Gust, flaw runs, span falls | After the premonition, nine seconds. One player drags the "closed" stand across the entrance, the other calls the lift so its chime turns the four around. The span falls empty. |
-| 1 | Cafe kitchen | Grace | Sam | A bead of condensation | Bead, power strip, toaster tray, skillet on oil, steam lever, wooden peg, pot-rack | The power strip switch by the door, and the steam lever at the far counter |
+| 1 | Cafe kitchen | Grace | Sam | A bead of condensation | Bead, power strip, then two strands: toaster tray, skillet on oil, steam lever, and the wall circuit to the breaker by the door, hood fan. Either strand frees the wooden peg and the pot-rack. | The steam lever at the end of the island, and the breaker switch by the service door. Full detail in `docs/specs/mission-1-kitchen.md`. |
 | 2 | Gym | Joel | Tanu | The cafe's steel tray, rolled into the lift, knocks a 2 mm cotter pin | Pin, weight stack, medicine ball, treadmill, flask, ring-light, breaker, light rail | The treadmill stop cord, and the ring-light's plug |
 | 3 | Basement car park | Frank | Sam | The gym flask, dropped down the stairwell, lands on a ramp | Flask, shopping trolley, wheel chock, parked van's handbrake, barrier arm, sprinkler pipe, overhead sign | The wheel chock, and the barrier's manual lock at the booth |
 | 4 | Glass-roofed studio | Claire | Tanu | A coaster 1 mm over an edge, shaken loose by the pipe hammer from below | Coaster, floor panel, blinds, ice bucket, boiling tap, sprinklers, skylight winch | The blind cord, and the boiling tap. She notices and moves, so the windows are shorter. |
@@ -153,6 +153,15 @@ If you would take one larger step, drop the opening vision of people dying and l
 ## 11. Title
 
 "By a Thread" works and I would keep it. It names the mechanic, the stakes, and with the cable change, the opening. "Hairline" is the only alternative worth a look.
+
+## 11b. Decisions made by Sam on 11 Dec 2026, after this doc was written
+
+- Engine: three.js with Blender. Sam: "alright, but make it look ultra realistic, not a cartoon, real life scenes".
+- Opening: "have an intro video". The game opens on a Blender-rendered intro of the skywalk premonition.
+- Tanu's name: "keep it".
+- Skywalk: Sam's reference image shows the glass crack by a bolt and a pebble, so the opening follows the image.
+- Look: rooms are built in Blender from real models after Sam's reference reel (model, base colour, texture, shading, lighting, fog, rain, post), then baked into the live game. Sam on combining live 3D with renders: "try combining both".
+- Co-op approvals: "supabase and vercel approved" (room codes on Supabase, public site on Vercel).
 
 ## 12. Decisions for Sam
 
