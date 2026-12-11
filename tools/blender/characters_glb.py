@@ -38,6 +38,20 @@ for a in arms:
     if a.animation_data:
         a.animation_data.action = None
 
+# normalise to real metres when a file comes in centimetres or another unit
+bpy.context.view_layer.update()
+dg0 = bpy.context.evaluated_depsgraph_get()
+zs = [(o.evaluated_get(dg0).matrix_world @ Vector(c)).z for o in meshes for c in o.evaluated_get(dg0).bound_box]
+h0 = max(zs) - min(zs)
+if not 1.3 < h0 < 2.2:
+    k = 1.75 / h0
+    for o in bpy.data.objects:
+        if o.parent is None:
+            o.scale = o.scale * k
+            o.location = o.location * k
+    bpy.context.view_layer.update()
+    print("RESCALED", round(h0, 3), "->", 1.75)
+
 bpy.context.view_layer.objects.active = rig
 bpy.ops.object.mode_set(mode="POSE")
 for pb in rig.pose.bones:
