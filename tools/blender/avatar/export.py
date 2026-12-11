@@ -5,6 +5,7 @@ look-dev shader for one the game can read (baked base colour at 1024, plain roug
 its own NLA track and exports public/characters/<out id>.glb: Y up, facing +Z, feet at the origin, metres.
 
 Run:  Blender --background --factory-startup --python tools/blender/avatar/export.py -- <build folder> <id> <out id>
+Env:  OUTDIR writes the GLB somewhere other than public/characters (for trials).
 """
 import bpy, sys, os
 from mathutils import Vector
@@ -49,7 +50,7 @@ tris = len(body.data.polygons)
 for o in bpy.data.objects:
     o.select_set(o in (rig, body))
 bpy.ops.export_scene.gltf(
-    filepath=os.path.join(ROOT, "public", "characters", OUTID + ".glb"),
+    filepath=os.path.join(os.environ.get("OUTDIR") or os.path.join(ROOT, "public", "characters"), OUTID + ".glb"),
     export_format="GLB", use_selection=True, export_yup=True, export_animations=True,
     export_animation_mode="NLA_TRACKS", export_force_sampling=True,
     export_image_format="JPEG", export_jpeg_quality=88, export_apply=False,
