@@ -256,6 +256,23 @@
    "scale": 0.632143
   },
   {
+   "name": "duct",
+   "model": "modular_airduct_rectangular_01",
+   "hang": false,
+   "pos": [
+    -1.0,
+    2.85,
+    2.4
+   ],
+   "quat": [
+    0.0,
+    0.0,
+    -0.0,
+    1.0
+   ],
+   "scale": 0.978665
+  },
+  {
    "name": "track_spot_0",
    "model": "track_spot",
    "hang": true,

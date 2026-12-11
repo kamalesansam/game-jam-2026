@@ -225,7 +225,7 @@ place('clock', 'wall_clock', (-W / 2 + 0.03, 1.8, 2.7), rz=PI / 2, width=0.34, s
 place('camera_cctv', 'security_camera_01', (W / 2 - 0.25, -D / 2 + 0.25, H - 0.1), rz=2.4, longest=0.35, hang=True, solid=False)
 
 # ---------------------------------------------------------------- ceiling: ducts, the light rail and the neon
-place('duct', 'modular_airduct_rectangular_01', (-1.0, -2.4, H - 0.75), rz=0, width=7.5, live=False)
+place('duct', 'modular_airduct_rectangular_01', (-1.0, -2.4, H - 0.75), rz=0, width=7.5, solid=False)
 # the light rail: three real track sections end to end, 1.08 m each, every one with its spot. This is what falls.
 TRACK = 1.076
 RAIL = dict(y=PLAT['y'], z=H - 0.005, x0=PLAT['x'] - 1.5 * TRACK, x1=PLAT['x'] + 1.5 * TRACK)
