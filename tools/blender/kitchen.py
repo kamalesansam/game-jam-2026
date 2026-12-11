@@ -343,9 +343,9 @@ place('stool', 'metal_stool_01', (-1.2, -D / 2 + 0.6, 0), rz=0.4, height=0.78)
 light('key', 'SPOT', (RACK['x'], RACK['y'], RACK['z'] - 0.16), 2600, WARM, target=(RACK['x'] + 0.1, RACK['y'] - 0.2, 0),
       spot_size=math.radians(100), spot_blend=0.85, shadow_soft_size=0.04)
 light('rack_glow', 'POINT', (RACK['x'], RACK['y'], RACK['z'] + 0.05), 140, WARM, shadow_soft_size=0.06)
-wf = light('window_fill', 'AREA', (WIN['x'], D / 2 + 0.7, WIN['z'] + 0.2), 300, COOL, target=(WIN['x'] + 0.8, 0.5, 0.7), shape='RECTANGLE', size=4.4, size_y=2.4)
+wf = light('window_fill', 'AREA', (WIN['x'], D / 2 + 0.7, WIN['z'] + 0.2), 220, COOL, target=(WIN['x'] + 0.8, 0.5, 0.7), shape='RECTANGLE', size=4.4, size_y=2.4)
 wf.visible_camera = False; wf.visible_glossy = False; wf.visible_transmission = False
-light('moon', 'SPOT', (WIN['x'] - 1.0, D / 2 + 3.2, 4.8), 7000, (0.3, 0.46, 1.0), target=(WIN['x'] + 1.2, 0.2, 0.9),
+light('moon', 'SPOT', (WIN['x'] - 1.0, D / 2 + 3.2, 4.8), 5200, (0.3, 0.46, 1.0), target=(WIN['x'] + 1.2, 0.2, 0.9),
       spot_size=math.radians(42), spot_blend=0.4, shadow_soft_size=0.15)
 light('street_lamp', 'POINT', (WIN['x'] - 1.2, D / 2 + 3.0, 3.0), 160, WARM, shadow_soft_size=0.1)
 for j, (hx, hy, hz) in enumerate(hood_lights):
@@ -428,11 +428,11 @@ def write_json(out, backdrop, parts=None):
         parts=parts if parts is not None else [o.name for o in LOOSE],
         # live lamps for people and props; every other lamp is only in the baked light
         live=['key', 'rack_glow', 'window_fill', 'hood_light_0', 'hood_light_2'],
-        bakeGain=dict(floor=1.0, walls=1.0, marble=0.32, dark=1.0), steelEnv=1.1,
+        bakeGain=dict(floor=1.3, walls=1.4, marble=0.55, dark=1.4), steelEnv=1.3,
         shellLook={'x_bronze_steel': dict(color=[0.05, 0.047, 0.044], env=0.35), 'baked_marble': dict(env=0.15)},
         # how the room sits on screen: exposure, fog, reflections and the grade (src/rooms/kitchen.js, src/main.js, src/engine/post.js)
-        look=dict(exposure=0.85, env=0.6, fog=dict(color=[0.02, 0.016, 0.013], density=0.05), floorMirror=1.5, floorDry=0.45, topMirror=0.5, beadTile=0.32,
-                  post=dict(bloom=0.55, bloomRadius=0.6, bloomThreshold=0.8, black=0.018, vignette=0.6, saturation=1.08, cool=0.6)),
+        look=dict(exposure=1.25, env=0.9, fog=dict(color=[0.03, 0.024, 0.02], density=0.035), floorMirror=1.5, floorDry=0.45, topMirror=0.5, beadTile=0.32,
+                  post=dict(bloom=0.4, bloomRadius=0.6, bloomThreshold=0.9, black=0.0, vignette=0.45, saturation=1.05, cool=0.6)),
         fall=[0.32, 0, 0],   # the rack tips north, towards the mat (radians about game x, y, z at the freeze)
         lever_swing=['x', 0.85], breaker_swing=['x', -1.9],
         spots=dict(   # named places the mission script uses
