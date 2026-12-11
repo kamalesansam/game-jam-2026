@@ -143,8 +143,8 @@ def _boot_hull(co, mask, edges, pad=0.004):
     return _laplace(co, edges, mask, iters=4, lam=0.4)
 
 
-def redress_body(body, pack, log=print):
-    """Turtleneck, trousers and boots on the body's own surface."""
+def redress_body(body, pack, log=print, parts=("top", "trousers", "boots")):
+    """Turtleneck, trousers and boots on the body's own surface (only the parts listed)."""
     me = body.data
     W, gi = _weights(body)
     co = np.array([v.co[:] for v in me.vertices])
@@ -165,6 +165,9 @@ def redress_body(body, pack, log=print):
     region[(z < boot_top) & (hands < 0.3)] = 2                                   # boots
     region[(region < 0) & (z < waist_z) & (hands < 0.3)] = 1                   # trousers
     region[(region < 0) & (hands < 0.5) & ((head < 0.5) | (z < chin_z))] = 0   # turtleneck: torso, arms, neck
+    for name, r in (("top", 0), ("trousers", 1), ("boots", 2)):
+        if name not in parts:
+            region[region == r] = -1
     mats = [pack_material("tanu_turtleneck", pack, "black-knit", tint=(0.55, 0.55, 0.58), rough_scale=1.1),
             pack_material("tanu_trousers", pack, "charcoal-twill", tint=(0.45, 0.45, 0.48)),
             pack_material("tanu_boots", pack, "leather", tint=(0.35, 0.35, 0.37), rough_scale=0.6, normal=0.4)]

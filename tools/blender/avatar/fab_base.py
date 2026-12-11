@@ -36,6 +36,27 @@ def activate(o):
     bpy.context.view_layer.objects.active = o
 
 
+# ---------------------------------------------------------------- 0. Sky's features, from the model's own face controls
+# Read off Sky's sheet: level, slightly lowered brows; narrow, intent eyes; fuller lips set firm; sharper cheeks and
+# a defined chin. These are the Fab body's own Character Creator face shapes, mixed in before anything else.
+SKY_FACE = {          # small on purpose: the face's shape comes from fab_faceshape; these only set her look
+    "Brow_Drop_L": 0.35, "Brow_Drop_R": 0.35, "Brow_Compress_L": 0.15, "Brow_Compress_R": 0.15,
+    "Eye_Squint_L": 0.3, "Eye_Squint_R": 0.3, "Eyelash_Upper_Down_L": 0.2, "Eyelash_Upper_Down_R": 0.2,
+    "Mouth_Roll_Out_Upper_L": 0.35, "Mouth_Roll_Out_Upper_R": 0.35, "Mouth_Roll_Out_Lower_L": 0.4, "Mouth_Roll_Out_Lower_R": 0.4,
+    "Mouth_Press_L": 0.1, "Mouth_Press_R": 0.1, "Mouth_Frown_L": 0.12, "Mouth_Frown_R": 0.12,
+}
+if os.environ.get("NOSKYFACE"):
+    SKY_FACE = {}
+for name in KEEP:
+    o = bpy.data.objects[name]
+    keys = o.data.shape_keys.key_blocks if o.data.shape_keys else {}
+    if o.data.shape_keys and o.data.shape_keys.animation_data:
+        o.data.shape_keys.animation_data_clear()      # the Rigify face rig drives these; we set them directly
+    for k, v in SKY_FACE.items():
+        if k in keys:
+            keys[k].value = v
+print("BASE face shapes set:", len(SKY_FACE))
+
 # ---------------------------------------------------------------- 1. the body as it stands, in world space
 dg = bpy.context.evaluated_depsgraph_get()
 parts = []
@@ -61,6 +82,11 @@ for d in (joints, tails):
     for n in d:
         d[n] = S @ d[n]
 print("BASE scaled by", round(k, 4), "to", HEIGHT, "m")
+
+# a real face shape, point for point through the shared head UV layout (see fab_faceshape.py)
+sys.path.insert(0, HERE)
+import fab_faceshape
+fab_faceshape.apply(parts, float(os.environ.get("FACESHAPE", "0.85")))
 
 # remove everything else from the file
 for o in list(bpy.data.objects):

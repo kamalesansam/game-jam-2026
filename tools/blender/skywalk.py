@@ -131,6 +131,8 @@ if CAM == 'lobby':
 # ---------------------------------------------------------------- render (step 8: the film look; glow and grain come from the denoised Cycles frame and AgX)
 lib.setup_cycles(scene, RW, RH, SPP, exposure=float(opt('--exposure', 0.0)), look='AgX - Punchy')
 scene.render.use_motion_blur = True
+if '--cpu' in argv:   # heavy leads (large textures) can run the GPU out of memory
+    scene.cycles.device = 'CPU'
 try:   # the night is blue: balance white for a warmer light than daylight, so the cool sources read cold and the warm ones stay small
     scene.view_settings.use_white_balance = True
     scene.view_settings.white_balance_temperature = float(opt('--wb', 5000))
