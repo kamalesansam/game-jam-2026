@@ -13,14 +13,33 @@
   },
   "tanu": {
     "file": "tanu.glb",
-    "height": 1.73,
+    "height": 1.72,
     "clips": "tanu.glb",
-    "note": "Built in Blender from the HAIRLINE reference pack sheet Characters/Sky. 22k triangles, one 1024 texture. Clips inside the GLB: idle, walk, jog, reach."
+    "hair": "Hair bones HairNN_0..3 under Bip01 Head; swing them with src/engine/hairsway.js",
+    "note": "Fab 'Free Rigged Female 3D Character' by NoEdge (Personal licence) carried onto the stand-in skeleton, with face, outfit and hair built from the HAIRLINE Sky sheet. 24.5k triangles. Clips: idle, walk, jog, reach."
   },
   "grace": {
     "file": "grace.glb",
     "height": 1.67,
     "clips": "grace.glb",
     "note": "Built in Blender from the HAIRLINE reference pack sheet Supporting NPCs/Grace. 22k triangles, one 1024 texture. Clips inside the GLB: idle, walk, jog, reach."
+  },
+  "joel": {
+    "file": "joel.glb",
+    "height": 1.81,
+    "clips": "joel.glb",
+    "note": "Built in Blender from the HAIRLINE reference pack sheet Supporting NPCs/Joel. 22k triangles, one 1024 texture. Clips inside the GLB: idle, walk, jog, reach."
+  },
+  "frank": {
+    "file": "frank.glb",
+    "height": 1.79,
+    "clips": "frank.glb",
+    "note": "Built in Blender from the HAIRLINE reference pack sheet Supporting NPCs/Frank. 22k triangles, one 1024 texture. Clips inside the GLB: idle, walk, jog, reach."
+  },
+  "claire": {
+    "file": "claire.glb",
+    "height": 1.69,
+    "clips": "claire.glb",
+    "note": "Built in Blender from the HAIRLINE reference pack sheet Supporting NPCs/Claire. 22k triangles, one 1024 texture. Clips inside the GLB: idle, walk, jog, reach."
   }
 }

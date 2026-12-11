@@ -23,7 +23,15 @@ VIEWS = {"front": "01 - Front.png", "left": "02 - Facing left.png", "back": "03 
 def load(name):
     im = np.asarray(Image.open(os.path.join(SRC, name)).convert("RGB")).astype(np.float32)
     bg = np.median(np.concatenate([im[:8].reshape(-1, 3), im[-8:].reshape(-1, 3)]), axis=0)
-    mask = np.abs(im - bg).max(axis=2) > 26
+    # BGTHR: how different from the backdrop a pixel must be to count as figure (lower it for cloth close to the
+    # backdrop's grey, as on Claire's blazer); local texture also counts, since the backdrop is flat
+    thr = float(os.environ.get("BGTHR", "26"))
+    diff = np.abs(im - bg).max(axis=2)
+    tex = ndi.generic_filter(im.mean(axis=2), np.std, size=5) if os.environ.get("BGTHR") else 0
+    mask = (diff > thr) | (tex > 2.5)
+    if os.environ.get("BGTHR"):
+        mask = ndi.binary_closing(mask, iterations=3)
+        mask = ndi.binary_fill_holes(mask)
     mask = ndi.binary_opening(mask, iterations=1)
     lab, n = ndi.label(mask)
     if n > 1:
