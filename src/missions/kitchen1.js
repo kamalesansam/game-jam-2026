@@ -14,9 +14,9 @@ const TEXT = {
   keys: 'W A S D to walk. Hold Shift to see the thread. Q sends your partner to a knot. E cuts a knot when it glows.',
   tipSight: 'Hold Shift to see the thread.', tipKnots: 'A thread has two strands. Cut both knots in the same second.',
   tipLive: 'Stand by a knot. Press E when it glows, not before.',
-  saved: 'Grace never looked up.', early: 'TOO SOON. THE KNOT SLIPPED.', one: 'ONE STRAND CUT. THE OTHER HELD.',
-  nobody: 'NOBODY WAS AT THE KNOTS.', again: 'ONE MORE TRY. PRESS R.', lost: 'The thread reached Grace.', lostSmall: 'PRESS R TO START THE NIGHT AGAIN.',
-  next: 'The thread has not stopped. Follow it.', paused: 'Paused', pausedSmall: 'PRESS ESC TO RESUME. R RESTARTS THE MISSION.',
+  saved: 'Grace never looked up.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
+  nobody: 'Nobody was at the knots.', again: 'One more try. Press R.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again.',
+  next: 'The thread has not stopped. Follow it.', paused: 'Paused', pausedSmall: 'Press Esc to resume. R restarts the mission.',
 };
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const span = (t, a, b) => clamp01((t - a) / (b - a));
@@ -160,7 +160,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const marker = ring([0, 0, 0], 0.32);
 
   // ------------------------------------------------------------ getting about: round the island, never through it
-  const pad = 0.55, ix0 = isl.x - isl.w / 2 - pad, ix1 = isl.x + isl.w / 2 + pad, iz0 = isl.z - isl.d / 2 - pad, iz1 = isl.z + isl.d / 2 + pad;
+  const pad = 0.4, ix0 = isl.x - isl.w / 2 - pad, ix1 = isl.x + isl.w / 2 + pad, iz0 = isl.z - isl.d / 2 - pad, iz1 = isl.z + isl.d / 2 + pad;
   const corners = [[ix0, iz0], [ix1, iz0], [ix1, iz1], [ix0, iz1]];
   const crosses = (a, b) => {   // does the walk from a to b cut through the island?
     for (let i = 1; i < 12; i++) { const k = i / 12, x = a[0] + (b[0] - a[0]) * k, z = a[1] + (b[1] - a[1]) * k; if (x > ix0 + 0.05 && x < ix1 - 0.05 && z > iz0 + 0.05 && z < iz1 - 0.05) return true; }
@@ -214,7 +214,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const say = (e) => { st.log.push([+(st.t.toFixed(3)), st.phase, e]); };
 
   function resetWorld() {
-    st.cut = { lever: null, breaker: null }; st.burned = {}; st.late = null; st.near = false; st.result = null;
+    st.cut = { lever: null, breaker: null }; st.burned = {}; st.late = null; st.near = false; st.result = null; st.slipped = false; st.held = null;
     pose(0, st.cut); room.beadBusy = false; P.bead.visible = true; P.bead.position.fromArray(room.data.bead);
     for (const a of [player, partner, grace]) { a.busy = false; a.locked = false; }
     hud.result(null); hud.card(null);
@@ -229,7 +229,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (phase === 'card') { resetWorld(); place(); graceU = graceWant = 0; hud.card(TEXT.card1, TEXT.card2); hud.clock(''); play.cinema = cameras.hero; }
     if (phase === 'read') { resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; hud.keys(TEXT.keys); play.input.release(); }
     if (phase === 'live') { hud.clock(''); hud.tip(TEXT.tipLive, 3); graceU = graceWant = 12; }
-    if (phase === 'saved') { const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); hud.result(TEXT.saved, `CUT WITH ${spare.toFixed(2)} S TO SPARE`); }
+    if (phase === 'saved') { const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); hud.result(TEXT.saved, `Cut with ${spare.toFixed(2)} s to spare.`); }
     if (phase === 'miss') { st.tries -= 1; hud.result(st.result, st.tries > 0 ? TEXT.again : ''); st.arrows = true; }
     if (phase === 'lost') hud.result(TEXT.lost, TEXT.lostSmall, true);
     if (phase === 'done') { hud.result(null); hud.tip(TEXT.next, 6); }
@@ -237,7 +237,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   function tryCut(actor, id, t) {
     const k = knots[id];
-    if (st.cut[id] !== null || st.burned[id]) return false;
+    if (st.cut[id] !== null || st.burned[id] || st.held === id) return false;
     actor.busy = true; actor.locked = true; actor.lockUntil = t + T.cutHold; actor.play('reach', { once: true, fade: 0.08 });
     if (t < k.open) { st.burned[id] = true; say('early ' + id); return false; }
     if (t > k.close) { st.late = Math.max(st.late || 0, t - k.close); say('late ' + id); return false; }
@@ -255,9 +255,9 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     const both = st.cut.lever !== null && st.cut.breaker !== null;
     if (both && Math.abs(st.cut.lever - st.cut.breaker) <= T.together) return null;
     if (Object.keys(st.burned).length) return TEXT.early;
-    if (st.cut.lever !== null || st.cut.breaker !== null) return TEXT.one;
-    if (st.late !== null) return `${st.late.toFixed(1)} S LATE. THE THREAD HELD.`;
-    return st.near ? `${(0.1).toFixed(1)} S LATE. THE THREAD HELD.` : TEXT.nobody;
+    if (st.cut.lever !== null || st.cut.breaker !== null || st.slipped) return TEXT.one;
+    if (st.late !== null) return `${st.late.toFixed(1)} s late. The thread held.`;
+    return st.near ? `${(0.1).toFixed(1)} s late. The thread held.` : TEXT.nobody;
   }
 
   // one fixed step of the mission
@@ -298,6 +298,10 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
         st.partnerAt = null;
         const id = knotFor(partner);
         if (id && !Object.keys(st.burned).length) tryCut(partner, id, t);
+      }
+      // a cut holds for one second. If the other strand is not cut by then, the knot ties itself again.
+      for (const [id, other] of [['lever', 'breaker'], ['breaker', 'lever']]) {
+        if (st.cut[id] !== null && t - st.cut[id] > T.together && (st.cut[other] === null || st.cut[other] - st.cut[id] > T.together)) { st.cut[id] = null; st.slipped = true; st.held = id; say('slipped ' + id); }
       }
       const { falls } = pose(t, st.cut);
       if (t >= T.peg && !falls && st.phase === 'live') { enter('saved'); return; }
@@ -358,7 +362,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   const mission = {
     st, T, knots, hud, pose, player, partner, grace, send,
-    start() { st.tries = 2; st.arrows = false; st.paused = false; hud.show(true); enter('card'); },
+    start() { st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); enter('card'); },
     stop() { st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; for (const sd of strands) { sd.mesh.visible = false; sd.bead.visible = false; } },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
     restart() { st.paused = false; play.frozen = false; this.start(); },
