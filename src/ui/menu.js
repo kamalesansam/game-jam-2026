@@ -582,4 +582,10 @@ window.addEventListener('keydown', (e) => {
 
 window.__home = { show, hide, pause, resume, settings };
 // ?noboot skips the loading screen: automated layout checks use it
-(new URLSearchParams(location.search).has('noboot') ? Promise.resolve() : boot()).then(show);
+// ?level=2 comes from the end of the skywalk page: go straight to the kitchen's start card, not the menu
+const goLevel = Number(new URLSearchParams(location.search).get('level'));
+(new URLSearchParams(location.search).has('noboot') ? Promise.resolve() : boot()).then(() => {
+  show();
+  const l = LEVELS.find((x) => x.id === goLevel && !x.page);
+  if (l && l.open) start(l.id);
+});
