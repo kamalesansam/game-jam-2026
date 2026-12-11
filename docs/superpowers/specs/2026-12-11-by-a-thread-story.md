@@ -4,7 +4,7 @@ Version 3, 11 Dec 2026. Carries Sam's decisions of the same day: no Arjun, the g
 
 ## 1. The story in seven lines
 
-1. 11:10:51 PM. Sam and Tanu stand on the landing of a skywalk hung between two office towers over a wet Hyderabad street. Four strangers are about to cross.
+1. 11:10:51 PM. Sam and Tanu stand on the landing of a skywalk hung between two office towers over a wet city street. Four strangers are about to cross.
 2. The premonition hits. In it, a gust strikes, one flaw a millimetre wide runs the length of the span, and the skywalk goes with the four on it. The vision cuts out on the snap.
 3. It is 11:10:51 PM again. Nothing has happened yet. You have nine seconds and one small thing you can do.
 4. You stop them. At 11:11:00 the skywalk shears away, empty.
@@ -20,9 +20,9 @@ The four on the skywalk are invented characters with western names (Sam's decisi
 
 | Order | Name | Who they are | Where the thread finds them |
 |---|---|---|---|
-| 1 | Martha | Runs the ground-floor cafe, closing up | Cafe kitchen |
+| 1 | Grace | Runs the ground-floor cafe, closing up | Cafe kitchen |
 | 2 | Joel | Night trainer | Gym, 9th floor |
-| 3 | Owen | Security guard on his round | Basement car park |
+| 3 | Frank | Security guard on his round | Basement car park |
 | 4 | Claire | Architect working late | Glass-roofed studio, top floor |
 | 5 | Sam and Tanu | | The skywalk landing, where it began |
 
@@ -68,9 +68,9 @@ Rules:
 | # | Where | Who | Seer | Small beginning | The chain | The two cuts |
 |---|---|---|---|---|---|---|
 | 0 | Skywalk landing | All four | Both | A pebble under a bolt | Gust, flaw runs, span falls | After the premonition, nine seconds. One player drags the "closed" stand across the entrance, the other calls the lift so its chime turns the four around. The span falls empty. |
-| 1 | Cafe kitchen | Martha | Sam | A bead of condensation | Bead, power strip, toaster tray, skillet on oil, steam lever, wooden peg, pot-rack | The power strip switch by the door, and the steam lever at the far counter |
+| 1 | Cafe kitchen | Grace | Sam | A bead of condensation | Bead, power strip, toaster tray, skillet on oil, steam lever, wooden peg, pot-rack | The power strip switch by the door, and the steam lever at the far counter |
 | 2 | Gym | Joel | Tanu | The cafe's steel tray, rolled into the lift, knocks a 2 mm cotter pin | Pin, weight stack, medicine ball, treadmill, flask, ring-light, breaker, light rail | The treadmill stop cord, and the ring-light's plug |
-| 3 | Basement car park | Owen | Sam | The gym flask, dropped down the stairwell, lands on a ramp | Flask, shopping trolley, wheel chock, parked van's handbrake, barrier arm, sprinkler pipe, overhead sign | The wheel chock, and the barrier's manual lock at the booth |
+| 3 | Basement car park | Frank | Sam | The gym flask, dropped down the stairwell, lands on a ramp | Flask, shopping trolley, wheel chock, parked van's handbrake, barrier arm, sprinkler pipe, overhead sign | The wheel chock, and the barrier's manual lock at the booth |
 | 4 | Glass-roofed studio | Claire | Tanu | A coaster 1 mm over an edge, shaken loose by the pipe hammer from below | Coaster, floor panel, blinds, ice bucket, boiling tap, sprinklers, skylight winch | The blind cord, and the boiling tap. She notices and moves, so the windows are shorter. |
 | 5 | Skywalk landing | Sam and Tanu | Each sees the other's | The coaster, blown onto the landing | Two chains at once, one aimed at each of you | Each player cuts the link their partner describes. Saved people each hold one extra link for you (section 8). |
 | 6 | Skywalk landing | Nobody | | The pebble | None | One of you lifts the bolt cover, the other takes the pebble out. |
@@ -105,13 +105,13 @@ Sam's direction: the game guides the player with prompts and arrows, most of all
 
 | Helper | What it shows | When |
 |---|---|---|
-| Go-here arrow | A floor arrow and an edge-of-screen pointer to one spot, with a short line such as "GO HERE, QUICK" | The opening: one arrow to the "closed" stand for one player and one to the lift button for the other, from the first second. Later: only to the lift after a save. |
+| Go-here arrow | A floor arrow and a "GO HERE, QUICK" prompt, with a glowing outline on the target | The opening, for both players from the first second: one to the "closed" stand, one to the lift button. Later: only to the lift after a save. |
 | Key prompt | The key to press, shown at the object, such as "E  DRAG" | Whenever a player stands next to something they can use. In the opening it shows from the start. |
 | Countdown | The room clock, large, turning red for the last five seconds | Every Read phase and the nine-second opening |
-| Seer's marker | A pin the seer drops with Q, shown to the other player as an arrow and on the map | Any time. This is the seer guiding, not the game. |
+| Seer's marker | A pin the seer drops with Q. On the partner's screen it is an arrow with the distance and a "stand here" ring on the floor, and it shows on the map. In solo you follow your own markers. | Missions 1 to 4, any time. This is the seer guiding, not the game. |
 | First-time tips | One line each, once: "HOLD SHIFT TO SEE THE THREAD" for the seer, "HOLD SHIFT FOR THE MAP" for the other player, "STAND BY A LINK. PRESS E WHEN IT GLOWS." | Mission 1 only |
 | Live window ring | The link you are standing next to glows while it can be cut | Every live chain. It shows on a link only when you are already beside it, so it cannot lead you there. |
-| Stuck hint | The two cuttable links pulse on the map for both players | Only after the first miss on a mission |
+| Stuck hint | The game adds its own arrows to the two cuttable links, for both players | Only after one failed attempt on a mission |
 
 Helpers fade as the game goes on: the opening is fully guided, mission 1 has tips, and from mission 2 the only guidance is the seer.
 
