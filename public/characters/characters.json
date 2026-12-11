@@ -4,5 +4,23 @@
     "height": 1.81,
     "clips": "temp.glb",
     "note": "Stand-in until Sam picks the leads. Rocketbox Male_Adult_17 (MIT). Clips inside the GLB: idle, walk, jog, reach."
+  },
+  "sam": {
+    "file": "sam.glb",
+    "height": 1.79,
+    "clips": "sam.glb",
+    "note": "Built in Blender from the HAIRLINE reference pack sheet Characters/Sam. 22k triangles, one 1024 texture. Clips inside the GLB: idle, walk, jog, reach."
+  },
+  "tanu": {
+    "file": "tanu.glb",
+    "height": 1.73,
+    "clips": "tanu.glb",
+    "note": "Built in Blender from the HAIRLINE reference pack sheet Characters/Sky. 22k triangles, one 1024 texture. Clips inside the GLB: idle, walk, jog, reach."
+  },
+  "grace": {
+    "file": "grace.glb",
+    "height": 1.67,
+    "clips": "grace.glb",
+    "note": "Built in Blender from the HAIRLINE reference pack sheet Supporting NPCs/Grace. 22k triangles, one 1024 texture. Clips inside the GLB: idle, walk, jog, reach."
   }
 }
