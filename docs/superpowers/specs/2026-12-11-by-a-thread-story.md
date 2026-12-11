@@ -101,16 +101,14 @@ Build cost, plainly: this is now the largest version so far. It adds two walking
 
 ## 8. When someone is not saved
 
-Pending Sam's decision. Shipping default until he says otherwise:
+Decided by Sam on 11 Dec 2026, in his words: "roll back to the previous checkpoiint and restart mission or losing them twice hardens the mission for the main player". Read as: the first miss rolls back to the last checkpoint and restarts the mission, and missing the same person twice loses them and makes the final mission harder.
 
 - The chain runs to its end and freezes with clear air between the object and the person. Cut to black. No contact, no fall, no body.
 - The banner names the miss: "0.3 s LATE", "ONLY ONE CUT", "YOU WERE STILL LOOKING".
-- **One rewind per mission.** Both players press R and the room returns to the start of the Read phase.
+- **First miss: roll back.** Both players press R and the room returns to the mission's checkpoint, the start of its Read phase.
 - **Miss twice and the person is lost.** A single line on black: "The thread reached Joel." Nothing is shown. The thread moves on.
-- **Each saved person helps in the finale.** They arrive on the landing and hold one link each. Save all four and the finale needs only your own two cuts. Lose people and you have more links than hands.
+- **Each lost person hardens the finale.** Saved people arrive on the landing and hold one link each. Save all four and the finale needs only your own two cuts. Each person lost leaves one more link for the two of you to cover.
 - The finale itself has unlimited rewinds, so the game can always be finished.
-
-The alternative is unlimited rewinds everywhere and no one ever lost. It is safer for rule 9 and for a five-minute jury demo. The default above is the more dramatic one.
 
 ## 9. Risk 1: how close this is to the film series
 
@@ -143,5 +141,4 @@ If you would take one larger step, drop the opening vision of people dying and l
 ## 12. Decisions for Sam
 
 1. Cable strand or glass crack (section 9, point 1).
-2. What happens when someone is not saved: one rewind then lost (the default in section 8), or unlimited rewinds.
-3. Keep the opening vision of the four falling, or let the seer see only the thread (section 9, last line).
+2. Keep the opening vision of the four falling, or let the seer see only the thread (section 9, last line).
