@@ -1,6 +1,6 @@
 # By a Thread: story, missions and how you play
 
-Version 2, 11 Dec 2026. Updated from Sam's later direction the same day: no Arjun, the game opens on the premonition, four other people are saved in order, the last mission is saving yourself, and in two-player only one player sees. Status: waiting for Sam's approval. Nothing is built yet.
+Version 3, 11 Dec 2026. Carries Sam's decisions of the same day: no Arjun, the game opens on the premonition, four people are saved in order and then yourselves, co-op is two laptops joined by a room code, both players walk and act in the room, only the seer sees, and there are five missions in five places. Status: waiting for Sam's approval. Nothing is built yet.
 
 ## 1. The story in seven lines
 
@@ -9,101 +9,112 @@ Version 2, 11 Dec 2026. Updated from Sam's later direction the same day: no Arju
 3. It is 11:10:51 PM again. Nothing has happened yet. You have nine seconds and one small thing you can do.
 4. You stop them. At 11:11:00 the skywalk shears away, empty.
 5. It is not over. The seer now sees a thread: a thin line of light from the next small thing that will go wrong to the next person it will reach, in the order they would have fallen.
-6. You follow the thread through the tower, room by room, and cut it four times. The fifth time it comes for you.
+6. You follow the thread through the tower, room by room, and cut it four times. The fifth time it comes for the two of you.
 7. When you are safe, the thread leads back to the landing. You take the pebble out from under the bolt. A small ending.
 
 ## 2. The cast
 
 Leads, playable, never die: **Sam** and **Tanu**.
 
-The four on the skywalk are original characters who all work in the tower, which keeps every mission inside one building:
+The four on the skywalk are invented characters who all work in the tower, so every mission is inside one building:
 
 | Order | Name | Who they are | Where the thread finds them |
 |---|---|---|---|
 | 1 | Meenakshi | Runs the ground-floor cafe, closing up | Cafe kitchen |
-| 2 | Joel | Night trainer at the tower gym | Gym, 9th floor |
-| 3 | Imran | Security guard on his round | The same gym, minutes later |
+| 2 | Joel | Night trainer | Gym, 9th floor |
+| 3 | Imran | Security guard on his round | Basement car park |
 | 4 | Farida | Architect working late | Glass-roofed studio, top floor |
-| 5 | You | | The same studio, straight after |
+| 5 | Sam and Tanu | | The skywalk landing, where it began |
 
-Four people over three rooms. A fifth room is not needed, because two of the saves happen where the last one ended.
+Five missions in five places (Sam's decision). The fifth reuses the opening set, so four new rooms are built, not five.
 
 ## 3. The premonition: who gets it and what it shows
 
-- **Who:** one of the two leads, the seer. Solo, that is whoever you picked. Two-player, the players choose who is the seer. The other lead is the hands.
-- **The opening premonition** (about 12 seconds, not interactive): the four step onto the span as silhouettes, the flaw runs, the span drops. It cuts to white on the snap. No one is shown falling or landing.
-- **Each mission's premonition** (2.4 seconds, three quick cuts): the small beginning, the middle of the chain, and the place it ends, with the person's silhouette standing there. It cuts before anything touches them.
-- **Thread sight** (held, during play): the room dims and the seer sees the small beginning ringed and labelled with its size, the thread running link to link, and the clock time the first link will fire. It shows causes, never a death.
+- **Who:** one lead per mission, the seer. The role swaps every mission: Sam sees in missions 1 and 3, Tanu in 2 and 4.
+- **The opening premonition** (about 12 seconds, not interactive, shown to both): the four step onto the span as silhouettes, the flaw runs, the span drops. It cuts to white on the snap. No one is shown falling or landing.
+- **Each mission's premonition** (2.4 seconds, seer's screen only): the small beginning, the middle of the chain, and where it ends, with the person's silhouette standing there. It cuts before anything touches them.
+- **Thread sight** (held, seer only, during play): the room dims and the seer sees the small beginning ringed and labelled, the thread running link to link, the two links that can be cut, and the clock time the first link fires.
+- **The other player** sees none of this. While the seer has the premonition, they are already walking the room with a floor-plan map that shows both players and any marker the seer drops.
+- **The finale:** you cannot see your own thread. Each player gets the premonition of the other's, so both are seer and both are blind.
 
 ## 4. Why it does not stop, and how you get to the next person
 
-This answers Sam's open question.
+- **Why:** what you stop has to go somewhere. The object you stopped keeps rolling, out of the room, and becomes the next person's small beginning.
+- **How the players get there:** after a save, the seer sees the thread leave through a wall or the ceiling and drops a marker on it. Both players walk to the lift and press E. A three-second lift shot plays, the thread running up the dark shaft past the floor numbers. The doors open on the next floor, the seer role swaps, and the room clock is already running.
 
-- **Why:** what you stop has to go somewhere. The object you moved to save one person keeps a millimetre of motion, and that becomes the small beginning of the next chain.
-- **How the player gets there:** after a save, thread sight shows the thread leaving the object you touched and passing out through a wall or the ceiling. The player clicks the loose end to follow it. A three-second lift shot plays, the thread running up the dark shaft past the floor numbers, and stops at the next floor. The next mission's card and premonition play, and the room clock is already running.
-- **Same-room hand-offs:** in the gym and the studio the thread does not leave. It swings to the next person in the room, the premonition flashes again, and the clock restarts. No travel at all.
+Path: landing, cafe, gym, car park, studio, landing.
 
-So the player's path is: landing, cafe (lift), gym, gym again, studio (lift), studio again, landing.
+## 5. How the real players play a mission
 
-## 5. How the real player plays a mission
+Both players are in the room as Sam and Tanu. They walk, look, and touch things.
 
-You do not walk. You stand in the doorway, look around the room, and pluck threads. One pluck moves one object one millimetre.
-
-| Phase | Length | What the player does |
-|---|---|---|
-| 1. Card and premonition | 5 s | Watches. Skippable on retry. |
-| 2. Read | 30 s on the room clock | Looks around. Holds thread sight to trace the chain and pick a link to cut. The person goes about their routine. |
-| 3. Live chain | 6 to 10 s | The first link fires by itself when the clock runs out. Each link can be plucked only while the chain is one step away from it, for about a second. |
-| 4. Result | Instant | Saved: the chain stops short, the person never notices, the thread moves on. Missed: freeze before anything touches anyone, cut to black, "THE THREAD HELD. PRESS R." |
+| Phase | Length | Seer | Other player |
+|---|---|---|---|
+| 1. Card and premonition | 5 s | Watches the premonition | Walks in, opens the map |
+| 2. Read | 40 s on the room clock | Holds thread sight, finds the two cuttable links, tells their partner where to stand, drops markers | Goes where they are sent, stands by a link |
+| 3. Live chain | 6 to 10 s | The first link fires by itself. Stands at one link and presses E in its window. | Stands at the other link and presses E in its window |
+| 4. Result | Instant | Saved: the chain stops short and the person never notices. Missed: freeze before anything touches anyone, cut to black. | Same |
 
 Rules:
 
-- Sight and hands never work at the same moment. While thread sight is held, nothing can be plucked. This is the whole two-player game, and in solo it means you plan, let go, and act from memory.
-- Two plucks per room.
-- Earlier links have shorter windows. Cutting earlier is a smaller act and earns a better rank ("CUT AT LINK 2 OF 5").
-- The chain is identical on every attempt.
+- **Every mission needs two links cut within one second of each other, at opposite ends of the room.** One person cannot be in both places, and only one of them can see where the places are. That is the co-op.
+- To cut a link you must be standing next to it and press E while the chain is one step away, a window of about a second.
+- While thread sight is held, the seer cannot touch anything.
+- The chain is scripted and identical on every attempt and on both laptops.
+- Each person on a routine can be in the way. Bumping into them or cutting too early makes them look up and move, which shifts where the chain ends.
 
 ## 6. The missions, in order
 
-| # | Where | Who | Small beginning | The chain | What the player must do | New idea |
+| # | Where | Who | Seer | Small beginning | The chain | The two cuts |
 |---|---|---|---|---|---|---|
-| 0 | Skywalk landing | All four | A pebble under a bolt | Gust, flaw runs, span falls | After the premonition, one click in nine seconds: knock the "closed for cleaning" stand into the entrance. The four stop. The span falls empty. | How to click, and why it matters |
-| 1 | Cafe kitchen | Meenakshi | A bead of condensation | Bead, power strip, toaster tray, skillet on oil, steam lever, wooden peg, pot-rack | Cut any one link in its window. | Timing a pluck |
-| 2 | Gym | Joel | A 2 mm cotter pin | Pin, weight stack, medicine ball, treadmill, flask, ring-light, breaker, light rail | Cut one link. | A longer, faster chain |
-| 3 | Gym, same room | Imran | The object you plucked in mission 2 | A second route through the same room, starting from your own cut | You have only the pluck you did not use in mission 2. Spend both early and this is far harder. | Your save starts the next chain |
-| 4 | Glass-roofed studio | Farida | A coaster 1 mm over an edge | Coaster, floor panel, blinds, ice bucket, boiling tap, sprinklers, skylight winch | She notices and moves, so the end of the chain moves with her. Cut late and you must cut twice. | The person reacts |
-| 5 | Studio, same room | You | The object you plucked in mission 4 | The studio's second route, aimed at the doorway | Thread sight goes dark once the chain is live, because you cannot see your own thread. Plan in the Read phase, act from memory. | Your own thread |
-| 6 | Skywalk landing | Nobody | The pebble | None | One click. Take the pebble out. | The ending |
+| 0 | Skywalk landing | All four | Both | A pebble under a bolt | Gust, flaw runs, span falls | After the premonition, nine seconds. One player drags the "closed" stand across the entrance, the other calls the lift so its chime turns the four around. The span falls empty. |
+| 1 | Cafe kitchen | Meenakshi | Sam | A bead of condensation | Bead, power strip, toaster tray, skillet on oil, steam lever, wooden peg, pot-rack | The power strip switch by the door, and the steam lever at the far counter |
+| 2 | Gym | Joel | Tanu | The cafe's steel tray, rolled into the lift, knocks a 2 mm cotter pin | Pin, weight stack, medicine ball, treadmill, flask, ring-light, breaker, light rail | The treadmill stop cord, and the ring-light's plug |
+| 3 | Basement car park | Imran | Sam | The gym flask, dropped down the stairwell, lands on a ramp | Flask, shopping trolley, wheel chock, parked van's handbrake, barrier arm, sprinkler pipe, overhead sign | The wheel chock, and the barrier's manual lock at the booth |
+| 4 | Glass-roofed studio | Farida | Tanu | A coaster 1 mm over an edge, shaken loose by the pipe hammer from below | Coaster, floor panel, blinds, ice bucket, boiling tap, sprinklers, skylight winch | The blind cord, and the boiling tap. She notices and moves, so the windows are shorter. |
+| 5 | Skywalk landing | Sam and Tanu | Each sees the other's | The coaster, blown onto the landing | Two chains at once, one aimed at each of you | Each player cuts the link their partner describes. Saved people each hold one extra link for you (section 8). |
+| 6 | Skywalk landing | Nobody | | The pebble | None | One of you lifts the bolt cover, the other takes the pebble out. |
 
-## 7. Solo or two players
+## 7. Solo, co-op and how the two laptops stay together
 
-- **Solo:** pick Sam or Tanu. You are both seer and hands, never at the same instant.
-- **Two players, one laptop:** the seer holds the sight key, reads the room and talks. The hands player holds the mouse and plucks. Because the screen is shared, the split is by time, not by hiding: while the seer holds sight, the reticle and the pluck windows vanish. The seer has to let go and trust the other to act.
-- **Mission 5 in two-player:** the thread comes for the seer, whose sight goes dark. For the first time the hands player gets a faint sight of their own and has to do both jobs for their partner.
-- **Online co-op: not in this jam.** It needs a server and two synced machines.
+- **Solo:** pick Sam or Tanu. You see every premonition and have both touches. The other lead is in the room as a companion: mark a link and they walk to it and cut on your cut. Solo needs no internet.
+- **Co-op (Sam's decision):** two laptops. One player presses "Host" and gets a four-letter room code. The other types it in. Internet is required, which is acceptable because the game is a deployed web app.
+- **How they stay in step:** because every chain is scripted, the laptops never have to agree on physics. They share only three things: the moment each mission's clock starts, each player's position a few times a second, and each press of E with its timestamp. Each laptop then plays the same chain from the same start time.
+- **If a laptop drops out:** the game pauses for both with "WAITING FOR PARTNER", and after ten seconds offers "Continue solo", which hands the missing lead to the companion.
 
-| Action | Seer (or solo) | Hands (two-player) |
-|---|---|---|
-| Thread sight | Hold Shift, or Tab to toggle | None |
-| Look | Mouse in solo. A, D in two-player | Mouse |
-| Pluck | Left click or F in solo | Left click |
-| Follow the thread | Left click on the loose end | Left click on the loose end |
-| Retry | R | R |
-| Pause | Esc or P | Esc or P |
+| Action | Key |
+|---|---|
+| Walk | WASD |
+| Look | Mouse |
+| Touch or cut | E, or left click |
+| Thread sight (seer) | Hold Shift, or Tab to toggle |
+| Map (other player) | Hold Shift, or Tab to toggle |
+| Drop a marker | Q |
+| Retry vote | R, both players |
+| Pause | Esc or P |
 
-Build cost, plainly: two-player on one laptop is now nearly free, since it is the solo game with the two inputs handed to two people. Build solo first and it comes with it.
+Build cost, plainly: this is now the largest version so far. It adds two walking characters, a companion for solo, four new rooms plus the landing, and online play with a room code. The rules require teams to "Disclose any internet connection" a build needs, and say "A small, well-executed game can score higher than an ambitious, unfinished project." Jury venues often have poor wifi. To keep it safe:
 
-## 8. When the player fails
+1. Build solo and mission 1 first, to a finished state.
+2. Add the room code next, while there is still time to test it on the venue network.
+3. Build rooms in mission order. If time runs out, the story can end after any save by sending the thread straight to the landing.
+
+## 8. When someone is not saved
+
+Pending Sam's decision. Shipping default until he says otherwise:
 
 - The chain runs to its end and freezes with clear air between the object and the person. Cut to black. No contact, no fall, no body.
-- The banner names the miss: "0.3 s LATE", "NO PLUCKS LEFT", "YOU WERE STILL LOOKING" (sight held through the window).
-- R rewinds to the start of that mission's Read phase in under a second.
-- Missions 3 and 5 are their own checkpoints. Failing them does not replay the save before, but R twice goes back one more so a player who spent both plucks early can redo it.
-- After three misses in a row, the best link pulses in thread sight.
+- The banner names the miss: "0.3 s LATE", "ONLY ONE CUT", "YOU WERE STILL LOOKING".
+- **One rewind per mission.** Both players press R and the room returns to the start of the Read phase.
+- **Miss twice and the person is lost.** A single line on black: "The thread reached Joel." Nothing is shown. The thread moves on.
+- **Each saved person helps in the finale.** They arrive on the landing and hold one link each. Save all four and the finale needs only your own two cuts. Lose people and you have more links than hands.
+- The finale itself has unlimited rewinds, so the game can always be finished.
+
+The alternative is unlimited rewinds everywhere and no one ever lost. It is safer for rule 9 and for a five-minute jury demo. The default above is the more dramatic one.
 
 ## 9. Risk 1: how close this is to the film series
 
-Plainly: version 2 is closer than version 1. A lead has a vision of a public disaster, stops a handful of people boarding, the disaster happens without them, and the danger then comes for each of them in the order they would have died, ending with the lead. That is the opening and the structure of every film in the series. From my memory of the 2025 film, it also opens on a glass floor failing high in the air. The rules list "plagiarism" under disqualification, and creativity is 25% of the score. A juror who knows the films will name them in the first minute.
+Plainly: this version is closer than the first one. A lead has a vision of a public disaster, stops a handful of people boarding, the disaster happens without them, and the danger then comes for each of them in the order they would have died, ending with the lead. That is the opening and the structure of every film in the series. From my memory of the 2025 film, it also opens on a glass floor failing high in the air. The rules list "plagiarism" under disqualification, and creativity is 25% of the score. A juror who knows the films will name them in the first minute.
 
 Sam has chosen this structure, so these are the smallest changes that still make it defensible as its own work, in order of value:
 
@@ -132,5 +143,5 @@ If you would take one larger step, drop the opening vision of people dying and l
 ## 12. Decisions for Sam
 
 1. Cable strand or glass crack (section 9, point 1).
-2. Four people over three rooms, as in section 2, or four separate rooms at a much higher build cost.
+2. What happens when someone is not saved: one rewind then lost (the default in section 8), or unlimited rewinds.
 3. Keep the opening vision of the four falling, or let the seer see only the thread (section 9, last line).
