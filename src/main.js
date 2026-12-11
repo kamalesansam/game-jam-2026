@@ -32,11 +32,13 @@ let loadTotal = 4;
 const loadStep = (done, label) => window.dispatchEvent(new CustomEvent('bat:load', { detail: { done, total: loadTotal, label } }));
 const kitchen = await buildKitchen(renderer, (n, total) => { hudStats.textContent = `${n} of ${total} models`; loadTotal = total + 3; loadStep(n, 'Loading the kitchen'); });
 scene.environment = kitchen.env;
-scene.environmentIntensity = 0.9;
+scene.environmentIntensity = kitchen.look.env ?? 0.9;
+if (kitchen.look.exposure !== undefined) renderer.toneMappingExposure = kitchen.look.exposure;
+if (kitchen.look.fog) { scene.fog.color.setRGB(...kitchen.look.fog.color); scene.fog.density = kitchen.look.fog.density; }
 scene.add(kitchen.group);
 renderer.shadowMap.needsUpdate = true;
 
-const post = makePost(renderer, scene, camera);
+const post = makePost(renderer, scene, camera, kitchen.look.post || {});
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   const dpr = Math.min(window.devicePixelRatio, 1.25);
@@ -109,7 +111,7 @@ function applySettings(v) {
 window.addEventListener('bat:settings', (e) => applySettings(e.detail));
 const clock = new THREE.Clock();
 let frames = 0, acc = 0, warm = 0, slow = 0, lowQuality = false;
-function dropQuality() { lowQuality = true; kitchen.mirror.visible = false; renderer.shadowMap.enabled = false; scene.traverse((m) => { if (m.material) m.material.needsUpdate = true; }); }
+function dropQuality() { lowQuality = true; kitchen.mirror.visible = false; if (kitchen.topMirror) kitchen.topMirror.visible = false; renderer.shadowMap.enabled = false; scene.traverse((m) => { if (m.material) m.material.needsUpdate = true; }); }
 applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null'));
 renderer.info.autoReset = false;
 renderer.setAnimationLoop(() => {

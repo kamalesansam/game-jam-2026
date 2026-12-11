@@ -156,3 +156,75 @@ def work_table(name, centre, length, depth, mat, top=0.9, axis='x', upstand=True
             box(f'{name}_shelf_lip{s}', (sx - 0.1, 0.012, 0.035), (cx, cy + s * (sy / 2 - 0.056), 0.297), mat, bevel=0.003)
         else:
             box(f'{name}_shelf_lip{s}', (0.012, sy - 0.1, 0.035), (cx + s * (sx / 2 - 0.056), cy, 0.297), mat, bevel=0.003)
+
+
+def _ring(name, r, minor, pos, mat, rot=(0, 0, 0)):
+    bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=minor, location=pos, rotation=rot, major_segments=40, minor_segments=10)
+    o = bpy.context.active_object; o.name = name; o.data.materials.append(mat); bpy.ops.object.shade_smooth()
+    if 'UVMap' not in o.data.uv_layers: o.data.uv_layers.new(name='UVMap')
+    SHELL.append(o)
+    return o
+
+
+def espresso_urn(name, pos, m_copper, m_brass, m_steel, m_black, facing=0.0, height=0.5):
+    """An upright copper lever espresso machine, the kind in the reference picture: a banded copper boiler on a base,
+    a domed lid with a finial, a group head with its portafilter on one side, a steam wand and a pressure gauge.
+    pos = centre of the base on the counter. facing = angle (about Z) the group head points to."""
+    x, y, z = pos
+    k = height / 0.5
+    c, s = math.cos(facing), math.sin(facing)
+    at = lambda fwd, side, up: (x + (c * fwd - s * side) * k, y + (s * fwd + c * side) * k, z + up * k)
+    cylinder(f'{name}_base', 0.15 * k, 0.03 * k, at(0, 0, 0.015), m_copper, verts=48)
+    cylinder(f'{name}_plinth', 0.128 * k, 0.03 * k, at(0, 0, 0.045), m_brass, verts=48)
+    cylinder(f'{name}_boiler', 0.115 * k, 0.33 * k, at(0, 0, 0.225), m_copper, verts=64)
+    for i, h in enumerate((0.075, 0.2, 0.375)):
+        _ring(f'{name}_band{i}', 0.116 * k, 0.006 * k, at(0, 0, h), m_brass)
+    cylinder(f'{name}_shoulder', 0.122 * k, 0.018 * k, at(0, 0, 0.398), m_brass, verts=48)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.112 * k, location=at(0, 0, 0.405), segments=48, ring_count=24)
+    dome = bpy.context.active_object; dome.name = f'{name}_dome'; dome.scale = (1, 1, 0.55); dome.data.materials.append(m_copper); bpy.ops.object.shade_smooth()
+    if 'UVMap' not in dome.data.uv_layers: dome.data.uv_layers.new(name='UVMap')
+    SHELL.append(dome)
+    cylinder(f'{name}_finial_stem', 0.012 * k, 0.04 * k, at(0, 0, 0.482), m_brass, verts=16)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.022 * k, location=at(0, 0, 0.515), segments=20, ring_count=12)
+    fin = bpy.context.active_object; fin.name = f'{name}_finial'; fin.data.materials.append(m_brass); bpy.ops.object.shade_smooth(); SHELL.append(fin)
+    # group head: an arm out of the boiler, the group under its end, the portafilter with a black handle
+    cylinder(f'{name}_arm', 0.034 * k, 0.11 * k, at(0.165, 0, 0.27), m_brass, rot=(0, math.pi / 2, facing), verts=24)
+    cylinder(f'{name}_group', 0.04 * k, 0.07 * k, at(0.21, 0, 0.245), m_steel, verts=28)
+    cylinder(f'{name}_filter', 0.036 * k, 0.03 * k, at(0.21, 0, 0.195), m_steel, verts=28)
+    cylinder(f'{name}_spout', 0.008 * k, 0.03 * k, at(0.21, 0, 0.168), m_steel, verts=12)
+    cylinder(f'{name}_handle', 0.013 * k, 0.13 * k, at(0.21, -0.09, 0.2), m_black, rot=(math.pi / 2, 0, facing), verts=16)
+    # the lever on top of the group, raised
+    cylinder(f'{name}_lever', 0.008 * k, 0.2 * k, at(0.2, 0, 0.36), m_steel, rot=(0, 0.25, facing), verts=12)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.02 * k, location=at(0.225, 0, 0.46), segments=16, ring_count=10)
+    kn = bpy.context.active_object; kn.name = f'{name}_lever_knob'; kn.data.materials.append(m_black); bpy.ops.object.shade_smooth(); SHELL.append(kn)
+    # drip tray under the group, steam wand at the side, pressure gauge and sight glass on the front
+    box(f'{name}_drip', (0.15 * k, 0.13 * k, 0.018 * k), at(0.2, 0, 0.039), m_steel, bevel=0.004 * k, rot=(0, 0, facing))
+    cylinder(f'{name}_wand', 0.005 * k, 0.17 * k, at(0.06, 0.135, 0.2), m_steel, rot=(0.35, 0, facing), verts=10)
+    cylinder(f'{name}_wand_valve', 0.016 * k, 0.03 * k, at(0.05, 0.118, 0.29), m_brass, rot=(math.pi / 2, 0, facing), verts=16)
+    cylinder(f'{name}_gauge', 0.03 * k, 0.014 * k, at(0.1, -0.058, 0.33), m_brass, rot=(0, math.pi / 2, facing - 0.52), verts=24)
+    cylinder(f'{name}_sight', 0.006 * k, 0.16 * k, at(0.105, 0.05, 0.22), m_steel, verts=10)
+
+
+def reach_in(name, x_wall, y0, y1, m_body, m_door, m_handle, depth=0.8, height=2.05, doors=2, facing=-1):
+    """A commercial reach-in refrigerator against a wall at X = x_wall: a steel carcass on legs with full-height doors,
+    each with a long vertical handle and a louvred top panel. facing = -1 if it faces -X."""
+    xc = x_wall + facing * depth / 2
+    yc, w = (y0 + y1) / 2, y1 - y0
+    collider(name, (xc, yc), (depth, w), height)
+    box(f'{name}_body', (depth - 0.02, w, height - 0.12), (xc + facing * -0.01, yc, 0.12 + (height - 0.12) / 2), m_body, bevel=0.006)
+    for i, (dx, dy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1))):
+        cylinder(f'{name}_leg{i}', 0.025, 0.12, (xc + dx * (depth / 2 - 0.07), yc + dy * (w / 2 - 0.07), 0.06), m_handle, verts=14)
+    xf = x_wall + facing * depth
+    top_h = 0.26
+    box(f'{name}_louvre', (0.012, w - 0.03, top_h - 0.03), (xf + facing * 0.006, yc, height - top_h / 2), m_door, bevel=0.002)
+    for k in range(7):
+        box(f'{name}_slat{k}', (0.01, w - 0.12, 0.012), (xf + facing * 0.014, yc, height - top_h + 0.045 + k * 0.03), m_handle, bevel=0.002, rot=(0, 0.5 * -facing, 0))
+    dw = (w - 0.02) / doors
+    door_h = height - top_h - 0.14
+    for i in range(doors):
+        yd = y0 + 0.01 + dw * (i + 0.5)
+        box(f'{name}_door{i}', (0.035, dw - 0.012, door_h), (xf + facing * 0.018, yd, 0.13 + door_h / 2), m_door, bevel=0.004)
+        hy = yd + (dw / 2 - 0.07) * (1 if i % 2 == 0 else -1)
+        box(f'{name}_handle{i}', (0.03, 0.022, 0.5), (xf + facing * 0.055, hy, 0.13 + door_h * 0.52), m_handle, bevel=0.006)
+        for hz in (-0.22, 0.22):
+            box(f'{name}_hstand{i}_{hz}', (0.03, 0.018, 0.03), (xf + facing * 0.036, hy, 0.13 + door_h * 0.52 + hz), m_handle, bevel=0.003)
