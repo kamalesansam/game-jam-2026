@@ -32,11 +32,11 @@ for o in list(bpy.data.objects):
 for o in bpy.data.objects:
     if o.type in ("LIGHT", "CAMERA"):
         bpy.data.objects.remove(o, do_unlink=True)
-if rig.animation_data:
-    rig.animation_data.action = None
-for a in arms:
-    if a.animation_data:
-        a.animation_data.action = None
+FRAME = os.environ.get("FRAME")  # use the file's own animation at this frame instead of hand posing
+if FRAME is None:
+    for a in arms:
+        if a.animation_data:
+            a.animation_data.action = None
 
 # normalise to real metres when a file comes in centimetres or another unit
 bpy.context.view_layer.update()
@@ -54,7 +54,9 @@ if not 1.3 < h0 < 2.2:
 
 bpy.context.view_layer.objects.active = rig
 bpy.ops.object.mode_set(mode="POSE")
-for pb in rig.pose.bones:
+if FRAME is not None:
+    scene.frame_set(int(FRAME))
+for pb in ([] if FRAME is not None else rig.pose.bones):
     pb.location = (0, 0, 0)
     pb.rotation_quaternion = (1, 0, 0, 0)
     pb.rotation_euler = (0, 0, 0)
@@ -114,6 +116,8 @@ left.z = 0
 left.normalize()
 if abs(fwd.dot(left)) > 0.5 or fwd.length < 0.5:  # eye bones unreliable: forward is left x up
     fwd = left.cross(up).normalized() * -1
+if os.environ.get("FLIP"):  # rigs whose eye bones point backwards
+    fwd = -fwd
 
 
 def aim(name, child, d_world):
@@ -122,9 +126,19 @@ def aim(name, child, d_world):
     d = (Winv3 @ d_world).normalized()
     cur = ((P[child].head if child else pb.tail) - pb.head).normalized()
     q = cur.rotation_difference(d)
-    M = pb.matrix.copy(); loc = M.translation.copy()
-    N = q.to_matrix().to_4x4() @ M; N.translation = loc
-    pb.matrix = N
+    # rotate in the bone's own frame so scaled CC/glTF skeletons do not shear
+    pb.rotation_mode = "QUATERNION"
+    rest = pb.bone.matrix_local.to_quaternion()
+    parent_now = (pb.parent.matrix.to_quaternion() @ pb.parent.bone.matrix_local.to_quaternion().inverted()) if pb.parent else rest.copy().identity() if False else None
+    cur_arm = pb.matrix.to_quaternion()
+    target_arm = q @ cur_arm
+    if pb.parent:
+        par = pb.parent.matrix.to_quaternion()
+        par_rest = pb.parent.bone.matrix_local.to_quaternion()
+        rest_rel = par_rest.inverted() @ rest
+        pb.rotation_quaternion = rest_rel.inverted() @ par.inverted() @ target_arm
+    else:
+        pb.rotation_quaternion = rest.inverted() @ target_arm
     upd()
 
 
@@ -140,7 +154,7 @@ def turn(name, deg, axis):
 
 pose = {"l": ((0.16, 0.03, 1), (0.07, 0.30, 1), (0.03, 0.2, 1)),
         "r": ((0.18, -0.01, 1), (0.06, 0.22, 1), (0.0, 0.12, 1))}
-for s, (ua, fa, ha) in pose.items():
+for s, (ua, fa, ha) in ({} if (os.environ.get("NOPOSE") or FRAME is not None) else pose).items():
     side = left if s == "l" else -left
     dv = lambda o, f, d: (side * o + fwd * f - up * d).normalized()
     if B["ua" + s] and B["fa" + s]:
@@ -148,10 +162,11 @@ for s, (ua, fa, ha) in pose.items():
         aim(B["fa" + s], B["ha" + s], dv(*fa))
         if B["ha" + s]:
             aim(B["ha" + s], B["mid" + s], dv(*ha))
-if B["spine"]:
-    turn(B["spine"], 4, up)
-turn(B["head"], 7, up)
-turn(B["head"], 4, left)
+if FRAME is None:
+    if B["spine"]:
+        turn(B["spine"], 4, up)
+    turn(B["head"], 7, up)
+    turn(B["head"], 4, left)
 bpy.ops.object.mode_set(mode="OBJECT")
 upd()
 
