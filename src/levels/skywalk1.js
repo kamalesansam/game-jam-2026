@@ -5,6 +5,7 @@ import { makeHud } from '../missions/hud.js';
 import { sound } from '../engine/sound.js';
 import { makeDeathCard, portraitOf } from '../ui/deathcard.js';
 import { HairSway } from '../engine/hairsway.js';
+import { makeShots } from './skywalk1-shots.js';
 
 // Level 1, the glass skywalk, 24 floors up. Design: docs/superpowers/specs (draft 5), section "Level 1".
 // The collapse is one continuous chain. Every moving thing is posed from the chain clock alone (pose(t)), with each
@@ -326,21 +327,10 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // ------------------------------------------------------------ the opening: how it goes if nobody moves
   // A run of shots over the chain. Each says where the camera is for chain time t; `slow` marks a death
   // the film slows into and cuts away from, card first.
-  const P = (x, y, z) => [x, y, z];
-  const wsx = (s) => strangerAt(s, T.bolt, new THREE.Vector3()).x;
-  const SHOTS = [
-    { to: T.crack, cam: (t) => ({ pos: P(d.bolt[0] + 0.55, 0.16, d.bolt[2] + 0.5), look: P(d.bolt[0], 0.02, d.bolt[2]), fov: 30 }) },
-    { to: T.bolt, cam: (t) => { const x = crackPlane.constant; return { pos: P(x + 0.7 - 0.25 * span01(t, T.crack, T.bolt), 0.22, 0.85), look: P(x - 0.1, 0.0, 0.25), fov: 34 }; } },
-    { to: T.strip, cam: (t) => ({ pos: P(-4.9 + 0.4 * span01(t, T.bolt, T.strip), 2.55, 1.12), look: P(0.5, 0.8, -0.3), fov: 50 }) },   // high, over the four, as the span drops
-    { to: T.power, cam: (t) => ({ pos: P(wsx(strangers[0]) + 3.0 - 0.3 * span01(t, T.bolt, T.power), 1.1, 0.25), look: P(wsx(strangers[0]) - 0.3, 2.0 - 0.5 * span01(t, T.stripLet, T.power + 0.3), -1.1), fov: 52 }), slow: strangers[0] },
-    { to: T.brace, cam: (t) => ({ pos: P(5.2, 1.6, 0.9), look: P(doorX, 1.2, -0.2), fov: 44 }) },
-    { to: T.rail, cam: (t) => ({ pos: P(wsx(strangers[1]) + 1.9, 1.5, -0.9), look: P(wsx(strangers[1]) - 0.2, 1.4, 0.8), fov: 42 }), slow: strangers[1] },
-    { to: T.railEnd + 0.2, cam: (t) => { const f = railFront(t); return { pos: P(f + 1.2, 1.35, -0.75), look: P(f - 1.4, 1.05, 1.1), fov: 48 }; }, slow: strangers[2] },
-    { to: T.bearing, cam: (t) => ({ pos: P(3.9, 1.7, 0.9), look: P(2.2, 1.3, -1.0), fov: 44 }), slow: strangers[3] },
-    { to: T.partner, cam: (t) => ({ pos: P(-2 + 2 * span01(t, T.bearing, T.partner), 2.6, 18), look: P(0.5, 0.2, 0), fov: 34 }) },
-    { to: T.you, cam: () => ({ pos: P(doorX - 1.1, 1.55, 0.9), look: P(doorX - 0.1, 1.3, -0.7), fov: 40 }), cardFor: 'partner' },
-    { to: T.end, cam: () => ({ pos: P(doorX - 1.3, 1.6, -0.2), look: P(doorX - 0.1, 1.35, 0.6), fov: 38 }), cardFor: 'player' },
-  ];
+  // the shot list lives in its own file so it can be recut without touching the level (see skywalk1-shots.js)
+  const shotKit = { T, d, doorX, strangers, four, player, partner, span01, railFront, crackX: () => crackPlane.constant,
+    strangerX: (s) => strangerAt(s, T.bolt, new THREE.Vector3()).x, P: (x, y, z) => [x, y, z] };
+  let SHOTS = makeShots(shotKit);
   const premoSpots = { player: [doorX - 0.5, -0.7], partner: [doorX - 0.55, 0.5] };
   // a soft cool fill riding just above the camera, the way a film crew lights faces against a bright doorway: it only
   // reaches people within a few metres, so the baked walls keep their own light
@@ -550,6 +540,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     restart() { st.paused = false; play.frozen = false; hud.card(null); enter('live'); },
     step, frame, skip,
     skipTo(phase, t = 0) { enter(phase); st.t = t; pose(t); },
+    // swap the opening's camera work: pass a function (kit) => shots, the same shape as skywalk1-shots.js makes
+    setShots(make) { SHOTS = make(shotKit); st.shot = Math.min(st.shot, SHOTS.length - 1); },
+    shots: () => SHOTS,
   };
   hud.show(false);
   for (const a of [player, partner, ...crowd]) a.root.visible = false;
