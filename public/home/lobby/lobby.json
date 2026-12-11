@@ -8,46 +8,37 @@
   ],
   "leads": {
     "sam": {
-      "x": 0.762,
-      "feet": 0.88,
-      "head": 0.2769,
+      "x": 0.7519,
+      "feet": 0.8674,
+      "head": 0.1946,
       "box": [
-        0.7146,
-        0.2769,
-        0.8094,
-        0.88
+        0.6976,
+        0.1946,
+        0.8061,
+        0.8674
       ],
-      "height_m": 1.786
+      "height_m": 1.772
     },
     "tanu": {
-      "x": 0.7608,
-      "feet": 0.8785,
-      "head": 0.2972,
+      "x": 0.7632,
+      "feet": 0.8473,
+      "head": 0.2108,
       "box": [
-        0.7144,
-        0.2972,
-        0.8073,
-        0.8785
+        0.7098,
+        0.2108,
+        0.8167,
+        0.8473
       ],
       "height_m": 1.729
     }
   },
-  "clock": {
-    "box": [
-      0.635,
-      0.2722,
-      0.7089,
-      0.3368
-    ]
-  },
   "camera": {
     "pos": [
-      -7.2,
-      0.6,
-      1.128
+      -5.0,
+      0.3,
+      0.95
     ],
-    "yaw_deg": 10.2,
-    "fov_y_deg": 24
+    "fov_y_deg": 40
   },
-  "scene": "old skywalk, interim until the rebuild from the reference pack lands"
+  "scene": "skywalk rebuilt from the reference pack (tools/blender/skywalk.py --cam lobby)"
 }
