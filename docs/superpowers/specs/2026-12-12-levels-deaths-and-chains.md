@@ -21,7 +21,8 @@ All on 11 Dec 2026, in Sam's words.
 | 9 | On the skywalk chain: "looks good but those are the people who will be escaping that accident, only npc's will die in that" | Sam and Tanu escape the skywalk in the premonition. Only Grace, Joel, Frank and Claire die there (section 2). Draft 2 had all six. |
 | 10 | On who dies last: "yes", the lead you play | Applies where the leads are in danger: the level 5 premonition, where the lead you play is the last card. |
 | 11 | On the death card: "perfect, just add the name, with some animation", then "yes yes" | Approved. The name now builds letter by letter (section 5.2). |
-| 12 | On the kitchen's first link and on faces or silhouettes: "show me both" | Both shown as boards: `boards/compare-kitchen-bead.jpg` and `boards/compare-faces-silhouettes.jpg`. Waiting on Sam's pick. |
+| 12 | On the kitchen's first link and on faces or silhouettes: "show me both" | Both shown as boards: `boards/compare-kitchen-bead.jpg` and `boards/compare-faces-silhouettes.jpg`. |
+| 13 | "go with B but dont make it look bad, i want the pipe to blend in with what we have exactly" | The bead now comes from a cold pipe over the island (spec below level 1). The build thread owns the kitchen and makes the change. |
 
 Standing rules from earlier: ultra realistic, not cartoon. No animated red line of light on screen as guidance. One instruction at a time. No gore (jam rule 9). Keep it original (plagiarism disqualifies).
 
@@ -50,7 +51,7 @@ They walk east in one line. Position on the span is the order they die in, so th
 
 | Order | Who | At 11:10:51 | What they carry (a clue for their level) |
 |---|---|---|---|
-| 1 | Grace | Last on, one step past the west threshold | A paper cup of iced water from the cafe, beaded with condensation |
+| 1 | Grace | Last on, one step past the west threshold | A cafe key card on a lanyard |
 | 2 | Joel | 3 m in | His steel gym flask, clipped to his bag |
 | 3 | Frank | Mid span, on his round, torch in hand | A ring of keys and a radio |
 | 4 | Claire | 9 m in | A drawing tube, and a coffee on a steel coaster lid |
@@ -190,7 +191,15 @@ All times are seconds after the small beginning. Level 1's are the built ones. T
 
 Unchanged from what is built. Bead, power strip (the light dip, the hand-off), then strand one: toaster, tray, skillet, steam lever, steam on the peg. Strand two: the surge to the breaker box, the stuck breaker, the hood fan shaking the beam. Either frees the peg and the 31 kg rack. Knots: the steam lever's safety catch (2.90 to 3.60) and the breaker switch by the door (3.00 to 3.70). Saved: "Grace never looked up."
 
-Flag for Sam (section 8): the first link is very close to a known scene in the films.
+Change decided by Sam (decision 13): the bead comes from a cold pipe, not the iced glass.
+
+The pipe, so it blends in:
+- It is the reference pack's overhead steam pipe (`Props/01 Midnight Kitchen/steam-pipe`): dull brushed stainless cladding with rolled seams, stainless bands with two screws every 1.2 m, and a 90 degree segmented elbow where it drops into the wall.
+- It is the cold-water return, so it sweats. It is beaded with condensation along its underside, the same bead material as the existing one, and the bead that matters is one of many.
+- About 110 mm across, running east to west under the beam above the island, about 2.6 m up, hung on two drop rods from the ceiling. It enters through the east wall above the cooking line (where real kitchen services run) and ends in an elbow into the west wall.
+- The same dark stainless tone as the hood and the steel shelving, so it reads as part of the fit-out. It catches the copper key light along its underside, as the pans do.
+- The bead hangs under the pipe right above the power strip. It swells for about 3 s at the start of Read so a watchful player sees it, then lets go and falls 1.6 m straight into the strip. Nothing after the strip changes.
+- The iced glass and the oak board stay on the island as dressing.
 
 ### Level 2. The gym. Joel.
 
@@ -276,7 +285,7 @@ For later. It is made only when the avatars are finished. About 60 seconds. One 
 |---|---|---|
 | 1 | 0 to 4 | The tower at night in rain, from the street. Push up the facade to the lit skywalk on the 24th floor. |
 | 2 | 4 to 8 | The west landing. Six people at the glass door, small talk, coats on. A wall clock: 11:10:42. |
-| 3 | 8 to 12 | Inserts, one each, under a second: the bead running down Grace's iced cup; Joel's flask swinging on his bag; Frank's keys; Claire's coaster lid. (Each is the small beginning or the carrier of a level.) |
+| 3 | 8 to 12 | Inserts, one each, under a second: a bead swelling under a cold pipe in the cafe kitchen below; Joel's flask swinging on his bag; Frank's keys; Claire's coaster lid. (Each is the small beginning or the carrier of a level.) |
 | 4 | 12 to 14 | Macro. The pebble by the bolt cover at the threshold, wet. A foot passes it. |
 | 5 | 14 to 16 | Wide, from outside through wet glass: six figures on the span in a line. The last steps on. 11:10:51. |
 | 6 | 16 to 18 | Macro. A gust. The pane edge comes down on the pebble. Ping. The hairline starts. |
@@ -294,7 +303,7 @@ For later. It is made only when the avatars are finished. About 60 seconds. One 
 | 18 | 51 to 53 | From the doorway, looking back: the span hinges away into the rain. 11:11:00. Cut on the snap to white. |
 | 19 | 53 to 54 | Black. Silence. |
 | 20 | 54 to 56 | Snap back. The west landing, the first frame of shot 2 again, exactly. The same line of small talk. 11:10:51. |
-| 21 | 56 to 58 | Macro. The pebble by the bolt cover, whole, and the bead running down Grace's cup. |
+| 21 | 56 to 58 | Macro. The pebble by the bolt cover, whole. |
 | 22 | 58 to 60 | Your lead's face: they saw it. The countdown starts: nine seconds. Play begins. |
 
 ## 8. What we took from the films, and what we must not take
@@ -315,7 +324,7 @@ Where we sit close, and what keeps us apart:
 | Where | The near match | What keeps us apart |
 |---|---|---|
 | The skywalk | Glass at height failing under people is the centre of the 2025 opening; a span falling in sections is the 2011 one | Sam chose this from the reference image. Our cause is a pebble under a bolt, not a coin or a crowd; the glass holds; the tube racks and hinges as one piece; every death is a different part of the structure; no shot of a shoe on cracking glass; nobody falls on screen |
-| Kitchen, first link | Condensation from a cold drink dripping into electrics and sparking is the first link of a well-known scene in the third film | Not yet resolved. See decision 3 |
+| Kitchen, first link | Condensation from a cold drink dripping into electrics and sparking is the first link of a well-known scene in the third film | Moved to a cold pipe overhead (decision 13): no drink |
 | Gym | A gym machine killing its user | Nobody is on a machine. The machine is one link at the far wall |
 | Studio | Glass coming down on someone | No glass falls. The hoist comes down |
 | Ending | A first small object that returns at the end | Ours is the opposite: the players take it away and it ends |
@@ -324,11 +333,10 @@ What is fully ours, worth saying to the jury first: no unseen will, a visible ph
 
 ## 9. Decisions for Sam
 
-Answered on 11 Dec: the skywalk chain (yes, but only the four die), who dies last (the lead you play), the death card (yes, with the name animated).
+Answered on 11 Dec: the skywalk chain (yes, but only the four die), who dies last (the lead you play), the death card (yes, with the name animated), the kitchen's first link (B, the cold pipe).
 
 Still open:
-1. **The kitchen's first link.** Board: `boards/compare-kitchen-bead.jpg`. A is as built, a bead from an iced glass. B is a bead from a cold pipe overhead. A is very close to a known scene in the third film; I would take B. The kitchen belongs to the game thread, so this is only a recommendation.
-2. **Faces or silhouettes in the film.** Board: `boards/compare-faces-silhouettes.jpg`. I would take faces, with figures in shadow until each turns.
+1. **Faces or silhouettes in the film.** Board: `boards/compare-faces-silhouettes.jpg`. I would take faces, with figures in shadow until each turns.
 
 ## 10. Out of scope
 
