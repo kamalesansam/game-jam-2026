@@ -15,3 +15,7 @@ assets-src/
 
 # Python bytecode
 __pycache__/
+
+# Sam's reference pack: large, kept out of git
+*.zip
+Hairline - Blender References/
