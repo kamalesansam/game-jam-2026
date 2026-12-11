@@ -1,260 +1,333 @@
-# By a Thread: every level, every death, every link
+# By a Thread: the opening, every level, every death
 
-Draft 1, 12 Dec 2026. Status: working draft for Sam to react to, level by level. Nothing here is built except level 1.
+Draft 2, 12 Dec 2026. Status: working draft for Sam to react to. Only level 1 (the kitchen) is built. Nothing in this document is built yet except where it says so.
 
-It sits on top of `2026-12-11-by-a-thread-story.md` (version 3) and changes two things in it, both from Sam on 11 Dec 2026:
+It sits on top of `2026-12-11-by-a-thread-story.md` (version 3) and replaces draft 1 of this file.
 
-- Sam: "there are no seperate missions, these all come under one mission only, it's just levels". So: one mission, five levels. The word "mission" for a room is retired.
-- Sam: "all these people die in the premoniotion, u can make that premonition animation video once the avatars are ready, i mean ready complettely perfectly". So: the opening premonition shows every death, and the video is made later, only once the avatars are finished. Section 8 is the shot list for it. No video is made now.
+## 0. Sam's decisions this draft follows
 
-## 1. The idea in one paragraph
+All on 11 Dec 2026, in Sam's words.
 
-One bead of water, one millimetre wide, lets go of a glass in a cafe kitchen. Three minutes later a glass skywalk falls out of the sky. Everything in between is one unbroken chain that climbs through one office tower and takes five lives on the way: Grace, Joel, Frank, Claire, then Sam and Tanu. The premonition shows that chain running with nobody in its way. The game is the same chain, with the two of you in its way, five times.
+| # | Sam said | What it means here |
+|---|---|---|
+| 1 | "there are no seperate missions, these all come under one mission only, it's just levels" | One mission, five levels. The word "mission" for a room is retired. |
+| 2 | "all these people die in the premoniotion, u can make that premonition animation video once the avatars are ready, i mean ready complettely perfectly" | Everyone dies in the opening premonition. The film is made later, only once the avatars are finished. Section 7 is its shot list. |
+| 3 | "they all die in the same scene in the start when their in a sky walk" | All six die on the skywalk, in one scene, at the start. Draft 1 had five deaths in five rooms. That is withdrawn. |
+| 4 | "it should hace an entire chain reaction animation" | The skywalk does not just fall. It is a full chain from one small thing, link by link, one death at a time (section 2). |
+| 5 | "all the premonition of each mission animation or video also should be coming once they enter each of the next phase in the mission, after saving each of them" | Each level opens with its own premonition when the players walk in (section 4). |
+| 6 | "study how the premonition clues happen in final destination movies, and how the first premonitions happen, how the chain reaction happen, and then proceed to make the premonition" | Done. What we took from the films, and what we must not take, is in section 8. |
+| 7 | "it shouldnt be a cartoon, it should have insane effects, right exactly when someone is about to die, the animation should go to slow motion, few frames before they die, and then have a full red animation which shows their avatar and it has like an X mark slash animation ... mix both" | Every death: real time, then slow motion a few frames before, then a hard cut to the red death card with their avatar and the X (section 5). A motion mock exists. |
+| 8 | "show me visually" | The gym and studio chains are drawn on the built rooms (`boards/`). |
 
-That is the theme stated as plainly as it can be: one small beginning, one mission, and every level is a later stretch of the same chain.
+Standing rules from earlier: ultra realistic, not cartoon. No animated red line of light on screen as guidance. One instruction at a time. No gore (jam rule 9). Keep it original (plagiarism disqualifies).
 
-## 2. How the chain gets from room to room
-
-Each level ends by putting something into the building. The next level starts when it arrives. Each hand-off happens before the two cuts in its level, so it happens whether you save the person or not. That is why saving someone never stops the chain. It only takes that person out of its way.
-
-| From | To | What carries it | What actually happens |
-|---|---|---|---|
-| Kitchen, ground floor | Gym, 9th floor | Electricity | The spark in the power strip dips every light in the tower once. On 9, the air handler above the gym stalls, waits out its restart timer, and comes back with a thump. |
-| Gym | Car park, basement | Weight | Joel's steel flask rolls out of the gym door, along the corridor, and down nine flights of the stairwell. |
-| Car park | Studio, top floor | Water | A drain valve is knocked open. Pressure falls, the fire pump cuts in with a bang, and the knock runs up the riser pipe to the top floor. |
-| Studio | Skywalk landing | Air | The terrace door slides open in the storm. The pressure change runs down the lift shaft and reaches the skywalk as one gust. |
-
-Four hand-offs, four different carriers. In the lift shot between levels, the player sees the carrier pass: the lights dipping floor by floor, the flask going past the stair window, the pipe shaking, the lift cable swaying in the draught. No line of light is drawn (Sam's standing rule).
-
-## 3. The clock
-
-Proposed. The premonition hits at 11:07 PM. The whole night is the four minutes after it.
+## 1. The night, on one clock
 
 | Time | What |
 |---|---|
-| 11:07:00 | The premonition hits Sam and Tanu. |
-| 11:07:55 | The bead lets go. |
-| 11:08:00 | The pot rack. Grace. |
-| 11:08:50 | The air handler thumps. The cotter pin drops. |
-| 11:08:56 | The light rail. Joel. |
-| 11:09:35 | The flask lands on the car park ramp. |
-| 11:09:45 | The van and the height bar. Frank. |
-| 11:10:15 | The pipe knocks. The coaster drops. |
-| 11:10:24 | The roof leaf. Claire. |
-| 11:10:30 | The terrace door opens. The gust. |
-| 11:10:51 | Sam and Tanu step onto the span. The time from version 3 is kept. |
-| 11:11:00 | The span. |
+| 11:10:42 PM | Six people meet at the west end of the skywalk, on the 24th floor. After 11 the only way out of the building is the night exit in the east tower, so everyone crosses. |
+| 11:10:51 | The last of them steps onto the glass. The premonition starts (section 2). |
+| 11:11:00 | In the premonition, the span goes. Everyone on it is gone. |
+| | Snap back to 11:10:51. Nobody has stepped on yet. Nine seconds. Sam and Tanu stop everyone (version 3's opening: drag the closed sign across, call the lift so its chime turns them round). |
+| 11:11:00 | The span falls, empty, into the street. |
+| about 11:14 | Grace has gone back down to close the cafe. She pours herself a glass of iced water. Level 1. |
+| about 11:16 | The gym, level 2. |
+| about 11:18 | The car park, level 3. |
+| about 11:20 | The studio, level 4. |
+| about 11:22 | The west landing, where the span used to be. Level 5. |
 
-The built level 1 card already says "11:08 PM", so it stays true. In play the walk and the lift between levels are not counted against the clock.
+Change for the build: the kitchen card says "11:08 PM. The cafe kitchen." It must now come after 11:11. Proposed: "11:14 PM. The cafe kitchen." That is a one-line text change in the kitchen level, which another thread owns.
 
-## 4. What every level shares
+## 2. The opening premonition: the skywalk chain
 
-These are the rules the built kitchen already follows. Every other level is designed to them so one piece of code runs all five.
+### 2.1 Who is where
 
-- **One small beginning**, 1 or 2 mm, that arrives from the level before.
-- **The chain splits into two strands.** Each strand alone is enough to kill. That is the honest reason two cuts are needed.
-- **Two knots**, one on each strand, at opposite ends of the room. Each has a window of about 0.7 s. Both cuts must land within 1.0 s of each other.
-- **The person is on a routine** and ends it standing in the wrong place when the chain arrives.
-- **Failure freezes** with clear air between the object and the person. Nothing ever touches anyone on screen.
-- **Guidance is one instruction at a time.**
+They walk east in one line. Position on the span is the order they die in, so the order reads without words.
 
-All times below are seconds after the small beginning. Level 1's are the built ones. Levels 2 to 5 are first numbers, to be tuned in the build.
+| Order | Who | At 11:10:51 | What they carry (a clue for their level) |
+|---|---|---|---|
+| 1 | Grace | Last on, one step past the west threshold | A paper cup of iced water from the cafe, beaded with condensation |
+| 2 | Joel | 3 m in | His steel gym flask, clipped to his bag |
+| 3 | Frank | Mid span, on his round, torch in hand | A ring of keys and a radio |
+| 4 | Claire | 9 m in | A drawing tube, and a coffee on a steel coaster lid |
+| 5 | The lead you are not playing | 11 m in, near the front | |
+| 6 | The lead you play | At the front, a step from the east door | |
 
-## 5. The five levels
+In solo you pick Sam or Tanu. Your lead dies last, and the last image is through their eyes. In co-op, the host's lead dies last.
+
+### 2.2 The chain
+
+Times are seconds after 11:10:51. The whole chain is nine seconds of real time. Every link has a visible physical cause. The failure travels west to east, the same direction as the order.
+
+| Time | Link | What happens |
+|---|---|---|
+| 0.00 | **The pebble** | A gust rocks the span by a centimetre. The edge of the first floor pane comes down on a pebble wedged by the bolt cover at the west threshold. One clear ping. (Sam's reference image.) |
+| 0.4 to 2.2 | Hairline | A crack one hair wide creeps from the bolt across the first pane. The glass is laminated: it holds. Nobody notices. |
+| 2.20 | Bolt | The bolt shears with a bang. The west end of the span drops 5 cm onto its bearing pad. The whole tube racks. Everyone stumbles and looks back west. |
+| 2.60 | **Lamp strip** (Grace) | The overhead light strip at the west end tears out of its first two clips and swings down on its last one like a pendulum, sparking in the rain. Grace has turned back toward the bang. Its shadow sweeps over her. Card 1. |
+| 3.00 | Lights | The strip's cable tears out and shorts. The span's lights die. Only the city and the tower doors light it now. |
+| 3.40 | **Cross brace** (Joel) | The racking frame snaps the pin of the first steel cross brace in the north wall. The brace springs free and pivots across the walkway at chest height. Joel is looking up at the dark lamps. Card 2. |
+| 4.30 | Wall glass | The free end of the brace goes through a wall bay. The glass leaves its gasket outward, into the rain. Wind and rain come in sideways. |
+| 4.80 | **Handrail** (Frank) | The racking pulls the low steel handrail out of its post sockets one by one, running east, ping, ping, ping. Its free end swings out across the walkway at waist height. Frank has turned back west, torch up, to help. Card 3. |
+| 5.60 | Roof rib | The wind through the open bay lifts the span's roof. A bolted splice in the steel roof rib above the east third opens. |
+| 6.20 | **Roof rib** (Claire) | The rib's upper section swings down from its last bolt over the east third. Claire has stopped to grab the rail. Card 4. |
+| 7.40 | East bearing | Everything now hangs on the east bearing. Its pad squeals. The span begins to hinge down from the east end. The floor tilts west. |
+| 8.40 | **The span** (the lead you are not playing) | The floor is steep. Your partner reaches back for your hand. Card 5. |
+| 9.00 | **The span** (you) | 11:11:00. Through your eyes: your partner's empty hand, the east door light rising away above you. Cut on the snap. Card 6. |
+
+Then the snap back (section 7, shots 20 to 22).
+
+### 2.3 Why each death is shaped like the level that comes for them
+
+Each person, in the premonition, is caught by the same kind of thing that comes for them later in their own room. A seer who watched the opening closely gets a clue for every level.
+
+| Who | On the skywalk | In their level |
+|---|---|---|
+| Grace | A light strip swinging down from its clips | The copper pot rack swinging down from its peg |
+| Joel | A steel cross brace springing loose | The light rail's fixings walking out of the ceiling |
+| Frank | A rail swinging across at waist height | The barrier arm swinging up, and the sign coming down |
+| Claire | A roof rib coming down from its last bolt | The chain hoist coming off its hook in the roof |
+| The leads | The span itself | The landing edge where the span was (level 5) |
+
+## 3. How the chain reaches each room
+
+Each level ends by putting something into the building. It happens before the two cuts, so it happens whether you save the person or not. Saving someone only takes them out of its way.
+
+| From | To | Carrier | What happens |
+|---|---|---|---|
+| The skywalk | Kitchen, ground floor | Weight | The empty span lands in the street outside the cafe. The thump shakes the ground floor. A bead on Grace's iced glass lets go. |
+| Kitchen | Gym, 9th floor | Electricity | The spark in the power strip dips every light in the tower. On 9 the air handler stalls and restarts with a thump. The cotter pin drops. |
+| Gym | Car park, basement | Weight | Joel's flask rolls out of the gym door and down the stairwell. |
+| Car park | Studio, top floor | Water | The trolley knocks open a sprinkler test valve. The fire pump cuts in with a bang, and the knock climbs the riser to the top floor. The coaster drops. |
+| Studio | West landing | Air | The night scene unlatches the terrace door and the storm slides it open. The pressure change comes down the lift shaft. |
+
+In the lift between levels the players see the carrier pass: the lights dipping floor by floor, the flask going past the stair window, the pipe shaking, the cable swaying in the draught. No line of light is drawn.
+
+## 4. Each level's own premonition
+
+Plays when the players walk into a level, after the save before it. Only the seer sees it. About 10 seconds, then the room is at rest and the clock runs.
+
+### 4.1 What it shows and what it holds back
+
+Shows: the person and the exact spot where they end up. The small beginning in close-up, with its own sound. The moment the chain splits in two. Three close-ups of links with plain names (the steel flask, the red cord, the ice bucket). The thing that comes down, in one frame with the person, half a second before the cut. The room's clock.
+
+Holds back: where in the room each link is (close-ups only, no wide shots, so the room is still worth walking). The two cut points as cut points: they can be in frame but are never the subject of a shot. Most of one strand: the seer sees one strand directly and gets the other only as a reflection, a shadow or a sound. How long anything takes.
+
+Never shows anything false. What the premonition shows is exactly what will happen.
+
+After one viewing the seer should be able to say one sentence, such as: "It starts with the cold glass, something by the door hums, a pan slides, and the rack comes down on her at the counter."
+
+### 4.2 The beat list
+
+| # | Seconds | Picture | Sound |
+|---|---|---|---|
+| 0 | 0.0 to 0.6 | The carrier from the last room arrives: the dip, the thump, the knock, the gust | Room tone bends down in pitch |
+| 1 | 0.6 to 1.8 | The person, busy, at the end of their routine, back to the danger. Clock in frame. | Their own small sounds: a cloth, a pen |
+| 2 | 1.8 to 3.0 | Close-up of the small beginning letting go | One tiny clean sound in near silence |
+| 3 | 3.0 to 3.8 | One shot where one event sets two things going | Two different sounds, one each side |
+| 4 | 3.8 to 5.4 | Three close-ups, half a second each, on the strand the seer can see | One sound per link |
+| 5 | 5.4 to 6.4 | The other strand, indirectly: a reflection, a shadow, a hum | Heard more than seen |
+| 6 | 6.4 to 7.2 | Something loud stops short. Half a second of stillness. Must be a real moment of the chain. | Plain room tone |
+| 7 | 7.2 to 8.4 | The last link gives. The thing and the person in one frame. Slow motion starts here (section 5). | A rising tone |
+| 8 | 8.4 to 8.7 | Its shadow crosses them. Cut a few frames before contact. | Everything stops dead |
+| 9 | 8.7 to 10.0 | The red death card (section 5), shortened | One low note |
+| 10 | 10.0 to 11.0 | Beat 1 again, exactly. The clock reads earlier. The small thing is whole. | The room's music restarts from the same bar |
+
+On a retry, the premonition does not replay in full. The failed run was itself a premonition. Replay beats 7 to 10 only.
+
+### 4.3 Per level
+
+| Level | Small beginning | Seen directly | Seen only indirectly | The end |
+|---|---|---|---|---|
+| 1 Kitchen | The bead on the glass | Toaster, tray, skillet, steam lever | The breaker box humming, in the reflection of a pan lid | The pot rack over Grace at the counter |
+| 2 Gym | The cotter pin | Weight stack, ball, treadmill, flask | The ring light leaning, out of focus behind Joel | The light rail over the platform |
+| 3 Car park | The flask on the ramp | Trolley, valve, van, chock | The barrier arm, as a shadow on the booth window | The sign over Frank at the booth |
+| 4 Studio | The coaster | Floor panel, tap, ice bucket, steam | The blinds coming down, reflected in the glass bar | The hoist over Claire at the low table |
+| 5 Landing | The bolt cap in the drain | Section 6, level 5 | | |
+
+## 5. The death moment: slow motion and the red death card
+
+Used for all six deaths in the opening and for the end of every level premonition. Never used for a failed attempt in play: a miss still freezes in clear air, as built.
+
+### 5.1 Slow motion
+
+- Real time until about 0.8 s before contact. Then the chain clock ramps from 1.0 to 0.12 speed over 0.25 s, on the ease `cubic-bezier(0.2, 0, 0, 1)`.
+- Hold at 0.12 for about 0.5 s of screen time. In that slow stretch: the person's face as they look up, and the shadow arriving.
+- Cut 3 to 6 frames before contact. Nothing ever touches anyone on screen.
+- Sound: pitch down an octave over the ramp, a low-pass sweep closes the top end, a heartbeat or sub drop under it, then hard silence on the cut.
+- Look in the last second: vignette closes, colour drains, slight chromatic fringe, grain up. All cheap in the existing post pass (`src/engine/post.js`).
+- Because the chain is a pure function of its clock (`pose(t, cut)` in the kitchen), slow motion is only a change in how fast the chain clock runs. No new physics.
+
+### 5.2 The red death card
+
+Matched to Sam's two references, frame by frame for the X.
+
+| Time | What |
+|---|---|
+| 0.00 | Hard cut to a near-black field, `#050000`, with a deep red vignette `#1c0202` at the centre. The cut always makes the screen darker. |
+| 0.00 to 0.70 | The person's face and shoulders build themselves out of red dots and thin red lines (the first reference), sampled from their own avatar. A dark red duotone of the avatar sits under it so the face reads. |
+| 0.70 to 1.10 | Hold. A slow parallax turn of about 3 degrees. |
+| 1.10 | The first stroke of the X starts at the upper left (the second reference). |
+| 1.20 | The second stroke starts at the upper right. |
+| 1.43 | They cross. The lines under the X are cut, the dots near the crossing jolt outward and settle, a dark red haze swells at the crossing. |
+| 1.60 | Both strokes complete. The X breathes very slightly. |
+| 1.75 | Name, then order and time, fade in at lower left: "Grace", "1 of 6, 11:10:53 PM". |
+| 2.90 to 3.30 | The dots fall away, the X fades last, black. |
+
+Opening film length: the same card in 2.0 s, because six play in a row. Reduced motion: no building, no jolt, no falling; cut to the finished card, hold 1.2 s, cut to black.
+
+Safety: the cut lowers the mean brightness (measured in the mock: 0.068 to 0.018), the card never goes above 0.054 mean brightness, and nothing flashes. Six cards in the opening are each held about two seconds, far below three flashes a second.
+
+Motion mock: `boards/death-card-grace.mp4` and stills on all three built avatars in `boards/death-card-stills.jpg`. It is a throwaway page, not game code. In the game it would be one full-screen layer over the frozen frame, drawn the same way.
+
+## 6. The five levels
+
+All times are seconds after the small beginning. Level 1's are the built ones. The others are first numbers to tune in the build. Every level: one small beginning, two strands each enough on its own, two knots at opposite ends of the room cut within 1.0 s of each other, the person on a routine, and a miss that freezes in clear air.
 
 ### Level 1. The cafe kitchen. Grace. Built.
 
-Grace runs the ground-floor cafe. She is closing up, walking a fourteen-second round of the island that ends with four seconds wiping the counter at the mat, under the pot rack.
+Unchanged from what is built. Bead, power strip (the light dip, the hand-off), then strand one: toaster, tray, skillet, steam lever, steam on the peg. Strand two: the surge to the breaker box, the stuck breaker, the hood fan shaking the beam. Either frees the peg and the 31 kg rack. Knots: the steam lever's safety catch (2.90 to 3.60) and the breaker switch by the door (3.00 to 3.70). Saved: "Grace never looked up."
 
-**Small beginning:** a bead of condensation, 1 mm, on an iced water glass.
+Flag for Sam (section 8): the first link is very close to a known scene in the films.
 
-| Time | Phase | What moves, what it hits |
-|---|---|---|
-| 0.00 | Bead | The bead lets go and runs down the tilted oak board. |
-| 1.20 | Power strip | It drops into the open strip. A blue spark. The lights dip. **This dip is the hand-off to level 2.** The chain splits here. |
-| 1.35 | Strand one: toaster | The carriage fires and throws the steel tray. |
-| 2.30 | Skillet | The tray clips the skillet handle. The skillet slides east on a film of oil. |
-| 3.60 | Steam lever, knot | The skillet slams the lever open. A steam jet climbs to the wooden peg and softens it. |
-| 1.50 | Strand two: breaker box | The surge reaches the box by the service door. It hums and spits small sparks. |
-| 3.70 | Breaker switch, knot | The stuck breaker lets go. The hood fan jumps to full and the beam shakes. |
-| 4.80 | Peg | Softened by steam, or walked loose by the shaking, the peg goes. |
-| 5.35 | Freeze | The 31 kg rack is in the air above the mat. |
+### Level 2. The gym. Joel.
 
-**The death, in the premonition:** Grace is wiping the counter with her back to the island. The peg slides out of the beam. The rack tips, and its shadow crosses her hands. Cut.
+Board: `boards/chain-board-2-gym.jpg`.
 
-**Where the players break it:** the safety catch on the steam lever (2.90 to 3.60) and the breaker switch by the door (3.00 to 3.70). Saved line: "Grace never looked up."
+| Time | Link |
+|---|---|
+| 0.00 | The cotter pin drops out of the cross pin holding the parked 80 kg weight stack. |
+| 0.60 | The stack slams down. The cable whips, and the low handle swings out. |
+| 0.70 | The handle bats the medicine ball across the floor. |
+| 1.60 | The treadmill, left at walking pace, drags the ball under its back roller and jams. The motor strains and the machine bucks. The chain splits. |
+| 2.20 | Strand one: the bucking walks Joel's steel flask off the console. Cap off, it rolls east along the glass, leaving a line of water. |
+| 5.00 | It rolls under a foot of the ring light and on toward the exit door (the hand-off). The lit ring starts to fall into the water. |
+| 5.80 | Knot: the ring lands live, a dead short. Pull its plug from the east wall, 5.10 to 5.80. |
+| 5.90 | Strand two, knot: the stalled motor has pulled four times its current since 1.80. Pull the red stop cord, 5.20 to 5.90. |
+| 5.90 | Either one: the stuck main breaker lets go. Red emergency light. The air handler restarts with a slam. |
+| 6.90 | The ceiling shudders. The light rail's worn fixings walk out. Freeze at 7.40 with the rail in the air. |
 
-**Changes to what is built:** none to the chain. Two small ones for the other threads to pick up when convenient: the word "mission" in on-screen text and file names becomes "level", and the light dip at 1.20 should be strong enough to read as an event, because it is now the thing the player follows upstairs.
+Joel: on the platform, bent to the bar, music up, back to all of it. Saved: "Joel blamed the tripod." Nobody is on a machine, which keeps it away from the films' gym scenes.
 
-### Level 2. The gym, 9th floor. Joel.
+### Level 3. The car park. Frank.
 
-Joel is the night trainer. He is filming a form video alone: phone on a tripod ring light, east of centre, aimed at the deadlift platform. His loop is sixteen seconds: tripod, platform, dumbbell rack. He ends it on the platform, headphones on, under the overhead spotlight rail.
+Re-grounded on the built room (`public/rooms/carpark`: trolley, van, wheel chock, boom barrier, booth, sprinkler main, hanging PARK sign).
 
-The rail hangs from the ceiling on two hangers, west and east. Each hanger carries a drop socket. The treadmill is plugged into the west one, the ring light into the east one. If either hanger opens, that end of the rail swings down through the platform.
+| Time | Link |
+|---|---|
+| 0.00 | Joel's flask comes off the last stair and rolls onto the top of the ramp. |
+| 2.40 | At the ramp foot it knocks the trolley's turned wheel straight. The trolley rolls off the last of the ramp into the aisle. |
+| 3.60 | Passing the first column it clips the lever of the sprinkler test valve and opens it (the hand-off: the fire pump cuts in). Water sheets across the aisle. The chain splits. |
+| 5.00 | Strand one, knot: the water gets under the van's front wheel chock and it skates out. Kick it back square, 4.30 to 5.00. |
+| 5.20 | The van, handbrake on one click, creeps and rolls east down the aisle. |
+| 5.60 | Strand two, knot: the trolley runs on and hits the barrier cabinet on its release side. Throw the barrier's manual lock at the booth, 4.90 to 5.60. |
+| 5.80 | The counterweighted arm flies up into the sprinkler main. |
+| 7.60 | Or the van's high roof catches the main's hanger further back. |
+| 7.80 | Either one: the main drops at the booth end, and the PARK sign it carries swings off its hook. Freeze at 8.30 with the sign in the air over Frank. |
 
-Layout note: the reference pack has the treadmill facing the north glass. For this chain it only has to sit west of the platform with its back to the wall, so it can lurch forward.
+Frank: writing up his log on the booth counter, back to the aisle. Saved: "Frank wrote it up as a trolley." Not yet in the room: the test valve on the column.
 
-**Small beginning:** a 2 mm cotter pin. Joel parked the 80 kg weight stack half way up its rails to clean them, on one cross pin, and never bent the cotter that keeps it in. The thump from the air handler shakes it out.
+### Level 4. The studio. Claire.
 
-| Time | Phase | What moves, what it hits |
-|---|---|---|
-| 0.00 | Cotter pin | It drops out and pings off the rubber floor. The cross pin starts to walk. |
-| 0.60 | Weight stack | The stack falls 60 cm and slams home. The cable whips. The chain splits here. |
-| 0.70 | Strand one: flask | The whipping handle bats Joel's steel flask off the tower's shelf. It lands on its side and rolls east across the floor. |
-| 3.00 | Tripod | The flask rolls under a tripod foot. The ring light, top heavy, starts to go over. The flask carries on toward the exit door. **This is the hand-off to level 3.** |
-| 4.30 | Ring light plug, knot | The falling light snaps its lead tight and wrenches the east hanger open. |
-| 0.70 | Strand two: medicine ball | The same slam shakes the leather medicine ball off the top of the tower. |
-| 1.50 | Speed paddle | The ball lands on the treadmill's speed paddle. The belt runs up to full speed. |
-| 3.40 | Treadmill | The ball rides the belt back and jams in the rear roller. The treadmill bucks and walks forward. |
-| 4.20 | Stop cord, knot | Its lead snaps tight and wrenches the west hanger open. |
-| 4.60 | Rail | Whichever end is free swings down. Sparks from the torn socket, and the room goes to red emergency light. |
-| 5.60 | Freeze | The rail is in the air above the platform. |
+Board: `boards/chain-board-4-studio.jpg`. No glass falls.
 
-**The death, in the premonition:** Joel sets his feet on the platform and bends to the bar, eyes on his phone screen. Behind him, out of focus, the ring light leans. The lights snap to red. The rail's shadow sweeps across the platform. Cut.
+| Time | Link |
+|---|---|
+| 0.00 | A brushed-steel coaster 1 mm over the edge of the bar. The pipe knock from below tips it off. |
+| 1.10 | It rolls a short curve and lands flat on the smart floor panel. The panel runs the night scene: blinds down, water back on, terrace door unlatched (the hand-off: the storm slides it open). The chain splits. |
+| 1.20 | Strand one: all five blinds on the east glass run down together. |
+| 3.40 | Knot: the last blind's bottom rail lands on the roof vent's pull cord and drags it down. Pull the blind's stop cord, 2.70 to 3.40. |
+| 1.60 | Strand two: the bar's water comes back on. Claire left the boiling tap's lever open. |
+| 2.00 | Boiling water onto the ice bucket. A column of vapour climbs toward the roof. |
+| 3.30 | Knot: shut the tap's lever, 2.60 to 3.30. |
+| 3.90 | The vapour reaches the smoke sensor. The alarm throws the smoke vent open and fires the mist heads. |
+| 3.40 or 4.00 | Either one: the roof vent opens and the storm slams it against its stops. |
+| 3.60 or 4.20 | The purlin rings. The red chain hoist's top hook has no safety latch and jumps off its eye. Freeze at 4.80 with the hoist in the air. |
 
-**Where the players break it:** pull the treadmill's red stop cord, west (3.50 to 4.20), and pull the ring light's plug out of its drop socket, east (3.60 to 4.30). With both done, the treadmill coasts to a stop and the light falls on a slack lead. Joel takes his headphones off, looks at the fallen light, and swears at it. Saved line: "Joel blamed the tripod."
+Claire: at the low table under the hoist, bent over her notes. When the blinds drop she looks at the glass, not up. She notices things, so bumping her shortens her windows. Saved: "Claire thought it was the wind." Not yet in the room: the roof vent and its cord.
 
-**Originality note:** a gym machine killing its user is a known scene from the film series. Here the weight stack hurts nobody. It is a link at the far wall, and the thing that falls is a light rail. I would keep it that way.
+### Level 5. The west landing. Sam and Tanu. Redesigned.
 
-### Level 3. The car park, basement. Frank.
+Draft 1 had the span falling during this level. The span is now gone at 11:11:00, so this level happens at the torn edge where it was.
 
-Frank is the tower's security guard. On his round he stops at the booth at the foot of the ramp and writes up his log on the counter, with his back to the ramp. Above the lane at the booth hangs the steel height bar, "MAX HEIGHT 2.1 M", on two chains.
+What is there: the open edge, the closed sign the players dragged across in the opening, the dead lamp feed hanging from the arch, the stub of the handrail still bolted to the landing post, the threshold drain, the sheared bolt, the steel bolt cap, and the pebble.
 
-There are no reference sheets for this room in the pack, so every prop here is ours to model: the ramp, a shopping trolley, a red drain valve on a column, a high-roof van, a wheel chock, the barrier arm and its cabinet, the booth, the height bar.
+| Time | Link |
+|---|---|
+| 0.00 | The gust comes out of the lift doors behind them. It rolls the steel bolt cap on its edge across the wet granite. |
+| 1.40 | The cap drops into the threshold drain slot and jams it. Water backs up across the landing. The chain splits. |
+| 1.60 | Strand one: the gust drags the closed sign toward the edge. It hooks the hanging lamp feed and pulls it taut. |
+| 3.80 | Knot: the feed's connector in the threshold box is pulled live as the water reaches it. Pull the connector out first, 3.10 to 3.80. |
+| 1.80 | Strand two: the sign's base hits the handrail stub, which is cantilevered over the drop. |
+| 3.90 | Knot: the stub's last bolt walks. Slide the quick-release sleeve so it parts cleanly, 3.20 to 3.90. |
+| 4.60 | Either one: a live cable across the flooded landing, or the stub swinging back across it. Freeze at 5.00. |
 
-**Small beginning:** Joel's flask, coming off the last stair with barely enough speed left to roll.
+Each lead stands at the other's danger, so each must cut on the other's call. As version 3 says, in the finale each player sees only the partner's chain. Saved people each hold one extra knot for you; every person lost adds one more for the two of you.
 
-| Time | Phase | What moves, what it hits |
-|---|---|---|
-| 0.00 | Flask | It rolls off the bottom stair and onto the top of the ramp. |
-| 1.00 | Trolley | It taps the wheel of a shopping trolley left against the kerb. The trolley starts down the ramp. |
-| 2.40 | Drain valve | The trolley clips the lever of the red drain valve on the column and knocks it open. Water sheets down the ramp. **The pressure drop is the hand-off to level 4.** The chain splits here. |
-| 4.00 | Strand one: wheel chock, knot | The water gets under the chock of a van parked nose down in the side bay, handbrake on one click. The chock skates out. |
-| 4.20 | Van | The van creeps, then rolls. It has a high roof. |
-| 7.40 | Height bar | Its roof takes the height bar off its uphill chain, and it keeps coming toward the booth. |
-| 2.40 | Strand two: trolley | The trolley, turned by the column, runs on down the lane. |
-| 4.60 | Barrier lock, knot | It hits the barrier cabinet on the release side. The counterweighted arm flies up. |
-| 5.00 | Height bar | The arm strikes the height bar's downhill chain off its hook. That end of the bar drops over the booth. |
-| 8.20 | Freeze | The bar hangs by one chain over Frank. The van is two metres behind him. |
+The ending: the pebble is still in the threshold, under where the bolt was. One of you lifts the bolt cover. The other picks the pebble up. Nothing else happens.
 
-**The death, in the premonition:** Frank clicks his pen and writes the time. Water runs past his boots and he does not look down. A chain goes slack above him. Behind him, something tall and dark with no lights on fills the lane. Cut.
+## 7. The opening film: shot list
 
-**Where the players break it:** kick the chock back square under the van's wheel, at the top of the side bay (3.30 to 4.00), and throw the barrier's manual lock at the booth, at the bottom (3.90 to 4.60). The trolley thuds into a locked barrier. Frank turns round, sees a trolley, and walks it back up the ramp. Saved line: "Frank wrote it up as a trolley."
-
-**Open point:** this is the longest chain, about eight seconds, because a van needs time to roll. If it drags in play, the side bay moves closer to the booth.
-
-### Level 4. The glass-roofed studio, top floor. Claire.
-
-Claire is an architect working late. Her drawing table stands in the middle of the room under the arched glass roof. One leaf of the roof is open for air, held up by the black winch at the crown. She walks between the table and the glass bar on the north wall, and ends each loop at the table, bent over a drawing.
-
-Claire is the one person who notices things. If the players bump her or cut early she looks up and moves, so her windows are shorter (from version 3).
-
-**Small beginning:** a brushed-steel coaster, 1 mm over the lip of the glass bar. The knock in the pipes under the bar shakes it off.
-
-| Time | Phase | What moves, what it hits |
-|---|---|---|
-| 0.00 | Coaster | It tips off the bar and lands edge first on the smart floor panel. |
-| 0.40 | Floor panel | The panel reads a press and runs its night scene: every motorised blind in the room starts down. The chain splits here. |
-| 1.20 | Terrace door | The east blind's bottom rail lands on the terrace door's draught latch and springs it. The door slides open in the wind. **The gust is the hand-off to level 5.** |
-| 1.00 | Strand one: roof blind | The roof blind runs along the arch and into the open leaf, which should not be open while it runs. |
-| 2.60 | Blind cord, knot | The blind jams against the leaf. Its motor keeps pulling and drags the leaf's cable sideways off the winch drum. |
-| 1.60 | Strand two: ice bucket | The north blind's bottom rail knocks the silver ice bucket along the bar. |
-| 2.30 | Steamer | The bucket lands against the lever of the countertop steamer at the east end of the bar and holds it open. |
-| 3.20 | Steamer lever, knot | The plume reaches the optical smoke sensor on the ceiling. |
-| 3.40 | Sprinklers | The mist heads fire. Water runs into the winch's control box and its brake lets go. |
-| 3.90 | Roof leaf | With the cable off the drum, or the brake open, the leaf comes down on its hinges. |
-| 4.50 | Freeze | The leaf is half way down over the drawing table. |
-
-**The death, in the premonition:** Claire is bent over the drawing with a pencil. The room darkens as the blinds come down, and she glances at the window, not up. A drop of water lands on the drawing. The leaf's shadow closes over the table. Cut.
-
-**Where the players break it:** pull the roof blind's stop cord on the west wall (1.90 to 2.60), and shut the steamer lever at the east end of the bar (2.50 to 3.20). The blinds finish closing and the room is dark and quiet. Claire looks up, frowns, and goes to shut the terrace door. Saved line: "Claire thought it was the wind."
-
-**Originality note:** a sheet of glass falling on someone is another known scene from the films. This is a hinged roof leaf closing, over a table, and we cut on the shadow. If Sam wants more distance, the alternative is that the winch itself comes down and the glass stays up.
-
-### Level 5. The skywalk landing. Sam and Tanu.
-
-In the premonition, Sam and Tanu are simply on their way home. They step onto the glass span at 11:10:51 and are in the middle of it at 11:11:00.
-
-In play they arrive at the west landing by lift at 11:10:51, with the gust already through. The span is going to fall and they cannot stop that. They are not on it. The danger is what the falling span drags back across the landing.
-
-**Small beginning:** a pebble of gravel, wedged for three monsoons between the bolt cover and the first floor pane at the west threshold. The gust rocks the span one centimetre and the pane's edge comes down on it.
-
-| Time | Phase | What moves, what it hits |
-|---|---|---|
-| 0.00 | Pebble | The pane bears on the pebble. One sharp ping. |
-| 0.00 to 6.00 | Hairline | A crack one hair wide creeps east along the first pane. |
-| 6.00 | Run | It reaches the floor joint and runs the length of the span in under a second. |
-| 7.50 | Span | The panes shear out of their frames. The span drops. The chain splits here. |
-| 8.20 | Strand one: handrail sleeve, knot | The handrail is one continuous tube, still bolted to the landing post. The span drags it sideways across the landing at waist height. |
-| 8.30 | Strand two: lamp feed, knot | The span's light strip is fed by one cable under the landing's floor covers. The span pulls it up through the covers like a zip, toward the tower doors, and brings the landing's own lamp run down. |
-| 9.00 | Freeze | The rail is a hand's width from one of you. The lamp run is in the air over the other. |
-
-**The death, in the premonition:** the two of them at mid span, seen from outside through wet glass. One looks down at a thin bright line passing under their feet. The other reaches for their hand. Cut to white on the snap. Nobody is shown falling.
-
-**Where the players break it:** slide the quick-release sleeve on the handrail at the first post, so the rail parts cleanly (7.50 to 8.20), and pull the feed connector out of the threshold box, so the cable goes with the span and takes nothing with it (7.60 to 8.30). Each knot stands in the path of the other chain, so each of you has to trust the other's call. The finale's seeing rules stay as version 3 has them: each player sees only their partner's chain.
-
-At 11:11:00 the span is gone and the landing is whole. Saved line: "11:11. Still here."
-
-**The ending:** the pebble is still on the lip of the landing. One of you lifts the bolt cover. The other picks it up. Nothing else happens. That is the last thing you do in the game.
-
-## 6. Who dies of what, on one page
-
-| # | Who | The small thing | What comes down | How the film shows it |
-|---|---|---|---|---|
-| 1 | Grace | 1 mm bead of water | A 31 kg pot rack | Its shadow crosses her hands |
-| 2 | Joel | 2 mm cotter pin | A spotlight rail | The room goes red, a shadow sweeps the platform |
-| 3 | Frank | A rolling flask | A height bar, and a van | A chain goes slack, a dark shape fills the lane |
-| 4 | Claire | A coaster 1 mm over an edge | A glazed roof leaf | A drop lands on her drawing, the shadow closes |
-| 5 | Sam and Tanu | A pebble under a bolt | The skywalk | A bright line under their feet, white |
-
-Five different things fall. What carries the chain to each: water, electricity, weight, water again, air.
-
-## 7. Showcase safety and originality
-
-- Rule 9: no death is shown. Every death in the film ends on a shadow, a sound and a cut. Every failure in play freezes in clear air.
-- The premise is close to the film series, and version 3, section 9 already says so. What this design adds on our side: it is one continuous physical chain from one bead of water, with a visible cause for every step and no unseen force. Nobody dies if you play well. The player ends it by picking up the first small thing.
-- Two beats sit near known film scenes and are marked in their levels: the gym, and falling glass in the studio.
-- The glass floor cracking at height is the third. Sam has already chosen it from the reference image, so it stays.
-
-## 8. The premonition film: shot list
-
-For later. It is made only when the avatars are finished. Length about 45 seconds. The camera never stops moving forward, because it is following the chain. One sound runs under all of it: a clock tick that speeds up.
-
-Version 3 said silhouettes only. With finished avatars I would show faces, alive and busy, and still never show contact. That is Sam's call.
+For later. It is made only when the avatars are finished. About 60 seconds. One sound runs under it: the building's hum and a clock tick that speeds up.
 
 | # | Seconds | Shot |
 |---|---|---|
-| 1 | 0 to 2 | Black. A red clock: 11:07. Sam and Tanu in the tower lobby, mid step. Sam's eyes. Push in until the iris fills the frame. |
-| 2 | 2 to 4 | Macro. A bead of water on a cold glass. It trembles and lets go. |
-| 3 | 4 to 6 | The bead runs down the oak board and falls into the power strip. Blue spark. |
-| 4 | 6 to 8 | Two fast cuts: the skillet hits the steam lever, the breaker box spits. |
-| 5 | 8 to 10 | Grace from behind, wiping the counter. The peg slides out above her. The rack's shadow crosses her hands. Cut on a single clang, no picture. |
-| 6 | 10 to 12 | Outside in the rain, looking up the tower. Every floor's lights dip, one after another, climbing. |
-| 7 | 12 to 14 | Macro. A cotter pin shivers and drops. The weight stack slams. |
-| 8 | 14 to 16 | The flask rolling. The medicine ball landing on the paddle. The belt screaming. |
-| 9 | 16 to 19 | Joel on the platform, headphones on. The ring light leans behind him. The room snaps red. A shadow sweeps the platform. Cut. |
-| 10 | 19 to 22 | The flask rolling out of the door, then bouncing down the stairwell, seen from above, floor numbers going past: 9, 6, 3, B. |
-| 11 | 22 to 24 | The flask taps a trolley wheel. The trolley clips a red valve. Water sheets down the ramp. |
-| 12 | 24 to 27 | Frank at the booth, writing. Water passes his boots. A chain goes slack above him. Behind him the van fills the lane, lights off. Cut. |
-| 13 | 27 to 29 | Inside the wall. A pipe shudders, and the shudder climbs, floor after floor. |
-| 14 | 29 to 31 | Macro. A steel coaster creeps over a glass edge and tips. It lands on a lit floor panel. |
-| 15 | 31 to 33 | Blinds dropping all round the room. The ice bucket sliding. Steam. One sprinkler head bursts into mist. |
-| 16 | 33 to 36 | Claire at her table. A drop lands on the drawing. She looks at the window. The shadow closes over the table. Cut. |
-| 17 | 36 to 38 | The terrace door slides open. Paper lifts off the table. The camera goes out through the door and falls down the face of the tower with the wind. |
-| 18 | 38 to 40 | The skywalk from outside, lit, hanging between the towers. The red clock: 11:10:51. Two figures step onto it. |
-| 19 | 40 to 42 | Macro. A pebble under a bolt cover. The glass edge comes down on it. Ping. A hairline. |
-| 20 | 42 to 44 | Sam and Tanu at mid span through wet glass. A bright line passes under their feet. One looks down. One reaches for the other's hand. The clock: 11:11:00. |
-| 21 | 44 to 45 | White. Silence. |
-| 22 | 45 to 47 | Snap back. Sam's eye, then both of them in the lobby, the clock at 11:07 again. Through the cafe door behind them, a glass of iced water on the counter. Title: By a Thread. |
+| 1 | 0 to 4 | The tower at night in rain, from the street. Push up the facade to the lit skywalk on the 24th floor. |
+| 2 | 4 to 8 | The west landing. Six people at the glass door, small talk, coats on. A wall clock: 11:10:42. |
+| 3 | 8 to 12 | Inserts, one each, under a second: the bead running down Grace's iced cup; Joel's flask swinging on his bag; Frank's keys; Claire's coaster lid. (Each is the small beginning or the carrier of a level.) |
+| 4 | 12 to 14 | Macro. The pebble by the bolt cover at the threshold, wet. A foot passes it. |
+| 5 | 14 to 16 | Wide, from outside through wet glass: six figures on the span in a line. The last steps on. 11:10:51. |
+| 6 | 16 to 18 | Macro. A gust. The pane edge comes down on the pebble. Ping. The hairline starts. |
+| 7 | 18 to 21 | The hairline creeping under the feet of the line, in focus, while they walk on, out of focus. |
+| 8 | 21 to 23 | The bolt shears. The whole frame drops 5 cm. Everyone stumbles and turns west. |
+| 9 | 23 to 27 | Grace looking back. Above her the light strip tears out of its clips and swings. Slow motion. Its shadow sweeps her. Card 1, Grace. |
+| 10 | 27 to 29 | Sparks. The span's lights go out. Blue city light only. |
+| 11 | 29 to 33 | Joel looking up at the dead lamps. The brace pin snaps beside him. Slow motion. Card 2, Joel. |
+| 12 | 33 to 35 | The brace's end bursts a wall bay outward. Rain comes in sideways. |
+| 13 | 35 to 39 | The handrail ripping out of its posts toward camera, ping, ping, ping. Frank turning, torch up. Slow motion. Card 3, Frank. |
+| 14 | 39 to 41 | Held breath. Wind. Three people left. Silence except the rain. |
+| 15 | 41 to 45 | The roof splice opens above. Claire grabbing the rail. Slow motion. Card 4, Claire. |
+| 16 | 45 to 48 | The east bearing pad squealing. The floor tilting. Everything loose slides west past camera: a coaster lid, a flask. |
+| 17 | 48 to 51 | Your partner reaching back for your hand. Slow motion. Card 5. |
+| 18 | 51 to 53 | Through your eyes: their empty hand, the east door light rising away. 11:11:00. Cut on the snap. Card 6, you. |
+| 19 | 53 to 54 | Black. Silence. |
+| 20 | 54 to 56 | Snap back. The west landing, the first frame of shot 2 again, exactly. The same line of small talk. 11:10:51. |
+| 21 | 56 to 58 | Macro. The pebble by the bolt cover, whole, and the bead running down Grace's cup. |
+| 22 | 58 to 60 | Your lead's face. The countdown starts: nine seconds. Play begins. |
+
+## 8. What we took from the films, and what we must not take
+
+The study notes are long; this is what changed the design.
+
+Taken, as structure only:
+- Calm first, then plant the small cause in close-up before it matters, then the trigger, then one death per beat, faster, with one held breath, the lead last on their own view, then the snap back to the same moment with one line, one sound and one object repeated.
+- Order tied to position in space (seats, rows, distance along a bridge). Here, distance along the span.
+- Cut on the look, never on the hit.
+- A clue gives one certain fact and holds back the mechanism. A vision that shows everything kills the tension; one too vague is useless.
+- Ten parts waiting to one part cascade.
+
+Not taken, because they are the films' own images: a log truck, a plane, a roller coaster, a racetrack, a road bridge splitting during road works, a person crossing a bare beam, a fall onto a mast, a glass dance floor in a tower restaurant, a coin in a vent, a chandelier, the camera pulling out of the lead's eye, a pop song with an ironic title, the number 180, a coroner who explains the rules, photographs or a notebook that predict deaths, the words the films use for death's plan and its order.
+
+Where we sit close, and what keeps us apart:
+
+| Where | The near match | What keeps us apart |
+|---|---|---|
+| The skywalk | Glass at height failing under people is the centre of the 2025 opening; a span falling in sections is the 2011 one | Sam chose this from the reference image. Our cause is a pebble under a bolt, not a coin or a crowd; the glass holds; the tube racks and hinges as one piece; every death is a different part of the structure; no shot of a shoe on cracking glass; nobody falls on screen |
+| Kitchen, first link | Condensation from a cold drink dripping into electrics and sparking is the first link of a well-known scene in the third film | Not yet resolved. See decision 3 |
+| Gym | A gym machine killing its user | Nobody is on a machine. The machine is one link at the far wall |
+| Studio | Glass coming down on someone | No glass falls. The hoist comes down |
+| Ending | A first small object that returns at the end | Ours is the opposite: the players take it away and it ends |
+
+What is fully ours, worth saying to the jury first: no unseen will, a visible physical cause for every step, one unbroken chain from one pebble through a whole building, rescue as the point, and the players ending it by removing the first small thing.
 
 ## 9. Decisions for Sam
 
-1. **Is this the right reading of "all these people die in the premonition"?** I have read it as five deaths in five rooms, one chain, ending with the two of you on the skywalk. Version 3 had the four strangers all on the skywalk together in the vision. This version drops that, and drops the nine-second opening where you turn them back.
-2. **Where and when the premonition hits.** I propose the tower lobby at 11:07, ten steps from the cafe. Version 3 had the skywalk landing at 11:10:51. The intro thread should be told whichever you pick.
-3. **Faces or silhouettes in the film** (section 8).
-4. **The two originality notes**, the gym and the studio: keep as designed, or take more distance.
-5. **The car park has no reference sheets.** Model it from scratch, or do you have references to add?
+1. **The skywalk chain (section 2).** Six deaths, six different parts of the structure, west to east. Right shape?
+2. **Who dies last.** I propose the lead you are playing, seen through their eyes.
+3. **The kitchen's first link.** It is close to a known scene in the films. Options: (a) keep the bead but have it form on the cold steam pipe above the strip instead of a glass, the same animation with a different source; (b) keep the glass and have the bead land in the toaster's crumb tray instead of a power strip; (c) keep it as built. I would take (a). The kitchen belongs to another thread, so this is only a recommendation.
+4. **Faces in the film.** With finished avatars I would show faces, alive and busy, and never contact.
+5. **The death card.** Is the motion mock right: darker, faster, more of the face?
 
 ## 10. Out of scope
 
-The film itself. Any code. The co-op rules, keys and failure rules, which stay as version 3 has them. Room models and layouts, which the build threads own.
+The film itself and any game code. The co-op rules, keys and failure rules stay as version 3 has them. Room models belong to the build threads; this document only lists what each chain still needs in its room.
