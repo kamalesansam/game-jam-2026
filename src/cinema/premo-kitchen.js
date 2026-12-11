@@ -6,6 +6,9 @@ import { portraitOf } from '../ui/deathcard.js';
 export function kitchenPremonition({ mission, renderer }) {
   const T = mission.T, g = mission.grace;
   const at = (x) => x;   // positions are the built kitchen's, in metres (game axes, Y up)
+  // Grace at her mat, facing the counter and wiping it down, whoever starts the film
+  if (mission.faceCounter) mission.faceCounter(); else if (g.pos) { g.facing = Math.atan2(0.2 - g.pos.x, 0.3 - g.pos.z); g.root.rotation.y = g.facing; }
+  g.busy = true; g.play('reach'); if (g.current) g.current.timeScale = 0.45;
   return [
     // 0. the span lands in the street: the whole room jolts
     { dur: 0.6, lens: 24, chain: [0, 0], cam: { pos: at([3.0, 1.7, 3.6]), look: [-0.5, 1.0, -0.5] }, shake: 0.03, sounds: ['bang'] },
