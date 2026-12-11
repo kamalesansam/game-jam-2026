@@ -60,4 +60,6 @@ ok(20,'standing on the south side of the span when the handrail goes',dies(2.0,0
 { live(0.5); L.pause(true); const t0=st.t; for(let i=0;i<120;i++){pl.update(1/60);} ok(34,'paused: the clock does not move',st.t===t0&&st.paused); L.pause(false); }
 { live(0.5); const t0=st.t; pl.update(0.25); ok(35,'a 250 ms frame moves the clock at most 50 ms',st.t-t0<=0.0501,`${((st.t-t0)*1000).toFixed(0)} ms`); }
 { live(1.0); key('KeyR'); ok(36,'R restarts the level',st.phase==='live'&&st.t<-0.5); }
+{ live(0.2); P.teleport(4.0,0,Math.PI/2); pl.turn(Math.PI/2,-0.06); const x0=P.pos.x, y0=window.scrollY; const ev=new KeyboardEvent('keydown',{code:'ArrowUp',key:'ArrowUp',cancelable:true}); window.dispatchEvent(ev); run(0.6); window.dispatchEvent(new KeyboardEvent('keyup',{code:'ArrowUp',key:'ArrowUp'})); const moved=P.pos.x-x0; run(0.3); const x1=P.pos.x; run(0.3);
+  ok(37,'the up arrow walks forward like W, and stops on release',moved>0.3&&Math.abs(P.pos.x-x1)<0.05&&ev.defaultPrevented&&window.scrollY===y0,`moved ${moved.toFixed(2)} m, page kept still=${ev.defaultPrevented}`); }
 L.skipTo('live',-0.6); window.__edge=R; return R.length+' cases, '+R.filter(r=>r.includes('|FAIL|')).length+' failed';})()

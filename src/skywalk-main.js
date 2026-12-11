@@ -75,6 +75,17 @@ function begin() {
   hudView.textContent = ''; hudStats.hidden = !q.has('stats'); document.getElementById('hud-title').hidden = true;
   level.start();
 }
+// the arrow keys walk too, the same as W A S D (Sam, 11 Dec). Mapped here so the shared input file is left to the build
+// thread; if its own arrow mapping lands first, this adds nothing it does not already do.
+const ARROWS = { ArrowUp: 'KeyW', ArrowDown: 'KeyS', ArrowLeft: 'KeyA', ArrowRight: 'KeyD' };
+window.addEventListener('keydown', (e) => {
+  const k = ARROWS[e.code]; if (!k) return;
+  e.preventDefault();   // the page never scrolls
+  if (!play.input.enabled) return;
+  if (!e.repeat) play.input.pressed.add(k);
+  play.input.keys.add(k);
+});
+window.addEventListener('keyup', (e) => { const k = ARROWS[e.code]; if (k) play.input.keys.delete(k); });
 play.input.onLockLost = () => { if (play.active && level.st.phase === 'live') level.pause(true); };
 window.addEventListener('blur', () => { if (play.active && level.st.phase === 'live') level.pause(true); });
 const names = Object.keys(room.cameras);

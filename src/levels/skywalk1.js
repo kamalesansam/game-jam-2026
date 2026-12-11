@@ -371,7 +371,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (phase === 'title') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
     if (phase === 'live') {
       resetWorld(); place(false); st.t = -0.6; play.cinema = null; player.locked = false; partner.locked = false;
-      camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('WASD to move. Mouse to look. Q sends your partner. E uses what is in front of you.', 6);
+      camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('W A S D or the arrow keys to move. Mouse to look. Q sends your partner. E uses what is in front of you.', 6);
     }
     if (phase === 'won') { sound.play('saved'); st.winT = 0; st.said = null; hud.tip('', 0.01); hud.unlabel('release'); }
     if (phase === 'done') { hud.result(TEXT.win, TEXT.winSmall); }
