@@ -16,3 +16,19 @@ html, body { margin: 0; height: 100%; background: var(--dark); overflow: hidden;
 #hud p { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 400; }
 #hud #hud-title { font-size: 24px; font-weight: 700; line-height: 1.05; letter-spacing: -0.015em; }
 #hud #hud-stats { font-size: 13px; font-variant-numeric: tabular-nums; }
+
+/* ---- mission words. One face, two neutrals and the accent. */
+#mission [hidden], #mission[hidden], #hud [hidden] { display: none !important; }
+#mission { position: fixed; inset: 0; pointer-events: none; font-family: var(--font-ui); color: var(--page); }
+#mission p { margin: 0; }
+#m-clock { position: absolute; left: var(--s4); top: var(--s4); font-size: 28px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+#m-keys { position: absolute; left: var(--s4); bottom: var(--s4); max-width: 34rem; font-size: 14px; line-height: 1.4; opacity: 1; transition: opacity 400ms cubic-bezier(0.2, 0, 0, 1); }
+#m-keys.gone { opacity: 0; }
+#m-tip { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); font-size: 16px; font-weight: 600; line-height: 1.4; text-align: center; max-width: 30rem; }
+#m-card, #m-result { position: absolute; left: var(--s4); right: var(--s4); top: 38%; display: flex; flex-direction: column; gap: var(--s2); align-items: center; text-align: center; }
+#m-result.dark { inset: 0; background: var(--dark); justify-content: center; }
+.m-big { font-size: clamp(2rem, 1.343rem + 2.697vw, 3.5rem); font-weight: 700; line-height: 1.05; letter-spacing: -0.015em; max-width: 18ch; text-wrap: balance; }
+.m-small { font-size: 16px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.m-label { position: absolute; left: 0; top: 0; font-size: 13px; font-weight: 600; line-height: 1.4; white-space: nowrap; padding-bottom: var(--s2); will-change: transform; }
+.m-label[data-kind="knot"] { font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { #m-keys { transition: none; } }

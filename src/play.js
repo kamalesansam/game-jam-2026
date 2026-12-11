@@ -37,13 +37,13 @@ export async function makePlay({ canvas, camera, room, scene }) {
   let acc = 0;
   let script = null;   // { x, z, until }: a scripted push, for automated tests
   const play = {
-    physics, input, follow, player, actors, active: false, time: 0,
+    physics, input, follow, player, actors, active: false, frozen: false, cinema: null, time: 0,
     hooks: [],           // called once per fixed step with (dt): the mission plugs in here
     start() { this.active = true; input.enabled = true; input.release(); camera.fov = 55; camera.updateProjectionMatrix(); },
     stop() { this.active = false; input.enabled = false; input.release(); input.unlock(); },
     // advance by real time dt; returns how many fixed steps ran
     update(dt) {
-      if (!this.active) return 0;
+      if (!this.active || this.frozen) return 0;
       const look = input.look();
       follow.look(look.dx, look.dy);
       acc += Math.min(dt, 0.05);   // a long frame never skips more than three steps of the world
@@ -54,13 +54,15 @@ export async function makePlay({ canvas, camera, room, scene }) {
         if (script && this.time < script.until) a = { x: script.x, z: script.z, any: true };
         follow.heading(fwd);
         const dx = fwd.x * a.z - fwd.z * a.x, dz = fwd.z * a.z + fwd.x * a.x;
-        if (!player.locked) player.walk(a.any ? dx : 0, a.any ? dz : 0, STEP);
+        player.walk(a.any && !player.locked ? dx : 0, a.any && !player.locked ? dz : 0, STEP);
         for (const h of this.hooks) h(STEP);
         physics.step(STEP);
         for (const actor of actors) actor.update(STEP);
         input.endFrame();
       }
-      follow.update(dt, player.pos, player.ch);
+      if (this.cinema) {   // a fixed shot, for the card and the premonition
+        camera.position.fromArray(this.cinema.pos); camera.lookAt(this.cinema.look[0], this.cinema.look[1], this.cinema.look[2]);
+      } else follow.update(dt, player.pos, player.ch);
       return n;
     },
     // test hooks

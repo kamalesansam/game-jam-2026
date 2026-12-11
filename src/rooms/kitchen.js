@@ -53,7 +53,9 @@ export async function buildKitchen(renderer, onProgress) {
   const mirror = wetFloor(room.shellParts.floor, { size: [data.size[0], data.size[2]], strength: 1.6 });
   group.add(mirror);
   room.mirror = mirror;
+  room.cone = cone;
+  room.bulb = room.shell.getObjectByName('bulb');
 
-  room.tick = (t, camera) => { for (const f of ticks) f(t); mirror.userData.tick(camera); bead.scale.setScalar(1 + Math.sin(t * 5) * 0.2); };
+  room.tick = (t, camera) => { for (const f of ticks) f(t); mirror.userData.tick(camera); if (!room.beadBusy) bead.scale.setScalar(1 + Math.sin(t * 5) * 0.2); };
   return room;
 }

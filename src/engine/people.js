@@ -7,7 +7,7 @@ let list = null;
 const files = new Map();
 const file = (name) => { if (!files.has(name)) files.set(name, loadGLB(`/characters/${name}`)); return files.get(name); };
 
-export async function loadPerson(id) {
+export async function loadPerson(id, tint = null) {
   list ||= await (await fetch('/characters/characters.json')).json();
   const entry = list[id] || list.temp;
   const gltf = await file(entry.file);
@@ -18,6 +18,7 @@ export async function loadPerson(id) {
     m.castShadow = true; m.frustumCulled = false;
     m.material = m.material.clone();
     m.material.envMapIntensity = 0.5;
+    if (tint) m.material.color.multiply(new THREE.Color(tint));
   });
   const clips = {};
   for (const c of clipsFrom.animations) clips[c.name] = c;

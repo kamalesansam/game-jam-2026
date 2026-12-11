@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makePost } from './engine/post.js';
 import { buildKitchen } from './rooms/kitchen.js';
 import { makePlay } from './play.js';
+import { makeKitchenMission } from './missions/kitchen1.js';
 
 // Budget for one room: 350k triangles and 300 draw calls on screen, two shadow lights, 60 fps on a laptop GPU.
 const BUDGET = { triangles: 350000, calls: 300 };
@@ -56,6 +57,8 @@ function show(name) {
   hudView.textContent = `Cafe kitchen, ${name} view. Keys 1 2 3 change the shot. Drag to look. Enter to walk.`;
 }
 const play = await makePlay({ canvas, camera, room: kitchen, scene });
+const mission = await makeKitchenMission({ room: kitchen, play, scene, camera, renderer, cameras: kitchen.cameras });
+let lastDt = 0;
 function walk() {
   controls.enabled = false;
   play.start();
@@ -64,13 +67,20 @@ function walk() {
   kitchen.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
   renderer.shadowMap.autoUpdate = true;
   play.input.lock();
-  hudView.textContent = 'W A S D to walk. Move the mouse to look. Esc to stop.';
+  hudView.textContent = ''; hudStats.hidden = !new URLSearchParams(location.search).has('stats'); document.getElementById('hud-title').hidden = true;
+  mission.start();
 }
-play.input.onLockLost = () => { if (play.active) show('hero'); };
+play.input.onLockLost = () => { if (play.active) mission.pause(true); };
+window.addEventListener('blur', () => { if (play.active) mission.pause(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && play.active) mission.pause(true); });
 const names = Object.keys(kitchen.cameras);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !play.active) return walk();
-  if (play.active) { if (e.key === 'Escape') show('hero'); return; }
+  if (play.active) {
+    if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { const on = !mission.st.paused; mission.pause(on); if (!on) play.input.lock(); }
+    else if (mission.st.paused && (e.key === 'r' || e.key === 'R')) { mission.restart(); play.input.lock(); }
+    return;
+  }
   const i = '123'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);
 });
 show(new URLSearchParams(location.search).get('view') || 'hero');
@@ -82,7 +92,7 @@ renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
   const t = clock.elapsedTime;
   kitchen.tick(t, camera);
-  if (play.active) play.update(dt); else controls.update();
+  if (play.active) { play.update(dt); mission.frame(dt, t); } else controls.update();
   renderer.info.reset();
   post.render(t);
   warm += dt;
@@ -95,4 +105,5 @@ renderer.setAnimationLoop(() => {
   }
 });
 
-window.__game = { scene, renderer, camera, controls, kitchen, post, show, play, walk };
+window.__game = { scene, renderer, camera, controls, kitchen, post, show, play, walk, mission };
+canvas.addEventListener('click', () => { if (play.active && !mission.st.paused) play.input.lock(); });

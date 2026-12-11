@@ -66,6 +66,14 @@ export class Actor {
     this.facing += d * Math.min(1, dt * 10);
   }
 
+  // Scripted walkers that must be somewhere on time are set down directly on their path.
+  glide(x, z, dt) {
+    const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz);
+    this.moving = d / Math.max(dt, 1e-4);
+    if (d > 1e-4) { const want = Math.atan2(dx, dz); let k = want - this.facing; k = Math.atan2(Math.sin(k), Math.cos(k)); this.facing += k * Math.min(1, dt * 8); }
+    this.physics.place(this.ch, x, z);
+  }
+
   teleport(x, z, facing) {
     this.physics.place(this.ch, x, z);
     this.pos.set(x, 0, z);
