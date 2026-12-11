@@ -5,3 +5,7 @@ dist/
 .env.*
 *.log
 .vercel
+
+# Local AI tool state
+.claude-flow/
+.swarm/
