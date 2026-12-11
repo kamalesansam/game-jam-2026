@@ -1,6 +1,6 @@
 # By a Thread: six levels, every death
 
-Draft 5, 12 Dec 2026. Status: working draft for Sam to react to. Only the kitchen (now level 2) is built. Nothing in this document is built yet except where it says so.
+Draft 6, 12 Dec 2026. Status: working draft for Sam to react to. Only the kitchen (now level 2) is built. Nothing in this document is built yet except where it says so.
 
 It sits on top of `2026-12-11-by-a-thread-story.md` (version 3) and replaces draft 1 of this file.
 
@@ -24,6 +24,10 @@ All on 11 Dec 2026, in Sam's words.
 | 12 | On the kitchen's first link and on faces or silhouettes: "show me both" | Both shown as boards: `boards/compare-kitchen-bead.jpg` and `boards/compare-faces-silhouettes.jpg`. |
 | 14 | "that's the list which will escape the sky walk, now there's another crowd which will actually die in the sky walk" (the crowd are strangers, as in the films) | The named six all escape the skywalk. A crowd of six strangers dies there (section 2). Draft 3 had the four named people dying. |
 | 15 | "so skywalk is the first mission, not the last, the mission is to escape the skywalk from dying, if we fail and die, then rollback to the start of the mission again" | The skywalk is level 1 and it is played: escape it alive. Die and it rolls back to its start (section 2.5). |
+| 16 | Escape: the named four "step onto the glass" and escape on their own; the player sees it as cut-ins | Grace, Joel, Frank and Claire are last on, at the west end, and scramble back to the west landing at the bang (section 2). The film and level 1 cut to them. |
+| 17 | Strangers: no names on their cards, "just visuals for people dying" | A stranger's card has the face, the X and the time only. Names on cards are for the named cast. |
+| 18 | Keep the final level; every level just restarts; drop the two-tries rule | Level 6 stays. Restart only. |
+| 19 | "the visuals are the very important key part, it should look very cinematic on how the final destination movie made it, the frame, the speed of the camera, the whole chain reaction" | Section 7 is now a full cinematic shot list: lens, framing, camera move and speed, cut rhythm, slow motion and sound, shot by shot. |
 | 13 | "go with B but dont make it look bad, i want the pipe to blend in with what we have exactly" | The bead now comes from a cold pipe over the island (spec under level 2, the kitchen). The build thread owns the kitchen and makes the change. |
 
 Standing rules from earlier: ultra realistic, not cartoon. No animated red line of light on screen as guidance. One instruction at a time. No gore (jam rule 9). Keep it original (plagiarism disqualifies).
@@ -52,8 +56,8 @@ Change for the build: the kitchen card says "11:08 PM. The cafe kitchen." It mus
 | 1 | Title and menu | | As built by the menu thread. |
 | 2 | The opening film | No, about 60 s | The skywalk premonition (section 7): the strangers die one by one, then your partner, then you. Snap back to 11:10:51. |
 | 3 | **Level 1. The skywalk** | Yes | Escape alive (section 2.5). Die and it rolls back to the snap back. |
-| 4 | Aftermath | Walk, about 60 s | From the east doorway you watch the span go with the strangers on it. Across the gap, on the west landing, Grace, Joel, Frank and Claire stand alive and staring. The seer sees the pebble still sitting in the far threshold. You take the east tower lifts down and cross the street in the rain: sirens far off, the span's lights in the road, blue lights, nothing else shown. A man under the cafe awning says what everyone thinks: "Lucky." The seer looks up at the cafe window. The light inside dips once. |
-| 5 | The seer's realisation | No, 5 s | A flash: the light strip swinging over Walter, then a copper rack swinging over Grace. The strangers died in an order, and each way of dying points at one of the four. Grace is first. One instruction: "Get to the cafe kitchen." |
+| 4 | Aftermath | Walk, about 60 s | From the east doorway you watch the span go with the strangers on it. Across the gap, on the west landing, Grace, Joel, Frank and Claire, who got off on their own, stand alive and staring. The seer sees the pebble still sitting in the far threshold. You take the east tower lifts down and cross the street in the rain: sirens far off, the span's lights in the road, blue lights, nothing else shown. A man under the cafe awning says what everyone thinks: "Lucky." The seer looks up at the cafe window. The light inside dips once. |
+| 5 | The seer's realisation | No, 5 s | A flash: the light strip swinging over the first stranger, then a copper rack swinging over Grace. The strangers died in an order, and each way of dying points at one of the four. Grace is first. One instruction: "Get to the cafe kitchen." |
 | 6 | **Level 2. The cafe kitchen. Grace** | Yes | On walking in, the seer's 10 s premonition of Grace's death (section 4). Then read, then the live chain, then the save (section 6). |
 | 7 | Hand-off | Lift, 3 s | The spark's light dip climbs the building floor by floor. The lift takes you to 9. |
 | 8 | **Level 3. The gym. Joel** | Yes | Same shape. Joel's flask rolls out of the door and down the stairs. |
@@ -84,26 +88,26 @@ What ties the levels together:
 - **The clock.** Every level card shows the time, a few minutes apart: 11:14, 11:16, 11:18, 11:20, 11:22.
 - **One instruction at a time** tells you where to go next ("Follow the flask down the stairs.").
 
-Failing: any level restarts at its own start (its premonition, then read). As many tries as you need. This replaces the old rule from version 3, where missing a person twice lost them and made the finale harder (see decision 5 in section 9).
+Failing: any level restarts at its own start. As many tries as you need. Sam dropped the old rule where missing a person twice lost them (decision 18). The kitchen as built still has it; the build thread changes it.
 
 ## 2. Level 1. The skywalk
 
-As in the films, strangers die in the disaster and the named group gets out. Here the getting out is the first level: you have to escape the skywalk alive. Every named person then meets their own chain later, one level each.
+As in the films, strangers die in the disaster and the named group gets out. You have to escape it alive; Grace, Joel, Frank and Claire get out on their own, and you see them do it.
 
 ### 2.1 Who is where at 11:10:51
 
-They all walk east in one line. Position on the span is the order the failure reaches them, so the order reads without words.
+Everyone walks east in one line. Position on the span is the order the failure reaches them.
 
-| Order | Who | Where | Easy to read by |
-|---|---|---|---|
-| 1 | Walter, night maintenance technician, about 60 | Last on, a step past the west threshold | Hi-vis vest, toolbag |
-| 2 | Marcus, food courier, early 20s | 3 m in | Big square insulated delivery bag |
-| 3 | Rosa, night cleaner, 50s | Mid span | The cleaning trolley she pushes |
-| 4 | Leah, office worker on a late call, 30s | 9 m in | Phone to her ear, laptop bag |
-| 5, 6 | Sam and Tanu | At the front, 3 m from the east door | |
-| | Grace, Joel, Frank and Claire | Still on the west landing: Frank holding the door, Grace locking the cafe shutter, Joel tying a shoe, Claire on the stairs | They never step on the glass, so they live |
+| Where on the span | Who | Easy to read by |
+|---|---|---|
+| 0 to 2 m, last on | Grace, Joel, Frank, Claire. Frank holds the door for the others; Claire is still on the threshold | |
+| 3 m | Stranger 1: night maintenance technician, about 60 | Hi-vis vest, toolbag |
+| 5 m | Stranger 2: food courier, early 20s | Big square insulated delivery bag |
+| 7 m | Stranger 3: night cleaner, 50s | The cleaning trolley she pushes |
+| 9 m | Stranger 4: office worker on a late call, 30s | Phone to her ear, laptop bag |
+| 11 m, at the front | Sam and Tanu, 3 m from the east door | |
 
-Optional: two or three more strangers far ahead or behind, in the background only, with no card.
+Plus 2 or 3 background figures without cards: far ahead in the east tower lobby, and one more stranger between 3 and 4. Strangers have no names anywhere in the game.
 
 ### 2.2 The premonition: what happens if nobody acts
 
@@ -111,43 +115,46 @@ Times are seconds after 11:10:51. Every link has a visible physical cause. The f
 
 | Time | Link | What happens |
 |---|---|---|
-| 0.00 | **The pebble** | A gust rocks the span by a centimetre. The edge of the first floor pane comes down on a pebble wedged by the bolt cover at the west threshold. One clear ping. (Sam's reference image.) |
-| 0.4 to 2.2 | Hairline | A crack one hair wide creeps from the bolt across the first pane. The glass is laminated: it holds. |
-| 2.20 | Bolt | The bolt shears with a bang. The west end drops 5 cm. The whole tube racks. Everyone turns back west. |
-| 2.60 | **Light strip** (Walter) | The overhead strip at the west end tears out of two clips and swings down on its last one, sparking. Card 1. |
+| 0.00 | **The pebble** | A gust rocks the span by a centimetre. The edge of the first floor pane comes down on a pebble wedged by the bolt cover at the west threshold. One clear ping. |
+| 0.4 to 2.2 | Hairline | A crack one hair wide creeps from the bolt across the first pane. Claire, on the threshold, looks down at the ping. |
+| 2.20 | Bolt | The bolt shears with a bang. The west end drops 5 cm. The whole tube racks. |
+| 2.20 to 3.00 | **The four get out** | Claire, already on the threshold, grabs the door frame. Frank hauls Grace back by her coat. Joel, mid-step on the dropped pane, jumps the 5 cm lip onto the landing and turns to pull Frank. All four are on the landing at 2.9. Nobody helps them; they are simply closest. |
+| 2.60 | **Light strip** (stranger 1) | The overhead strip just past the four tears out of two clips and swings down on its last one, sparking, through the space Joel just left. Card 1. |
 | 3.00 | Power | The strip's cable shorts. Every light on the span dies, and the east door's lock fails secure: it shuts and locks. |
-| 3.40 | **Cross brace** (Marcus) | A steel cross brace springs loose across the walkway at chest height. Card 2. Its end bursts a wall bay; rain comes in sideways. |
+| 3.40 | **Cross brace** (stranger 2) | A steel cross brace springs loose across the walkway at chest height. Card 2. Its end bursts a wall bay; rain comes in sideways. |
 | 3.50 | The door | You two reach the east door. It is locked. |
-| 4.80 | **Handrail** (Rosa) | The handrail rips out of its posts one by one, running east, swinging across at waist height. Card 3. It reaches the east end at 5.40. |
-| 6.20 | **Roof rib** (Leah) | A roof rib swings down from its last bolt. Card 4. |
+| 4.80 | **Handrail** (stranger 3) | The handrail rips out of its posts one by one, running east, swinging across at waist height. Card 3. It reaches the east end at 5.40. |
+| 6.20 | **Roof rib** (stranger 4) | A roof rib swings down from its last bolt. Card 4. |
 | 7.40 | East bearing | Everything hangs on the east bearing. The span hinges down from the east end. |
-| 8.40 | **The span** (your partner) | Your partner reaches for you. Card 5. |
-| 9.00 | **The span** (you) | 11:11:00. Through your eyes. Card 6. Cut to white. |
-
-The lead you play is the last card (Sam's decision 10).
+| 8.40 | **The span** (your partner) | Your partner reaches for you. Card 5, with their name. |
+| 9.00 | **The span** (you) | 11:11:00. Through your eyes. Card 6, with your name. Cut to white. |
 
 ### 2.3 Every stranger's death foreshadows a level
 
 | On the skywalk | In the level |
 |---|---|
-| Walter: a light strip swinging down from its clips | Grace (level 2): the pot rack swinging down from its peg |
-| Marcus: a steel brace springing loose | Joel (level 3): the light rail's fixings walking out |
-| Rosa: a rail swinging across at waist height | Frank (level 4): the barrier arm and the sign |
-| Leah: a roof rib coming down from its last bolt | Claire (level 5): the hoist coming off its hook in the roof |
+| Stranger 1: a light strip swinging down from its clips | Grace (level 2): the pot rack swinging down from its peg |
+| Stranger 2: a steel brace springing loose | Joel (level 3): the light rail's fixings walking out |
+| Stranger 3: a rail swinging across at waist height | Frank (level 4): the barrier arm and the sign |
+| Stranger 4: a roof rib coming down from its last bolt | Claire (level 5): the hoist coming off its hook in the roof |
 
 ### 2.4 Who needs to be built
 
-Four strangers with faces and death cards: Walter, Marcus, Rosa, Leah. They appear only in this level and its film, never walking about in other levels, so they can be lighter than the named cast. Optional: two or three background strangers with no card, which can share bodies.
+- 4 strangers, full body with a good face: they each get a close shot and a death card.
+- 2 or 3 background strangers, full body, no close-ups, no card. They can share bodies and swap coats.
+- The named six as already planned.
+- Strangers appear only in level 1 and its film.
 
 ### 2.5 Playing level 1
 
-- **Start:** the snap back to 11:10:51. You two are 3 m from the east door, walking east. The strangers are behind you. The room clock shows nine seconds.
+- **Start:** the snap back to 11:10:51. You two are 3 m from the east door, side by side, facing east. The strangers are behind you, the four behind them.
 - **What the seer knows:** the door will lock when the power dies at 3.0. Nobody else can know that; the door is standing open.
-- **The two jobs:** one lead presses the door's hold button before 3.0 (from 2.0, so you cannot just stand on it from the start: before 2.0 the door is still closing and opening for people). The other must be through the doorway before the handrail reaches the east end at 5.4. Then the first follows. Both through by 5.4 and the level is won.
+- **The two jobs:** one lead presses the door's hold button between 2.0 and 3.0 (before 2.0 people are still passing through and the door is cycling). The other must be through the doorway before the handrail reaches the east end at 5.4. Then the first follows. Both through by 5.4 and the level is won.
+- **While you play,** the four's escape happens behind you exactly as in the premonition. A cut-in (picture in picture, 1.5 s, top right, no control taken away) shows Frank hauling Grace back at 2.4, so you know they are out.
 - **What kills you:** the door not held (locked at 3.0, the span takes you at 9.0); turning back west (the strip at 2.6, the brace at 3.4); being in the doorway at 5.4 (the handrail); standing still (the span).
-- **Escaped:** both leads on the east landing. From the doorway you watch the span go at 11:11:00 with the strangers on it, far and short, cut to white. Saved line: "You made it. They did not."
-- **Rollback:** any death plays your death card, then rolls back to the start of the level, the snap back. As many tries as you need. The old two-miss rule does not apply here: only the two of you are at stake.
-- **The strangers** cannot be reached in time. A shout makes heads turn and nothing more. This keeps it to the films' shape and keeps the level short.
+- **Escaped:** both leads on the east landing. From the doorway you watch the span go at 11:11:00, far and short, and cut to white. Across the gap, the four on the west landing.
+- **Restart:** any death plays your death card, then restarts at the snap back. As many tries as you need.
+- **The strangers** cannot be reached in time.
 
 ## 3. How the chain reaches each room
 
@@ -177,23 +184,23 @@ Never shows anything false. What the premonition shows is exactly what will happ
 
 After one viewing the seer should be able to say one sentence, such as: "It starts with the cold glass, something by the door hums, a pan slides, and the rack comes down on her at the counter."
 
-### 4.2 The beat list
+### 4.2 The beat list, shot by shot
 
-| # | Seconds | Picture | Sound |
-|---|---|---|---|
-| 0 | 0.0 to 0.6 | The carrier from the last room arrives: the dip, the thump, the knock, the gust | Room tone bends down in pitch |
-| 1 | 0.6 to 1.8 | The person, busy, at the end of their routine, back to the danger. Clock in frame. | Their own small sounds: a cloth, a pen |
-| 2 | 1.8 to 3.0 | Close-up of the small beginning letting go | One tiny clean sound in near silence |
-| 3 | 3.0 to 3.8 | One shot where one event sets two things going | Two different sounds, one each side |
-| 4 | 3.8 to 5.4 | Three close-ups, half a second each, on the strand the seer can see | One sound per link |
-| 5 | 5.4 to 6.4 | The other strand, indirectly: a reflection, a shadow, a hum | Heard more than seen |
-| 6 | 6.4 to 7.2 | Something loud stops short. Half a second of stillness. Must be a real moment of the chain. | Plain room tone |
-| 7 | 7.2 to 8.4 | The last link gives. The thing and the person in one frame. Slow motion starts here (section 5). | A rising tone |
-| 8 | 8.4 to 8.7 | Its shadow crosses them. Cut a few frames before contact. | Everything stops dead |
-| 9 | 8.7 to 10.0 | The red death card (section 5), shortened | One low note |
-| 10 | 10.0 to 11.0 | Beat 1 again, exactly. The clock reads earlier. The small thing is whole. | The room's music restarts from the same bar |
+About 10 seconds, on the seer's screen, in the lift as the doors close. Letterbox bars slide in over 0.3 s (2.39:1), the colour drains a little, the room tone bends down: that is how the player knows it is a vision. The grammar is section 7.0.
 
-On a retry, the premonition does not replay in full. The failed run was itself a premonition. Replay beats 7 to 10 only.
+| # | Seconds | Shot | Lens, framing | Camera | Speed | Sound |
+|---|---|---|---|---|---|---|
+| 0 | 0.0 to 0.6 | The carrier arriving: the dip, the thump, the knock, the gust | 24 mm, wide on the room from the lift door | Static, then a 3 cm jolt on the impact | 100% | The room tone pitches down a tone |
+| 1 | 0.6 to 1.8 | The person, busy, back to the danger. Clock in frame. | 50 mm, medium, eye level | Slow push in, 8 cm/s | 100% | Their own small sounds |
+| 2 | 1.8 to 3.0 | The small beginning letting go | 100 mm macro, the object fills a third of frame, shallow focus | Locked off | 40% on the release | One tiny clean sound, near silence |
+| 3 | 3.0 to 3.8 | One event sets two things going | 35 mm, both things in frame | Whip pan 0.15 s from one to the other | 100% | Two different sounds, left and right |
+| 4 | 3.8 to 5.4 | Three close-ups of the strand you see | 85 mm, tight, no geography | Each 0.5 s, cut on the motion | 100% | One sound per link, each pre-lapped 2 frames before its picture |
+| 5 | 5.4 to 6.4 | The other strand, indirectly | 50 mm on the person; the strand only as a reflection, a shadow, or out of focus behind them | Rack focus from the person to the background and back | 100% | Heard more than seen |
+| 6 | 6.4 to 7.2 | Something loud stops short | 35 mm | Static | 100% | Plain room tone. A held breath. |
+| 7 | 7.2 to 8.4 | The last link gives. The thing and the person in one frame. | 24 mm low angle, the thing above, the person below | Slow tilt up, 5 degrees a second | Ramp 100% to 25% over 6 frames | A rising tone |
+| 8 | 8.4 to 8.7 | Its shadow crosses their face | 85 mm close-up on the face | Locked | 25% | The pitch slides down; everything stops dead |
+| 9 | 8.7 to 10.0 | The red death card, short version | | | | One low sub hit, the X's slash |
+| 10 | 10.0 to 11.0 | Beat 1 again, exactly. The clock earlier. The small thing whole. | Same as beat 1 | Same move | 100% | The room's music restarts from the same bar |
 
 ### 4.3 Per level
 
@@ -207,7 +214,7 @@ On a retry, the premonition does not replay in full. The failed run was itself a
 
 ## 5. The death moment: slow motion and the red death card
 
-Used for the deaths in the opening premonition (four strangers, then you two), for every death in level 1 before a rollback, and for the end of every level premonition. Never used for a failed attempt in play: a miss still freezes in clear air, as built.
+Used for the deaths in the opening premonition (four strangers, then you two), for every death in level 1 before a restart, and for the end of every level premonition. Never used for a failed attempt in play: a miss still freezes in clear air, as built.
 
 ### 5.1 Slow motion
 
@@ -231,7 +238,7 @@ Matched to Sam's two references, frame by frame for the X.
 | 1.20 | The second stroke starts at the upper right. |
 | 1.43 | They cross. The lines under the X are cut, the dots near the crossing jolt outward and settle, a dark red haze swells at the crossing. |
 | 1.60 | Both strokes complete. The X breathes very slightly. |
-| 1.75 | The name builds letter by letter: each letter rises out of a red blur and settles to off-white, 0.06 s apart. Then a thin red line draws under it left to right, like one stroke of the X. Then a small line fades up below: in the opening the order and time, "Walter", "1 of 4, 11:10:53 PM"; at the end of a level premonition the level and time, "Grace", "Level 2, 11:14:06 PM". |
+| 1.75 | For a named person, the name builds letter by letter: each letter rises out of a red blur and settles to off-white, 0.06 s apart. Then a thin red line draws under it left to right, like one stroke of the X. Then a small line fades up below: for a stranger in the opening, no name, only the time, "11:10:53 PM"; for you two, your name and the time; at the end of a level premonition the level and time, "Grace", "Level 2, 11:14:06 PM". |
 | 2.90 to 3.30 | The dots fall away, the X fades last, black. |
 
 Opening film length: the same card in about 2.3 s, because six play in a row. Reduced motion: no building, no jolt, no falling; cut to the finished card, hold 1.2 s, cut to black.
@@ -336,32 +343,62 @@ The ending: the pebble is still in the threshold, under where the bolt was. One 
 
 ## 7. The opening film: shot list
 
-For later. It is made only when the avatars are finished. About 60 seconds. One sound runs under it: the building's hum and a clock tick that speeds up.
+For later. It is made only when the avatars are finished. About 75 seconds. Rendered in Blender from the built skywalk, at 24 fps, letterboxed 2.39:1.
 
-| # | Seconds | Shot |
-|---|---|---|
-| 1 | 0 to 4 | The tower at night in rain, from the street. Push up the facade to the lit skywalk on the 24th floor. |
-| 2 | 4 to 8 | On the span: Sam and Tanu at the front, talking. Behind them the strangers. Behind them, through the west door, Grace, Joel, Frank and Claire. A clock over the east door: 11:10:42. |
-| 3 | 8 to 12 | Inserts, under a second each, one per level: a bead swelling under a cold pipe in the cafe below; Joel's flask swinging on his bag; Frank's keys at the door; a steel coaster on Claire's coffee lid. |
-| 4 | 12 to 14 | Macro. The pebble by the bolt cover at the threshold, wet. Walter's boot passes it. |
-| 5 | 14 to 16 | From outside through wet glass: the line on the span. Walter steps on last. 11:10:51. |
-| 6 | 16 to 18 | Macro. A gust. The pane edge comes down on the pebble. Ping. The hairline starts. |
-| 7 | 18 to 21 | The hairline creeping under the strangers' feet, in focus, while they walk on, out of focus. |
-| 8 | 21 to 23 | The bolt shears. The whole frame drops 5 cm. Everyone on the span turns west. |
-| 9 | 23 to 27 | Walter looking back. Above him the light strip tears out and swings. Slow motion. Card 1, Walter. |
-| 10 | 27 to 29 | Sparks. The span's lights go out. Blue city light only. |
-| 11 | 29 to 33 | Marcus, bag on his shoulder. The brace pin snaps. Slow motion. Card 2, Marcus. |
-| 12 | 33 to 35 | The brace bursts a wall bay outward. Rain comes in sideways. |
-| 13 | 35 to 39 | The handrail ripping out of its posts toward Rosa and her trolley. Slow motion. Card 3, Rosa. |
-| 14 | 39 to 41 | Held breath. Wind. You two at the east door, pulling on it: locked. |
-| 15 | 41 to 45 | The roof splice opens above Leah, phone at her ear. Slow motion. Card 4, Leah. |
-| 16 | 45 to 48 | The east bearing squealing. The floor tilting. Everything loose slides west past camera: a phone, a delivery bag. |
-| 17 | 48 to 51 | Your partner reaching for you. Slow motion. Card 5. |
-| 18 | 51 to 53 | Through your eyes: their hand, the locked door light rising away. 11:11:00. Card 6, you. Cut to white. |
-| 19 | 53 to 54 | Black. Silence. |
-| 20 | 54 to 56 | Snap back. The west landing, the first frame of shot 2 again, exactly. The same line of small talk. 11:10:51. |
-| 21 | 56 to 58 | Macro. The pebble by the bolt cover, whole. |
-| 22 | 58 to 60 | Your lead's face: they saw it. The door is standing open. The countdown starts: nine seconds. Level 1 begins. |
+### 7.0 The film grammar
+
+Learned from how the films build these scenes; our images stay our own.
+
+- **The camera follows the energy, not the people.** Every shot is about the thing moving. The people are in the frame because the thing is about to reach them.
+- **Plant, then pay.** Every link is seen at rest before it moves. The pebble, the strip's clips, the brace pins, the rail sockets, the rib splice, the door's lock light: each gets a moment in the calm opening.
+- **Lenses:** 18 to 24 mm for where things are; 35 mm for people moving; 50 mm for faces; 85 to 100 mm macro for small causes; 135 mm, long and compressed, to stack the line of people and the hazard in one frame.
+- **Moves:** in the calm, slow push-ins of 5 to 10 cm a second and slow lateral tracks. Handheld micro-shake starts on the bolt shear and grows. Whip pans of 0.15 s link a cause to its effect. Rack focus from a foreground cause to a person behind it. No snap zooms (they read as cartoon).
+- **Speed:** 100% normal. 40% on each small cause (the ping, the shear). Before each death: ramp from 100% to 25% over 6 frames, hold 12 to 18 frames, hard cut to the card. One 100% beat with no slow motion at all in the middle, to keep it from becoming a pattern.
+- **Cut rhythm:** calm shots 3 to 4 s. Chain shots 0.6 to 1.5 s. Each death is four shots: cause insert (0.5 s), effect wide (1 s), the person's face (0.7 s, ramping), card. Cards get shorter through the film: 2.3 s, 2.1, 1.9, 1.7, then the two leads at 2.3. One held breath in the middle: a 2 s static wide.
+- **Sound:** rain and the span's hum under everything. A clock tick that speeds from 60 to 140 beats a minute. Every link has its own sound, and it pre-laps its picture by 2 frames. On each ramp the sound pitches down and the top end closes. On the card, silence, one sub hit, the X's slash. The first sound after a card is the next link.
+- **Colour:** cyan night and copper practicals. Red only on the cards.
+- **Safety:** nothing ever touches anyone on screen. Every death cuts on the face, a few frames before.
+
+### 7.1 Shot by shot
+
+| # | Seconds | Shot | Lens, framing | Camera, speed | Sound |
+|---|---|---|---|---|---|
+| 1 | 0 to 4 | The tower in rain from the street, the lit skywalk tiny between the towers | 24 mm, low, wide | Crane up the facade, 1.5 m/s, easing to a stop on the span | Rain, traffic, far |
+| 2 | 4 to 7 | Inside, the line on the span walking east: you two at the front, strangers, the four at the back | 135 mm from the east door, compressed, everyone stacked | Slow pull back, 5 cm/s | Footsteps, small talk, the span's hum |
+| 3 | 7 to 9 | The east door, its lock light green. Clock above: 11:10:44 | 50 mm | Locked off | A soft electronic tick |
+| 4 | 9 to 12 | Plants, 0.6 s each: the strip's three clips; a brace pin with a rust ring; the rail's post sockets; the rib splice bolts above | 85 mm, tight | Each a slow drift, 2 cm/s | The hum; one creak |
+| 5 | 12 to 14 | The pebble by the bolt cover at the west threshold. Claire's boot passes it. | 100 mm macro, floor level | Locked; rack focus from the pebble to the boot | Her step, close |
+| 6 | 14 to 16 | From outside through wet glass: the whole line on the span. 11:10:51. | 35 mm, side on, through rain | Lateral track west to east, 0.4 m/s | Rain on glass |
+| 7 | 16 to 18 | A gust. The pane edge comes down on the pebble. Ping. | 100 mm macro | Locked. 40%. | A clean high ping, then near silence |
+| 8 | 18 to 21 | The hairline creeping across the pane under the four's feet, in focus; they walk on, soft | 50 mm, floor level, looking west | Slow push, 5 cm/s | A thin glassy tick, speeding up |
+| 9 | 21 to 22 | Claire, on the threshold, looks down | 50 mm close | Locked | The tick stops |
+| 10 | 22 to 23 | The bolt shears. The whole frame drops 5 cm. | 24 mm wide, the full span | Camera drops with it, then handheld from here on | A bang, then the tube groaning |
+| 11 | 23 to 26 | **The four get out:** Frank hauls Grace back by her coat; Joel jumps the lip and turns; Claire holds the frame | 35 mm, handheld, from the landing looking out | Fast handheld push toward the threshold, 1 m/s | Scuffle, a shout, breath |
+| 12 | 26 to 27 | Above the space Joel just left, the strip tears out of two clips | 85 mm, up | Whip pan up from Joel, 0.15 s | Metal tearing, sparks crackling |
+| 13 | 27 to 29 | Stranger 1 turning toward the bang; the strip's shadow sweeping down over him | 50 mm on his face; the shadow first | Ramp 100% to 25% | The pitch slides down |
+| 14 | 29 to 31 | Card 1 | | | Silence, sub hit, slash |
+| 15 | 31 to 32 | Sparks; every light on the span dies; the east door's lock light snaps from green to red | 24 mm wide, then a 50 mm insert of the lock light | Cut on the blackout | A short, then the hum stops |
+| 16 | 32 to 33 | A brace pin shivering out of its hole | 100 mm macro | Locked. 40%. | A rising whine |
+| 17 | 33 to 35 | The brace springs across at chest height toward stranger 2 and his bag | 24 mm, low; the brace enters frame first | Whip pan along the brace. Ramp to 25%. | A steel twang |
+| 18 | 35 to 37 | Card 2 | | | Silence, sub hit, slash |
+| 19 | 37 to 38 | The brace end bursts a wall bay outward; rain comes in sideways | 35 mm | 100%, no slow motion | Wind roaring in |
+| 20 | 38 to 40 | You two at the east door, pushing it. Locked. | 50 mm, over your shoulder to the red lock light | Handheld | Rattling, rain |
+| 21 | 40 to 42 | Held breath: the whole span, dark, rain blowing through. Nothing moves. | 18 mm wide, static | Locked | Only wind |
+| 22 | 42 to 44 | The handrail ripping out of its posts, ping, ping, ping, running toward camera | 135 mm, compressed down the rail | Pull back with it, 2 m/s | Each socket a hard ping |
+| 23 | 44 to 46 | Stranger 3 behind her trolley as the rail swings | 50 mm. Ramp to 25%. | | The pings stop |
+| 24 | 46 to 48 | Card 3 | | | Silence, sub hit, slash |
+| 25 | 48 to 50 | Above: the rib splice opening, bolts shearing one by one | 85 mm, straight up | Slow rotation, 10 degrees a second | Bolts snapping |
+| 26 | 50 to 52 | Stranger 4, phone at her ear, the rib's shadow | 50 mm. Ramp to 25%. | | Her call voice, distant, then the slide |
+| 27 | 52 to 54 | Card 4 | | | Silence, sub hit, slash |
+| 28 | 54 to 57 | The east bearing pad squealing; the floor tilting; everything loose slides west past camera: a phone, a bag | 24 mm, floor level, looking west | Camera tilts with the floor, handheld | A long steel squeal |
+| 29 | 57 to 60 | Across the gap at the west end: the four on the landing, watching | 135 mm, compressed, through the dark span | Locked | Rain |
+| 30 | 60 to 62 | Your partner reaching for you | 50 mm. Ramp to 25%. | | Their breath |
+| 31 | 62 to 64 | Card 5, with their name | | | |
+| 32 | 64 to 66 | Through your eyes: their hand; the red lock light rising away. 11:11:00. | 35 mm POV | Fall away, slowing | Everything stops |
+| 33 | 66 to 68 | Card 6, with your name. Cut to white. | | | One sub hit. White. |
+| 34 | 68 to 70 | Black. Silence. | | | |
+| 35 | 70 to 72 | Snap back: shot 2 again, exactly. 11:10:51. | Same as shot 2 | Same move | The same line of small talk |
+| 36 | 72 to 75 | The lock light, green. Your lead's face: they saw it. The countdown: nine seconds. Level 1 begins. | 50 mm | Push in, 10 cm/s | The tick, at 60 again |
 
 ## 8. What we took from the films, and what we must not take
 
@@ -390,16 +427,11 @@ What is fully ours, worth saying to the jury first: no unseen will, a visible ph
 
 ## 9. Decisions for Sam
 
-Answered on 11 Dec: strangers die on the skywalk; the skywalk is level 1 and you escape it; the lead you play is the last card; the death card; the kitchen's first link (B, the cold pipe).
+Answered on 11 Dec: strangers die and the named group escapes on its own; the skywalk is level 1, played; strangers' cards carry no names; keep level 6; every level just restarts; the death card; the kitchen's cold pipe.
 
 Still open:
-1. **Do you escape alone, or must you get the named four off too?** I have them still on the west landing, so they are safe without you. If you want them on the span with you, level 1 needs a third job and gets harder.
-2. **The strangers:** Walter, Marcus, Rosa, Leah, four with cards. Right people, right number?
-3. **The last level:** keep level 6 (your own chain at the torn edge, ending on the pebble), or end after Claire?
-4. **Faces or silhouettes in the film.** I would take faces.
-5. **Failing.** Your latest rule is "restart the level". The kitchen as built gives two tries, then Grace is lost and the finale gets harder (your rule from 11 Dec). I would drop the losing and keep restarts only, as you said today. The build thread would change the kitchen to match.
-
-The kitchen stays as built, now level 2, with the cold pipe change.
+1. **The shot lists** (sections 4.2 and 7). Approve before anything is rendered.
+2. **Faces or silhouettes in the film.** I would take faces.
 
 ## 10. Out of scope
 
