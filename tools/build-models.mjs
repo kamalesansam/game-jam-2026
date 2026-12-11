@@ -44,6 +44,19 @@ const MODELS = [
   ...['potted_plant_02', 'street_lamp_01'].map((id) => [id, ph(id), 512, 0.25]),
   ...['metal_trash_can', 'modular_airduct_rectangular_01', 'modular_industrial_pipes_01', 'mounted_fluorescent_lights']
     .map((id) => [id, ph(id), 512, 0.5, true]),
+  // Gym (mission 2). Sketchfab, CC BY 4.0, darkened by tools/blender/gym.py --retint
+  ['treadmill', sf('treadmill_machine.glb'), 1024, 0.5],
+  ['lat_pulldown', sf('gym_lat_pulldown_dark.glb'), 1024, 0.5],
+  ['weight_room_set', sf('weight_room_set_1_dark.glb'), 1024, 0.5],
+  ['dumbbell_rack', sf('dumbell_rack_dark.glb'), 1024, 0.08],
+  ['flat_bench', sf('flat_bench_dark.glb'), 1024, 0.5],
+  ['ring_light', sf('ring_light_dark.glb'), 1024, 0.6],
+  ['track_spot', sf('218247_fuoco_lightstar_dark.glb'), 512, 0.6],
+  ['exit_light', sf('low-poly_exit_light_ceiling_sign_light.glb'), 512, 1],
+  ['barbell', sf('olympic_barbell_and_weights_dark.glb'), 1024, 0.4],
+  ['medicine_ball', sf('basket_bullet_10_lb_dark.glb'), 512, 0.05],
+  // Gym, Poly Haven CC0
+  ...['modified_thermos', 'boombox', 'security_camera_01'].map((id) => [id, ph(id), 512, 0.6]),
 ];
 
 const only = process.argv.slice(2);

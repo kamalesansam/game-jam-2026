@@ -22,6 +22,17 @@ Licence: https://creativecommons.org/licenses/by/4.0/
 | Old Flat Top Grill – Commercial Burger Griddle | #YouKatta | https://sketchfab.com/3d-models/old-flat-top-grill-commercial-burger-griddle-950244e7f5944f72a45b602746519f91 | `flat_grill` |
 | Filthy Metal Sink - 4096px² | Mark Peters | https://sketchfab.com/3d-models/filthy-metal-sink-4096px2-dcd2b91f54014e95bd488e12f0d54d61 | `metal_sink` |
 | Stainless Steel Shelving Restaurant Equipment | jimbogies | https://sketchfab.com/3d-models/stainless-steel-shelving-restaurant-equipment-01addf6c21304a26a9634cbf725230ef | `steel_shelving` |
+| Treadmill Machine | Sousinho | https://sketchfab.com/3d-models/treadmill-machine-faed3a2a275b4fd68089e1d8bdfb7f89 | `treadmill` |
+| Gym Lat Pulldown | neilken | https://sketchfab.com/3d-models/gym-lat-pulldown-50fb1df222e6468f9d7ada63c45d673d | `lat_pulldown` |
+| Weight Room Set 1 | Tytan | https://sketchfab.com/3d-models/weight-room-set-1-1d18318c3e81407b8321159fb3424026 | `weight_room_set` |
+| Dumbell Rack | Polyowl studios | https://sketchfab.com/3d-models/dumbell-rack-289296b55ec141dda74406d6d3924e09 | `dumbbell_rack` |
+| Flat Bench | Sousinho | https://sketchfab.com/3d-models/flat-bench-b56ab6e2b50246c88c7f72a4f16fc857 | `flat_bench` |
+| Ring Light | Mehdi Shahsavan | https://sketchfab.com/3d-models/ring-light-fe2d9eda3939484ea10c3ebc4887c28a | `ring_light` |
+| 218247 Fuoco Lightstar | LIGHTSTAR GROUP | https://sketchfab.com/3d-models/218247-fuoco-lightstar-f96dd7ab96a94da28426bf7b68f8380a | `track_spot` |
+| Low-Poly Exit light ceiling sign light | Shuckwaffles | https://sketchfab.com/3d-models/low-poly-exit-light-ceiling-sign-light-ca3070fa6fa240e6838638cb5c002c51 | `exit_light` |
+| Olympic Barbell And Weights | abdullahpowerfull | https://sketchfab.com/3d-models/olympic-barbell-and-weights-81b40d5e07e246e5b851c2f1a2ef60ab | `barbell` |
+| Basket Bullet 10 LB | basketbullet | https://sketchfab.com/3d-models/basket-bullet-10-lb-d18692ce01d74c368ab953812e3b80d0 | `medicine_ball` |
+| Low Poly Night City Building Skyline | 99.Miles | https://sketchfab.com/3d-models/low-poly-night-city-building-skyline-b0035b8713b048bb8ddf311ee67c28c8 | gym backdrop (baked into the picture) |
 
 ## 3D models, textures and HDRIs from Poly Haven (CC0, public domain)
 
@@ -33,9 +44,9 @@ hanging_industrial_lamp, caged_hanging_light, industrial_wall_sconce, mounted_fl
 modular_airduct_rectangular_01, wine_bottles_01, tea_set_01, metal_jug, wooden_bowl_01, potted_plant_02, metal_trash_can,
 plastic_crate_01, wall_clock, fire_alarm, korean_fire_extinguisher_01, CashRegister_01, croissant, wooden_spoon,
 modular_industrial_pipes_01, exterior_aircon_unit, bar_chair_round_01, WetFloorSign_01, cardboard_box_01, jug_01, brass_goblets,
-modular_urban_apartments_facade, modular_factory_facade, street_lamp_01.
+modular_urban_apartments_facade, modular_factory_facade, street_lamp_01, modified_thermos, boombox, security_camera_01.
 
-Textures: granite_tile, long_white_tiles, metal_plate_02, rubber_tiles.
+Textures: granite_tile, long_white_tiles, metal_plate_02, rubber_tiles, concrete_wall_008.
 
 HDRIs: warm_restaurant_night, shanghai_bund, hansaplatz.
 
