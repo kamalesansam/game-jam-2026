@@ -335,6 +335,10 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // a soft cool fill riding just above the camera, the way a film crew lights faces against a bright doorway: it only
   // reaches people within a few metres, so the baked walls keep their own light
   const fill = new THREE.PointLight(0xc4d4ec, 0, 6, 2); fill.castShadow = false; scene.add(fill);
+  // in the opening, a soft key from beside the camera, a third of the way to what it looks at: a film set's bounce card.
+  // It lifts faces out of the doorway's glow without flattening them, and stays low enough for the night to keep its blacks.
+  const key = new THREE.SpotLight(0xe8e0d4, 0, 9, 0.7, 1, 2); key.castShadow = false; scene.add(key, key.target);
+  const keyLook = new THREE.Vector3(), keySide = new THREE.Vector3();
   const white = document.createElement('div');
   Object.assign(white.style, { position: 'fixed', inset: '0', background: '#f3f1ec', opacity: '0', pointerEvents: 'none', zIndex: 31, transition: 'none' });
   document.body.appendChild(white);
@@ -510,6 +514,14 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     for (const [a, sw] of sways) if (a.root.visible) sw.update(dt * st.timeScale);
     fill.intensity = st.phase === 'off' ? 0 : st.phase === 'premo' ? 2.2 : 1.2;
     fill.position.copy(camera.position).y += 0.35;
+    key.intensity = st.phase === 'premo' ? 8 : 0;
+    if (play.cinema && key.intensity) {
+      keyLook.fromArray(play.cinema.look); key.target.position.copy(keyLook).y -= 0.2;
+      keySide.subVectors(keyLook, camera.position); const dist = keySide.length();
+      key.position.copy(keyLook).addScaledVector(keySide, -Math.max(1.8, 0.67 * dist) / dist);   // never nearer a face than 1.8 m: no hot spots
+      keySide.set(-keySide.z, 0, keySide.x).normalize().multiplyScalar(0.9);   // off to the camera's left
+      key.position.add(keySide).y += 0.5;
+    }
     if (st.phase === 'live' && !st.doom && !st.rewind) {
       const g = guide();
       if (g !== st.said) { st.said = g; hud.tip(g || '', g ? 1e9 : 0.01); if (g) sound.play('send'); }
