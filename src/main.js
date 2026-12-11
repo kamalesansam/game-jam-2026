@@ -59,7 +59,10 @@ const play = await makePlay({ canvas, camera, room: kitchen, scene });
 function walk() {
   controls.enabled = false;
   play.start();
-  renderer.shadowMap.autoUpdate = true;   // people move, so their shadows are drawn every frame
+  // People move, so shadows are drawn every frame. The room's own shadows are already baked into it,
+  // so only the people are drawn into the shadow map: that keeps the extra pass tiny.
+  kitchen.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+  renderer.shadowMap.autoUpdate = true;
   play.input.lock();
   hudView.textContent = 'W A S D to walk. Move the mouse to look. Esc to stop.';
 }

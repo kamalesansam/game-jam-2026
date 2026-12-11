@@ -37,7 +37,9 @@ modular_urban_apartments_facade, modular_factory_facade, street_lamp_01.
 
 Textures: granite_tile, long_white_tiles, metal_plate_02, rubber_tiles.
 
-HDRIs: warm_restaurant_night, shanghai_bund.
+HDRIs: warm_restaurant_night, shanghai_bund, hansaplatz.
+
+The street seen through the kitchen window is cut from the panorama hansaplatz (a city street at night).
 
 ## Textures from ambientCG (CC0, public domain)
 
@@ -50,6 +52,7 @@ Marble016, Marble023.
 | Library | Licence | Use |
 |---|---|---|
 | three.js | MIT | Rendering in the browser |
+| Rapier (@dimforge/rapier3d-compat) | Apache 2.0 | Physics and the character controller |
 | Vite | MIT | Dev server and build |
 | glTF Transform | MIT | Shrinking models for the web (build step only) |
 | Blender | GPL (tool only, not shipped) | Building, texturing and rendering the rooms |
