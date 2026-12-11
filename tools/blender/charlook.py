@@ -3,7 +3,7 @@ import bpy, os, math
 from mathutils import Vector
 
 
-def stage(scene, center, fwd, left, face, height, OUT, NAME, SAMPLES, shots=("full", "face")):
+def stage(scene, center, fwd, left, face, height, OUT, NAME, SAMPLES, shots=("full", "face"), key=1.0):
     up = Vector((0, 0, 1))
     # ---------- set: wet floor, dark tiled wall, fog ----------
     def mat(name):
@@ -92,7 +92,7 @@ def stage(scene, center, fwd, left, face, height, OUT, NAME, SAMPLES, shots=("fu
 
     L = lambda a, b, c: center + left * a + fwd * b + up * c
     # warm copper pendant key, above and to camera-left, slightly in front
-    light("SPOT", L(0.7, 1.0, 3.0), face - up * 0.2, 1700, (1.0, 0.6, 0.3), size=0.1, spot=42)
+    light("SPOT", L(0.7, 1.0, 3.0), face - up * 0.2, 1700 * key, (1.0, 0.6, 0.3), size=0.1, spot=42)
     # cold blue window rim from behind right
     light("AREA", L(-1.3, -1.0, 2.2), face, 200, (0.38, 0.56, 1.0), size=0.9)
     # red sign spill from behind left, low
