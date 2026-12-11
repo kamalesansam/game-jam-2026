@@ -34,12 +34,12 @@ const span01 = (t, a, b) => clamp01((t - a) / (b - a));
 const ease = (k) => k * k * (3 - 2 * k);
 const V = (a) => new THREE.Vector3().fromArray(a);
 
-// A rod of length L hinged at one end, let go at angle a0 from upright (or from level when down = true):
+// A rod of length L hinged at one end, let go at angle a0 from upright (or, with fromLevel, a0 down from level):
 // theta'' = (3g / 2L) * sin(theta), starting at angular speed w0 (the kick of whatever let it go). Integrated once, read back as a table.
-function hingedRod(L, a0, until, stop = Math.PI / 2, w0 = 0) {
+function hingedRod(L, a0, until, stop = Math.PI / 2, w0 = 0, fromLevel = false) {
   const dt = 1 / 600, k = (3 * G) / (2 * L), out = [a0];
   let a = a0, w = w0;
-  for (let t = dt; t <= until; t += dt) { w += k * Math.sin(a) * dt; a = Math.min(stop, a + w * dt); out.push(a); }
+  for (let t = dt; t <= until; t += dt) { w += k * (fromLevel ? Math.cos(a) : Math.sin(a)) * dt; a = Math.min(stop, a + w * dt); out.push(a); }
   return (tau) => (tau <= 0 ? a0 : out[Math.min(out.length - 1, Math.floor(tau / dt))]);
 }
 
@@ -83,11 +83,12 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const crackEnd = d.crack[d.crack.length - 1][0];
   const crackPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), x0);
   renderer.localClippingEnabled = true;
-  for (const n of ['sw_crack', 'sw_crack_edge']) parts[n]?.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.clippingPlanes = [crackPlane]; } });
+  // the pack's red glow in the crack, held under the lamps' brightness so it reads as light in the glass, not a mark on screen
+  for (const n of ['sw_crack', 'sw_crack_edge']) parts[n]?.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.clippingPlanes = [crackPlane]; m.material.emissiveIntensity = Math.min(m.material.emissiveIntensity ?? 1, 1) * 0.35; } });
   const pebbleRest = parts.sw_pebble ? parts.sw_pebble.position.clone() : null;
 
   // motion curves, once
-  const stripSwing = hingedRod(stripL, 0.02, 1.2, Math.PI / 2);           // from level, about the east hanger
+  const stripSwing = hingedRod(stripL, 0.0, 1.2, Math.PI / 2, 0, true);           // from level, about the east hanger
   const braceFall = hingedRod(brace.h, 0.04, 2.0, Math.acos(Math.min(1, 1.6 / brace.h)), 1.1);   // sheared at the top, kicked in   // comes to rest across the tube
   const ribFall = hingedRod(rib.h, 0.04, 2.0, Math.acos(Math.min(1, 1.6 / rib.h)), 1.1);
   const spanFall = hingedRod(x1 - x0, 0.0055, 4.0, 1.35, 0.3);   // the bearing lets go with a lurch                    // about the east bearing, west end first
@@ -207,6 +208,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (t >= T.power) p = 0;
     for (const [l, i0] of lamps) l.intensity = i0 * p;
     for (const m of room.lampGlow) m.material.emissiveIntensity = m.userData.glow * p;
+    const lit = 0.3 + 0.7 * p;   // what is left without the lamps: the city through the glass
+    for (const [mat, e, c] of room.spanBaked) { if (mat.emissiveIntensity !== undefined) mat.emissiveIntensity = e * lit; if (c && mat.isMeshBasicMaterial) mat.color.copy(c).multiplyScalar(lit); }
     // the door
     for (const [leaf, rest, side] of doorLeaves) leaf.position.set(rest.x, rest.y, rest.z + side * 0.88 * ease(st.doorK));
     // fallen pieces become things to walk round
@@ -329,7 +332,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     { to: T.crack, cam: (t) => ({ pos: P(d.bolt[0] + 0.55, 0.16, d.bolt[2] + 0.5), look: P(d.bolt[0], 0.02, d.bolt[2]), fov: 30 }) },
     { to: T.bolt, cam: (t) => { const x = crackPlane.constant; return { pos: P(x + 0.7 - 0.25 * span01(t, T.crack, T.bolt), 0.22, 0.85), look: P(x - 0.1, 0.0, 0.25), fov: 34 }; } },
     { to: T.strip, cam: () => ({ pos: P(-6.4, 1.45, 0.65), look: P(0, 1.1, 0), fov: 46 }) },
-    { to: T.power, cam: (t) => ({ pos: P(wsx(strangers[0]) + 1.6, 1.55, -0.1), look: P(wsx(strangers[0]) - 0.2, 1.9 - 0.4 * span01(t, T.strip, T.power), -1.0), fov: 42 }), slow: strangers[0] },
+    { to: T.power, cam: (t) => ({ pos: P(wsx(strangers[0]) + 3.0 - 0.3 * span01(t, T.bolt, T.power), 1.1, 0.25), look: P(wsx(strangers[0]) - 0.3, 2.0 - 0.5 * span01(t, T.stripLet, T.power + 0.3), -1.1), fov: 52 }), slow: strangers[0] },
     { to: T.brace, cam: (t) => ({ pos: P(5.2, 1.6, 0.9), look: P(doorX, 1.2, -0.2), fov: 44 }) },
     { to: T.rail, cam: (t) => ({ pos: P(wsx(strangers[1]) + 1.9, 1.5, -0.9), look: P(wsx(strangers[1]) - 0.2, 1.4, 0.8), fov: 42 }), slow: strangers[1] },
     { to: T.railEnd + 0.2, cam: (t) => { const f = railFront(t); return { pos: P(f + 1.2, 1.35, -0.75), look: P(f - 1.4, 1.05, 1.1), fov: 48 }; }, slow: strangers[2] },
@@ -367,7 +370,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       resetWorld(); place(false); st.t = -0.6; play.cinema = null; player.locked = false; partner.locked = false;
       camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('WASD to move. Mouse to look. Q sends your partner. E uses what is in front of you.', 6);
     }
-    if (phase === 'won') { sound.play('saved'); st.winT = 0; }
+    if (phase === 'won') { sound.play('saved'); st.winT = 0; st.said = null; hud.tip('', 0.01); hud.unlabel('release'); }
     if (phase === 'done') { hud.result(TEXT.win, TEXT.winSmall); }
   }
 

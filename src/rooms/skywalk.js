@@ -47,12 +47,20 @@ export async function buildSkywalk(renderer, onProgress) {
 
   // ---- live light: the lamp row moves and dies with the span; the warm door light stays with the tower
   for (const [n, l] of Object.entries(room.lights)) {
-    if (n.startsWith('lamp_')) { span.attach(l); l.distance = 6; l.decay = 2; }
+    // the baked walls already carry the lamps' light; the live copies are there to light the people, who are not baked,
+    // so they are set to what a person standing under a 34 W strip actually receives once tone mapping is through
+    if (n.startsWith('lamp_')) { span.attach(l); l.distance = 6; l.decay = 2; l.intensity *= 6; }
   }
   room.lampGlow = [];
-  room.shell.traverse((m) => { if (m.isMesh && /^sw_(lamp_diffusers|rail_lights)/.test(m.name)) room.lampGlow.push(m); });
+  // the lamp rows were baked together into the span's glow meshes; the walls they lit were baked with them, so when the
+  // power dies the span's baked light is brought down to what the city alone gives it
+  span.traverse((m) => { if (m.isMesh && (/^sw_(lamp_diffusers|rail_lights)/.test(m.name) || /^shell_span_glow/.test(m.name))) room.lampGlow.push(m); });
+  room.spanBaked = [];
+  span.traverse((m) => { if (m.isMesh && /^shell_span_(frame|floor|metal)/.test(m.name) && m.material) { m.material = m.material.clone(); room.spanBaked.push([m.material, m.material.emissiveIntensity ?? 1, m.material.color ? m.material.color.clone() : null]); } });
   if (room.parts.strip_w_glow) room.lampGlow.push(room.parts.strip_w_glow);
   for (const m of room.lampGlow) m.userData.glow = m.material.emissiveIntensity ?? 1;
+  // the city's own glow through the glass, from all round: keeps faces readable once the lamps die
+  const city = new THREE.HemisphereLight(0x7f97b8, 0x0d1015, 0.35); city.name = 'city_fill'; group.add(city); room.cityFill = city;
   const warm = room.lights.door_warm;
   if (warm) { warm.castShadow = true; warm.shadow.mapSize.set(1024, 1024); warm.shadow.bias = -0.0008; warm.shadow.camera.near = 0.2; warm.shadow.camera.far = 9; }
 
