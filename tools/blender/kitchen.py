@@ -195,9 +195,7 @@ cup.visible_shadow = False
 cylinder('water', 0.0365, 0.10, (gx, gy, gz + 0.056), M_WATER, verts=48).visible_shadow = False
 for k, (dx, dy, dz, r) in enumerate([(0.008, 0.004, 0.1, 0.4), (-0.012, -0.006, 0.094, 1.1)]):
     box(f'ice_{k}', (0.024, 0.024, 0.024), (gx + dx, gy + dy, gz + dz), M_GLASS, bevel=0.005, rot=(r, r * 0.7, r * 1.3))
-BEAD = (gx + 0.041, gy - 0.004, gz + 0.105)
-bpy.ops.mesh.primitive_uv_sphere_add(radius=0.005, location=BEAD)
-bpy.context.active_object.name = 'bead'; bpy.context.active_object.data.materials.append(M_WATER); bpy.ops.object.shade_smooth()
+GLASS_BEAD = (gx + 0.041, gy - 0.004, gz + 0.105)
 
 STRIP = (XW0 + 1.25, YS + 0.6, T)
 place('power_strip', 'power_strip', STRIP, rz=PI / 2 + 0.05, depth=0.6)
@@ -231,6 +229,35 @@ cylinder('lever_rose', 0.045, 0.012, (LEVER_PIVOT[0], LEVER_PIVOT[1] + 0.02, LEV
 cylinder('lever_boss', 0.02, 0.04, (LEVER_PIVOT[0], LEVER_PIVOT[1], LEVER_PIVOT[2]), M_BRASS, rot=(PI / 2, 0, 0), verts=16)
 lever = loose([_rod, _knob], 'lever', origin=LEVER_PIVOT)
 STEAM = (MACHINE[0] + 0.05, MACHINE[1] - 0.05, T + 0.5)
+# ---------------------------------------------------------------- the cold water pipe (the first link): it crosses the room under
+# the ceiling, above the island, in the same brushed steel as the rest of the kitchen. A bead of condensation forms on its
+# underside right over the power strip, and drops straight into it.
+PIPE = dict(y=STRIP[1] - 0.02, z=3.42, r=0.055)   # 110 mm, above the rack and its chains (2.6 m would run through them)
+cylinder('cold_pipe', PIPE['r'], W - 0.02, (0, PIPE['y'], PIPE['z']), M_STEEL_DARK, rot=(0, PI / 2, 0), verts=32)
+for i in range(8):   # stainless bands every 1.2 m, each with two screws
+    px = -4.2 + 1.2 * i
+    cylinder(f'cold_pipe_band_{i}', PIPE['r'] + 0.004, 0.035, (px, PIPE['y'], PIPE['z']), M_STEEL, rot=(0, PI / 2, 0), verts=32)
+    for sz in (-1, 1):
+        cylinder(f'cold_pipe_screw_{i}_{sz}', 0.006, 0.01, (px, PIPE['y'] - PIPE['r'] - 0.006, PIPE['z'] + sz * 0.02), M_STEEL, rot=(PI / 2, 0, 0), verts=10)
+for i, px in enumerate((-3.6, -1.5, 0.9, 3.7)):   # hangers: a clamp round the pipe on a rod up to the ceiling
+    bpy.ops.mesh.primitive_torus_add(major_radius=PIPE['r'] + 0.006, minor_radius=0.006, location=(px, PIPE['y'], PIPE['z']), rotation=(0, PI / 2, 0), major_segments=24, minor_segments=8)
+    _c = bpy.context.active_object; _c.name = f'cold_pipe_clamp_{i}'; _c.data.materials.append(M_STEEL_DARK); bpy.ops.object.shade_smooth()
+    if 'UVMap' not in _c.data.uv_layers: _c.data.uv_layers.new(name='UVMap')
+    SHELL.append(_c)
+    cylinder(f'cold_pipe_rod_{i}', 0.006, H - PIPE['z'] - PIPE['r'], (px, PIPE['y'], (H + PIPE['z'] + PIPE['r']) / 2), M_STEEL_DARK, verts=8)
+_vx = STRIP[0] - 1.1   # a gate valve, so it reads as a water line
+cylinder('cold_pipe_valve', 0.05, 0.12, (_vx, PIPE['y'], PIPE['z']), M_STEEL_DARK, rot=(0, PI / 2, 0), verts=24)
+cylinder('cold_pipe_stem', 0.008, 0.09, (_vx, PIPE['y'], PIPE['z'] - 0.09), M_STEEL, verts=10)
+bpy.ops.mesh.primitive_torus_add(major_radius=0.05, minor_radius=0.008, location=(_vx, PIPE['y'], PIPE['z'] - 0.14), major_segments=24, minor_segments=8)
+_w = bpy.context.active_object; _w.name = 'cold_pipe_wheel'; _w.data.materials.append(M_COPPER); bpy.ops.object.shade_smooth()
+if 'UVMap' not in _w.data.uv_layers: _w.data.uv_layers.new(name='UVMap')
+SHELL.append(_w)
+BEAD = (STRIP[0], PIPE['y'], PIPE['z'] - PIPE['r'] - 0.006)   # hangs from the pipe's underside, right over the strip
+for i, (bx, br) in enumerate([(-3.1, 0.004), (-2.2, 0.005), (-1.6, 0.0035), (-0.3, 0.0045), (0.6, 0.004), (1.7, 0.005), (2.6, 0.0035), (3.9, 0.0045)]):
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=br, location=(bx, PIPE['y'] + 0.01, PIPE['z'] - PIPE['r'] - br * 0.6))   # condensation on its underside
+    _b = bpy.context.active_object; _b.name = f'pipe_bead_{i}'; _b.data.materials.append(M_WATER); bpy.ops.object.shade_smooth()
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.006, location=BEAD)
+bpy.context.active_object.name = 'bead'; bpy.context.active_object.data.materials.append(M_WATER); bpy.ops.object.shade_smooth()
 box('strip_switch', (0.014, 0.022, 0.008), (STRIP[0] - 0.02, STRIP[1] - 0.22, T + 0.047), M_LED_RED, bevel=0.002)
 
 # ---------------------------------------------------------------- the copper pot rack, on chains from a timber post, over the island
@@ -411,6 +438,7 @@ CAMS = {
     'lever': camera('cam_lever', (LEVER_PIVOT[0] - 0.6, LEVER_PIVOT[1] - 0.9, T + 0.55), (LEVER_PIVOT[0], LEVER_PIVOT[1], T + 0.2), 40),
     'breaker': camera('cam_breaker', (BRK['x'] + 0.9, -D / 2 + 1.6, 1.6), (BRK['x'] + 0.15, -D / 2, 1.5), 45),
     'peg': camera('cam_peg', (RACK['x'] - 1.6, RACK['y'] - 1.6, 2.0), (RACK['x'], RACK['y'], 3.0), 50),
+    'pipe': camera('cam_pipe', (XW0 + 0.1, YS - 1.4, 1.55), (1.6, 4.0, 3.0), 60),
     'cutaway': camera('cam_cutaway', (-4.6, -3.7, 3.7), (0.8, 0.8, 0.8), 74),
 }
 setup_cycles(scene, RW, RH, SPP, exposure=0.75, look='AgX - Punchy')
@@ -423,7 +451,7 @@ def write_json(out, backdrop, parts=None):
     room_json(os.path.join(out, 'room.json'), extra=dict(
         size=[W, H, D], window=dict(center=g((WIN['x'], D / 2, WIN['z'])), width=WIN['w'], height=WIN['h']), backdrop=backdrop,
         island=dict(x=ISL['x'], z=-ISL['y'], w=ISL['w'], d=ISL['d'], top=ISL['top']), rack=dict(pos=g((RACK['x'], RACK['y'], RACK['z']))),
-        glass=g((gx, gy, gz)), bead=g(BEAD),
+        glass=g((gx, gy, gz)), bead=g(BEAD), drip=dict(start=g(BEAD), pipe=dict(y=PIPE['z'], z=-PIPE['y'], r=PIPE['r'])),
         door=dict(pos=g((DOOR['x'], -D / 2, 0)), width=DOOR['w']),
         parts=parts if parts is not None else [o.name for o in LOOSE],
         # live lamps for people and props; every other lamp is only in the baked light
@@ -525,6 +553,9 @@ if '--export' in argv:
         'black_paint': ((0.012, 0.013, 0.016), 0.32, 0.0), 'brass': ((0.78, 0.57, 0.24), 0.28, 1.0), 'copper': ((0.82, 0.42, 0.24), 0.3, 1.0)})
     write_json(out, backdrop, parts)
 else:
+    if '--no-pipe' in argv:   # for a before and after
+        for o in bpy.data.objects:
+            if o.name.startswith(('cold_pipe', 'pipe_bead')): o.hide_render = True
     which = argv[argv.index('--cam') + 1] if '--cam' in argv else 'hero'
     for name in which.split(','):
         render(scene, CAMS[name], OUT if ',' not in which else OUT.replace('.jpg', f'_{name}.jpg'))

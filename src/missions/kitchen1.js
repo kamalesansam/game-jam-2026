@@ -12,7 +12,7 @@ export const T = {
   leverOpen: 2.9, breakerOpen: 3.0, together: 1.0, cutHold: 0.6, partnerDelay: 0.2, reach: 0.9, facing: Math.PI / 3,
 };
 const TEXT = {
-  card1: '11:08 PM. The cafe kitchen.', card2: 'Grace is closing up. She has done this round a thousand times.',
+  card1: '11:14 PM. The cafe kitchen.', card2: 'Grace is closing up. She has done this round a thousand times.',
   // one instruction at a time; the next appears when the last is done
   stepSend: 'Look at the breaker box by the door and press Q. Your partner will go to it.',
   stepWalk: (where) => `Now walk to the ${where} and face it.`,
@@ -78,8 +78,21 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const steamFrom = V(s.steam), pegAt = V(s.peg), stripAt = V(s.strip), brkAt = V(s.breaker_box), leverAt = V(s.lever), breakerAt = V(s.breaker);
   // every path is worked out from the places the room names, so the chain follows the room wherever its things stand
   const glassAt = V(room.data.glass), toStrip = stripAt.clone().sub(glassAt).setY(0).normalize();
-  const beadPath = new THREE.CatmullRomCurve3([V(room.data.bead), glassAt.clone().addScaledVector(toStrip, 0.05).setY(glassAt.y + 0.004),
-    glassAt.clone().lerp(stripAt, 0.4).setY(isl.top + 0.04), stripAt.clone()]);
+  // the bead: either it runs off the glass to the strip, or (as built now) it hangs from the cold pipe and drops straight in
+  const drip = room.data.drip;
+  const beadPath = drip
+    ? new THREE.LineCurve3(V(drip.start), stripAt.clone().setY(isl.top + 0.035))
+    : new THREE.CatmullRomCurve3([V(room.data.bead), glassAt.clone().addScaledVector(toStrip, 0.05).setY(glassAt.y + 0.004),
+      glassAt.clone().lerp(stripAt, 0.4).setY(isl.top + 0.04), stripAt.clone()]);
+  // a falling drop: it swells on the pipe, lets go, and falls under gravity to land at T.strip
+  const fallTime = drip ? Math.sqrt(2 * (drip.start[1] - isl.top) / 9.81) : 0;
+  const beadAt = (t) => {
+    if (!drip) return ease(span(t, 0, T.strip));
+    const t0 = T.strip - fallTime;
+    if (t < t0) return 0;
+    const f = Math.min(t - t0, fallTime);
+    return (0.5 * 9.81 * f * f) / (drip.start[1] - isl.top);
+  };
   const trayFrom = V(s.tray), skilletFrom = V(s.skillet).setY(isl.top);
   const skilletTo = (s.skillet_end ? V(s.skillet_end) : leverAt.clone().add(new THREE.Vector3(-0.17, 0, 0.02))).setY(isl.top);
   const trayTo = skilletFrom.clone().addScaledVector(trayFrom.clone().sub(skilletFrom).setY(0).normalize(), 0.25).setY(isl.top + 0.03);
@@ -94,7 +107,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     // bead
     const kb = span(t, 0, T.strip);
     room.beadBusy = t > 0;
-    P.bead.position.copy(beadPath.getPoint(ease(kb))); P.bead.visible = kb < 1; if (t > 0) P.bead.scale.setScalar(1.4);
+    P.bead.position.copy(beadPath.getPoint(Math.min(1, beadAt(t)))); P.bead.visible = kb < 1;
+    if (t > 0) P.bead.scale.set(1.4, drip && t > T.strip - fallTime ? 2.2 : 1.4 + (drip ? span(t, 0, T.strip - fallTime) * 0.6 : 0), 1.4);
     // spark at the strip, and the lights dip
     const dip = t > T.strip && t < T.strip + 0.3 ? 0.35 + 0.65 * Math.abs(Math.sin((t - T.strip) * 40)) : 1;
     flash.position.copy(stripAt); flash.intensity = t > T.strip && t < T.strip + 0.18 ? 14 * (1 - span(t, T.strip, T.strip + 0.18)) : 0;
