@@ -57,13 +57,26 @@ Change for the build: the kitchen card says "11:08 PM. The cafe kitchen." It mus
 | 6 | **Level 2. The cafe kitchen. Grace** | Yes | On walking in, the seer's 10 s premonition of Grace's death (section 4). Then read, then the live chain, then the save (section 6). |
 | 7 | Hand-off | Lift, 3 s | The spark's light dip climbs the building floor by floor. The lift takes you to 9. |
 | 8 | **Level 3. The gym. Joel** | Yes | Same shape. Joel's flask rolls out of the door and down the stairs. |
-| 9 | Hand-off | Stairs, 3 s | You follow the flask down the stairwell to the basement. |
+| 9 | Hand-off | Stairs, 3 s | You follow the flask down the stairwell to the basement, and come out by the car park lift. |
 | 10 | **Level 4. The car park. Frank** | Yes | Same shape. The pump's bang climbs the riser. |
 | 11 | Hand-off | Lift, 3 s | The pipes knock floor after floor up to the top floor. |
 | 12 | **Level 5. The studio. Claire** | Yes | Same shape. The terrace door slides open in the storm. |
 | 13 | Hand-off | Lift, 3 s | The draught takes the lift. It stops at 24 on its own, and the doors open on the west landing, where the span was. |
 | 14 | **Level 6. The west landing. You two** | Yes | Each of you sees the other's death. Break both chains at once (section 6, level 6). |
 | 15 | The ending | Played, 10 s | The pebble is still in the threshold. One of you lifts the bolt cover, the other takes the pebble out. Cut to the street: 11:22, the rain easing, the six of you alive under the cafe awning, none of the four knowing why. The pebble in your hand. Credits. |
+
+Where you spawn, and where a restart puts you back:
+
+The tower is one building: the cafe on the ground floor, the gym on 9, the car park in the basement, the studio on the top floor, the skywalk on 24. Between levels you ride the lift. The next person's premonition plays in the lift, on the seer's screen, as the doors close. The lift screen shows the clock and the next name. You spawn at that floor's lift door, facing into the room, with the room at rest and the read clock running. Each level ends by walking back into the lift. A restart puts you back at the same door, the premonition skipped (only its last 2 s replay).
+
+| Level | Spawn | Facing | Premonition plays |
+|---|---|---|---|
+| 1 Skywalk | On the span, 3 m from the east door, both leads side by side | East, at the door | As the opening film, before control is given |
+| 2 Kitchen | The cafe's service door from the street, the built start spots (`start_a` 2.7, 0, 2.9 and `start_b` 3.7, 0, 2.5) | Toward the island and Grace (as built) | Under the cafe awning, as you reach the door (there is no lift on the ground floor) |
+| 3 Gym | The lift door, south-west corner (`lift` −3.2, 0, 3.7) | North, toward the glass and the weight tower | In the lift up from the ground floor |
+| 4 Car park | The lift door, south wall (`lift` −1.0, 0, 6.2) | North, into the aisle; the ramp to the west, the booth to the east | On the stairs, following the flask (the lift door is where a restart puts you) |
+| 5 Studio | The lift door, south-east corner (`lift` 3.4, 0, 3.95) | North-west, toward the bar and the hoist | In the lift up from the basement |
+| 6 West landing | The lift door on 24, in the west tower | East, at the gap where the span was | In the lift, which stops at 24 on its own |
 
 What ties the levels together:
 - **The order** comes from the opening: the strangers died west to east, and each one's death matches one of the four's (section 2.3). The seer's flash in step 5 says it once.
