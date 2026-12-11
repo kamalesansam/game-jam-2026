@@ -104,10 +104,7 @@ window.addEventListener('blur', () => { if (play.active) mission.pause(true); })
 document.addEventListener('visibilitychange', () => { if (document.hidden && play.active) mission.pause(true); });
 const names = Object.keys(kitchen.cameras);
 window.addEventListener('keydown', (e) => {
-  if ((e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey) {   // full screen on and off
-    if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {});
-    return;
-  }
+  if (e.key === 'f' || e.key === 'F') return;   // full screen is the menu's (src/ui/menu.js), on every screen
   if (cinema && cinema.active) { if (e.key === 'Escape') cinema.skip(); return; }
   if (e.key === 'Enter' && !play.active) return walk();
   if (play.active) {
