@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Actor } from '../engine/actor.js';
 import { loadPerson } from '../engine/people.js';
 import { makeHud } from './hud.js';
+import { sound } from '../engine/sound.js';
 
 // Mission 1, the cafe kitchen. Spec: docs/specs/mission-1-kitchen.md.
 // The chain is scripted: every pose is a function of the chain clock, so it is the same on every run and can run backwards.
@@ -135,15 +136,29 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     return { falls, shake: shaking };
   }
 
+  const mat = new THREE.Mesh(new THREE.BoxGeometry(1.17, 0.012, 0.64), new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.85, envMapIntensity: 0.2 }));
+  mat.position.set(s.mat[0], 0.014, s.mat[2]); mat.renderOrder = 3; room.group.add(mat);
+
+  // sounds fire once, when the chain clock crosses their moment
+  const CUES = [[0.02, 'drop'], [T.strip, 'spark'], [T.toaster, 'toaster'], [T.skillet - 0.12, 'tray'], [T.skillet, 'slide'], [T.surge, 'surge']];
+  function cues(t0, t1, cut) {
+    for (const [at, name] of CUES) if (t0 < at && t1 >= at) sound.play(name);
+    const leverCut = cut.lever !== null, breakerCut = cut.breaker !== null;
+    if (t0 < T.lever && t1 >= T.lever) { sound.play(leverCut ? 'locked' : 'bang'); if (!leverCut) sound.play('steam'); }
+    if (t0 < T.breaker && t1 >= T.breaker && !breakerCut) sound.play('surge');
+    if (t0 < T.peg && t1 >= T.peg && !(leverCut && breakerCut)) sound.play('peg');
+  }
+
   // ------------------------------------------------------------ the thread
   const threadMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 0.35, 0.25), fog: false, transparent: true, opacity: 0.9, depthTest: false });
   const up = (v, y) => v.clone().setY(y);
   const one = [V(room.data.bead), V(s.board).add(new THREE.Vector3(0.1, 0.02, 0.05)), stripAt, V(s.toaster), trayTo, skilletTo.clone().setY(isl.top + 0.04), leverAt, steamFrom, pegAt, V(s.ring).add(new THREE.Vector3(0, -0.6, 0)), up(V(s.mat), 1.6)];
   const floorS = new THREE.Vector3(stripAt.x, 0.03, isl.z + isl.d / 2 + 0.05);
   const two = [stripAt, new THREE.Vector3(stripAt.x, isl.top, isl.z + isl.d / 2 + 0.02), floorS, new THREE.Vector3(brkAt.x - 0.3, 0.03, room.data.size[2] / 2 - 0.06), brkAt, breakerAt,
-    new THREE.Vector3(brkAt.x + 0.1, room.data.size[1] - 0.08, room.data.size[2] / 2 - 0.06), V(s.hood), V(s.beam_north).lerp(V(s.beam_south), 0.35), pegAt];
+    new THREE.Vector3(brkAt.x + 0.1, room.data.size[1] - 0.08, room.data.size[2] / 2 - 0.06), new THREE.Vector3(pegAt.x, room.data.size[1] - 0.3, room.data.size[2] / 2 - 0.3), pegAt];
   const strands = [one, two].map((p) => {
-    const curve = new THREE.CatmullRomCurve3(p, false, 'catmullrom', 0.12);
+    const curve = new THREE.CurvePath();   // straight runs: a thread pulled tight from thing to thing
+    for (let i = 1; i < p.length; i++) curve.add(new THREE.LineCurve3(p[i - 1], p[i]));
     const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 240, 0.008, 6), threadMat); mesh.renderOrder = 10; mesh.visible = false; room.group.add(mesh);
     const bead = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 1.2, 0.8), fog: false, depthTest: false }));
     bead.renderOrder = 11; bead.visible = false; room.group.add(bead);
@@ -204,7 +219,11 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     gracePos(graceU, tmp);
     grace.glide(tmp.x, tmp.z, dt);
     const u = ((graceU % 14) + 14) % 14;
-    if (u < 4) grace.face(grace.pos.x, grace.pos.z - 1, dt);     // at the mat she faces the counter
+    const wiping = u < 4 && grace.moving < 0.2;
+    if (wiping) {   // at the mat she faces the counter and wipes it down
+      grace.face(grace.pos.x, grace.pos.z - 1, dt);
+      if (!grace.busy) { grace.busy = true; grace.play('reach', { fade: 0.3 }); if (grace.current) grace.current.timeScale = 0.45; }
+    } else if (grace.busy) { if (grace.current) grace.current.timeScale = 1; grace.busy = false; }
   }
 
   // ------------------------------------------------------------ state
@@ -227,10 +246,11 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   function enter(phase) {
     st.phase = phase; st.t = 0; say('enter');
     if (phase === 'card') { resetWorld(); place(); graceU = graceWant = 0; hud.card(TEXT.card1, TEXT.card2); hud.clock(''); play.cinema = cameras.hero; }
-    if (phase === 'read') { resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; hud.keys(TEXT.keys); play.input.release(); }
+    if (phase === 'read') { resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; hud.keys(TEXT.keys); play.input.release(); sound.bed('rain', true); sound.bed('hum', true); }
     if (phase === 'live') { hud.clock(''); hud.tip(TEXT.tipLive, 3); graceU = graceWant = 12; }
-    if (phase === 'saved') { const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); hud.result(TEXT.saved, `Cut with ${spare.toFixed(2)} s to spare.`); }
-    if (phase === 'miss') { st.tries -= 1; hud.result(st.result, st.tries > 0 ? TEXT.again : ''); st.arrows = true; }
+    if (phase === 'saved') { sound.play('saved'); const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); hud.result(TEXT.saved, `Cut with ${spare.toFixed(2)} s to spare.`); }
+    if (phase === 'miss') { sound.play('freeze'); st.tries -= 1; hud.result(st.result, st.tries > 0 ? TEXT.again : ''); st.arrows = true; }
+    if (phase === 'lost') sound.play('freeze');
     if (phase === 'lost') hud.result(TEXT.lost, TEXT.lostSmall, true);
     if (phase === 'done') { hud.result(null); hud.tip(TEXT.next, 6); }
   }
@@ -239,9 +259,9 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     const k = knots[id];
     if (st.cut[id] !== null || st.burned[id] || st.held === id) return false;
     actor.busy = true; actor.locked = true; actor.lockUntil = t + T.cutHold; actor.play('reach', { once: true, fade: 0.08 });
-    if (t < k.open) { st.burned[id] = true; say('early ' + id); return false; }
+    if (t < k.open) { st.burned[id] = true; say('early ' + id); sound.play('early'); return false; }
     if (t > k.close) { st.late = Math.max(st.late || 0, t - k.close); say('late ' + id); return false; }
-    st.cut[id] = t; say('cut ' + id); return true;
+    st.cut[id] = t; say('cut ' + id); sound.play('cut'); return true;
   }
   const inReach = (actor, id) => {
     const k = knots[id], dx = k.at.x - actor.pos.x, dz = k.at.z - actor.pos.z;
@@ -303,6 +323,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       for (const [id, other] of [['lever', 'breaker'], ['breaker', 'lever']]) {
         if (st.cut[id] !== null && t - st.cut[id] > T.together && (st.cut[other] === null || st.cut[other] - st.cut[id] > T.together)) { st.cut[id] = null; st.slipped = true; st.held = id; say('slipped ' + id); }
       }
+      cues(t - dt, t, st.cut);
       const { falls } = pose(t, st.cut);
       if (t >= T.peg && !falls && st.phase === 'live') { enter('saved'); return; }
       if (t >= T.freeze) { st.result = outcome() || TEXT.one; enter(st.tries > 1 ? 'miss' : 'lost'); if (st.phase === 'lost') st.tries = 0; }
@@ -315,7 +336,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
         st.rewindT -= dt * (T.freeze / (reduced.matches ? 0.001 : 0.5));
         pose(Math.max(0, st.rewindT), { lever: null, breaker: null });
         if (st.rewindT <= 0) { st.rewind = false; player.locked = false; enter('read'); }
-      } else if (input.hit('KeyR')) { st.rewind = true; st.rewindT = T.freeze; hud.result(null); }
+      } else if (input.hit('KeyR')) { st.rewind = true; st.rewindT = T.freeze; hud.result(null); sound.play('rewind'); }
       return;
     }
     if (st.phase === 'lost') { player.locked = true; if (input.hit('KeyR')) { st.tries = 2; st.arrows = false; player.locked = false; enter('card'); } return; }
@@ -328,7 +349,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     camera.getWorldDirection(tmp2);
     let best = null, bestA = 0.3;
     for (const id of Object.keys(knots)) { tmp.copy(knots[id].at).sub(camera.position).normalize(); const a = Math.acos(Math.min(1, tmp.dot(tmp2))); if (a < bestA) { bestA = a; best = id; } }
-    if (best) { send(partner, knots[best].stand, best); say('send ' + best); return; }
+    if (best) { send(partner, knots[best].stand, best); say('send ' + best); sound.play('send'); return; }
     if (tmp2.y > -0.05) return;
     const k = -camera.position.y / tmp2.y; tmp.copy(camera.position).addScaledVector(tmp2, k);
     const hw = room.data.size[0] / 2 - 0.4, hd = room.data.size[2] / 2 - 0.4;
@@ -341,6 +362,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     hud.tick(dt, tmp);
     const read = st.phase === 'read', live = st.phase === 'live';
     const sight = st.sight && (read || live) && !st.paused;
+    sound.bed('thread', sight);
     renderer.toneMappingExposure += ((sight ? exposure * 0.5 : exposure) - renderer.toneMappingExposure) * Math.min(1, dt * 10);
     for (const [i, sd] of strands.entries()) {
       sd.mesh.visible = sight; sd.bead.visible = sight;
@@ -362,8 +384,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   const mission = {
     st, T, knots, hud, pose, player, partner, grace, send,
-    start() { st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); enter('card'); },
-    stop() { st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; for (const sd of strands) { sd.mesh.visible = false; sd.bead.visible = false; } },
+    start() { sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); enter('card'); },
+    stop() { sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; for (const sd of strands) { sd.mesh.visible = false; sd.bead.visible = false; } },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
     restart() { st.paused = false; play.frozen = false; this.start(); },
     step, frame,

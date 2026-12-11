@@ -89,7 +89,7 @@ canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); mission
 const small = () => { const on = window.innerWidth < 900; document.getElementById('small').hidden = !on; if (on && play.active) mission.pause(true); };
 window.addEventListener('resize', small); small();
 const clock = new THREE.Clock();
-let frames = 0, acc = 0, warm = 0;
+let frames = 0, acc = 0, warm = 0, slow = 0, lowQuality = false;
 renderer.info.autoReset = false;
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
@@ -102,6 +102,9 @@ renderer.setAnimationLoop(() => {
   if (warm < 1.5) return;
   frames += 1; acc += dt;
   if (acc >= 0.5) {
+    // a slow machine: after three seconds under 40 frames a second, the mirror puddles and live shadows switch off
+    slow = frames / acc < 40 && !document.hidden && document.hasFocus() && play.active ? slow + acc : 0;
+    if (slow > 3 && !lowQuality) { lowQuality = true; kitchen.mirror.visible = false; renderer.shadowMap.enabled = false; scene.traverse((m) => { if (m.material) m.material.needsUpdate = true; }); }
     const info = renderer.info.render;
     hudStats.textContent = `${Math.round(frames / acc)} fps. ${info.triangles.toLocaleString('en')} of ${BUDGET.triangles.toLocaleString('en')} triangles. ${info.calls} of ${BUDGET.calls} draw calls.`;
     frames = 0; acc = 0;

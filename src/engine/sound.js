@@ -1,0 +1,89 @@
+// Sound, made in the browser with the Web Audio API: no files to download. Every sound is built from noise and
+// a few sine waves, shaped the way the real thing behaves (a tray rings, steam hisses, a breaker hums).
+let ctx = null, master = null, noiseBuf = null;
+const beds = {};
+
+function ensure() {
+  if (ctx) return ctx;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  ctx = new AC();
+  master = ctx.createGain(); master.gain.value = 0.7; master.connect(ctx.destination);
+  noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return ctx;
+}
+const now = () => ctx.currentTime;
+function env(gain, t0, attack, hold, release, peak) {
+  gain.gain.cancelScheduledValues(t0); gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(peak, t0 + attack);
+  gain.gain.setValueAtTime(peak, t0 + attack + hold);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + attack + hold + release);
+}
+function noise({ type = 'bandpass', freq = 2000, q = 1, attack = 0.005, hold = 0.05, release = 0.2, peak = 0.3, sweep = null, at = 0 }) {
+  const t0 = now() + at, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  src.buffer = noiseBuf; src.loop = true; f.type = type; f.frequency.setValueAtTime(freq, t0); f.Q.value = q;
+  if (sweep) f.frequency.exponentialRampToValueAtTime(sweep, t0 + attack + hold + release);
+  env(g, t0, attack, hold, release, peak);
+  src.connect(f).connect(g).connect(master); src.start(t0, Math.random()); src.stop(t0 + attack + hold + release + 0.05);
+}
+function tone({ freq = 440, to = null, type = 'sine', attack = 0.003, hold = 0.02, release = 0.3, peak = 0.2, at = 0 }) {
+  const t0 = now() + at, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t0);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + attack + hold + release);
+  env(g, t0, attack, hold, release, peak);
+  o.connect(g).connect(master); o.start(t0); o.stop(t0 + attack + hold + release + 0.05);
+}
+const ring = (freqs, release, peak, at = 0) => freqs.forEach((f, i) => tone({ freq: f, release: release * (1 - i * 0.12), peak: peak / (1 + i * 0.6), at }));
+
+const SOUNDS = {
+  drop: () => tone({ freq: 1900, to: 700, release: 0.09, peak: 0.12 }),
+  spark: () => { noise({ type: 'highpass', freq: 3500, hold: 0.03, release: 0.12, peak: 0.5 }); noise({ type: 'highpass', freq: 5000, hold: 0.02, release: 0.08, peak: 0.35, at: 0.11 }); tone({ freq: 50, type: 'sawtooth', hold: 0.15, release: 0.2, peak: 0.12 }); },
+  toaster: () => { tone({ freq: 140, to: 60, release: 0.12, peak: 0.5 }); ring([2100, 3300], 0.25, 0.08); },
+  tray: () => ring([1130, 1710, 2890, 4020], 0.7, 0.16),
+  slide: () => noise({ freq: 900, q: 0.8, attack: 0.2, hold: 0.8, release: 0.25, peak: 0.16, sweep: 1700 }),
+  bang: () => { tone({ freq: 190, to: 70, release: 0.18, peak: 0.6 }); ring([520, 1340, 2260], 0.5, 0.14); },
+  locked: () => { tone({ freq: 150, to: 80, release: 0.1, peak: 0.4 }); noise({ freq: 600, hold: 0.02, release: 0.06, peak: 0.2 }); },
+  steam: () => noise({ type: 'highpass', freq: 2600, attack: 0.08, hold: 1.4, release: 0.5, peak: 0.26 }),
+  surge: () => { tone({ freq: 100, to: 150, type: 'sawtooth', attack: 0.3, hold: 1.2, release: 0.3, peak: 0.09 }); noise({ type: 'lowpass', freq: 300, attack: 0.5, hold: 1.0, release: 0.4, peak: 0.3, sweep: 900 }); },
+  peg: () => { noise({ freq: 1800, q: 3, hold: 0.01, release: 0.05, peak: 0.5 }); tone({ freq: 420, to: 180, release: 0.12, peak: 0.3 }); },
+  freeze: () => { tone({ freq: 62, to: 38, attack: 0.01, hold: 0.2, release: 1.6, peak: 0.6 }); noise({ type: 'lowpass', freq: 220, hold: 0.1, release: 1.2, peak: 0.25 }); },
+  cut: () => { tone({ freq: 240, to: 120, release: 0.08, peak: 0.5 }); noise({ freq: 2400, q: 2, hold: 0.008, release: 0.04, peak: 0.35 }); },
+  early: () => tone({ freq: 180, to: 110, type: 'triangle', hold: 0.08, release: 0.25, peak: 0.3 }),
+  saved: () => { tone({ freq: 392, release: 1.2, peak: 0.12 }); tone({ freq: 587, release: 1.4, peak: 0.1, at: 0.18 }); },
+  rewind: () => noise({ freq: 400, q: 1.5, attack: 0.4, hold: 0.02, release: 0.08, peak: 0.3, sweep: 3200 }),
+  send: () => tone({ freq: 660, release: 0.08, peak: 0.08 }),
+};
+
+export const sound = {
+  // call from a key press or click: browsers only start audio after one
+  unlock() { const c = ensure(); if (c && c.state === 'suspended') c.resume(); },
+  play(name) { if (!ctx || ctx.state !== 'running' || !SOUNDS[name]) return; SOUNDS[name](); },
+  // a steady layer that fades in and out: rain on the glass, the room's hum, the thread
+  bed(name, on) {
+    if (!ctx) return;
+    if (!beds[name]) {
+      const g = ctx.createGain(); g.gain.value = 0; g.connect(master);
+      if (name === 'rain') {
+        for (const [type, freq, q, lvl] of [['bandpass', 1400, 0.4, 0.5], ['highpass', 5200, 0.5, 0.22], ['lowpass', 260, 0.7, 0.5]]) {
+          const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), gg = ctx.createGain();
+          src.buffer = noiseBuf; src.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; gg.gain.value = lvl;
+          src.connect(f).connect(gg).connect(g); src.start(0, Math.random());
+        }
+        beds[name] = { g, level: 0.11 };
+      } else if (name === 'hum') {
+        for (const [freq, lvl] of [[50, 0.5], [100, 0.22], [150, 0.06]]) { const o = ctx.createOscillator(), gg = ctx.createGain(); o.frequency.value = freq; gg.gain.value = lvl; o.connect(gg).connect(g); o.start(); }
+        beds[name] = { g, level: 0.05 };
+      } else if (name === 'thread') {
+        for (const [freq, lvl] of [[110, 0.5], [164.8, 0.3], [220.6, 0.2]]) { const o = ctx.createOscillator(), gg = ctx.createGain(); o.type = 'triangle'; o.frequency.value = freq; gg.gain.value = lvl; o.connect(gg).connect(g); o.start(); }
+        beds[name] = { g, level: 0.09 };
+      } else return;
+    }
+    const b = beds[name];
+    if (b.on === on) return;
+    b.on = on; b.g.gain.cancelScheduledValues(now()); b.g.gain.setTargetAtTime(on ? b.level : 0, now(), on ? 0.4 : 0.15);
+  },
+  quiet() { for (const n of Object.keys(beds)) this.bed(n, false); },
+  volume(v) { if (master) master.gain.value = v; },
+};
