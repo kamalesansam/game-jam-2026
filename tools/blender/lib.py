@@ -590,7 +590,7 @@ def room_json(path, extra=None):
             continue
         q = o.matrix_world.to_quaternion()
         anchors.append(dict(name=a['name'], model=a['model'], hang=a['hang'], pos=to_game(o.matrix_world.translation),
-                            quat=quat_to_game(q), scale=round(o.scale[0], 6)))
+                            quat=quat_to_game(q), scale=round(o.scale[0], 6), **a.get('extra', {})))
     lights = []
     for o in scene.objects:
         if o.type != 'LIGHT':

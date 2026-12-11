@@ -45,11 +45,11 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const player = play.player;
   const mk = async (name, at, tint) => {
     const a = new Actor(name, play.physics, at[0], at[2]);
-    const p = await loadPerson(name, tint); a.setModel(p.model, p.clips);
+    const p = await loadPerson(name, tint); a.setModel(p.model, p.clips, p.height);
     scene.add(a.root); play.actors.push(a); return a;
   };
-  const partner = await mk('partner', s.start_b, '#9fb6d8');
-  const grace = await mk('grace', s.mat, '#d8a48a');
+  const partner = await mk(player.id === 'tanu' ? 'sam' : 'tanu', s.start_b);
+  const grace = await mk('grace', s.mat);
   grace.ghost = true;
 
   // ------------------------------------------------------------ things the chain moves
@@ -75,9 +75,14 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const rnd = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
   const flash = new THREE.PointLight(0xaec8ff, 0, 4, 2); room.group.add(flash);
   const steamFrom = V(s.steam), pegAt = V(s.peg), stripAt = V(s.strip), brkAt = V(s.breaker_box), leverAt = V(s.lever), breakerAt = V(s.breaker);
-  const beadPath = new THREE.CatmullRomCurve3([V(room.data.bead), V(room.data.glass).add(new THREE.Vector3(0.05, 0.004, 0)), V(s.board).add(new THREE.Vector3(0.1, 0.012, 0.05)), stripAt.clone()]);
-  const trayFrom = V(s.tray), skilletFrom = V(s.skillet).setY(isl.top), skilletTo = leverAt.clone().add(new THREE.Vector3(-0.17, 0, 0.02)).setY(isl.top);
-  const trayTo = skilletFrom.clone().add(new THREE.Vector3(-0.24, 0.03, 0.06));
+  // every path is worked out from the places the room names, so the chain follows the room wherever its things stand
+  const glassAt = V(room.data.glass), toStrip = stripAt.clone().sub(glassAt).setY(0).normalize();
+  const beadPath = new THREE.CatmullRomCurve3([V(room.data.bead), glassAt.clone().addScaledVector(toStrip, 0.05).setY(glassAt.y + 0.004),
+    glassAt.clone().lerp(stripAt, 0.4).setY(isl.top + 0.04), stripAt.clone()]);
+  const trayFrom = V(s.tray), skilletFrom = V(s.skillet).setY(isl.top);
+  const skilletTo = (s.skillet_end ? V(s.skillet_end) : leverAt.clone().add(new THREE.Vector3(-0.17, 0, 0.02))).setY(isl.top);
+  const trayTo = skilletFrom.clone().addScaledVector(trayFrom.clone().sub(skilletFrom).setY(0).normalize(), 0.25).setY(isl.top + 0.03);
+  const leverSwing = room.data.lever_swing || ['z', 0.85], breakerSwing = room.data.breaker_swing || ['x', -1.9], fall = room.data.fall || [0.32, 0, 0];
   const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
   const turn = (o, axis, angle) => { const r = rest.get(o); o.quaternion.setFromAxisAngle(AX[axis], angle).multiply(r.q); };
 
@@ -102,7 +107,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     P.skillet.quaternion.copy(rest.get(P.skillet).q); P.skillet.rotateY(ks * 1.1);
     // lever and steam
     const kl = leverCut ? 0 : ease(span(t, T.lever, T.lever + 0.12));
-    turn(parts.lever, 'z', kl * 0.85);
+    turn(parts.lever, leverSwing[0], kl * leverSwing[1]);
     const steaming = !leverCut && t > T.lever;
     const sa = steam.geometry.attributes.position;
     steam.material.opacity = steaming ? 0.16 * span(t, T.lever, T.lever + 0.3) : 0;
@@ -125,20 +130,21 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     sp.needsUpdate = true;
     // breaker handle: thrown by the lead, or slammed by the surge
     const kh = breakerCut ? ease(span(t, cut.breaker, cut.breaker + 0.15)) : 0;
-    turn(parts.breaker_handle, 'x', -kh * 1.9);
+    turn(parts.breaker_handle, breakerSwing[0], kh * breakerSwing[1]);
     // the fan surges, the beam shakes, the peg goes, the rack comes down
     const shaking = !breakerCut && t > T.breaker && t < T.freeze ? 1 : 0;
     const kp = falls ? ease(span(t, T.peg, T.peg + 0.12)) : 0;
     reset(parts.peg); parts.peg.position.x += kp * 0.2 + (shaking ? Math.sin(t * 90) * 0.004 : 0); parts.peg.position.y -= kp * kp * 0.5;
     const tf = Math.max(0, t - (T.peg + 0.24)), drop = falls ? Math.min(0.5 * 9.81 * tf * tf, 0.5) : 0;   // frozen in the air, well above anyone
     reset(rackPivot); rackPivot.position.y -= drop;
-    rackPivot.rotation.set(falls ? Math.min(tf * 1.0, 0.32) : 0, 0, shaking && !reduced.matches ? Math.sin(t * 70) * 0.012 : 0);
-    if (!falls && t > T.lever) rackPivot.rotation.z = Math.sin(t * 6) * 0.01 * Math.max(0, 1 - (t - T.lever));
+    const tip = falls ? Math.min(tf / 0.32, 1) : 0, shiver = shaking && !reduced.matches ? Math.sin(t * 70) * 0.012 : 0;
+    rackPivot.rotation.set(fall[0] * tip + (fall[0] ? 0 : shiver), fall[1] * tip, fall[2] * tip + (fall[0] ? shiver : 0));
+    if (!falls && t > T.lever) rackPivot.rotation[fall[0] ? 'z' : 'x'] = Math.sin(t * 6) * 0.01 * Math.max(0, 1 - (t - T.lever));
     key.intensity = keyPower * dip * (shaking ? 0.8 + 0.2 * Math.sin(t * 50) : 1);
     return { falls, shake: shaking };
   }
 
-  const mat = new THREE.Mesh(new THREE.BoxGeometry(1.17, 0.012, 0.64), new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.85, envMapIntensity: 0.2 }));
+  const mat = new THREE.Mesh(new THREE.BoxGeometry(isl.d > isl.w ? 0.64 : 1.17, 0.012, isl.d > isl.w ? 1.17 : 0.64), new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.85, envMapIntensity: 0.2 }));
   mat.position.set(s.mat[0], 0.014, s.mat[2]); mat.renderOrder = 3; room.group.add(mat);
 
   // sounds fire once, when the chain clock crosses their moment
@@ -186,12 +192,20 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     const next = errand.path[0];
     if (!next) { partner.walk(0, 0, dt); if (errand.knot) partner.face(knots[errand.knot].at.x, knots[errand.knot].at.z, dt); return; }
     const dx = next[0] - partner.pos.x, dz = next[1] - partner.pos.z, d = Math.hypot(dx, dz);
-    if (d < 0.12) { errand.path.shift(); return; }
-    partner.walk(dx / d, dz / d, dt);
+    if (d < 0.1) { errand.path.shift(); return; }
+    // ease up on the way into the last spot, so they stop on it instead of running past
+    partner.walk(dx / d, dz / d, dt, { cap: errand.path.length === 1 ? Math.max(0.35, d * 2.4) : Infinity });
   }
 
   // Grace's round: fourteen seconds, ending with four at the mat. The chain starts when she is twelve seconds in.
-  const G = [[0, s.mat[0], s.mat[2]], [4, s.mat[0], s.mat[2]], [6.2, ix1 + 0.2, iz1 + 0.3], [8, 3.7, 0.2], [9.2, 3.7, 0.2], [11, 3.3, 2.6], [12, 2.6, 2.7], [14, s.mat[0], s.mat[2]]];
+  const G = [[0, s.mat[0], s.mat[2]], [4, s.mat[0], s.mat[2]]];
+  {   // the walk: ten seconds round the points the room gives, back to the mat
+    const stops = [s.mat, ...(s.round || [[ix1 + 0.2, 0, iz1 + 0.3], [3.7, 0, 0.2], [3.3, 0, 2.6], [2.6, 0, 2.7]]).filter((p) => Math.hypot(p[0] - s.mat[0], p[2] - s.mat[2]) > 0.3), s.mat];
+    let total = 0; const d = [0];
+    for (let i = 1; i < stops.length; i++) { total += Math.hypot(stops[i][0] - stops[i - 1][0], stops[i][2] - stops[i - 1][2]); d.push(total); }
+    for (let i = 1; i < stops.length; i++) G.push([4 + 10 * d[i] / total, stops[i][0], stops[i][2]]);
+  }
+  const counter = () => (isl.d > isl.w ? [isl.x, grace.pos.z] : [grace.pos.x, isl.z]);   // the point on the island she faces
   function gracePos(u, out) {
     u = ((u % 14) + 14) % 14;
     for (let i = 1; i < G.length; i++) if (u <= G[i][0]) { const a = G[i - 1], b = G[i], k = (u - a[0]) / (b[0] - a[0] || 1); out.set(a[1] + (b[1] - a[1]) * k, 0, a[2] + (b[2] - a[2]) * k); return out; }
@@ -209,7 +223,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     const u = ((graceU % 14) + 14) % 14;
     const wiping = u < 4 && grace.moving < 0.2;
     if (wiping) {   // at the mat she faces the counter and wipes it down
-      grace.face(grace.pos.x, grace.pos.z - 1, dt);
+      grace.face(counter()[0], counter()[1], dt);
       if (!grace.busy) { grace.busy = true; grace.play('reach', { fade: 0.3 }); if (grace.current) grace.current.timeScale = 0.45; }
     } else if (grace.busy) { if (grace.current) grace.current.timeScale = 1; grace.busy = false; }
   }
@@ -229,7 +243,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   function place() {
     player.teleport(s.start_a[0], s.start_a[2], Math.PI); partner.teleport(s.start_b[0], s.start_b[2], Math.PI);
     grace.teleport(s.mat[0], s.mat[2], Math.PI); errand.path = []; errand.knot = null; marker.visible = false;
-    play.follow.yaw = Math.PI * 1.12; play.follow.pitch = -0.08;
+    play.follow.yaw = Math.atan2(isl.x - s.start_a[0], isl.z - s.start_a[2]); play.follow.pitch = -0.08;
   }
   function enter(phase) {
     st.phase = phase; st.t = 0; say('enter'); st.said = null; hud.tip('', 0.01);
@@ -276,7 +290,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     for (const a of [player, partner]) if (a.locked && st.phase !== 'live') { a.locked = false; a.busy = false; }
     if (st.phase === 'card') {
       pose(3.0 + (st.t / T.card) * (T.freeze - 3.0), { lever: null, breaker: null });   // the premonition: how it ends if nobody acts
-      grace.glide(s.mat[0], s.mat[2], dt); grace.face(s.mat[0], s.mat[2] - 1, dt);
+      grace.glide(s.mat[0], s.mat[2], dt); grace.face(counter()[0], counter()[1], dt);
       player.locked = true;
       if (st.t >= T.card || input.hit('Space') || input.hit('Enter')) { player.locked = false; enter('read'); }
       return;
@@ -370,8 +384,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   const mission = {
     st, T, knots, hud, pose, player, partner, grace, send,
-    start() { sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); enter('card'); },
-    stop() { sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
+    start() { for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); enter('card'); },
+    stop() { for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
     restart() { st.paused = false; play.frozen = false; this.start(); },
     step, frame,
@@ -379,6 +393,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     skipTo(phase, t = 0) { enter(phase); st.t = t; },
   };
   hud.show(false);
+  for (const a of [player, partner, grace]) a.root.visible = false;   // nobody stands in the room until a mission starts
   play.hooks.push(step);
   return mission;
 }

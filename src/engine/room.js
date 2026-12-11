@@ -41,6 +41,31 @@ function steelGrain() {
   return grain;
 }
 
+// A placed model can be recoloured by the room (the reference kitchen has a copper rack and a copper espresso machine).
+const HSV = `
+  vec3 rgb2hsv(vec3 c){ vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+    vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); float e = 1.0e-10;
+    return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x); }
+  vec3 hsv2rgb(vec3 c){ vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0); vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www); return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y); }`;
+function relook(o, a) {
+  o.traverse((m) => {
+    if (!m.isMesh) return;
+    const mat = m.material = m.material.clone();
+    if (a.tint) mat.color.multiply(new THREE.Color().setRGB(a.tint[0], a.tint[1], a.tint[2]));
+    if (a.metal !== undefined) { mat.metalness = a.metal; mat.metalnessMap = null; }
+    if (a.rough !== undefined) { mat.roughness = a.rough; mat.roughnessMap = null; }
+    if (a.hue) {
+      const [h, sat, val] = a.hue;
+      mat.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + HSV)
+          .replace('#include <map_fragment>', `#include <map_fragment>
+            { vec3 k = rgb2hsv(diffuseColor.rgb); k.x = fract(k.x + ${(h - 0.5).toFixed(4)}); k.y = clamp(k.y * ${sat.toFixed(3)}, 0.0, 1.0); k.z *= ${val.toFixed(3)}; diffuseColor.rgb = hsv2rgb(k); }`);
+      };
+      mat.customProgramCacheKey = () => 'hue' + a.hue.join('_');
+    }
+  });
+}
+
 export async function loadRoom(name, renderer, onProgress) {
   const base = `/rooms/${name}`;
   const data = await (await fetch(`${base}/room.json`)).json();
@@ -60,7 +85,7 @@ export async function loadRoom(name, renderer, onProgress) {
     if (mat.name.startsWith('baked_')) {
       const kind = mat.name.slice(6);
       mat.envMapIntensity = { walls: 0.25, marble: 0.45, dark: 0.3 }[kind] ?? 0.3;
-      mat.emissiveIntensity *= BAKE_GAIN * (kind === 'marble' ? 0.6 : 1);   // the marble sits right under the lamp
+      mat.emissiveIntensity *= BAKE_GAIN * ((data.bakeGain && data.bakeGain[kind]) ?? (kind === 'marble' ? 0.6 : 1));   // each room sets how bright its baked light sits
       shellParts[kind] = m;
       if (kind === 'floor') {
         // the floor shows only its baked light. Its reflections come from the wet-floor mirror, which is exact,
@@ -69,7 +94,7 @@ export async function loadRoom(name, renderer, onProgress) {
         m.material = new THREE.MeshBasicMaterial({ map: mat.emissiveMap, color: new THREE.Color().setScalar(mat.emissiveIntensity) });
       }
     } else if (mat.name.startsWith('x_steel')) {
-      mat.envMapIntensity = 0.8;
+      mat.envMapIntensity = data.steelEnv ?? 0.8;
       mat.roughness = 1;                 // the map below carries the real value
       mat.roughnessMap = steelGrain();
       mat.metalnessMap = null;
@@ -101,6 +126,7 @@ export async function loadRoom(name, renderer, onProgress) {
     o.position.fromArray(a.pos);
     o.quaternion.fromArray(a.quat);
     o.name = a.name;
+    if (a.tint || a.hue || a.metal !== undefined || a.rough !== undefined) relook(o, a);
     group.add(o);
     props[a.name] = o;
   }
@@ -109,6 +135,7 @@ export async function loadRoom(name, renderer, onProgress) {
   const lights = {};
   const inside = (p) => Math.abs(p[0]) < data.size[0] / 2 && Math.abs(p[2]) < data.size[2] / 2; // lamps outside are in the backdrop picture
   for (const l of data.lights) {
+    if (data.live && !data.live.includes(l.name)) continue;   // the rest of the lamps are already in the baked light
     const color = new THREE.Color().setRGB(l.color[0], l.color[1], l.color[2]);
     let light = null;
     if (l.type === 'SPOT') {

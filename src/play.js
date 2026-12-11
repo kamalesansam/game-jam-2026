@@ -16,8 +16,12 @@ export async function makePlay({ canvas, camera, room, scene }) {
   const s = room.data.spots;
   const player = new Actor('player', physics, s.start_a[0], s.start_a[2]);
   scene.add(player.root);
-  const person = await loadPerson('temp');
-  player.setModel(person.model, person.clips);
+  // the lead chosen on the home screen (Sam or Tanu); the mission brings in the other as the partner
+  let lead = 'sam';
+  try { lead = JSON.parse(localStorage.getItem('bat.lead') || '"sam"'); } catch { /* default */ }
+  const person = await loadPerson(lead);
+  player.setModel(person.model, person.clips, person.height);
+  player.id = person.id;
   const actors = [player];
 
   const debug = new URLSearchParams(location.search).has('debug');

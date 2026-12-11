@@ -9,7 +9,8 @@ const file = (name) => { if (!files.has(name)) files.set(name, loadGLB(`/charact
 
 export async function loadPerson(id, tint = null) {
   list ||= await (await fetch('/characters/characters.json')).json();
-  const entry = list[id] || list.temp;
+  if (!list[id]) id = list.sam ? 'sam' : 'temp';
+  const entry = list[id];
   const gltf = await file(entry.file);
   const clipsFrom = entry.clips && entry.clips !== entry.file ? await file(entry.clips) : gltf;
   const model = SkeletonUtils.clone(gltf.scene);
@@ -22,5 +23,5 @@ export async function loadPerson(id, tint = null) {
   });
   const clips = {};
   for (const c of clipsFrom.animations) clips[c.name] = c;
-  return { model, clips, height: entry.height || 1.75 };
+  return { id, model, clips, height: entry.height || 1.75 };
 }
