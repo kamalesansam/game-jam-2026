@@ -8,7 +8,7 @@ import { initNav, makeNav } from '../engine/nav.js';
 // Mission 1, the cafe kitchen. Spec: docs/specs/mission-1-kitchen.md.
 // The chain is scripted: every pose is a function of the chain clock, so it is the same on every run and can run backwards.
 export const T = {
-  card: 5, read: 40, strip: 1.2, toaster: 1.35, skillet: 2.3, lever: 3.6, surge: 1.5, breaker: 3.7, peg: 4.8, freeze: 5.35,
+  card: 2.5, read: 40, strip: 1.2, toaster: 1.35, skillet: 2.3, lever: 3.6, surge: 1.5, breaker: 3.7, peg: 4.8, freeze: 5.35,
   leverOpen: 2.9, breakerOpen: 3.0, together: 1.0, cutHold: 0.6, partnerDelay: 0.2, reach: 0.9, facing: Math.PI / 3,
 };
 const TEXT = {
@@ -308,7 +308,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     st.t += dt;
     for (const a of [player, partner]) if (a.locked && st.phase !== 'live') { a.locked = false; a.busy = false; }
     if (st.phase === 'card') {
-      pose(3.0 + (st.t / T.card) * (T.freeze - 3.0), { lever: null, breaker: null });   // the premonition: how it ends if nobody acts
+      pose(0, { lever: null, breaker: null });   // just the title card: the premonition is now the film before it
       grace.glide(s.mat[0], s.mat[2], dt); grace.face(counter()[0], counter()[1], dt);
       player.locked = true;
       if (st.t >= T.card || input.hit('Space') || input.hit('Enter')) { player.locked = false; enter('read'); }
