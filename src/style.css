@@ -1,0 +1,18 @@
+:root {
+  --page: #ece7dd;
+  --dark: #14151a;
+  --accent: #d8392b;
+  --s1: 8px; --s2: 12px; --s3: 16px; --s4: 24px;
+  --font-ui: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+html { font-synthesis: none; -webkit-text-size-adjust: 100%; }
+html, body { margin: 0; height: 100%; background: var(--dark); overflow: hidden; }
+#stage { display: block; width: 100vw; height: 100svh; }
+#hud {
+  position: fixed; left: var(--s4); bottom: var(--s4);
+  display: flex; flex-direction: column; gap: var(--s1);
+  font-family: var(--font-ui); color: var(--page); pointer-events: none;
+}
+#hud p { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 400; }
+#hud #hud-title { font-size: 24px; font-weight: 700; line-height: 1.05; letter-spacing: -0.015em; }
+#hud #hud-stats { font-size: 13px; font-variant-numeric: tabular-nums; }
