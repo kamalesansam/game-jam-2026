@@ -4,6 +4,7 @@ import { makePost } from './engine/post.js';
 import { buildKitchen } from './rooms/kitchen.js';
 import { makePlay } from './play.js';
 import { makeKitchenMission } from './missions/kitchen1.js';
+import { sound } from './engine/sound.js';
 
 // Budget for one room: 350k triangles and 300 draw calls on screen, two shadow lights, 60 fps on a laptop GPU.
 const BUDGET = { triangles: 350000, calls: 300 };
@@ -79,6 +80,7 @@ window.addEventListener('keydown', (e) => {
   if (play.active) {
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { const on = !mission.st.paused; mission.pause(on); if (!on) play.input.lock(); }
     else if (mission.st.paused && (e.key === 'r' || e.key === 'R')) { mission.restart(); play.input.lock(); }
+    else if ((mission.st.paused || mission.st.phase === 'done' || mission.st.phase === 'lost') && (e.key === 'm' || e.key === 'M') && window.__home) window.__home.show();
     return;
   }
   const i = '123'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);
@@ -88,8 +90,21 @@ show(new URLSearchParams(location.search).get('view') || 'hero');
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); mission.hud.show(true); mission.hud.result('The picture was lost.', 'Press R to reload.'); window.addEventListener('keydown', (k) => { if (k.key === 'r' || k.key === 'R') location.reload(); }); });
 const small = () => { const on = window.innerWidth < 900; document.getElementById('small').hidden = !on; if (on && play.active) mission.pause(true); };
 window.addEventListener('resize', small); small();
+// settings from the menu (src/ui/menu.js): volume, mouse speed, quality, reduced motion and the menu typeface
+const FONTS = { archivo: '"Archivo"', plex: '"IBM Plex Sans"', barlow: '"Barlow"' };
+function applySettings(v) {
+  v = { master: 80, effects: 80, sensitivity: 50, quality: 'high', reducedMotion: false, font: 'archivo', ...(v || {}) };
+  sound.volume((v.master / 100) * (v.effects / 100) * 0.9);
+  play.follow.sens = 0.0008 + (v.sensitivity / 100) * 0.0032;
+  mission.st.calm = !!v.reducedMotion;
+  if (v.quality === 'low' && !lowQuality) dropQuality();
+  if (FONTS[v.font]) document.documentElement.style.setProperty('--font-ui', `${FONTS[v.font]}, "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif`);
+}
+window.addEventListener('bat:settings', (e) => applySettings(e.detail));
 const clock = new THREE.Clock();
 let frames = 0, acc = 0, warm = 0, slow = 0, lowQuality = false;
+function dropQuality() { lowQuality = true; kitchen.mirror.visible = false; renderer.shadowMap.enabled = false; scene.traverse((m) => { if (m.material) m.material.needsUpdate = true; }); }
+applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null'));
 renderer.info.autoReset = false;
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
@@ -104,7 +119,7 @@ renderer.setAnimationLoop(() => {
   if (acc >= 0.5) {
     // a slow machine: after three seconds under 40 frames a second, the mirror puddles and live shadows switch off
     slow = frames / acc < 40 && !document.hidden && document.hasFocus() && play.active ? slow + acc : 0;
-    if (slow > 3 && !lowQuality) { lowQuality = true; kitchen.mirror.visible = false; renderer.shadowMap.enabled = false; scene.traverse((m) => { if (m.material) m.material.needsUpdate = true; }); }
+    if (slow > 3 && !lowQuality) dropQuality();
     const info = renderer.info.render;
     hudStats.textContent = `${Math.round(frames / acc)} fps. ${info.triangles.toLocaleString('en')} of ${BUDGET.triangles.toLocaleString('en')} triangles. ${info.calls} of ${BUDGET.calls} draw calls.`;
     frames = 0; acc = 0;

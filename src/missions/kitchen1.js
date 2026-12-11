@@ -16,8 +16,8 @@ const TEXT = {
   tipSight: 'Hold Shift to see the thread.', tipKnots: 'A thread has two strands. Cut both knots in the same second.',
   tipLive: 'Stand by a knot. Press E when it glows, not before.',
   saved: 'Grace never looked up.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
-  nobody: 'Nobody was at the knots.', again: 'One more try. Press R.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again.',
-  next: 'The thread has not stopped. Follow it.', paused: 'Paused', pausedSmall: 'Press Esc to resume. R restarts the mission.',
+  nobody: 'Nobody was at the knots.', again: 'One more try. Press R.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
+  next: 'The thread has not stopped. Follow it. Press M for the menu.', paused: 'Paused', pausedSmall: 'Press Esc to resume. R restarts the mission. M goes to the menu.',
 };
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const span = (t, a, b) => clamp01((t - a) / (b - a));
@@ -36,7 +36,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const s = room.data.spots, isl = room.data.island;
   const hud = makeHud(camera);
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const reduced = { get matches() { return media.matches || !!st.calm; } };
   const dot = softDot();
 
   // ------------------------------------------------------------ people

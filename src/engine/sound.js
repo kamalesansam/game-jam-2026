@@ -1,6 +1,6 @@
 // Sound, made in the browser with the Web Audio API: no files to download. Every sound is built from noise and
 // a few sine waves, shaped the way the real thing behaves (a tray rings, steam hisses, a breaker hums).
-let ctx = null, master = null, noiseBuf = null;
+let ctx = null, master = null, noiseBuf = null, level = 0.7;
 const beds = {};
 
 function ensure() {
@@ -8,7 +8,7 @@ function ensure() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
   ctx = new AC();
-  master = ctx.createGain(); master.gain.value = 0.7; master.connect(ctx.destination);
+  master = ctx.createGain(); master.gain.value = level; master.connect(ctx.destination);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -85,5 +85,5 @@ export const sound = {
     b.on = on; b.g.gain.cancelScheduledValues(now()); b.g.gain.setTargetAtTime(on ? b.level : 0, now(), on ? 0.4 : 0.15);
   },
   quiet() { for (const n of Object.keys(beds)) this.bed(n, false); },
-  volume(v) { if (master) master.gain.value = v; },
+  volume(v) { level = v; if (master) master.gain.value = v; },
 };
