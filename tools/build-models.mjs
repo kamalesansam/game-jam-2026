@@ -1,0 +1,64 @@
+// Optimise raw third-party models into small web-ready GLBs under public/models.
+// Raw files live in assets-src/ (not committed). Run: node tools/build-models.mjs [name ...]
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const bin = join(root, 'node_modules', '.bin', 'gltf-transform');
+const out = join(root, 'public', 'models');
+mkdirSync(out, { recursive: true });
+
+const ph = (id) => join(root, 'assets-src', 'polyhaven', 'models', id, `${id}_1k.gltf`);
+const sf = (file) => join(root, 'assets-src', 'sketchfab', file);
+
+// [output name, source, max texture size, simplify ratio (1 = keep all), keep named nodes apart]
+const MODELS = [
+  // Sketchfab, CC BY 4.0
+  ['toaster', sf('toaster.glb'), 1024, 1],
+  ['power_strip', sf('power_strip_extension_lead.glb'), 1024, 1],
+  ['skillet', sf('vintage_cast_iron_skillet_frying_pan.glb'), 1024, 0.5],
+  ['coffee_machine', sf('commercial_coffee_machine.glb'), 1024, 0.45],
+  ['pot_rack', sf('hanging_pot_rack.glb'), 1024, 0.45],
+  ['copper_pots', sf('3ddecember_2021_-_copper_pots_and_pans.glb'), 1024, 0.4],
+  ['fridge', sf('french_door_refrigerator_-_stainless.glb'), 1024, 1],
+  ['utensils', sf('kitchen_utensils.glb'), 1024, 1, true],
+  // Poly Haven, CC0
+  ...['wooden_cutting_board', 'brass_pan_01', 'brass_pot_01', 'brass_pot_02', 'steel_frame_shelves_03', 'worn_metal_rack']
+    .map((id) => [id, ph(id), 1024, 1]),
+  ['hanging_industrial_lamp', ph('hanging_industrial_lamp'), 1024, 0.6],
+  ...['CoffeeCart_01', 'industrial_storage_cart'].map((id) => [id, ph(id), 1024, 0.5]),
+  ['modular_urban_apartments_facade', ph('modular_urban_apartments_facade'), 1024, 0.08],
+  ...['utility_box_01', 'wall_clock', 'fire_alarm', 'croissant', 'WetFloorSign_01', 'CashRegister_01'].map((id) => [id, ph(id), 512, 1]),
+  ...['metal_jug', 'jug_01', 'wooden_spoon', 'vintage_microwave', 'metal_stool_01', 'bar_chair_round_01', 'wooden_bowl_01']
+    .map((id) => [id, ph(id), 512, 0.5]),
+  ...['pot_enamel_01', 'vintage_electric_kettle', 'industrial_wall_sconce', 'korean_fire_extinguisher_01', 'brass_goblets',
+    'caged_hanging_light', 'power_box_01', 'wine_bottles_01', 'tea_set_01', 'plastic_crate_01', 'exterior_aircon_unit',
+    'cardboard_box_01'].map((id) => [id, ph(id), 512, 0.35]),
+  ...['potted_plant_02', 'street_lamp_01'].map((id) => [id, ph(id), 512, 0.25]),
+  ...['metal_trash_can', 'modular_airduct_rectangular_01', 'modular_industrial_pipes_01', 'mounted_fluorescent_lights']
+    .map((id) => [id, ph(id), 512, 0.5, true]),
+];
+
+const only = process.argv.slice(2);
+let total = 0;
+for (const [name, src, size, ratio, apart] of MODELS) {
+  if (only.length && !only.includes(name)) continue;
+  const dst = join(out, `${name}.glb`);
+  if (!existsSync(src)) { console.log(`skip   ${name} (no source yet)`); continue; }
+  if (existsSync(dst) && !only.length && !process.env.FORCE) { total += statSync(dst).size; continue; }
+  const args = ['optimize', src, dst, '--compress', 'meshopt', '--texture-compress', 'webp', '--texture-size', String(size),
+    '--join', 'true', '--join-named', apart ? 'false' : 'true', '--join-meshes', apart ? 'false' : 'true', '--palette', 'false', '--instance', 'false'];
+  if (ratio < 1) args.push('--simplify', 'true', '--simplify-ratio', String(ratio), '--simplify-error', '0.002');
+  else args.push('--simplify', 'false');
+  try {
+    execFileSync(bin, args, { stdio: 'pipe' });
+    const kb = statSync(dst).size / 1024;
+    total += kb * 1024;
+    console.log(`built  ${name.padEnd(34)} ${kb.toFixed(0).padStart(6)} KB`);
+  } catch (e) {
+    console.log(`FAILED ${name}: ${String(e.stderr || e.message).split('\n').slice(-3).join(' ')}`);
+  }
+}
+console.log(`public/models total ${(total / 1e6).toFixed(1)} MB`);

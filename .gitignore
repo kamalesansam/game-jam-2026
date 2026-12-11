@@ -9,3 +9,6 @@ dist/
 # Local AI tool state
 .claude-flow/
 .swarm/
+
+# Raw third-party downloads, before they are optimised into public/models
+assets-src/
