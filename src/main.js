@@ -127,4 +127,4 @@ renderer.setAnimationLoop(() => {
 });
 
 window.__game = { scene, renderer, camera, controls, kitchen, post, show, play, walk, mission };
-canvas.addEventListener('click', () => { if (play.active && !mission.st.paused) play.input.lock(); });
+canvas.addEventListener('click', () => { if (!play.active) return; if (mission.st.paused) mission.pause(false); play.input.lock(); });
