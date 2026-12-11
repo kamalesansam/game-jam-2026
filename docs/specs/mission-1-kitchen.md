@@ -200,3 +200,11 @@ Missions 2 to 5, the lift ride, the room code, the title screen, the intro video
 - 11 Dec 2026, Sam: "make it look ultra realistic, not a cartoon, real life scenes". Rooms are built and baked in Blender from real models.
 - Exception to the global rule "phone first, 390 px": the game is keyboard and mouse only, by Sam's design (two laptops, WASD). If withdrawn, a touch control scheme would be a new spec.
 - Exception to the global JS budget: see Budget.
+
+## Changes after the first build (11 to 12 Dec 2026)
+
+- 12 Dec, Sam: "i dont want that thread animation, with that red light line on the screen, just give one instruction at a time after accomplishment". Thread sight, the red line and the Shift key are removed. The game shows one instruction at a time: send the partner (Q), walk to the other knot, wait for the ring, press E. The "game arrows only after the first miss" rule no longer applies.
+- 12 Dec, Sam: use the reference pack for scenes and avatars, look only. The kitchen follows the pack's plan (10 by 8 m, 4 m ceiling), turned a quarter turn so the window is north. Grace stands on the west side of the island under the rack; the steam lever is on the east front corner of the espresso machine; the breaker is by the alley door in the south wall.
+- 12 Dec, Sam: use the libraries from his resource list. Movement and collision use Jolt Physics, the partner's route uses Recast Navigation.
+- Found while building: a cut holds the lead for 0.6 s; a lone cut ties itself again after 1.0 s; result lines are sentence case.
+- Miss lines now read: "Too soon. The knot slipped.", "One strand cut. The other held.", "Nobody was at the knots.", "0.1 s late. The thread held."

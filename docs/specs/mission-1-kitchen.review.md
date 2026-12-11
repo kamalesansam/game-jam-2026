@@ -48,3 +48,9 @@ Changes to the spec found while building:
 - Miss and result lines are in sentence case, per the design rules.
 
 Still to do before PASS: independent review, sound, Grace's wiping action, Lighthouse run, frame rate with three people (about 60, target 60 on weaker laptops).
+
+## Round 2, 12 Dec 2026: builder's run after the rebuild (still not an independent review)
+
+New kitchen from the reference pack, Jolt Physics, Recast Navigation, new characters, no thread line. `tests/mission1-edge-cases.js`: 33 checks, 0 failed. Case 7 now checks the instruction order (send, walk, wait) in place of the removed Shift rule. About 100 frames a second on Sam's Mac (M3 Pro) at 1485 x 812 with seven live lights.
+
+Still to do before PASS: independent review, Lighthouse, a play-through by hand with sound, the two-player cases.
