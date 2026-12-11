@@ -24,6 +24,11 @@ const MODELS = [
   ['copper_pots', sf('3ddecember_2021_-_copper_pots_and_pans.glb'), 1024, 0.4],
   ['fridge', sf('french_door_refrigerator_-_stainless.glb'), 1024, 1],
   ['utensils', sf('kitchen_utensils.glb'), 1024, 1, true],
+  ['range', sf('commercial_electric_range.glb'), 1024, 1],
+  ['flat_grill', sf('old_flat_top_grill__commercial_burger_griddle.glb'), 1024, 0.7],
+  ['metal_sink', sf('filthy_metal_sink_-_4096px2.glb'), 1024, 0.6],
+  ['steel_shelving', sf('stainless_steel_shelving_restaurant_equipment.glb'), 1024, 1],
+  ['kitchen_set', sf('restaurant_kitchen_set_-_part_1.glb'), 1024, 0.6, true],
   // Poly Haven, CC0
   ...['wooden_cutting_board', 'brass_pan_01', 'brass_pot_01', 'brass_pot_02', 'steel_frame_shelves_03', 'worn_metal_rack']
     .map((id) => [id, ph(id), 1024, 1]),

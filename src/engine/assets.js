@@ -100,8 +100,13 @@ export function surface(base, { repeat = [1, 1], arm = true, ...rest } = {}) {
   return m;
 }
 
-export async function loadEnv(renderer, url) {
-  const hdr = await new RGBELoader().loadAsync(url);
+// maxLight: a ceiling on how bright any one point of the panorama may be. A bare lamp or a sign would otherwise
+// tint every flat metal face that happens to look its way.
+export async function loadEnv(renderer, url, maxLight = 3) {
+  const hdr = await new RGBELoader().setDataType(THREE.FloatType).loadAsync(url);
+  const d = hdr.image.data;
+  for (let i = 0; i < d.length; i++) if (d[i] > maxLight) d[i] = maxLight;
+  hdr.needsUpdate = true;
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromEquirectangular(hdr).texture;
   hdr.dispose();

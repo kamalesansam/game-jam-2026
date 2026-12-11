@@ -18,6 +18,10 @@ Licence: https://creativecommons.org/licenses/by/4.0/
 | Commercial Coffee Machine | M.Reslan | https://sketchfab.com/3d-models/commercial-coffee-machine-bab05bc7805d4b0dbc2cdcbb48441956 | `coffee_machine` |
 | French Door Refrigerator - Stainless | Smokahontas | https://sketchfab.com/3d-models/french-door-refrigerator-stainless-ebe62ed6dd9b446a9c9b7d7d6a8086e7 | `fridge` |
 | Kitchen Utensils | Nicolai Kilstrup | https://sketchfab.com/3d-models/kitchen-utensils-4373130bc33c442eb5ed4a0bca818eaf | `utensils` |
+| Commercial Electric Range | Syrus_Michaels | https://sketchfab.com/3d-models/commercial-electric-range-20b3415e5d4e475799a65399d10f7e6f | `range` |
+| Old Flat Top Grill – Commercial Burger Griddle | #YouKatta | https://sketchfab.com/3d-models/old-flat-top-grill-commercial-burger-griddle-950244e7f5944f72a45b602746519f91 | `flat_grill` |
+| Filthy Metal Sink - 4096px² | Mark Peters | https://sketchfab.com/3d-models/filthy-metal-sink-4096px2-dcd2b91f54014e95bd488e12f0d54d61 | `metal_sink` |
+| Stainless Steel Shelving Restaurant Equipment | jimbogies | https://sketchfab.com/3d-models/stainless-steel-shelving-restaurant-equipment-01addf6c21304a26a9634cbf725230ef | `steel_shelving` |
 
 ## 3D models, textures and HDRIs from Poly Haven (CC0, public domain)
 

@@ -11,6 +11,36 @@ const BAKE_GAIN = 2.6;
 //   room.json   where every model, light and camera sits
 //   env.hdr     the room seen all the way round, for reflections on live objects
 //   backdrop.jpg  the rendered view outside the window
+// Stainless steel is never perfectly even: handprints, wipe marks and a brushed grain all change how sharp it reflects.
+let grain = null;
+function steelGrain() {
+  if (grain) return grain;
+  const n = 512;
+  const c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d');
+  const img = g.createImageData(n, n);
+  const rnd = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const smooth = (x, y, f) => {   // value noise at one frequency, tiling
+    const X = x / n * f, Y = y / n * f, xi = Math.floor(X), yi = Math.floor(Y), fx = X - xi, fy = Y - yi;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const a = rnd(xi % f, yi % f), b = rnd((xi + 1) % f, yi % f), cc = rnd(xi % f, (yi + 1) % f), d = rnd((xi + 1) % f, (yi + 1) % f);
+    return a + (b - a) * u + (cc - a) * v + (a - b - cc + d) * u * v;
+  };
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const blotch = smooth(x, y, 4) * 0.55 + smooth(x, y, 9) * 0.3 + smooth(x, y, 23) * 0.15;   // handprints and wipe marks
+    const brush = rnd(x * 0.013, y) * 0.5 + rnd(x * 0.05, y * 1.7) * 0.5;                        // fine horizontal grain
+    const rough = 0.3 + blotch * 0.26 + brush * 0.1;
+    const k = (y * n + x) * 4;
+    img.data[k] = 255; img.data[k + 1] = Math.round(rough * 255); img.data[k + 2] = 255; img.data[k + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  grain = new THREE.CanvasTexture(c);
+  grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
+  grain.repeat.set(0.8, 0.8);
+  grain.anisotropy = 8;
+  return grain;
+}
+
 export async function loadRoom(name, renderer, onProgress) {
   const base = `/rooms/${name}`;
   const data = await (await fetch(`${base}/room.json`)).json();
@@ -30,7 +60,7 @@ export async function loadRoom(name, renderer, onProgress) {
     if (mat.name.startsWith('baked_')) {
       const kind = mat.name.slice(6);
       mat.envMapIntensity = { walls: 0.25, marble: 0.45, dark: 0.3 }[kind] ?? 0.3;
-      mat.emissiveIntensity *= BAKE_GAIN;
+      mat.emissiveIntensity *= BAKE_GAIN * (kind === 'marble' ? 0.6 : 1);   // the marble sits right under the lamp
       shellParts[kind] = m;
       if (kind === 'floor') {
         // the floor shows only its baked light. Its reflections come from the wet-floor mirror, which is exact,
@@ -39,7 +69,10 @@ export async function loadRoom(name, renderer, onProgress) {
         m.material = new THREE.MeshBasicMaterial({ map: mat.emissiveMap, color: new THREE.Color().setScalar(mat.emissiveIntensity) });
       }
     } else if (mat.name.startsWith('x_steel')) {
-      mat.envMapIntensity = 1.3;
+      mat.envMapIntensity = 0.8;
+      mat.roughness = 1;                 // the map below carries the real value
+      mat.roughnessMap = steelGrain();
+      mat.metalnessMap = null;
       m.castShadow = true;
     } else if (mat.emissiveIntensity > 6) {
       mat.emissiveIntensity = 6;   // lamps: bright enough to bloom, not to blind

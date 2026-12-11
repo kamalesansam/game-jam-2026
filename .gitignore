@@ -12,3 +12,6 @@ dist/
 
 # Raw third-party downloads, before they are optimised into public/models
 assets-src/
+
+# Python bytecode
+__pycache__/

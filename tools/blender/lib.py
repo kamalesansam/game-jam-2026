@@ -29,6 +29,10 @@ SKETCHFAB = {
     'coffee_machine': 'commercial_coffee_machine.glb', 'pot_rack': 'hanging_pot_rack.glb',
     'copper_pots': '3ddecember_2021_-_copper_pots_and_pans.glb', 'fridge': 'french_door_refrigerator_-_stainless.glb',
     'utensils': 'kitchen_utensils.glb',
+    'range': 'commercial_electric_range.glb', 'gas_range': 'thor_kitchen_professional_style_gas_range.glb',
+    'flat_grill': 'old_flat_top_grill__commercial_burger_griddle.glb', 'work_table': 'stainless_steel_commercial_work_table.glb',
+    'metal_sink': 'filthy_metal_sink_-_4096px2.glb', 'steel_shelving': 'stainless_steel_shelving_restaurant_equipment.glb',
+    'kitchen_set': 'restaurant_kitchen_set_-_part_1.glb',
 }
 
 
@@ -72,6 +76,8 @@ def place(name, mid, pos, rz=0.0, width=None, height=None, depth=None, longest=N
     """Import a model, put its origin at the bottom centre of its bounds (top centre if hang),
     scale it to a real size in metres and place it. width = X, depth = Y, height = Z of the model as imported.
     only: keep just the objects whose name matches this substring."""
+    if not os.path.exists(model_path(mid)):
+        print('MISSING MODEL', mid); return None
     objs = import_gltf(model_path(mid))
     if only:
         keep = [o for o in objs if only in o.name]
