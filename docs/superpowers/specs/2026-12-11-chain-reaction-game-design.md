@@ -1,6 +1,6 @@
 # Chain reaction game: one-page design
 
-Working title: **Knock-on**. Status: waiting for Sam's approval. Nothing is built yet.
+Working title: **Knock-on**. Status: superseded on 11 Dec 2026 by Sam's own storyline. See 2026-12-11-the-design-story-review.md, section 10.
 
 ## Intent
 
