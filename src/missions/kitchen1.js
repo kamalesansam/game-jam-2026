@@ -12,9 +12,10 @@ export const T = {
 };
 const TEXT = {
   card1: '11:08 PM. The cafe kitchen.', card2: 'Grace is closing up. She has done this round a thousand times.',
-  keys: 'W A S D to walk. Hold Shift to see the thread. Q sends your partner to a knot. E cuts a knot when it glows.',
-  tipSight: 'Hold Shift to see the thread.', tipKnots: 'A thread has two strands. Cut both knots in the same second.',
-  tipLive: 'Stand by a knot. Press E when it glows, not before.',
+  // one instruction at a time; the next appears when the last is done
+  stepSend: 'Look at the breaker box by the door and press Q. Your partner will go to it.',
+  stepWalk: (where) => `Now walk to the ${where} and face it.`,
+  stepWait: 'Stay here. When the ring pulses, press E.', stepNow: 'Press E when the ring pulses.', stepCut: 'Cut. Hold still.',
   saved: 'Grace never looked up.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
   nobody: 'Nobody was at the knots.', again: 'One more try. Press R.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
   next: 'The thread has not stopped. Follow it. Press M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
@@ -150,28 +151,14 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (t0 < T.peg && t1 >= T.peg && !(leverCut && breakerCut)) sound.play('peg');
   }
 
-  // ------------------------------------------------------------ the thread
-  const threadMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 0.35, 0.25), fog: false, transparent: true, opacity: 0.9, depthTest: false });
-  const up = (v, y) => v.clone().setY(y);
-  const one = [V(room.data.bead), V(s.board).add(new THREE.Vector3(0.1, 0.02, 0.05)), stripAt, V(s.toaster), trayTo, skilletTo.clone().setY(isl.top + 0.04), leverAt, steamFrom, pegAt, V(s.ring).add(new THREE.Vector3(0, -0.6, 0)), up(V(s.mat), 1.6)];
-  const floorS = new THREE.Vector3(stripAt.x, 0.03, isl.z + isl.d / 2 + 0.05);
-  const two = [stripAt, new THREE.Vector3(stripAt.x, isl.top, isl.z + isl.d / 2 + 0.02), floorS, new THREE.Vector3(brkAt.x - 0.3, 0.03, room.data.size[2] / 2 - 0.06), brkAt, breakerAt,
-    new THREE.Vector3(brkAt.x + 0.1, room.data.size[1] - 0.08, room.data.size[2] / 2 - 0.06), new THREE.Vector3(pegAt.x, room.data.size[1] - 0.3, room.data.size[2] / 2 - 0.3), pegAt];
-  const strands = [one, two].map((p) => {
-    const curve = new THREE.CurvePath();   // straight runs: a thread pulled tight from thing to thing
-    for (let i = 1; i < p.length; i++) curve.add(new THREE.LineCurve3(p[i - 1], p[i]));
-    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 240, 0.008, 6), threadMat); mesh.renderOrder = 10; mesh.visible = false; room.group.add(mesh);
-    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 1.2, 0.8), fog: false, depthTest: false }));
-    bead.renderOrder = 11; bead.visible = false; room.group.add(bead);
-    return { curve, mesh, bead };
-  });
+  // ------------------------------------------------------------ rings on the floor: where to stand
   const ring = (at, r = 0.5) => {
-    const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.035, r, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.5, 0.3), transparent: true, opacity: 0.9, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.035, r, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.5, 1.3), transparent: true, opacity: 0.8, depthWrite: false, fog: false, side: THREE.DoubleSide }));
     m.rotation.x = -Math.PI / 2; m.position.set(at[0], 0.02, at[2]); m.visible = false; room.group.add(m); return m;
   };
   const knots = {
-    lever: { name: 'STEAM LEVER', at: leverAt, stand: s.lever_stand, open: T.leverOpen, close: T.lever, ring: ring(s.lever_stand) },
-    breaker: { name: 'BREAKER SWITCH', at: breakerAt, stand: s.breaker_stand, open: T.breakerOpen, close: T.breaker, ring: ring(s.breaker_stand) },
+    lever: { name: 'Steam lever', where: 'steam lever on the coffee machine', at: leverAt, stand: s.lever_stand, open: T.leverOpen, close: T.lever, ring: ring(s.lever_stand) },
+    breaker: { name: 'Breaker switch', where: 'breaker box by the door', at: breakerAt, stand: s.breaker_stand, open: T.breakerOpen, close: T.breaker, ring: ring(s.breaker_stand) },
   };
   const marker = ring([0, 0, 0], 0.32);
 
@@ -228,7 +215,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   }
 
   // ------------------------------------------------------------ state
-  const st = { phase: 'off', t: 0, tries: 2, cut: { lever: null, breaker: null }, burned: {}, late: null, near: false, usedSight: false, toldKnots: false, sight: false,
+  const st = { phase: 'off', t: 0, tries: 2, cut: { lever: null, breaker: null }, burned: {}, late: null, near: false, said: null,
     paused: false, arrows: false, result: null, log: [] };
   const exposure = renderer.toneMappingExposure;
   const say = (e) => { st.log.push([+(st.t.toFixed(3)), st.phase, e]); };
@@ -245,12 +232,12 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     play.follow.yaw = Math.PI * 1.12; play.follow.pitch = -0.08;
   }
   function enter(phase) {
-    st.phase = phase; st.t = 0; say('enter');
+    st.phase = phase; st.t = 0; say('enter'); st.said = null; hud.tip('', 0.01);
     if (phase === 'card') { resetWorld(); place(); graceU = graceWant = 0; hud.card(TEXT.card1, TEXT.card2); hud.clock(''); play.cinema = cameras.hero; }
-    if (phase === 'read') { resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; hud.keys(TEXT.keys); play.input.release(); sound.bed('rain', true); sound.bed('hum', true); }
-    if (phase === 'live') { hud.clock(''); hud.tip(TEXT.tipLive, 3); graceU = graceWant = 12; }
+    if (phase === 'read') { resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; play.input.release(); sound.bed('rain', true); sound.bed('hum', true); }
+    if (phase === 'live') { hud.clock(''); graceU = graceWant = 12; }
     if (phase === 'saved') { sound.play('saved'); const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); hud.result(TEXT.saved, `Cut with ${spare.toFixed(2)} s to spare.`); }
-    if (phase === 'miss') { sound.play('freeze'); st.tries -= 1; hud.result(st.result, st.tries > 0 ? TEXT.again : ''); st.arrows = true; }
+    if (phase === 'miss') { sound.play('freeze'); st.tries -= 1; hud.result(st.result, st.tries > 0 ? TEXT.again : '');  }
     if (phase === 'lost') sound.play('freeze');
     if (phase === 'lost') hud.result(TEXT.lost, TEXT.lostSmall, true);
     if (phase === 'done') { hud.result(null); hud.tip(TEXT.next, 6); }
@@ -287,7 +274,6 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (st.phase === 'off' || st.paused) return;
     st.t += dt;
     for (const a of [player, partner]) if (a.locked && st.phase !== 'live') { a.locked = false; a.busy = false; }
-    st.sight = input.down('ShiftLeft') || input.down('ShiftRight');
     if (st.phase === 'card') {
       pose(3.0 + (st.t / T.card) * (T.freeze - 3.0), { lever: null, breaker: null });   // the premonition: how it ends if nobody acts
       grace.glide(s.mat[0], s.mat[2], dt); grace.face(s.mat[0], s.mat[2] - 1, dt);
@@ -298,8 +284,6 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (st.phase === 'read') {
       stepGrace(dt, false); stepPartner(dt);
       hud.clock((T.read - st.t).toFixed(1));
-      if (st.sight) { st.usedSight = true; if (!st.toldKnots) { st.toldKnots = true; hud.tip(TEXT.tipKnots, 6); } }
-      else if (!st.usedSight && st.t > 4 && st.t < 4 + dt * 1.5) hud.tip(TEXT.tipSight, 5);
       if (input.hit('KeyR')) { enter('read'); return; }
       if (input.hit('KeyQ')) command();
       if (st.t >= T.read) enter('live');
@@ -311,7 +295,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       for (const a of [player, partner]) if (a.locked && t >= a.lockUntil) { a.locked = false; a.busy = false; }
       for (const id of Object.keys(knots)) if (t >= knots[id].open && t <= knots[id].close && (inReach(player, id) || inReach(partner, id))) st.near = true;
       if (input.hit('KeyQ')) command();
-      if (input.hit('KeyE') && !st.sight && !player.locked) {
+      if (input.hit('KeyE') && !player.locked) {
         const id = knotFor(player);
         if (id && tryCut(player, id, t)) st.partnerAt = t + T.partnerDelay;
       }
@@ -358,35 +342,36 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     send(partner, [tmp.x, 0, tmp.z]); say('send floor');
   }
 
+  // What to tell the player now. One instruction at a time: the next one appears when this one is done.
+  function guide(live) {
+    const sent = errand.knot;
+    if (!sent) return { text: TEXT.stepSend, mine: null };
+    const mine = sent === 'breaker' ? 'lever' : 'breaker';
+    if (live && st.cut[mine] !== null) return { text: TEXT.stepCut, mine };
+    if (!inReach(player, mine)) return { text: TEXT.stepWalk(knots[mine].where), mine };
+    return { text: live ? TEXT.stepNow : TEXT.stepWait, mine };
+  }
+
   // once a frame: what only needs to look right
   function frame(dt, time) {
     hud.tick(dt, tmp);
     const read = st.phase === 'read', live = st.phase === 'live';
-    const sight = st.sight && (read || live) && !st.paused;
-    sound.bed('thread', sight);
-    renderer.toneMappingExposure += ((sight ? exposure * 0.5 : exposure) - renderer.toneMappingExposure) * Math.min(1, dt * 10);
-    for (const [i, sd] of strands.entries()) {
-      sd.mesh.visible = sight; sd.bead.visible = sight;
-      if (sight) sd.curve.getPointAt(((time * 0.25) + i * 0.02) % 1, sd.bead.position);
-    }
-    if (sight) {
-      hud.label('small', 'CONDENSATION. 1 MM', room.data.bead); hud.label('end', 'POT RACK. 31 KG', room.data.rack.pos);
-      for (const id of Object.keys(knots)) hud.label(id, knots[id].name, knots[id].at.toArray(), 'knot');
-    } else { hud.unlabel('small'); hud.unlabel('end'); for (const id of Object.keys(knots)) hud.unlabel(id); }
+    const g = read || live ? guide(live) : null;
+    if (g && g.text !== st.said) { st.said = g.text; hud.tip(g.text, 1e9); sound.play('send'); }
     for (const id of Object.keys(knots)) {
       const k = knots[id], open = live && st.t >= k.open && st.t <= k.close && st.cut[id] === null && !st.burned[id];
-      k.ring.visible = open || sight || (st.arrows && (read || live));
+      if (read || live) hud.label(id, k.name, k.at.toArray(), 'knot'); else hud.unlabel(id);
+      k.ring.visible = !!g && (g.mine === id || open);
       k.ring.scale.setScalar(open ? 0.75 + 0.1 * Math.sin(time * 30) : 1);
-      if (st.arrows && read) hud.label('go_' + id, `GO HERE, QUICK. ${Math.hypot(k.stand[0] - player.pos.x, k.stand[2] - player.pos.z).toFixed(0)} M`, [k.stand[0], 0.4, k.stand[2]]); else hud.unlabel('go_' + id);
     }
-    if (marker.visible && (read || live)) hud.label('mark', `STAND HERE. ${Math.hypot(marker.position.x - partner.pos.x, marker.position.z - partner.pos.z).toFixed(0)} M`, [marker.position.x, 0.3, marker.position.z]); else hud.unlabel('mark');
+    marker.visible = false;
     if (live && st.t > T.breaker && st.cut.breaker === null && !reduced.matches) { camera.position.x += Math.sin(time * 80) * 0.004; camera.position.y += Math.cos(time * 95) * 0.004; }
   }
 
   const mission = {
     st, T, knots, hud, pose, player, partner, grace, send,
     start() { sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); enter('card'); },
-    stop() { sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; for (const sd of strands) { sd.mesh.visible = false; sd.bead.visible = false; } },
+    stop() { sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
     restart() { st.paused = false; play.frozen = false; this.start(); },
     step, frame,
