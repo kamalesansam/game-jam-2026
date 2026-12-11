@@ -70,6 +70,17 @@ const MODELS = [
   ...['modern_coffee_table_02', 'office_notepads', 'mid_century_lounge_chair', 'pachira_aquatica_01', 'potted_plant_04',
     'metal_office_desk', 'desk_lamp_arm_01', 'modern_wooden_cabinet', 'horse_statue_01', 'industrial_pipe_lamp',
     'ceramic_vase_03'].map((id) => [id, ph(id), 1024, id === 'pachira_aquatica_01' ? 0.15 : 0.4]),
+  // Car park (mission 3). Sketchfab, CC BY 4.0. sprinkler_pipe is one length cut out of Poly Haven's modular_pipes by tools/blender/carpark.py --extract
+  ['delivery_van', sf('european_delivery_van.glb'), 1024, 1, true],
+  ['boom_barrier', sf('automatic_boom_barriers.glb'), 512, 1],
+  ['wheel_chock', sf('wheel_chock.glb'), 512, 1],
+  ['shopping_trolley', sf('shopping_trolley.glb'), 512, 0.4],
+  ['parking_booth', sf('securityparking_booth_-_game_asset.glb'), 1024, 1],
+  ['sprinkler_pipe', sf('sprinkler_pipe.glb'), 256, 1],
+  ['park_sign', sf('parking_sign.glb'), 512, 1],
+  // Car park, Poly Haven CC0
+  ...['covered_car', 'concrete_road_barrier', 'old_tyre', 'security_light', 'industrial_wall_lamp', 'Barrel_01', 'metal_tool_chest']
+    .map((id) => [id, ph(id), 512, 0.4]),
 ];
 
 const only = process.argv.slice(2);

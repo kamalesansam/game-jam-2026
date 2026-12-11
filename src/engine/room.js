@@ -134,6 +134,8 @@ export async function loadRoom(name, renderer, onProgress) {
     t.colorSpace = THREE.SRGBColorSpace;
     backdrop = new THREE.Mesh(new THREE.PlaneGeometry(data.backdrop.width, data.backdrop.height), new THREE.MeshBasicMaterial({ map: t, fog: false }));
     backdrop.position.fromArray(data.backdrop.center);
+    // a backdrop that is not on the south side says which way it faces: the plane faces +z (south) by default
+    backdrop.rotation.y = { south: 0, east: Math.PI / 2, north: Math.PI, west: -Math.PI / 2 }[data.backdrop.facing || 'south'];
     group.add(backdrop);
   }
 

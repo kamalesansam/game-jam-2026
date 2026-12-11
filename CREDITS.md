@@ -41,6 +41,12 @@ Licence: https://creativecommons.org/licenses/by/4.0/
 | Fire alarm system Sprinkler | tasha.kosaykina | https://sketchfab.com/3d-models/9416e1a971524b1a89b89cfcf7c2d33f | `sprinkler` |
 | Black leather sofa | riccardom | https://sketchfab.com/3d-models/f0d53296f9b44765aefeb5636b9ce476 | `leather_sofa` |
 | Cork Coaster | soloconART | https://sketchfab.com/3d-models/8a3dd816ff1c42cbb5090f5f26adce69 | `cork_coaster` |
+| European Delivery Van | Evan Hiltz | https://sketchfab.com/3d-models/european-delivery-van-0b2f1ad95a79419f9a092420024d329c | `delivery_van` |
+| Automatic Boom Barriers | Maxwell autodoors | https://sketchfab.com/3d-models/automatic-boom-barriers-0013365d67f84b8bb22d62e128f69fa2 | `boom_barrier` |
+| Wheel Chock | bimadwiananto | https://sketchfab.com/3d-models/wheel-chock-a2629d73e9b14bad91a3824784c0b2a8 | `wheel_chock` |
+| Shopping Trolley | MehraN | https://sketchfab.com/3d-models/shopping-trolley-5770a906c5004041b65604126e71b620 | `shopping_trolley` |
+| Security/Parking Booth - Game Asset | AspectStudios | https://sketchfab.com/3d-models/securityparking-booth-game-asset-4f557163e6ad4a63ad12c9182ceba0be | `parking_booth` |
+| Parking sign | 3x1S7 | https://sketchfab.com/3d-models/parking-sign-3568f5581a214c6faaa08d105790c656 | `park_sign` |
 
 ## 3D models, textures and HDRIs from Poly Haven (CC0, public domain)
 
@@ -54,11 +60,11 @@ plastic_crate_01, wall_clock, fire_alarm, korean_fire_extinguisher_01, CashRegis
 modular_industrial_pipes_01, exterior_aircon_unit, bar_chair_round_01, WetFloorSign_01, cardboard_box_01, jug_01, brass_goblets,
 modular_urban_apartments_facade, modular_factory_facade, street_lamp_01, modified_thermos, boombox, security_camera_01,
 modern_coffee_table_02, office_notepads, mid_century_lounge_chair, pachira_aquatica_01, potted_plant_04, metal_office_desk,
-desk_lamp_arm_01, modern_wooden_cabinet, horse_statue_01, industrial_pipe_lamp, ceramic_vase_03.
+desk_lamp_arm_01, modern_wooden_cabinet, horse_statue_01, industrial_pipe_lamp, ceramic_vase_03, covered_car, concrete_road_barrier, old_tyre, security_light, industrial_wall_lamp, Barrel_01, metal_tool_chest, modular_pipes (one length, as `sprinkler_pipe`).
 
-Textures: granite_tile, long_white_tiles, metal_plate_02, rubber_tiles, concrete_wall_008, marble_01, concrete_floor_02, dark_wood.
+Textures: granite_tile, long_white_tiles, metal_plate_02, rubber_tiles, concrete_wall_008, marble_01, concrete_floor_02, dark_wood, garage_floor, asphalt_02, concrete_wall_006, ribbed_concrete_wall.
 
-HDRIs: warm_restaurant_night, shanghai_bund, hansaplatz.
+HDRIs: warm_restaurant_night, shanghai_bund, hansaplatz, modern_buildings_night.
 
 The street seen through the kitchen window is cut from the panorama hansaplatz (a city street at night).
 
