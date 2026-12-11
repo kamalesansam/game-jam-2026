@@ -101,7 +101,7 @@ Build cost, plainly: this is now the largest version so far. It adds two walking
 
 ## 8. When someone is not saved
 
-Decided by Sam on 11 Dec 2026, in his words: "roll back to the previous checkpoiint and restart mission or losing them twice hardens the mission for the main player". Read as: the first miss rolls back to the last checkpoint and restarts the mission, and missing the same person twice loses them and makes the final mission harder.
+Decided by Sam on 11 Dec 2026, in their own words: "roll back to the previous checkpoiint and restart mission or losing them twice hardens the mission for the main player". Read as: the first miss rolls back to the last checkpoint and restarts the mission, and missing the same person twice loses them and makes the final mission harder.
 
 - The chain runs to its end and freezes with clear air between the object and the person. Cut to black. No contact, no fall, no body.
 - The banner names the miss: "0.3 s LATE", "ONLY ONE CUT", "YOU WERE STILL LOOKING".
