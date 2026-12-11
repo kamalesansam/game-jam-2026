@@ -11,7 +11,7 @@ Takes the body that loft.py traced from the reference sheets and:
 
 Run:
   Blender --background --factory-startup --python tools/blender/avatar/build.py -- <build folder> <id> <out folder> [name]
-Env: SAMPLES (render samples), TRIS (triangle budget), NORENDER=1 to skip the stage render.
+Env: SAMPLES (render samples), TRIS (triangle budget), NORENDER=1 to skip the stage render, SHOTS=full,face,\n     KEY (strength of the copper key light), STILL=<path> for an extra copy of the posed character, FRAME (idle frame).
 """
 import bpy, sys, os, json, math
 import numpy as np
@@ -412,8 +412,10 @@ rig.location.x -= pel.x
 rig.location.y -= pel.y
 bpy.context.view_layer.update()
 
+# the posed character is always kept as <build>/<id>_still.blend (collection LEAD, Empty LEAD_ROOT), which
+# shoot.py can re-light without a rebuild; STILL writes a second copy wherever another scene wants it
 STILL = os.environ.get("STILL")
-if STILL:
+if True:
     coll = bpy.data.collections.new("LEAD")
     scene.collection.children.link(coll)
     root = bpy.data.objects.new("LEAD_ROOT", None)
@@ -432,9 +434,10 @@ if STILL:
                 im.pack()
             except Exception as e:
                 print("PACK failed", im.name, e)
-    os.makedirs(os.path.dirname(STILL), exist_ok=True)
-    bpy.ops.wm.save_as_mainfile(filepath=STILL, copy=True)
-    print("STILL", STILL)
+    for path in [os.path.join(BUILD, ID + "_still.blend")] + ([STILL] if STILL else []):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        bpy.ops.wm.save_as_mainfile(filepath=path, copy=True)
+        print("STILL", path)
 
 # ---------------------------------------------------------------- light, fog, post: the shared stage
 if not os.environ.get("NORENDER"):
@@ -444,4 +447,5 @@ if not os.environ.get("NORENDER"):
     face = head + up * 0.08 + fwd * 0.03
     os.makedirs(OUT, exist_ok=True)
     shots = tuple(os.environ.get("SHOTS", "full,face").split(","))
-    stage(scene, center, fwd, left, face, H, OUT, NAME, SAMPLES, shots=shots, key=float(os.environ.get("KEY", "0.5")))
+    stage(scene, center, fwd, left, face, H, OUT, NAME, SAMPLES, shots=shots, key=float(os.environ.get("KEY", "0.3")),
+          exposure=float(os.environ.get("EXPOSURE", "0")), look=os.environ.get("LOOK", "AgX - Punchy"))

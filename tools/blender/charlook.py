@@ -3,7 +3,7 @@ import bpy, os, math
 from mathutils import Vector
 
 
-def stage(scene, center, fwd, left, face, height, OUT, NAME, SAMPLES, shots=("full", "face"), key=1.0):
+def stage(scene, center, fwd, left, face, height, OUT, NAME, SAMPLES, shots=("full", "face"), key=1.0, exposure=0.0, look=None):
     up = Vector((0, 0, 1))
     # ---------- set: wet floor, dark tiled wall, fog ----------
     def mat(name):
@@ -113,8 +113,11 @@ def stage(scene, center, fwd, left, face, height, OUT, NAME, SAMPLES, shots=("fu
     scene.cycles.use_denoising = True
     scene.cycles.volume_step_rate = 4
     scene.view_settings.view_transform = "AgX"
-    scene.view_settings.look = "AgX - Punchy" if "AgX - Punchy" in [i.name for i in []] else "None"
-    scene.view_settings.exposure = 0.0
+    try:
+        scene.view_settings.look = look or "None"
+    except TypeError:
+        scene.view_settings.look = "None"
+    scene.view_settings.exposure = exposure
     scene.render.film_transparent = False
 
     cam_d = bpy.data.cameras.new("cam"); cam = bpy.data.objects.new("cam", cam_d)
