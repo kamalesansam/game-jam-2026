@@ -331,7 +331,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const SHOTS = [
     { to: T.crack, cam: (t) => ({ pos: P(d.bolt[0] + 0.55, 0.16, d.bolt[2] + 0.5), look: P(d.bolt[0], 0.02, d.bolt[2]), fov: 30 }) },
     { to: T.bolt, cam: (t) => { const x = crackPlane.constant; return { pos: P(x + 0.7 - 0.25 * span01(t, T.crack, T.bolt), 0.22, 0.85), look: P(x - 0.1, 0.0, 0.25), fov: 34 }; } },
-    { to: T.strip, cam: () => ({ pos: P(-6.4, 1.45, 0.65), look: P(0, 1.1, 0), fov: 46 }) },
+    { to: T.strip, cam: (t) => ({ pos: P(-4.9 + 0.4 * span01(t, T.bolt, T.strip), 2.55, 1.12), look: P(0.5, 0.8, -0.3), fov: 50 }) },   // high, over the four, as the span drops
     { to: T.power, cam: (t) => ({ pos: P(wsx(strangers[0]) + 3.0 - 0.3 * span01(t, T.bolt, T.power), 1.1, 0.25), look: P(wsx(strangers[0]) - 0.3, 2.0 - 0.5 * span01(t, T.stripLet, T.power + 0.3), -1.1), fov: 52 }), slow: strangers[0] },
     { to: T.brace, cam: (t) => ({ pos: P(5.2, 1.6, 0.9), look: P(doorX, 1.2, -0.2), fov: 44 }) },
     { to: T.rail, cam: (t) => ({ pos: P(wsx(strangers[1]) + 1.9, 1.5, -0.9), look: P(wsx(strangers[1]) - 0.2, 1.4, 0.8), fov: 42 }), slow: strangers[1] },
@@ -342,6 +342,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     { to: T.end, cam: () => ({ pos: P(doorX - 1.3, 1.6, -0.2), look: P(doorX - 0.1, 1.35, 0.6), fov: 38 }), cardFor: 'player' },
   ];
   const premoSpots = { player: [doorX - 0.5, -0.7], partner: [doorX - 0.55, 0.5] };
+  // a soft cool fill riding just above the camera, the way a film crew lights faces against a bright doorway: it only
+  // reaches people within a few metres, so the baked walls keep their own light
+  const fill = new THREE.PointLight(0xc4d4ec, 0, 6, 2); fill.castShadow = false; scene.add(fill);
   const white = document.createElement('div');
   Object.assign(white.style, { position: 'fixed', inset: '0', background: '#f3f1ec', opacity: '0', pointerEvents: 'none', zIndex: 31, transition: 'none' });
   document.body.appendChild(white);
@@ -508,6 +511,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     hud.tick(dt, tmp);
     layDead();
     for (const [a, sw] of sways) if (a.root.visible) sw.update(dt * st.timeScale);
+    fill.intensity = st.phase === 'off' ? 0 : st.phase === 'premo' ? 2.2 : 1.2;
+    fill.position.copy(camera.position).y += 0.35;
     if (st.phase === 'live' && !st.doom && !st.rewind) {
       const g = guide();
       if (g !== st.said) { st.said = g; hud.tip(g || '', g ? 1e9 : 0.01); if (g) sound.play('send'); }
