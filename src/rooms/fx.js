@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addRain } from '../engine/rain.js';
+import { addRain, rainOnGlass } from '../engine/rain.js';
 import { lightCone } from '../engine/beams.js';
 import { wetFloor } from '../engine/wetfloor.js';
 
@@ -9,7 +9,10 @@ import { wetFloor } from '../engine/wetfloor.js';
 // a wet floor (if it has a baked floor) and no beams.
 //
 //   "fx": {
-//     "rain":     { "lamp": "key", "ledge": false, "count": 5000, "depth": 6, "spill": [0.4, 0.55, 1.0] } | false,
+//     "rain":     { "lamp": "key", "ledge": false, "count": 5000, "depth": 6, "spill": [0.4, 0.55, 1.0],
+//                   "haze": 0.3, "hazeGlow": 1.4, "hazeTint": [0.02, 0.03, 0.06] } | false,
+//                 With no backdrop, rain goes on every mesh whose material starts "glass_game" (or "glassMaterial"),
+//                 refracting the 360 degree sky mesh "city_sky" (or "sky").
 //     "wetFloor": { "strength": 1.2, "resolution": 768 } | false,
 //     "beams":    [ { "light": "rail_spot_0", "intensity": 0.5, "color": [1, 0.7, 0.4], "length": 3.2, "pool": 0.3 } ],
 //     "shadow":   "rail_spot_1",                 // the one light that throws live shadows
@@ -47,6 +50,31 @@ export function addRoomFx(room) {
     const rain = addRain(room, RAIN_TEXTURES, fx.rain || {});
     group.add(...rain.parts);
     ticks.push(rain.tick);
+  } else if (fx.rain !== false) {
+    // no flat backdrop: rain on every glass mesh, refracting the 360 degree sky sphere round the room
+    const o = fx.rain || {};
+    const glassName = o.glassMaterial || 'glass_game';
+    const glass = [];
+    let skyMesh = null;
+    room.shell.traverse((m) => {
+      if (!m.isMesh) return;
+      if (m.material.name && m.material.name.startsWith(glassName)) glass.push(m);
+      if (m.name.startsWith(o.sky || 'city_sky')) skyMesh = m;
+    });
+    const skyTex = skyMesh && (skyMesh.material.map || skyMesh.material.emissiveMap);
+    if (glass.length && skyTex) {
+      group.updateMatrixWorld(true);
+      skyMesh.geometry.computeBoundingSphere();
+      const sphere = skyMesh.geometry.boundingSphere.clone().applyMatrix4(skyMesh.matrixWorld);
+      const key = lights[o.lamp || fx.shadow];
+      const rain = rainOnGlass(glass, RAIN_TEXTURES, {
+        sky: { texture: skyTex, center: sphere.center, radius: sphere.radius * 0.995 },
+        lamp: key ? key.position : undefined, lampColor: key ? key.color : undefined,
+        haze: o.haze ?? 0.12, hazeGlow: o.hazeGlow ?? 1.2, hazeTint: o.hazeTint ?? [0, 0, 0], glint: o.glint ?? 6,
+      });
+      group.add(rain);
+      ticks.push(rain.userData.tick);
+    }
   }
 
   // puddles and polished floor that mirror the room

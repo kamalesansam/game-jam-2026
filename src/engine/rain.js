@@ -349,3 +349,106 @@ export function addRain(room, base, opts = {}) {
   if (opts.ledge !== false) parts.push(rainLedge(room, base, spill ? { windowLight: spill } : {}));
   return { parts, tick: (t) => { for (const p of parts) p.userData.tick(t); } };
 }
+
+// ---------------------------------------------------------------- rain on any glass, under a 360 degree sky
+// For rooms whose outside is a sphere carrying a 360 degree picture (the studio) instead of one flat backdrop.
+// Each glass mesh gets a twin drawn just over it with the same drops, laid out in metres on the glass itself:
+// across the pane and down its slope, so drops run down walls and sit as beads on a flat roof. The bent view
+// ray is traced to the sky sphere, so each drop holds a small copy of the city behind it.
+// sky: { texture, center (Vector3), radius }; u runs with the compass bearing (north in the middle) and v with height,
+// the way tools/blender/studio.py lays it out.
+export function rainOnGlass(meshes, base, { sky, lamp = new THREE.Vector3(), lampColor = new THREE.Color(1, 0.6, 0.3), haze = 0.12, hazeGlow = 1.2, hazeTint = [0, 0, 0], glint = 6 } = {}) {
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    uniforms: {
+      uTime: { value: 0 },
+      uBeads: { value: load(`${base}/rain_beads.png`, { repeat: true }) },
+      uRuns: { value: load(`${base}/rain_runs.png`) },
+      uSky: { value: sky.texture }, uSkyC: { value: sky.center.clone() }, uSkyR: { value: sky.radius },
+      uLamp: { value: lamp.clone() }, uLampColor: { value: lampColor.clone() }, uGlint: { value: glint },
+      uHaze: { value: haze }, uHazeGlow: { value: hazeGlow }, uHazeTint: { value: new THREE.Color().setRGB(...hazeTint) },
+    },
+    vertexShader: `
+      varying vec3 vWorld; varying vec3 vN;
+      void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: `
+      uniform float uTime; uniform sampler2D uBeads; uniform sampler2D uRuns;
+      uniform sampler2D uSky; uniform vec3 uSkyC; uniform float uSkyR;
+      uniform vec3 uLamp; uniform vec3 uLampColor; uniform float uGlint; uniform float uHaze; uniform float uHazeGlow; uniform vec3 uHazeTint;
+      varying vec3 vWorld; varying vec3 vN;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      vec4 runFrame(float f, vec2 l){
+        f = mod(f, ${RUN_FRAMES}.0);
+        vec2 cell = vec2(mod(f, 8.0), floor(f / 8.0));
+        vec2 uv = vec2((cell.x + l.x) / 8.0, 1.0 - (cell.y + 1.0 - l.y) / 4.0);
+        uv = clamp(uv, vec2((cell.x + 0.002) / 8.0, 1.0 - (cell.y + 0.998) / 4.0), vec2((cell.x + 0.998) / 8.0, 1.0 - (cell.y + 0.002) / 4.0));
+        return texture2D(uRuns, uv);
+      }
+      vec4 runs(vec2 p){
+        vec2 tile = vec2(0.25, 0.5);
+        vec2 id = floor(p / tile); vec2 l = fract(p / tile);
+        float r = hash(id);
+        if (r > 0.5) l.x = 1.0 - l.x;
+        float f = uTime * ${RUN_FPS}.0 * (0.8 + 0.4 * hash(id + 7.0)) + r * ${RUN_FRAMES}.0;
+        vec4 c = mix(runFrame(floor(f), l), runFrame(floor(f) + 1.0, l), fract(f));
+        if (r > 0.5) c.r = 1.0 - c.r;
+        return c;
+      }
+      // where a ray from p leaves through the sky sphere, as that sphere's picture coordinates
+      vec2 skyUv(vec3 p, vec3 d){
+        vec3 o = p - uSkyC;
+        float b = dot(o, d), c = dot(o, o) - uSkyR * uSkyR;
+        float t = -b + sqrt(max(b * b - c, 0.0));
+        vec3 h = normalize(o + d * t);
+        // game axes to Blender's: x east, -z north, y up
+        float az = atan(h.x, -h.z);                    // bearing from north towards east
+        float el = asin(clamp(h.y, -1.0, 1.0));
+        return vec2(fract((az + 1.5707963) / 6.2831853), (el + 1.5707963) / 3.1415927);
+      }
+      void main(){
+        vec3 N = normalize(vN);
+        vec3 view = normalize(vWorld - cameraPosition);
+        if (dot(N, view) > 0.0) N = -N;                 // the side facing the eye
+        // down the slope of the glass, and across it; on flat glass "down" is any fixed direction
+        vec3 down = vec3(0.0, -1.0, 0.0) - N * dot(vec3(0.0, -1.0, 0.0), N);
+        float steep = length(down);
+        down = steep > 0.05 ? down / steep : normalize(cross(N, vec3(1.0, 0.0, 0.0)));
+        vec3 across = normalize(cross(N, down));
+        vec2 p = vec2(dot(vWorld, across), -dot(vWorld, down));
+        vec4 b = texture2D(uBeads, p / 0.4);
+        vec4 b2 = texture2D(uBeads, p / 0.4 * 1.7 + 0.31);
+        vec4 rn = runs(p) * smoothstep(0.25, 0.6, steep);   // drops only run where the glass slopes enough
+        float wipe = smoothstep(0.0, 0.5, rn.a);
+        float aB = b.a * (1.0 - wipe), aB2 = b2.a * (1.0 - wipe) * 0.8;
+        vec3 n = vec3(0.0, 0.0, 1.0); float cover = 0.0;
+        if (aB2 > 0.0) { n = mix(n, b2.rgb * 2.0 - 1.0, aB2); cover = aB2; }
+        if (aB > 0.0)  { n = mix(n, b.rgb * 2.0 - 1.0, aB); cover = max(cover, aB); }
+        if (rn.a > 0.0){ n = mix(n, rn.rgb * 2.0 - 1.0, rn.a); cover = max(cover, rn.a); }
+        n = normalize(n);
+        vec3 nW = normalize(across * n.x + (-down) * n.y + N * n.z);
+        vec3 bent = normalize(view - (across * n.x - down * n.y) * 0.55);
+        vec3 city = textureLod(uSky, skyUv(vWorld, bent), 1.5).rgb;
+        float rim = smoothstep(0.25, 0.85, n.z);
+        vec3 col = city * mix(0.22, 1.1, rim);
+        vec3 h = normalize(normalize(uLamp - vWorld) - view);
+        col += uLampColor * (pow(max(dot(nW, h), 0.0), 180.0) * uGlint + pow(1.0 - max(dot(nW, -view), 0.0), 4.0) * 0.05);
+        float a = smoothstep(0.02, 0.35, cover);
+        float haze = uHaze * (1.0 - smoothstep(0.0, 0.2, rn.a));
+        vec3 hazeCol = textureLod(uSky, skyUv(vWorld, view), 5.0).rgb * uHazeGlow + uHazeTint;
+        col = mix(hazeCol, col, a);
+        gl_FragColor = vec4(col, max(a, haze));
+      }`,
+  });
+  const group = new THREE.Group();
+  for (const m of meshes) {
+    m.updateMatrixWorld(true);
+    const twin = new THREE.Mesh(m.geometry, material);
+    twin.matrixAutoUpdate = false;
+    twin.matrix.copy(m.matrixWorld);
+    twin.renderOrder = 4;
+    group.add(twin);
+  }
+  group.userData.tick = (t) => { material.uniforms.uTime.value = t; };
+  return group;
+}
