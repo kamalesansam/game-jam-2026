@@ -75,17 +75,6 @@ function begin() {
   hudView.textContent = ''; hudStats.hidden = !q.has('stats'); document.getElementById('hud-title').hidden = true;
   level.start();
 }
-// the arrow keys walk too, the same as W A S D (Sam, 11 Dec). Mapped here so the shared input file is left to the build
-// thread; if its own arrow mapping lands first, this adds nothing it does not already do.
-const ARROWS = { ArrowUp: 'KeyW', ArrowDown: 'KeyS', ArrowLeft: 'KeyA', ArrowRight: 'KeyD' };
-window.addEventListener('keydown', (e) => {
-  const k = ARROWS[e.code]; if (!k) return;
-  e.preventDefault();   // the page never scrolls
-  if (!play.input.enabled) return;
-  if (!e.repeat) play.input.pressed.add(k);
-  play.input.keys.add(k);
-});
-window.addEventListener('keyup', (e) => { const k = ARROWS[e.code]; if (k) play.input.keys.delete(k); });
 play.input.onLockLost = () => { if (play.active && level.st.phase === 'live') level.pause(true); };
 window.addEventListener('blur', () => { if (play.active && level.st.phase === 'live') level.pause(true); });
 const names = Object.keys(room.cameras);
@@ -95,6 +84,9 @@ window.addEventListener('keydown', (e) => {
     if ((e.code === 'Space' || e.key === 'Enter') && level.st.phase === 'premo') { level.skip(); return; }
     if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && level.st.phase === 'live') { const on = !level.st.paused; level.pause(on); if (!on) play.input.lock(); }
     else if (level.st.paused && (e.key === 'r' || e.key === 'R')) { level.restart(); play.input.lock(); }
+    // after the escape: on to level 2 (the menu opens the kitchen straight away), or back to the menu
+    else if (level.st.phase === 'done' && e.key === 'Enter') location.assign('/?level=2');
+    else if ((level.st.paused || level.st.phase === 'done') && (e.key === 'm' || e.key === 'M')) location.assign('/');
     return;
   }
   const i = '1234'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);

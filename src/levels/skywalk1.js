@@ -25,8 +25,8 @@ const TEXT = {
   near: 'Stay by the door. It opens when the floor moves.',
   holdWait: 'Stay here. When the floor moves, hold E.', holdNow: 'Hold E.',
   go: 'Through the door. Now.', wait: 'Wait for your partner.',
-  win: 'You made it off the glass.', winSmall: 'Press R to play it again.',
-  paused: 'Paused', pausedSmall: 'Click to carry on. Press R to start again.',
+  win: 'You made it off the glass.', winSmall: 'Press Enter for the kitchen. R plays it again. M for the menu.',
+  paused: 'Paused', pausedSmall: 'Click to carry on. R starts again. M for the menu.',
   dead: { strip: 'The light strip came down.', brace: 'The cross brace came in.', rail: 'The handrail tore loose.', door: 'The door stayed shut.', rib: 'The roof rib came down.', span: 'The span went.' },
 };
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -374,7 +374,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('W A S D or the arrow keys to move. Mouse to look. Q sends your partner. E uses what is in front of you.', 6);
     }
     if (phase === 'won') { sound.play('saved'); st.winT = 0; st.said = null; hud.tip('', 0.01); hud.unlabel('release'); }
-    if (phase === 'done') { hud.result(TEXT.win, TEXT.winSmall); }
+    if (phase === 'done') {
+      hud.result(TEXT.win, TEXT.winSmall);
+      // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
+      try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const done = Array.isArray(v) ? v : []; if (!done.includes(1)) localStorage.setItem('bat.saved', JSON.stringify([...done, 1])); } catch { /* storage off: the menu keeps level 2 shut */ }
+    }
   }
 
   // a lead's death: slow into it, cut to the card before the contact, then wind back and go again
