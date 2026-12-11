@@ -145,7 +145,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
   // where the four are at chain time t: a slow walk east onto the glass, then back west and through the lobby door
   function fourAt(f, t, out) {
-    const turn = T.bolt + 0.3 + f.delay, walkTo = f.x + 0.42 * Math.min(t, turn);
+    const turn = T.bolt + 0.3 + f.delay, walkTo = Math.max(-9.2, f.x + 0.42 * Math.min(t, turn));
     if (t < turn) return out.set(walkTo, 0, f.z);
     const run = (t - turn) * 3.0, back = walkTo - run;
     return out.set(Math.max(back, -9.5), 0, f.z * (back < -6.4 ? 0.4 : 1));
@@ -342,22 +342,24 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // ------------------------------------------------------------ phases
   function resetWorld() {
     st.dead = {}; st.doom = null; st.hold = null; st.jammed = false; st.doorK = 0; st.through = {}; st.said = null; st.sent = false;
-    errand.to = null; errand.hold = false; errand.through = false; st.timeScale = 1; st.slowing = null; st.cardOn = false; st.whiteT = null; st.rewind = 0; card.hide();
+    errand.to = null; errand.hold = false; errand.through = false; st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
     for (const k of Object.keys(fallen)) fallen[k] = null;
     pose(-0.6);
     for (const a of [player, partner, ...crowd]) { a.busy = false; a.locked = false; a.root.quaternion.identity(); }
     hud.result(null); hud.card(null); white.style.opacity = '0';
   }
+  // the opening may start before the bolt (a calm walk-on): the first shot's `from`, in chain seconds; nothing fails before 0
+  const premoFrom = () => Math.min(-0.6, SHOTS[0]?.from ?? -0.6);
   function place(premo) {
-    const sp = premo ? premoSpots : start;
+    const sp = premo ? premoSpots : start, t0 = premo ? premoFrom() : 0;
     player.teleport(sp.player[0], sp.player[1], Math.PI / 2); partner.teleport(sp.partner[0], sp.partner[1], Math.PI / 2);
-    for (const f of four) { fourAt(f, 0, tmp); f.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
-    for (const s of strangers) { strangerAt(s, 0, tmp); s.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
+    for (const f of four) { fourAt(f, t0, tmp); f.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
+    for (const s of strangers) { strangerAt(s, t0, tmp); s.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
     play.follow.yaw = Math.PI / 2; play.follow.pitch = -0.06;
   }
   function enter(phase) {
     st.phase = phase; say('enter');
-    if (phase === 'premo') { resetWorld(); place(true); st.t = -0.6; st.shot = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
+    if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
     if (phase === 'title') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
     if (phase === 'live') {
       resetWorld(); place(false); st.t = -0.6; play.cinema = null; player.locked = false; partner.locked = false;
@@ -471,6 +473,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
         return;
       }
     }
+    if (st.t > T.end + 1.5 && !SHOTS.some((x) => x.cardFor === 'player')) { st.whiteT = 0; st.timeScale = 0; return; }   // a cut without the leads' cards still ends
     const t0 = st.t; st.t += dt;
     stepCrowd(dt, st.t, true, shot.slow); cues(t0, st.t); pose(st.t);
     if (st.t >= shot.to && !shot.cardFor && (!shot.slow || st.dead[shot.slow.a.id] || st.t > shot.to + 1.5)) st.shot = Math.min(SHOTS.length - 1, st.shot + 1);

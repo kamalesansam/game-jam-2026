@@ -6,7 +6,10 @@
 //   cam(t)   the camera for chain time t (world metres: +x east, +y up, north is -z). fov in degrees.
 //   slow     a stranger (kit.strangers[i]): the shot waits for that death, slows into it and cuts to the card.
 //            It moves on at to + 1.5 s if the death has not come.
-//   cardFor  'partner' or 'player': the shot slows and cuts to that lead's card 0.3 s before `to`.
+//   cardFor  'partner' or 'player': the shot slows and cuts to that lead's card 0.3 s before `to`. Keep a 'partner' shot
+//            followed by a 'player' shot at the end: after the player's card the film whites out to the title.
+//   from     on the first shot only: the chain time the opening starts at (default -0.6). The bolt goes at 0, so
+//            from: -6 gives six calm seconds of everyone walking on before anything fails.
 //
 // The kit: T (chain times: crack, bolt, strip, stripLet, power, brace, rail, railEnd, rib, bearing, partner, you, end),
 // d (room data: bolt, button, door, posts, span...), doorX, strangers[0..3] (strip, brace, rail, rib), four, player,
