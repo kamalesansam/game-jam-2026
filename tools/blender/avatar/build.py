@@ -20,7 +20,10 @@ from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, HERE)            # [coat] for skin.py
 from charlook import stage
+import pose                       # STANCE: still_pose() and relax_shoulder_weights()
+import props                      # headphones: worn props are modelled in props.py
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 BUILD, ID, OUT = os.path.abspath(argv[0]), argv[1], os.path.abspath(argv[2])
@@ -238,6 +241,8 @@ for o in set(bpy.data.objects) - before:
 rig = [o for o in bpy.data.objects if o.type == "ARMATURE"][0]
 if rig.animation_data:
     rig.animation_data.action = None
+for pb in rig.pose.bones:         # STANCE: the importer leaves the first clip's pose on the bones; fit from the real rest pose
+    pb.matrix_basis = Matrix.Identity(4)
 RIG_NECK = 1.545          # height of the stand-in's neck at its narrowest, metres
 s = meta["neck_z"] / RIG_NECK
 base_scale, base_loc = rig.scale.copy(), rig.location.copy()
@@ -319,6 +324,12 @@ bpy.ops.object.parent_set(type="ARMATURE_AUTO")
 activate(body)
 bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
 bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
+import skin as skin_weights
+skin_weights.fill_missing_weights(body, rig2)        # bone heat can give up on nested surfaces (Grace's apron)
+skin_weights.strip_far_arm_weights(body, rig2)       # a hand beside a coat must not drag the coat
+if meta.get("skirt") and not os.environ.get("NOSKIRTWEIGHTS"):      # [coat] a skirt hangs from the hips: see skin.py
+    import skin as skin_weights
+    skin_weights.refine_skirt_weights(body, rig2, meta["skirt"])
 weighted = sum(1 for v in me.vertices if v.groups)
 print("SKIN", weighted, "of", nv, "vertices weighted")
 
@@ -361,6 +372,9 @@ ev = body.evaluated_get(dg)
 dv = np.array([(ev.matrix_world @ v.co)[:] for v in ev.data.vertices])
 err = np.abs(dv - (world @ co.T).T[:, :3]).max()
 print("UNPOSE max error back in the sheet pose", round(float(err), 5), "m")
+# >>> props (headphones): build and skin what the character wears, while the body still stands in the sheet's pose
+extras = props.add_props(ID, rig, body, meta)
+# <<< props
 
 # rest, then the idle clip
 for pb in rig.pose.bones:
@@ -375,41 +389,9 @@ bpy.context.view_layer.update()
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(BUILD, ID + ".blend")))
 
 # ---------------------------------------------------------------- still pose: weight on one leg, head turned
-def turn(name, deg, axis):
-    pb = rig.pose.bones[name]
-    h = rig.matrix_world @ pb.head
-    Wm = rig.matrix_world @ pb.matrix
-    Wn = Matrix.Translation(h) @ Matrix.Rotation(math.radians(deg), 4, axis) @ Matrix.Translation(-h) @ Wm
-    pb.matrix = rig.matrix_world.inverted() @ Wn
-    bpy.context.view_layer.update()
-
-
-# hold the idle frame as a plain pose, with no clip attached
-basis = {pb.name: pb.matrix_basis.copy() for pb in rig.pose.bones}
-rig.animation_data_clear()
-for pb in rig.pose.bones:
-    pb.matrix_basis = basis[pb.name]
-bpy.context.view_layer.update()
-X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
-turn("Bip01 Pelvis", 4, Y)            # hip drops on the free (left) side
-turn("Bip01 Pelvis", -5, Z)
-turn("Bip01 Spine1", -5, Y)           # shoulders level again
-turn("Bip01 Spine2", 6, Z)
-turn("Bip01 L Thigh", 9, X)           # free leg: knee forward, shin back
-turn("Bip01 L Thigh", 4, Y)
-turn("Bip01 L Calf", -15, X)
-turn("Bip01 Neck", 6, Z)
-turn("Bip01 Head", 12, Z)             # head 18 degrees to the character's own left
-turn("Bip01 Head", 3, X)
-# feet back on the floor
-dg = bpy.context.evaluated_depsgraph_get()
-ev = body.evaluated_get(dg)
-zmin = min((ev.matrix_world @ v.co).z for v in ev.data.vertices)
-xs_ = [(ev.matrix_world @ v.co) for v in ev.data.vertices]
-rig.location.z -= zmin
-pel = rig.matrix_world @ rig.pose.bones["Bip01 Pelvis"].head
-rig.location.x -= pel.x
-rig.location.y -= pel.y
+# STANCE: the hand-typed rotations that stood here are replaced by pose.py (feet planted, arms settled
+# against the body, head turned by a measured angle). The pose is held on the bones, no clip attached.
+pose.still_pose(rig, body, ID)
 bpy.context.view_layer.update()
 
 # the posed character is always kept as <build>/<id>_still.blend (collection LEAD, Empty LEAD_ROOT), which
@@ -420,13 +402,13 @@ if True:
     scene.collection.children.link(coll)
     root = bpy.data.objects.new("LEAD_ROOT", None)
     coll.objects.link(root)
-    for o in (rig, body):
+    for o in (rig, body, *extras):          # props: extras ride along in the saved still
         for c in list(o.users_collection):
             c.objects.unlink(o)
         coll.objects.link(o)
     rig.parent = root
     for o in list(bpy.data.objects):
-        if o not in (rig, body, root):
+        if o not in (rig, body, root, *extras):          # props: and are not thrown away here
             bpy.data.objects.remove(o, do_unlink=True)
     for im in bpy.data.images:
         if im.source == "FILE" and im.users and not im.packed_file:

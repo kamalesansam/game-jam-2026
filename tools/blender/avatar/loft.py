@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage as ndi
 from skimage import measure
+import skirt as skirtlib          # [coat] skirt-like garments: shell, hem, legs inside
 
 SRC, OUT, ID, H = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4])
 N = 460                      # rows of voxels over the figure's height
@@ -49,6 +50,10 @@ def runs(row):
 
 meta = {"id": ID, "height": H, "views": {}}
 raw = {k: load(v) for k, v in VIEWS.items()}
+# >>> props (headphones): measure a worn prop on the sheets, then take it out of the paint and the outline
+import sheet_props
+raw, meta["props"] = sheet_props.remove_props(ID, raw)
+# <<< props
 M = {}
 for k, (im, mask, top, bot) in raw.items():
     M[k], s = rescale(mask, top, bot)
@@ -131,6 +136,17 @@ def blob(z, mid, w, yc, d, p):
 
 
 neck_row = neck
+# [coat] a skirt (coat skirt, apron) is found once, then built as a shell with the hips and legs inside it.
+# NOSKIRT=1 switches this off and gives the old solid block.
+SK = None if os.environ.get("NOSKIRT") else skirtlib.find_skirt(
+    front, frontm, side, cx, N, VOX, runs, is_arm_run,
+    front_rgb=skirtlib.resample_like_mask(raw["front"][0], raw["front"][2], raw["front"][3], N),
+    crotch_row=N - 0.5625 * (N - neck))             # 0.5625: hip joint over neck height on the stand-in skeleton
+if SK is not None and not SK.open and not os.environ.get("CLOSEDSKIRT"):
+    # a closed skirt (Grace's apron) nests the legs inside a shell, and bone heat then gives up on the whole
+    # body; the plain loft already reads well for those, so only open coats get the shell
+    print("SKIRT closed: using the plain loft (set CLOSEDSKIRT=1 to build the shell anyway)")
+    SK = None
 for z in range(N):
     hgt = (N - z) / N
     if not has[z]:
@@ -139,6 +155,8 @@ for z in range(N):
     head = z < neck_row
     if head:
         y0 = y0base[z]
+    if SK and SK.owns(z):                           # [coat] hips and legs under a skirt come from skirt.py
+        SK.draw_inner(z, blob)
     for a, b in runs(frontm[z]):
         if b - a < 2:
             continue
@@ -147,6 +165,8 @@ for z in range(N):
         central = a <= cx <= b
         if is_arm_run(a, b, hgt):
             blob(z, mid, w, arm_cy, min(w * 0.72, 0.13 / VOX), 2.0)
+            continue
+        if SK and SK.owns(z):                       # [coat] only the arms are traced row by row here
             continue
         d, yc = y1 - y0, 0.5 * (y0 + y1)
         if central and not head:
@@ -172,7 +192,13 @@ for z in range(N):
         pro = y0base[z] - y0s[z]
         blob(z, cx, 0.05 / VOX, y0base[z] + 3 - pro * 0.45, pro * 0.9 + 6, 2.0)
 
+# >>> props (headphones): cut the seat for the real prop, and store where it goes in the json
+sheet_props.carve_field(ID, field, meta, xo, yo)
+# <<< props
 field = ndi.gaussian_filter(field, sigma=(2.4, 1.3, 1.3))
+if SK:                                              # [coat] the skirt's cloth, added after the blur so its hem stays crisp
+    field = np.maximum(field, SK.shell_field(field.shape, xo, yo, 8))
+    meta["skirt"] = SK.meta(cy, N, VOX)
 verts, faces, _, _ = measure.marching_cubes(field, level=0.5)
 # to metres: z index -> height, flip so row 0 is the top
 vz = (N + 8 - verts[:, 0]) * VOX

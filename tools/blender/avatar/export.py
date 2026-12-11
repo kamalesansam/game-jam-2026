@@ -15,7 +15,12 @@ BUILD, ID, OUTID = os.path.abspath(argv[0]), argv[1], argv[2]
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 bpy.ops.wm.open_mainfile(filepath=os.path.join(BUILD, ID + ".blend"))
 rig = [o for o in bpy.data.objects if o.type == "ARMATURE"][0]
-body = [o for o in bpy.data.objects if o.type == "MESH"][0]
+# >>> props (headphones): the body is picked by name now that a prop mesh can sit beside it
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import props
+body = bpy.data.objects.get(ID) or [o for o in bpy.data.objects if o.type == "MESH" and not o.get(props.TAG)][0]
+extras = props.export_ready(rig, OUTID)
+# <<< props
 body.name = OUTID
 rig.name = OUTID + "_rig"
 
@@ -46,9 +51,9 @@ for name in ("idle", "walk", "jog", "reach"):
 bpy.context.view_layer.update()
 pts = [body.matrix_world @ v.co for v in body.data.vertices]
 height = max(p.z for p in pts) - min(p.z for p in pts)
-tris = len(body.data.polygons)
+tris = len(body.data.polygons) + sum(len(o.data.polygons) for o in extras)          # props: counted in the budget
 for o in bpy.data.objects:
-    o.select_set(o in (rig, body))
+    o.select_set(o in (rig, body, *extras))          # props: exported with the body
 bpy.ops.export_scene.gltf(
     filepath=os.path.join(os.environ.get("OUTDIR") or os.path.join(ROOT, "public", "characters"), OUTID + ".glb"),
     export_format="GLB", use_selection=True, export_yup=True, export_animations=True,
