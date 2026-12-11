@@ -50,6 +50,14 @@ export class Actor {
     this.stride = { walk: 1.42 * k, jog: 2.05 * k };
   }
 
+  // Trade looks with another actor (the lead chosen in the menu takes the player's place, the other becomes the partner).
+  swapLook(other) {
+    for (const k of ['model', 'mixer', 'actions', 'loco', 'w', 'stride', 'height', 'id', 'current', 'currentName']) { const t = this[k]; this[k] = other[k]; other[k] = t; }
+    if (this.model) this.root.add(this.model);
+    if (other.model) other.root.add(other.model);
+    this.busy = other.busy = false;
+  }
+
   // a one-off action over the walking blend (reaching for a switch), or a held one (wiping a counter)
   play(name, { once = false, fade = 0.15 } = {}) {
     const next = this.actions[name];

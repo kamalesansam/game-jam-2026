@@ -46,7 +46,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const player = play.player;
   const mk = async (name, at, tint) => {
     const a = new Actor(name, play.physics, at[0], at[2]);
-    const p = await loadPerson(name, tint); a.setModel(p.model, p.clips, p.height);
+    const p = await loadPerson(name, tint); a.setModel(p.model, p.clips, p.height); a.id = p.id;
     scene.add(a.root); play.actors.push(a); return a;
   };
   const partner = await mk(player.id === 'tanu' ? 'sam' : 'tanu', s.start_b);
@@ -389,7 +389,12 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   const mission = {
     st, T, knots, hud, pose, player, partner, grace, send,
-    start() { for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); enter('card'); },
+    start() {
+      // the lead picked on the home screen plays; the other one is the partner
+      let lead = player.id;
+      try { lead = JSON.parse(localStorage.getItem('bat.lead') || 'null') || lead; } catch { /* keep */ }
+      if (lead !== player.id && lead === partner.id) player.swapLook(partner);
+      for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); enter('card'); },
     stop() { for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
     restart() { st.paused = false; play.frozen = false; this.start(); },
