@@ -41,7 +41,9 @@ def model_path(mid):
 
 
 ANCHORS = []   # every placed model, for the game
+COLLIDERS = [] # boxes people cannot walk through, for the game's physics
 SHELL = []     # every object built here from code (walls, counters...), for baking and export
+LOOSE = []     # small parts that move in the game (a lever, a tray): exported one by one, never baked into the shell
 
 
 def tex_ph(aid, kind):
@@ -72,7 +74,7 @@ def bounds(objs):
     return mn, mx
 
 
-def place(name, mid, pos, rz=0.0, width=None, height=None, depth=None, longest=None, hang=False, scale=None, only=None, live=True):
+def place(name, mid, pos, rz=0.0, width=None, height=None, depth=None, longest=None, hang=False, scale=None, only=None, live=True, solid=None):
     """Import a model, put its origin at the bottom centre of its bounds (top centre if hang),
     scale it to a real size in metres and place it. width = X, depth = Y, height = Z of the model as imported.
     only: keep just the objects whose name matches this substring."""
@@ -110,7 +112,17 @@ def place(name, mid, pos, rz=0.0, width=None, height=None, depth=None, longest=N
     pivot['size'] = [size.x * s, size.y * s, size.z * s]
     if live:
         ANCHORS.append(dict(name=name, model=mid, hang=hang, obj=pivot))
+        if solid is None:   # anything sizeable that stands on the floor blocks the way
+            solid = (not hang) and pos[2] < 0.06 and size.z * s > 0.35 and max(size.x, size.y) * s > 0.3
+        if solid:
+            collider(name, (pos[0], pos[1]), (size.x * s, size.y * s), size.z * s, rz)
     return pivot
+
+
+def collider(name, centre, size, height, rz=0.0, z0=0.0):
+    """A box the game's physics will treat as solid. centre and size are (x, y) on the floor, in Blender axes."""
+    COLLIDERS.append(dict(name=name, pos=[round(centre[0], 4), round(z0 + height / 2, 4), round(-centre[1], 4)],
+                          half=[round(size[0] / 2, 4), round(height / 2, 4), round(size[1] / 2, 4)], rotY=round(rz, 5)))
 
 
 # ---------------------------------------------------------------- geometry
@@ -153,6 +165,29 @@ def cylinder(name, r, h, pos, mat=None, rot=(0, 0, 0), verts=24):
     if mat: o.data.materials.append(mat)
     SHELL.append(o)
     return o
+
+
+def loose(objs, name=None, origin=None):
+    """Turn one or more code-built objects into a single moving part. It leaves the baked shell, keeps its own
+    pivot (origin, in Blender axes; defaults to the first object's origin) and is exported by export_parts."""
+    objs = [objs] if not isinstance(objs, (list, tuple)) else list(objs)
+    for o in objs:
+        if o in SHELL: SHELL.remove(o)
+        bpy.ops.object.select_all(action='DESELECT')
+        o.select_set(True); bpy.context.view_layer.objects.active = o
+        bpy.ops.object.convert(target='MESH')            # applies bevels
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs: o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    if len(objs) > 1:
+        bpy.ops.object.join()
+    j = bpy.context.active_object
+    if name: j.name = name
+    if origin is not None:
+        bpy.context.scene.cursor.location = origin
+        bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
+    LOOSE.append(j)
+    return j
 
 
 # ---------------------------------------------------------------- materials
@@ -526,6 +561,25 @@ def export_glb(path, objs):
     print('EXPORTED', path, round(os.path.getsize(path) / 1e6, 2), 'MB')
 
 
+def export_parts(path, looks):
+    """Write the moving parts as one GLB, each part its own node with its own pivot.
+    looks: material name -> (colour, roughness, metallic), the plain look the game starts from."""
+    parts = [o for o in LOOSE if _alive(o)]
+    if not parts:
+        return []
+    made = {}
+    for o in parts:
+        for i, m in enumerate(list(o.data.materials)):
+            if m is None or m.name.startswith('x_'):
+                continue
+            if m.name not in made:
+                col, rough, metal = looks.get(m.name, ((0.3, 0.3, 0.3), 0.5, 0.0))
+                made[m.name] = solid('x_' + m.name, col, rough=rough, metallic=metal)
+            o.data.materials[i] = made[m.name]
+    export_glb(path, parts)
+    return [o.name for o in parts]
+
+
 def room_json(path, extra=None):
     scene = bpy.context.scene
     bpy.context.view_layer.update()
@@ -554,7 +608,7 @@ def room_json(path, extra=None):
         if o.type == 'CAMERA' and o.data.type == 'PERSP':
             fwd = o.matrix_world.to_quaternion() @ Vector((0, 0, -1))
             cams[o.name.replace('cam_', '')] = dict(pos=to_game(o.matrix_world.translation), dir=to_game(fwd), fov=round(math.degrees(o.data.angle_y), 3))
-    data = dict(anchors=anchors, lights=lights, cameras=cams)
+    data = dict(anchors=anchors, lights=lights, cameras=cams, colliders=COLLIDERS)
     data.update(extra or {})
     with open(path, 'w') as f:
         json.dump(data, f, indent=1)

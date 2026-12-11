@@ -80,6 +80,20 @@ export async function loadRoom(name, renderer, onProgress) {
   });
   group.add(shell.scene);
 
+  // ---- parts that move in the game: each keeps its own pivot
+  const parts = {};
+  if (data.parts && data.parts.length) {
+    const g = await loadGLB(`${base}/parts.glb`);
+    g.scene.traverse((m) => {
+      if (!m.isMesh) return;
+      m.castShadow = true;
+      if (m.material.name.startsWith('x_steel')) { m.material.envMapIntensity = 0.8; m.material.roughness = 1; m.material.roughnessMap = steelGrain(); }
+      else m.material.envMapIntensity = 0.5;
+    });
+    group.add(g.scene);
+    for (const n of data.parts) { const o = g.scene.getObjectByName(n); if (o) parts[n] = o; }
+  }
+
   // ---- every placed model
   const props = {};
   for (const a of data.anchors) {
@@ -127,5 +141,5 @@ export async function loadRoom(name, renderer, onProgress) {
   for (const [k, c] of Object.entries(data.cameras)) {
     cameras[k] = { pos: c.pos, look: [c.pos[0] + c.dir[0] * 4, c.pos[1] + c.dir[1] * 4, c.pos[2] + c.dir[2] * 4], fov: c.fov };
   }
-  return { name, group, data, props, lights, cameras, env, backdrop, shellParts };
+  return { name, group, data, props, parts, lights, cameras, env, backdrop, shellParts, shell: shell.scene };
 }

@@ -2,7 +2,7 @@
 with baffle filters, and steel wall panels with seams. Everything is made of separate, bevelled pieces with shadow gaps,
 because flat boxes are what make a room look fake."""
 import bpy, math
-from lib import box, cylinder, link, SHELL
+from lib import box, cylinder, link, collider, SHELL
 
 PI = math.pi
 
@@ -30,6 +30,7 @@ def cabinet_island(name, centre, size, top, m_body, m_front, m_metal, m_top, bay
     cx, cy = centre
     L, Dp = size
     kick, gap, th = 0.10, 0.003, 0.018
+    collider(name, centre, (L + 0.04, Dp + 0.04), top)
     body_h = top - top_thick - kick
     # carcass and recessed plinth
     box(f'{name}_carcass', (L - 2 * th, Dp - 2 * th, body_h), (cx, cy, kick + body_h / 2), m_body)
@@ -135,6 +136,7 @@ def work_table(name, centre, length, depth, mat, top=0.9, axis='x', upstand=True
     axis: 'x' if the long side runs along X, 'y' if along Y. wall_side: +1 or -1, the side the upstand is on."""
     cx, cy = centre
     sx, sy = (length, depth) if axis == 'x' else (depth, length)
+    collider(name, centre, (sx, sy), top)
     box(f'{name}_top', (sx, sy, 0.04), (cx, cy, top - 0.02), mat, bevel=0.012)
     box(f'{name}_apron', (sx - 0.06, sy - 0.06, 0.05), (cx, cy, top - 0.065), mat, bevel=0.003)
     if upstand:

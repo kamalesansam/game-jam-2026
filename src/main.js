@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makePost } from './engine/post.js';
 import { buildKitchen } from './rooms/kitchen.js';
+import { makePlay } from './play.js';
 
 // Budget for one room: 350k triangles and 300 draw calls on screen, two shadow lights, 60 fps on a laptop GPU.
 const BUDGET = { triangles: 350000, calls: 300 };
@@ -44,16 +45,31 @@ window.addEventListener('resize', resize);
 resize();
 
 function show(name) {
+  if (play.active) play.stop();
+  controls.enabled = true;
   const c = kitchen.cameras[name];
   camera.position.set(...c.pos);
   controls.target.set(...c.look);
   camera.fov = c.fov;
   camera.updateProjectionMatrix();
   controls.update();
-  hudView.textContent = `Cafe kitchen, ${name} view. Keys 1 2 3 change the shot. Drag to look.`;
+  hudView.textContent = `Cafe kitchen, ${name} view. Keys 1 2 3 change the shot. Drag to look. Enter to walk.`;
 }
+const play = await makePlay({ canvas, camera, room: kitchen, scene });
+function walk() {
+  controls.enabled = false;
+  play.start();
+  renderer.shadowMap.autoUpdate = true;   // people move, so their shadows are drawn every frame
+  play.input.lock();
+  hudView.textContent = 'W A S D to walk. Move the mouse to look. Esc to stop.';
+}
+play.input.onLockLost = () => { if (play.active) show('hero'); };
 const names = Object.keys(kitchen.cameras);
-window.addEventListener('keydown', (e) => { const i = '123'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]); });
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !play.active) return walk();
+  if (play.active) { if (e.key === 'Escape') show('hero'); return; }
+  const i = '123'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);
+});
 show(new URLSearchParams(location.search).get('view') || 'hero');
 
 const clock = new THREE.Clock();
@@ -63,7 +79,7 @@ renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
   const t = clock.elapsedTime;
   kitchen.tick(t, camera);
-  controls.update();
+  if (play.active) play.update(dt); else controls.update();
   renderer.info.reset();
   post.render(t);
   warm += dt;
@@ -76,4 +92,4 @@ renderer.setAnimationLoop(() => {
   }
 });
 
-window.__game = { scene, renderer, camera, controls, kitchen, post, show };
+window.__game = { scene, renderer, camera, controls, kitchen, post, show, play, walk };

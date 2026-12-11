@@ -1,0 +1,71 @@
+import * as THREE from 'three';
+import { initPhysics, Physics } from './engine/physics.js';
+import { Input } from './engine/input.js';
+import { FollowCamera } from './engine/follow.js';
+import { Actor } from './engine/actor.js';
+import { loadPerson } from './engine/people.js';
+
+const STEP = 1 / 60;   // the world advances in fixed steps, so a chain takes the same time on every machine
+
+// Walking around a room as one of the leads. The mission logic sits on top of this.
+export async function makePlay({ canvas, camera, room, scene }) {
+  await initPhysics();
+  const physics = new Physics(room.data);
+  const input = new Input(canvas);
+  const follow = new FollowCamera(camera, physics);
+  const s = room.data.spots;
+  const player = new Actor('player', physics, s.start_a[0], s.start_a[2]);
+  scene.add(player.root);
+  const person = await loadPerson('temp');
+  player.setModel(person.model, person.clips);
+  const actors = [player];
+
+  const debug = new URLSearchParams(location.search).has('debug');
+  if (debug) {
+    const shape = new THREE.Mesh(new THREE.CapsuleGeometry(player.ch.radius, player.ch.height - 2 * player.ch.radius, 4, 12),
+      new THREE.MeshBasicMaterial({ color: 0x66ff99, wireframe: true }));
+    shape.position.y = player.ch.height / 2;
+    player.root.add(shape);
+    for (const c of room.data.colliders) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(c.half[0] * 2, c.half[1] * 2, c.half[2] * 2), new THREE.MeshBasicMaterial({ color: 0xff5544, wireframe: true }));
+      b.position.fromArray(c.pos); b.rotation.y = c.rotY;
+      scene.add(b);
+    }
+  }
+
+  const fwd = new THREE.Vector3();
+  let acc = 0;
+  let script = null;   // { x, z, until }: a scripted push, for automated tests
+  const play = {
+    physics, input, follow, player, actors, active: false, time: 0,
+    hooks: [],           // called once per fixed step with (dt): the mission plugs in here
+    start() { this.active = true; input.enabled = true; input.release(); camera.fov = 55; camera.updateProjectionMatrix(); },
+    stop() { this.active = false; input.enabled = false; input.release(); input.unlock(); },
+    // advance by real time dt; returns how many fixed steps ran
+    update(dt) {
+      if (!this.active) return 0;
+      const look = input.look();
+      follow.look(look.dx, look.dy);
+      acc += Math.min(dt, 0.05);   // a long frame never skips more than three steps of the world
+      let n = 0;
+      while (acc >= STEP) {
+        acc -= STEP; n += 1; this.time += STEP;
+        let a = input.axis();
+        if (script && this.time < script.until) a = { x: script.x, z: script.z, any: true };
+        follow.heading(fwd);
+        const dx = fwd.x * a.z - fwd.z * a.x, dz = fwd.z * a.z + fwd.x * a.x;
+        if (!player.locked) player.walk(a.any ? dx : 0, a.any ? dz : 0, STEP);
+        for (const h of this.hooks) h(STEP);
+        physics.step(STEP);
+        for (const actor of actors) actor.update(STEP);
+        input.endFrame();
+      }
+      follow.update(dt, player.pos, player.ch);
+      return n;
+    },
+    // test hooks
+    push(x, z, seconds) { script = { x, z, until: this.time + seconds }; },
+    turn(yaw, pitch = follow.pitch) { follow.yaw = yaw; follow.pitch = pitch; },
+  };
+  return play;
+}
