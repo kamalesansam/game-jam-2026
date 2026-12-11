@@ -23,6 +23,23 @@ def sf(name):
     return os.path.join(SRC, 'sketchfab', name)
 
 
+# web model id -> raw source file. Mirrors tools/build-models.mjs, so Blender and the game place the same models.
+SKETCHFAB = {
+    'toaster': 'toaster.glb', 'power_strip': 'power_strip_extension_lead.glb', 'skillet': 'vintage_cast_iron_skillet_frying_pan.glb',
+    'coffee_machine': 'commercial_coffee_machine.glb', 'pot_rack': 'hanging_pot_rack.glb',
+    'copper_pots': '3ddecember_2021_-_copper_pots_and_pans.glb', 'fridge': 'french_door_refrigerator_-_stainless.glb',
+    'utensils': 'kitchen_utensils.glb',
+}
+
+
+def model_path(mid):
+    return sf(SKETCHFAB[mid]) if mid in SKETCHFAB else ph(mid)
+
+
+ANCHORS = []   # every placed model, for the game
+SHELL = []     # every object built here from code (walls, counters...), for baking and export
+
+
 def tex_ph(aid, kind):
     return os.path.join(SRC, 'polyhaven', 'textures', aid, f'{aid}_{kind}.jpg')
 
@@ -51,11 +68,11 @@ def bounds(objs):
     return mn, mx
 
 
-def place(name, path, pos, rz=0.0, width=None, height=None, depth=None, longest=None, hang=False, scale=None, only=None):
+def place(name, mid, pos, rz=0.0, width=None, height=None, depth=None, longest=None, hang=False, scale=None, only=None, live=True):
     """Import a model, put its origin at the bottom centre of its bounds (top centre if hang),
     scale it to a real size in metres and place it. width = X, depth = Y, height = Z of the model as imported.
     only: keep just the objects whose name matches this substring."""
-    objs = import_gltf(path)
+    objs = import_gltf(model_path(mid))
     if only:
         keep = [o for o in objs if only in o.name]
         keepset = set(keep)
@@ -85,6 +102,8 @@ def place(name, path, pos, rz=0.0, width=None, height=None, depth=None, longest=
     pivot.rotation_euler = (0, 0, rz)
     pivot.location = pos
     pivot['size'] = [size.x * s, size.y * s, size.z * s]
+    if live:
+        ANCHORS.append(dict(name=name, model=mid, hang=hang, obj=pivot))
     return pivot
 
 
@@ -102,6 +121,7 @@ def box(name, size, pos, mat=None, bevel=0.0, rot=(0, 0, 0)):
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.cube_project(cube_size=1.0, correct_aspect=False, scale_to_bounds=False)
     bpy.ops.object.mode_set(mode='OBJECT')
+    SHELL.append(o)
     return o
 
 
@@ -115,6 +135,7 @@ def plane(name, size, pos, rot=(0, 0, 0), mat=None):
     for l in uv:  # UVs in metres
         l.uv = (l.uv[0] * size[0], l.uv[1] * size[1])
     if mat: o.data.materials.append(mat)
+    SHELL.append(o)
     return o
 
 
@@ -124,6 +145,7 @@ def cylinder(name, r, h, pos, mat=None, rot=(0, 0, 0), verts=24):
     o.name = name
     bpy.ops.object.shade_smooth()
     if mat: o.data.materials.append(mat)
+    SHELL.append(o)
     return o
 
 
@@ -349,3 +371,200 @@ def render(scene, cam, path):
     scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
     print('RENDERED', path)
+
+
+# ---------------------------------------------------------------- baking and export for the game
+import json
+import numpy as np
+
+
+def to_game(v):
+    """Blender (x, y, z) -> game (x, z, -y)."""
+    return [round(v[0], 4), round(v[2], 4), round(-v[1], 4)]
+
+
+def quat_to_game(q):
+    """Blender quaternion (w, x, y, z) -> three.js (x, y, z, w) in game axes."""
+    return [round(q.x, 5), round(q.z, 5), round(-q.y, 5), round(q.w, 5)]
+
+
+def _alive(o):
+    try:
+        return o.name in bpy.context.scene.objects
+    except ReferenceError:
+        return False
+
+
+def join_group(name, mats):
+    """Join every code-built object that uses one of these materials into a single mesh."""
+    names = {m.name for m in mats}
+    objs = [o for o in SHELL if _alive(o) and o.type == 'MESH' and o.data.materials and o.data.materials[0].name in names]
+    if not objs:
+        return None
+    for o in objs:
+        if 'UVMap' not in o.data.uv_layers:
+            o.data.uv_layers.new(name='UVMap')
+        bpy.ops.object.select_all(action='DESELECT')
+        o.select_set(True); bpy.context.view_layer.objects.active = o
+        bpy.ops.object.convert(target='MESH')            # applies bevels and other modifiers
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    if len(objs) > 1:
+        bpy.ops.object.join()
+    j = bpy.context.active_object
+    j.name = name
+    return j
+
+
+def bake_uv(obj):
+    """A second, non-overlapping UV layer to bake into. The first layer stays in charge of the tiling textures."""
+    uvs = obj.data.uv_layers
+    uvs['UVMap'].active_render = True
+    layer = uvs.get('bake') or uvs.new(name='bake')
+    uvs.active = layer
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True); bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.012, area_weight=0.0)
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def _bake_pass(obj, img, kind):
+    for m in obj.data.materials:
+        nt = m.node_tree
+        node = nt.nodes.get('__bake') or nt.nodes.new('ShaderNodeTexImage')
+        node.name = '__bake'
+        node.image = img
+        for n in nt.nodes: n.select = False
+        node.select = True
+        nt.nodes.active = node
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True); bpy.context.view_layer.objects.active = obj
+    if kind == 'DIFFUSE':
+        bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT', 'COLOR'}, margin=12, use_clear=True)
+    else:
+        bpy.ops.object.bake(type=kind, margin=12, use_clear=True)
+
+
+def _srgb(x):
+    return np.where(x <= 0.0031308, x * 12.92, 1.055 * np.power(np.maximum(x, 1e-8), 1 / 2.4) - 0.055)
+
+
+def bake_group(obj, size, out_dir, samples=96):
+    """Bake the diffuse light (colour x direct x indirect) and the roughness of obj. Returns paths and the light scale."""
+    scene = bpy.context.scene
+    scene.cycles.samples = samples
+    w, h = size
+    bake_uv(obj)
+    lit = bpy.data.images.new(obj.name + '_lit_f', w, h, alpha=False, float_buffer=True)
+    _bake_pass(obj, lit, 'DIFFUSE')
+    px = np.empty(w * h * 4, dtype=np.float32); lit.pixels.foreach_get(px)
+    rgb = px.reshape(-1, 4)[:, :3]
+    k = float(max(1.0, np.percentile(rgb, 99.7)))
+    enc = _srgb(np.clip(rgb / k, 0, 1))
+    out = bpy.data.images.new(obj.name + '_lit', w, h, alpha=False)
+    buf = np.ones((w * h, 4), dtype=np.float32); buf[:, :3] = enc
+    out.pixels.foreach_set(buf.ravel())
+    lit_path = os.path.join(out_dir, obj.name + '_lit.png')
+    out.filepath_raw = lit_path; out.file_format = 'PNG'; out.save()
+    rough = bpy.data.images.new(obj.name + '_rough', w, h, alpha=False)
+    rough.colorspace_settings.name = 'Non-Color'
+    _bake_pass(obj, rough, 'ROUGHNESS')
+    rough_path = os.path.join(out_dir, obj.name + '_rough.png')
+    rough.filepath_raw = rough_path; rough.file_format = 'PNG'; rough.save()
+    print('BAKED', obj.name, size, 'scale', round(k, 3))
+    return lit_path, rough_path, k
+
+
+def baked_material(name, lit_path, rough_path, k, normal_path=None, metres=1.0, normal_strength=1.0):
+    """What the game draws: baked light as emission, baked roughness, and optionally the crisp tiling normal map."""
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    nt = m.node_tree; N, L = nt.nodes, nt.links
+    b = next(n for n in N if n.type == 'BSDF_PRINCIPLED')
+    b.inputs['Base Color'].default_value = (0, 0, 0, 1)
+    b.inputs['Metallic'].default_value = 0.0
+    uv = N.new('ShaderNodeUVMap'); uv.uv_map = 'bake'
+    e = N.new('ShaderNodeTexImage'); e.image = image(lit_path)
+    r = N.new('ShaderNodeTexImage'); r.image = image(rough_path, True)
+    L.new(uv.outputs['UV'], e.inputs['Vector']); L.new(uv.outputs['UV'], r.inputs['Vector'])
+    L.new(e.outputs['Color'], b.inputs['Emission Color'])
+    b.inputs['Emission Strength'].default_value = k
+    L.new(r.outputs['Color'], b.inputs['Roughness'])
+    if normal_path:
+        uv0 = N.new('ShaderNodeUVMap'); uv0.uv_map = 'UVMap'
+        mp = N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1 / metres, 1 / metres, 1)
+        nimg = N.new('ShaderNodeTexImage'); nimg.image = image(normal_path, True)
+        nm = N.new('ShaderNodeNormalMap'); nm.uv_map = 'UVMap'; nm.inputs['Strength'].default_value = normal_strength
+        L.new(uv0.outputs['UV'], mp.inputs['Vector']); L.new(mp.outputs['Vector'], nimg.inputs['Vector'])
+        L.new(nimg.outputs['Color'], nm.inputs['Color']); L.new(nm.outputs['Normal'], b.inputs['Normal'])
+    return m
+
+
+def set_material(obj, mat):
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+    for p in obj.data.polygons:
+        p.material_index = 0
+
+
+def export_glb(path, objs):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True,
+                              export_texcoords=True, export_materials='EXPORT', export_image_format='WEBP', export_image_quality=88,
+                              export_cameras=False, export_lights=False, export_animations=False, export_extras=True)
+    print('EXPORTED', path, round(os.path.getsize(path) / 1e6, 2), 'MB')
+
+
+def room_json(path, extra=None):
+    scene = bpy.context.scene
+    bpy.context.view_layer.update()
+    anchors = []
+    for a in ANCHORS:
+        o = a['obj']
+        if not _alive(o):
+            continue
+        q = o.matrix_world.to_quaternion()
+        anchors.append(dict(name=a['name'], model=a['model'], hang=a['hang'], pos=to_game(o.matrix_world.translation),
+                            quat=quat_to_game(q), scale=round(o.scale[0], 6)))
+    lights = []
+    for o in scene.objects:
+        if o.type != 'LIGHT':
+            continue
+        d = o.data
+        fwd = o.matrix_world.to_quaternion() @ Vector((0, 0, -1))
+        item = dict(name=o.name, type=d.type, pos=to_game(o.matrix_world.translation), dir=to_game(fwd), color=[round(c, 4) for c in d.color], watts=d.energy)
+        if d.type == 'SPOT':
+            item.update(angle=round(d.spot_size / 2, 4), blend=round(d.spot_blend, 3))
+        if d.type == 'AREA':
+            item.update(size=[d.size, d.size_y])
+        lights.append(item)
+    cams = {}
+    for o in scene.objects:
+        if o.type == 'CAMERA' and o.data.type == 'PERSP':
+            fwd = o.matrix_world.to_quaternion() @ Vector((0, 0, -1))
+            cams[o.name.replace('cam_', '')] = dict(pos=to_game(o.matrix_world.translation), dir=to_game(fwd), fov=round(math.degrees(o.data.angle_y), 3))
+    data = dict(anchors=anchors, lights=lights, cameras=cams)
+    data.update(extra or {})
+    with open(path, 'w') as f:
+        json.dump(data, f, indent=1)
+    print('WROTE', path, len(anchors), 'anchors', len(lights), 'lights')
+
+
+def render_env(scene, pos, path, width=1024, samples=64):
+    """A 360 degree picture of the room from one point, for reflections and ambient light on live objects."""
+    d = bpy.data.cameras.new('env'); d.type = 'PANO'; d.panorama_type = 'EQUIRECTANGULAR'
+    o = link(bpy.data.objects.new('env_cam', d)); o.location = pos
+    o.rotation_euler = (math.pi / 2, 0, -math.pi / 2)   # upright; the game's -Z (north) lands at the image centre
+    old = (scene.render.resolution_x, scene.render.resolution_y, scene.cycles.samples, scene.render.image_settings.file_format, scene.camera)
+    scene.render.resolution_x = width; scene.render.resolution_y = width // 2; scene.cycles.samples = samples
+    scene.render.image_settings.file_format = 'HDR'
+    scene.camera = o; scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    scene.render.resolution_x, scene.render.resolution_y, scene.cycles.samples, scene.render.image_settings.file_format, scene.camera = old
+    bpy.data.objects.remove(o, do_unlink=True)
+    print('ENV', path)

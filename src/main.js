@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { loadModels, loadEnv } from './engine/assets.js';
 import { makePost } from './engine/post.js';
-import { buildKitchen, KITCHEN_MODELS } from './rooms/kitchen.js';
+import { buildKitchen } from './rooms/kitchen.js';
 
 // Budget for one room: 350k triangles and 300 draw calls on screen, two shadow lights, 60 fps on a laptop GPU.
 const BUDGET = { triangles: 350000, calls: 300 };
@@ -15,20 +14,19 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false; // the room is still until a chain runs, so shadows are drawn once
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMappingExposure = 0.9;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x04060a);
-scene.fog = new THREE.FogExp2(0x070a10, 0.028);
+scene.fog = new THREE.FogExp2(0x15110e, 0.085); // haze: lifts the far walls the way the fog does in the Blender render
 const camera = new THREE.PerspectiveCamera(36, 1, 0.05, 80);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 
 hudView.textContent = 'Loading the kitchen.';
-await loadModels(KITCHEN_MODELS, (n, total) => { hudStats.textContent = `${n} of ${total} models`; });
-scene.environment = await loadEnv(renderer, 'warm_restaurant_night_1k.hdr');
-scene.environmentIntensity = 0.22;
-const kitchen = buildKitchen();
+const kitchen = await buildKitchen(renderer, (n, total) => { hudStats.textContent = `${n} of ${total} models`; });
+scene.environment = kitchen.env;
+scene.environmentIntensity = 0.9;
 scene.add(kitchen.group);
 renderer.shadowMap.needsUpdate = true;
 
@@ -64,8 +62,7 @@ renderer.info.autoReset = false;
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
   const t = clock.elapsedTime;
-  kitchen.tick(t);
-  kitchen.props.bead.scale.setScalar(1 + Math.sin(t * 5) * 0.2);
+  kitchen.tick(t, camera);
   controls.update();
   renderer.info.reset();
   post.render(t);

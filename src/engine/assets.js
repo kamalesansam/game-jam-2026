@@ -7,6 +7,8 @@ const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const texLoader = new THREE.TextureLoader();
 const models = new Map();
 
+export const loadGLB = (url) => gltfLoader.loadAsync(url);
+
 export async function loadModels(names, onProgress) {
   let done = 0;
   await Promise.all(names.map(async (name) => {
@@ -98,8 +100,8 @@ export function surface(base, { repeat = [1, 1], arm = true, ...rest } = {}) {
   return m;
 }
 
-export async function loadEnv(renderer, file) {
-  const hdr = await new RGBELoader().loadAsync(`/hdri/${file}`);
+export async function loadEnv(renderer, url) {
+  const hdr = await new RGBELoader().loadAsync(url);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromEquirectangular(hdr).texture;
   hdr.dispose();

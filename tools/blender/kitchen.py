@@ -94,9 +94,9 @@ pane.visible_shadow = False   # glass must not block the light coming in
 
 # ---------------------------------------------------------------- the alley outside
 plane('alley_ground', (16, 8), (-1.5, D / 2 + 4.0, -0.4), mat=M_ALLEY)
-place('facade', ph('modular_urban_apartments_facade'), (-1.2, 9.3, -2.2), width=26)
-place('street_lamp', ph('street_lamp_01'), (-0.8, 6.6, -0.4), height=3.6)
-place('aircon', ph('exterior_aircon_unit'), (-3.9, 8.6, 0.6), width=1.8)
+place('facade', 'modular_urban_apartments_facade', (-1.2, 9.3, -2.2), width=26, live=False)
+place('street_lamp', 'street_lamp_01', (-0.8, 6.6, -0.4), height=3.6, live=False)
+place('aircon', 'exterior_aircon_unit', (-3.9, 8.6, 0.6), width=1.8, live=False)
 for i, (lx, lz) in enumerate([(-1.2, 2.4), (0.4, 0.9), (-0.2, 3.9)]):
     plane(f'lit_window_{i}', (0.7, 1.0), (WIN['x'] + lx, 8.6, lz), rot=(PI / 2, 0, 0), mat=M_LITWIN)
 
@@ -110,7 +110,7 @@ for i in range(5):
     box(f'pull_{i}', (0.3, 0.02, 0.014), (ISL['x'] - 1.6 + i * 0.8, ISL['y'] - ISL['d'] / 2 + 0.05, 0.62), M_STEEL, bevel=0.004)
     box(f'gap_{i}', (0.012, 0.01, T - 0.2), (ISL['x'] - 2.0 + i * 0.8 + 0.4 * (i > -1) - 0.4, ISL['y'] - ISL['d'] / 2 + 0.058, (T - 0.14) / 2 + 0.08), M_STEEL_DARK)
 
-place('board', ph('wooden_cutting_board'), (ISL['x'] - 1.35, ISL['y'] - 0.22, T), rz=0.12, width=0.62)
+place('board', 'wooden_cutting_board', (ISL['x'] - 1.35, ISL['y'] - 0.22, T), rz=0.12, width=0.62)
 # the glass of iced water, with the bead that starts the chain
 gx, gy, gz = ISL['x'] - 1.47, ISL['y'] - 0.2, T + 0.035
 cup = cylinder('tumbler', 0.04, 0.15, (gx, gy, gz + 0.075), M_GLASS, verts=48)
@@ -125,53 +125,53 @@ for k, (dx, dy, dz, r) in enumerate([(0.008, 0.004, 0.1, 0.4), (-0.012, -0.006, 
 bpy.ops.mesh.primitive_uv_sphere_add(radius=0.005, location=(gx + 0.041, gy - 0.004, gz + 0.105))
 bpy.context.active_object.name = 'bead'; bpy.context.active_object.data.materials.append(M_WATER); bpy.ops.object.shade_smooth()
 
-place('power_strip', sf('power_strip_extension_lead.glb'), (ISL['x'] - 0.62, ISL['y'] - 0.28, T), rz=PI / 2 + 0.25, depth=0.6)
-place('toaster', sf('toaster.glb'), (ISL['x'] - 0.15, ISL['y'] + 0.05, T), rz=-0.35, longest=0.34)
+place('power_strip', 'power_strip', (ISL['x'] - 0.62, ISL['y'] - 0.28, T), rz=PI / 2 + 0.25, depth=0.6)
+place('toaster', 'toaster', (ISL['x'] - 0.15, ISL['y'] + 0.05, T), rz=-0.35, longest=0.34)
 box('tray', (0.44, 0.3, 0.02), (ISL['x'] - 0.15, ISL['y'] + 0.05, T + 0.238), M_STEEL, bevel=0.006, rot=(0, 0, -0.35))
-place('skillet', sf('vintage_cast_iron_skillet_frying_pan.glb'), (ISL['x'] + 0.62, ISL['y'] - 0.18, T), rz=2.3, longest=0.5)
-place('coffee_machine', sf('commercial_coffee_machine.glb'), (ISL['x'] + 1.45, ISL['y'] + 0.1, T), rz=PI, width=0.78)
-place('metal_jug', ph('metal_jug'), (ISL['x'] + 0.98, ISL['y'] - 0.36, T), rz=0.6, height=0.2)
-place('spoon', ph('wooden_spoon'), (ISL['x'] - 0.95, ISL['y'] + 0.3, T + 0.02), rz=1.1, longest=0.28)
+place('skillet', 'skillet', (ISL['x'] + 0.62, ISL['y'] - 0.18, T), rz=2.3, longest=0.5)
+place('coffee_machine', 'coffee_machine', (ISL['x'] + 1.45, ISL['y'] + 0.1, T), rz=PI, width=0.78)
+place('metal_jug', 'metal_jug', (ISL['x'] + 0.98, ISL['y'] - 0.36, T), rz=0.6, height=0.2)
+place('spoon', 'wooden_spoon', (ISL['x'] - 0.95, ISL['y'] + 0.3, T + 0.02), rz=1.1, longest=0.28)
 
 # ---------------------------------------------------------------- pot rack and its lamp
 RACK = dict(x=ISL['x'] + 0.25, y=ISL['y'] + 0.1, z=2.38)
 box('beam', (0.22, D - 0.4, 0.26), (RACK['x'], 0, H - 0.13), M_WOOD, bevel=0.01)
-place('pot_rack', sf('hanging_pot_rack.glb'), (RACK['x'], RACK['y'], RACK['z'] + 0.42), width=1.9, hang=True)
+place('pot_rack', 'pot_rack', (RACK['x'], RACK['y'], RACK['z'] + 0.42), width=1.9, hang=True)
 for dx in (-0.75, 0.75):
     for dy in (-0.2, 0.2):
         cylinder('chain', 0.008, H - RACK['z'] - 0.5, (RACK['x'] + dx, RACK['y'] + dy, (H + RACK['z'] + 0.2) / 2), M_STEEL_DARK, verts=8)
 for name, (dx, dy, rz, w) in {'pan_a': (-0.55, -0.24, 0.3, 0.52), 'pan_b': (0.5, 0.26, 2.1, 0.44)}.items():
-    p = place(name, ph('brass_pan_01'), (RACK['x'] + dx, RACK['y'] + dy, RACK['z'] - 0.36), depth=w)
+    p = place(name, 'brass_pan_01', (RACK['x'] + dx, RACK['y'] + dy, RACK['z'] - 0.36), depth=w)
     p.rotation_euler = (PI / 2, 0, rz)
 peg = cylinder('peg', 0.02, 0.24, (RACK['x'], RACK['y'], H - 0.3), M_WOOD, rot=(0, PI / 2, 0), verts=12)
-pendant = place('pendant', ph('hanging_industrial_lamp'), (RACK['x'], RACK['y'], RACK['z'] + 0.62), height=0.95, hang=True)
+pendant = place('pendant', 'hanging_industrial_lamp', (RACK['x'], RACK['y'], RACK['z'] + 0.62), height=0.95, hang=True)
 for o in pendant.children_recursive:
     o.visible_shadow = False   # the lamp's own glass and cage must not swallow its light
 bpy.ops.mesh.primitive_uv_sphere_add(radius=0.04, location=(RACK['x'], RACK['y'], RACK['z'] - 0.24))
 bpy.context.active_object.name = 'bulb'; bpy.context.active_object.data.materials.append(M_BULB); bpy.context.active_object.visible_shadow = False
 
 # ---------------------------------------------------------------- north wall, right of the window
-place('fridge', sf('french_door_refrigerator_-_stainless.glb'), (0.6, D / 2 - 0.42, 0), height=1.95)
-place('pot_shelves', ph('worn_metal_rack'), (1.95, D / 2 - 0.4, 0), height=1.95)
-place('pot_a', ph('brass_pot_01'), (1.8, D / 2 - 0.42, 1.08), rz=0.4, height=0.3)
-place('pot_b', ph('brass_pot_02'), (2.1, D / 2 - 0.42, 0.62), rz=1.0, width=0.38)
-place('copper_set', sf('3ddecember_2021_-_copper_pots_and_pans.glb'), (1.95, D / 2 - 0.42, 1.52), rz=0.2, width=0.8)
+place('fridge', 'fridge', (0.6, D / 2 - 0.42, 0), height=1.95)
+place('pot_shelves', 'worn_metal_rack', (1.95, D / 2 - 0.4, 0), height=1.95)
+place('pot_a', 'brass_pot_01', (1.8, D / 2 - 0.42, 1.08), rz=0.4, height=0.3)
+place('pot_b', 'brass_pot_02', (2.1, D / 2 - 0.42, 0.62), rz=1.0, width=0.38)
+place('copper_set', 'copper_pots', (1.95, D / 2 - 0.42, 1.52), rz=0.2, width=0.8)
 box('sink_unit', (3.7, 0.66, 0.86), (WIN['x'], D / 2 - 0.36, 0.45), M_STEEL_DARK, bevel=0.005)
 box('sink_top', (3.74, 0.7, 0.04), (WIN['x'], D / 2 - 0.36, 0.9), M_STEEL, bevel=0.005)
 box('sink_bowl', (0.7, 0.42, 0.02), (WIN['x'] - 0.9, D / 2 - 0.36, 0.915), M_BLACK)
-place('plant', ph('potted_plant_02'), (WIN['x'] + 1.35, D / 2 - 0.34, 0.92), rz=0.5, height=0.62)
-place('wine', ph('wine_bottles_01'), (WIN['x'] + 0.35, D / 2 - 0.3, 0.92), rz=0.1, width=0.6)
-place('kettle', ph('vintage_electric_kettle'), (WIN['x'] - 0.1, D / 2 - 0.34, 0.92), rz=2.4, height=0.26)
-place('tea_set', ph('tea_set_01'), (WIN['x'] - 1.5, D / 2 - 0.52, 0.92), rz=0.2, width=0.7)
+place('plant', 'potted_plant_02', (WIN['x'] + 1.35, D / 2 - 0.34, 0.92), rz=0.5, height=0.62)
+place('wine', 'wine_bottles_01', (WIN['x'] + 0.35, D / 2 - 0.3, 0.92), rz=0.1, width=0.6)
+place('kettle', 'vintage_electric_kettle', (WIN['x'] - 0.1, D / 2 - 0.34, 0.92), rz=2.4, height=0.26)
+place('tea_set', 'tea_set_01', (WIN['x'] - 1.5, D / 2 - 0.52, 0.92), rz=0.2, width=0.7)
 
 # ---------------------------------------------------------------- west wall shelves
-place('shelves', ph('steel_frame_shelves_03'), (-W / 2 + 0.42, -0.2, 0), rz=PI / 2, width=2.3)
-place('jug', ph('jug_01'), (-W / 2 + 0.42, 0.4, 1.2), rz=1.2, height=0.22)
-place('goblets', ph('brass_goblets'), (-W / 2 + 0.42, -0.5, 1.2), rz=1.6, width=0.42)
-place('bowl', ph('wooden_bowl_01'), (-W / 2 + 0.42, -0.1, 0.68), width=0.3)
-place('crate', ph('plastic_crate_01'), (-W / 2 + 0.5, -2.2, 0), rz=0.3, width=0.34)
-place('carton', ph('cardboard_box_01'), (-W / 2 + 0.55, -2.9, 0), rz=-0.2, width=0.42)
-place('sconce', ph('industrial_wall_sconce'), (-W / 2 + 0.05, -0.2, 2.25), rz=PI / 2, height=0.36)
+place('shelves', 'steel_frame_shelves_03', (-W / 2 + 0.42, -0.2, 0), rz=PI / 2, width=2.3)
+place('jug', 'jug_01', (-W / 2 + 0.42, 0.4, 1.2), rz=1.2, height=0.22)
+place('goblets', 'brass_goblets', (-W / 2 + 0.42, -0.5, 1.2), rz=1.6, width=0.42)
+place('bowl', 'wooden_bowl_01', (-W / 2 + 0.42, -0.1, 0.68), width=0.3)
+place('crate', 'plastic_crate_01', (-W / 2 + 0.5, -2.2, 0), rz=0.3, width=0.34)
+place('carton', 'cardboard_box_01', (-W / 2 + 0.55, -2.9, 0), rz=-0.2, width=0.42)
+place('sconce', 'industrial_wall_sconce', (-W / 2 + 0.05, -0.2, 2.25), rz=PI / 2, height=0.36)
 
 # ---------------------------------------------------------------- east wall: cooking line and hood
 LX, LY, LEN = W / 2 - 0.45, 0.6, 4.4
@@ -185,25 +185,25 @@ for i in range(4):
     cylinder(f'knob_{i}', 0.02, 0.03, (LX - 0.41, by, 0.8), M_BLACK, rot=(0, PI / 2, 0), verts=16)
 box('oven_door', (0.04, 1.6, 0.5), (LX - 0.4, LY - 1.3, 0.42), M_STEEL_DARK, bevel=0.004)
 box('oven_bar', (0.03, 1.3, 0.02), (LX - 0.44, LY - 1.3, 0.7), M_STEEL, bevel=0.006)
-place('enamel_pot', ph('pot_enamel_01'), (LX - 0.05, LY + 1.2, 0.95), rz=0.3, width=0.3)
-place('stock_pot', ph('brass_pot_01'), (LX - 0.05, LY, 0.95), rz=1.2, height=0.26)
-place('microwave', ph('vintage_microwave'), (LX, LY - 1.75, 0.92), rz=-PI / 2, width=0.55)
+place('enamel_pot', 'pot_enamel_01', (LX - 0.05, LY + 1.2, 0.95), rz=0.3, width=0.3)
+place('stock_pot', 'brass_pot_01', (LX - 0.05, LY, 0.95), rz=1.2, height=0.26)
+place('microwave', 'vintage_microwave', (LX, LY - 1.75, 0.92), rz=-PI / 2, width=0.55)
 # hood: a trapezoid profile pushed along the wall
 prof = [(-0.55, 0.0), (0.45, 0.0), (0.45, 0.62), (0.05, 0.62), (-0.55, 0.16)]
 ya, yb = LY + 2.1, LY - 1.1
 verts = [(LX + px, ya, 1.95 + pz) for px, pz in prof] + [(LX + px, yb, 1.95 + pz) for px, pz in prof]
 faces = [(0, 1, 2, 3, 4), (9, 8, 7, 6, 5)] + [(i, (i + 1) % 5, (i + 1) % 5 + 5, i + 5) for i in range(5)]
 hm = bpy.data.meshes.new('hood'); hm.from_pydata(verts, [], faces); hm.update()
-hood = link(bpy.data.objects.new('hood', hm)); hood.data.materials.append(M_STEEL_DARK)
+hood = link(bpy.data.objects.new('hood', hm)); hood.data.materials.append(M_STEEL_DARK); SHELL.append(hood)
 bv = hood.modifiers.new('bevel', 'BEVEL'); bv.width = 0.006; bv.segments = 2
 for i in range(9):
     box(f'filter_{i}', (0.5, 0.03, 0.012), (LX - 0.1, ya - 0.2 - i * 0.35, 1.955), M_BLACK)
 for j, dy in enumerate((1.3, 0.1)):
     cylinder(f'downlight_{j}', 0.035, 0.01, (LX - 0.25, LY + dy, 1.945), M_SPOT, verts=16)
     light(f'hood_light_{j}', 'SPOT', (LX - 0.25, LY + dy, 1.93), 45, (1.0, 0.8, 0.6), target=(LX - 0.45, LY + dy, 0), spot_size=math.radians(95), spot_blend=0.8, shadow_soft_size=0.03)
-place('clock', ph('wall_clock'), (W / 2 - 0.03, -2.6, 2.75), rz=-PI / 2, width=0.34)
-place('extinguisher', ph('korean_fire_extinguisher_01'), (W / 2 - 0.35, -2.5, 0), rz=-0.6, height=0.62)
-place('stool', ph('metal_stool_01'), (ISL['x'] + 2.5, ISL['y'] - 0.3, 0), rz=0.4, height=0.78)
+place('clock', 'wall_clock', (W / 2 - 0.03, -2.6, 2.75), rz=-PI / 2, width=0.34)
+place('extinguisher', 'korean_fire_extinguisher_01', (W / 2 - 0.35, -2.5, 0), rz=-0.6, height=0.62)
+place('stool', 'metal_stool_01', (ISL['x'] + 2.5, ISL['y'] - 0.3, 0), rz=0.4, height=0.78)
 
 # ---------------------------------------------------------------- lighting (step 5)
 light('key', 'SPOT', (RACK['x'], RACK['y'], RACK['z'] - 0.3), 2600, WARM, target=(RACK['x'], RACK['y'], 0),
@@ -250,5 +250,58 @@ CAMS = {
 setup_cycles(scene, RW, RH, SPP, exposure=0.35, look='AgX - Punchy')
 if SAVE:
     bpy.ops.wm.save_as_mainfile(filepath=SAVE)
-which = argv[argv.index('--cam') + 1] if '--cam' in argv else 'hero'
-render(scene, CAMS[which], OUT)
+
+if '--export' in argv:
+    # ------------------------------------------------------------ everything the live game needs
+    out = os.path.join(ROOT, 'public', 'rooms', 'kitchen')
+    work = os.path.join(SRC, 'bake', 'kitchen')
+    os.makedirs(out, exist_ok=True); os.makedirs(work, exist_ok=True)
+    fog_obj = bpy.data.objects['fog']
+    # 1. the view through the window, as a picture (no rain: the game animates that)
+    pane.hide_render = True; rain.hide_render = True
+    for o in rain.objects: o.hide_render = True
+    bd_dist, bd_fov = 4.4, 96.0
+    bcam = camera('cam_backdrop_tmp', (WIN['x'], D / 2 + 0.12, WIN['z']), (WIN['x'], D / 2 + 5, WIN['z']), 70)
+    bcam.data.sensor_fit = 'HORIZONTAL'; bcam.data.angle_x = math.radians(bd_fov); bcam.data.type = 'PERSP'
+    scene.render.resolution_x, scene.render.resolution_y = 1536, 1024
+    scene.cycles.samples = 96
+    fog_obj.hide_render = True
+    render(scene, bcam, os.path.join(out, 'backdrop.jpg'))
+    bd_w = 2 * bd_dist * math.tan(math.radians(bd_fov) / 2)
+    backdrop = dict(center=to_game((WIN['x'], D / 2 + 0.12 + bd_dist, WIN['z'])), width=round(bd_w, 3), height=round(bd_w * 1024 / 1536, 3))
+    bpy.data.objects.remove(bcam, do_unlink=True)
+    # 2. the room seen from the middle, all the way round, for reflections
+    fog_obj.hide_render = False
+    render_env(scene, (ISL['x'], ISL['y'] - 1.1, 1.5), os.path.join(out, 'env.hdr'), width=1024, samples=48)
+    # 3. bake light and roughness into the walls, floor and counters
+    fog_obj.hide_render = True
+    pane.hide_render = False
+    groups = {
+        'floor': dict(mats=[M_FLOOR], size=(2048, 2048), normal=tex_ph('granite_tile', 'nor'), metres=2.0),
+        'walls': dict(mats=[M_WALL], size=(2048, 2048), normal=tex_ph('long_white_tiles', 'nor'), metres=1.4),
+        'marble': dict(mats=[M_MARBLE], size=(1024, 1024), normal=os.path.join(AC, 'Marble016', 'Marble016_1K-JPG_NormalGL.jpg'), metres=1.5, strength=0.3),
+        'dark': dict(mats=[M_BLACK, M_WOOD, M_CEIL], size=(1024, 1024)),
+    }
+    exported = []
+    for gname, g in groups.items():
+        obj = join_group('shell_' + gname, g['mats'])
+        if obj is None: continue
+        lit, rough, k = bake_group(obj, g['size'], work, samples=96)
+        set_material(obj, baked_material('baked_' + gname, lit, rough, k, g.get('normal'), g.get('metres', 1.0), g.get('strength', 1.0)))
+        exported.append(obj)
+    metal = join_group('shell_metal', [M_STEEL, M_STEEL_DARK])
+    if metal:
+        # keep the two steels as plain metals: their look comes from reflections, which the game draws live
+        for i, m in enumerate(list(metal.data.materials)):
+            dark = 'dark' in m.name
+            metal.data.materials[i] = solid('x_' + m.name, (0.2, 0.21, 0.23) if dark else (0.6, 0.62, 0.64), rough=0.36 if dark else 0.26, metallic=1.0)
+        exported.append(metal)
+    exported += [o for o in bpy.data.objects if o.type == 'MESH' and (o.name == 'bulb' or o.name.startswith('downlight'))]
+    export_glb(os.path.join(out, 'shell.glb'), exported)
+    room_json(os.path.join(out, 'room.json'), extra=dict(
+        size=[W, H, D], window=dict(center=to_game((WIN['x'], D / 2, WIN['z'])), width=WIN['w'], height=WIN['h']), backdrop=backdrop,
+        island=dict(x=ISL['x'], z=-ISL['y'], w=ISL['w'], d=ISL['d'], top=ISL['top']), rack=dict(pos=to_game((RACK['x'], RACK['y'], RACK['z']))),
+        glass=to_game((gx, gy, gz)), bead=to_game((gx + 0.041, gy - 0.004, gz + 0.105))))
+else:
+    which = argv[argv.index('--cam') + 1] if '--cam' in argv else 'hero'
+    render(scene, CAMS[which], OUT)
