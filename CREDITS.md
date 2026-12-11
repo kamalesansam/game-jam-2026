@@ -79,7 +79,9 @@ Marble016, Marble023.
 | Library | Licence | Use |
 |---|---|---|
 | three.js | MIT | Rendering in the browser |
-| Rapier (@dimforge/rapier3d-compat) | Apache 2.0 | Physics and the character controller |
+| Jolt Physics (jolt-physics, its browser build) | MIT | Collision and the character controller |
+| Recast Navigation (recast-navigation-js) | MIT, Recast itself zlib | Routes round the furniture for the partner |
+| meshoptimizer | MIT | Compresses every model (through gltf-transform, decoded in the browser) |
 | Vite | MIT | Dev server and build |
 | glTF Transform | MIT | Shrinking models for the web (build step only) |
 | Blender | GPL (tool only, not shipped) | Building, texturing and rendering the rooms |

@@ -3,6 +3,7 @@ import { Actor } from '../engine/actor.js';
 import { loadPerson } from '../engine/people.js';
 import { makeHud } from './hud.js';
 import { sound } from '../engine/sound.js';
+import { initNav, makeNav } from '../engine/nav.js';
 
 // Mission 1, the cafe kitchen. Spec: docs/specs/mission-1-kitchen.md.
 // The chain is scripted: every pose is a function of the chain clock, so it is the same on every run and can run backwards.
@@ -175,7 +176,11 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     for (let i = 1; i < 12; i++) { const k = i / 12, x = a[0] + (b[0] - a[0]) * k, z = a[1] + (b[1] - a[1]) * k; if (x > ix0 + 0.05 && x < ix1 - 0.05 && z > iz0 + 0.05 && z < iz1 - 0.05) return true; }
     return false;
   };
+  await initNav();
+  const nav = makeNav(room.data);
   function route(a, b) {
+    const found = nav && nav.path(a, b);   // Recast finds the way; the corner rule below is only a fallback
+    if (found) return found;
     if (!crosses(a, b)) return [b];
     let best = null;
     const len = (p) => p.reduce((sum, q, i) => sum + (i ? Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0), 0);
