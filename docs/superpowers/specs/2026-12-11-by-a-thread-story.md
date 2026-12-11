@@ -16,14 +16,14 @@ Version 3, 11 Dec 2026. Carries Sam's decisions of the same day: no Arjun, the g
 
 Leads, playable, never die: **Sam** and **Tanu**.
 
-The four on the skywalk are invented characters who all work in the tower, so every mission is inside one building:
+The four on the skywalk are invented characters with western names (Sam's decision) who all work in the tower, so every mission is inside one building:
 
 | Order | Name | Who they are | Where the thread finds them |
 |---|---|---|---|
-| 1 | Meenakshi | Runs the ground-floor cafe, closing up | Cafe kitchen |
+| 1 | Martha | Runs the ground-floor cafe, closing up | Cafe kitchen |
 | 2 | Joel | Night trainer | Gym, 9th floor |
-| 3 | Imran | Security guard on his round | Basement car park |
-| 4 | Farida | Architect working late | Glass-roofed studio, top floor |
+| 3 | Owen | Security guard on his round | Basement car park |
+| 4 | Claire | Architect working late | Glass-roofed studio, top floor |
 | 5 | Sam and Tanu | | The skywalk landing, where it began |
 
 Five missions in five places (Sam's decision). The fifth reuses the opening set, so four new rooms are built, not five.
@@ -68,10 +68,10 @@ Rules:
 | # | Where | Who | Seer | Small beginning | The chain | The two cuts |
 |---|---|---|---|---|---|---|
 | 0 | Skywalk landing | All four | Both | A pebble under a bolt | Gust, flaw runs, span falls | After the premonition, nine seconds. One player drags the "closed" stand across the entrance, the other calls the lift so its chime turns the four around. The span falls empty. |
-| 1 | Cafe kitchen | Meenakshi | Sam | A bead of condensation | Bead, power strip, toaster tray, skillet on oil, steam lever, wooden peg, pot-rack | The power strip switch by the door, and the steam lever at the far counter |
+| 1 | Cafe kitchen | Martha | Sam | A bead of condensation | Bead, power strip, toaster tray, skillet on oil, steam lever, wooden peg, pot-rack | The power strip switch by the door, and the steam lever at the far counter |
 | 2 | Gym | Joel | Tanu | The cafe's steel tray, rolled into the lift, knocks a 2 mm cotter pin | Pin, weight stack, medicine ball, treadmill, flask, ring-light, breaker, light rail | The treadmill stop cord, and the ring-light's plug |
-| 3 | Basement car park | Imran | Sam | The gym flask, dropped down the stairwell, lands on a ramp | Flask, shopping trolley, wheel chock, parked van's handbrake, barrier arm, sprinkler pipe, overhead sign | The wheel chock, and the barrier's manual lock at the booth |
-| 4 | Glass-roofed studio | Farida | Tanu | A coaster 1 mm over an edge, shaken loose by the pipe hammer from below | Coaster, floor panel, blinds, ice bucket, boiling tap, sprinklers, skylight winch | The blind cord, and the boiling tap. She notices and moves, so the windows are shorter. |
+| 3 | Basement car park | Owen | Sam | The gym flask, dropped down the stairwell, lands on a ramp | Flask, shopping trolley, wheel chock, parked van's handbrake, barrier arm, sprinkler pipe, overhead sign | The wheel chock, and the barrier's manual lock at the booth |
+| 4 | Glass-roofed studio | Claire | Tanu | A coaster 1 mm over an edge, shaken loose by the pipe hammer from below | Coaster, floor panel, blinds, ice bucket, boiling tap, sprinklers, skylight winch | The blind cord, and the boiling tap. She notices and moves, so the windows are shorter. |
 | 5 | Skywalk landing | Sam and Tanu | Each sees the other's | The coaster, blown onto the landing | Two chains at once, one aimed at each of you | Each player cuts the link their partner describes. Saved people each hold one extra link for you (section 8). |
 | 6 | Skywalk landing | Nobody | | The pebble | None | One of you lifts the bolt cover, the other takes the pebble out. |
 
@@ -98,6 +98,22 @@ Build cost, plainly: this is now the largest version so far. It adds two walking
 1. Build solo and mission 1 first, to a finished state.
 2. Add the room code next, while there is still time to test it on the venue network.
 3. Build rooms in mission order. If time runs out, the story can end after any save by sending the thread straight to the landing.
+
+## 7b. On-screen helpers
+
+Sam's direction: the game guides the player with prompts and arrows, most of all in the nine-second opening. Helpers say where to go and which key to press. They never say which link to cut or when. That stays with the seer.
+
+| Helper | What it shows | When |
+|---|---|---|
+| Go-here arrow | A floor arrow and an edge-of-screen pointer to one spot, with a short line such as "GO HERE, QUICK" | The opening: one arrow to the "closed" stand for one player and one to the lift button for the other, from the first second. Later: only to the lift after a save. |
+| Key prompt | The key to press, shown at the object, such as "E  DRAG" | Whenever a player stands next to something they can use. In the opening it shows from the start. |
+| Countdown | The room clock, large, turning red for the last five seconds | Every Read phase and the nine-second opening |
+| Seer's marker | A pin the seer drops with Q, shown to the other player as an arrow and on the map | Any time. This is the seer guiding, not the game. |
+| First-time tips | One line each, once: "HOLD SHIFT TO SEE THE THREAD" for the seer, "HOLD SHIFT FOR THE MAP" for the other player, "STAND BY A LINK. PRESS E WHEN IT GLOWS." | Mission 1 only |
+| Live window ring | The link you are standing next to glows while it can be cut | Every live chain. It shows on a link only when you are already beside it, so it cannot lead you there. |
+| Stuck hint | The two cuttable links pulse on the map for both players | Only after the first miss on a mission |
+
+Helpers fade as the game goes on: the opening is fully guided, mission 1 has tips, and from mission 2 the only guidance is the seer.
 
 ## 8. When someone is not saved
 
