@@ -29,6 +29,36 @@ coat = None
 if "outfit" in STEPS:
     import fab_cloth
     coat, belt = fab_cloth.dress(body, rig)
+if "garments" in STEPS:
+    # real garment models for the turtleneck and the boots, trousers on the body, a cut-and-draped coat
+    import fab_garments, fab_coat, fab_outfit
+    info = fab_outfit.redress_body(body, fab_coat.PACK, parts=("trousers",))
+    coat, belt = fab_coat.make(body, rig)          # cut from the body's shape before the covered skin goes
+    tn = fab_garments.wear(body, rig, "turtleneck")
+    boots = fab_garments.wear(body, rig, "boots")
+    knit = fab_outfit.pack_material("tanu_turtleneck", fab_coat.PACK, "black-knit", tint=(0.5, 0.5, 0.53), rough_scale=1.1, normal=0.8)
+    suede = fab_outfit.pack_material("tanu_boots", fab_coat.PACK, "leather", tint=(0.16, 0.16, 0.17), rough_scale=0.55, normal=0.5)
+    for o, m in [(tn[0], knit)] + [(b, suede) for b in boots]:
+        o.data.materials.clear()
+        o.data.materials.append(m)
+        if not o.data.uv_layers:
+            o.data.uv_layers.new()
+    # skin under the turtleneck and the boots never shows: remove it so it can't poke through
+    import bmesh
+    names = [g.name for g in body.vertex_groups]
+    covered = set()
+    for v in body.data.vertices:
+        w = {names[g.group]: g.weight for g in v.groups}
+        up = sum(w.get(n, 0) for n in ("Bip01 Spine1", "Bip01 Spine2", "Bip01 L UpperArm", "Bip01 R UpperArm", "Bip01 L Forearm", "Bip01 R Forearm", "Bip01 L Clavicle", "Bip01 R Clavicle"))
+        foot = sum(w.get(n, 0) for n in ("Bip01 L Foot", "Bip01 R Foot", "Bip01 L Toe0", "Bip01 R Toe0"))
+        if up > 0.6 or foot > 0.6:
+            covered.add(v.index)
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bm.verts.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(v.index in covered for v in f.verts)], context="FACES")
+    bm.to_mesh(body.data)
+    bm.free()
 if "hair" in STEPS:
     import fab_cards
     fab_cards.add_hair(body, rig, eyes, BUILD)

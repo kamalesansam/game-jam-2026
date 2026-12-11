@@ -115,27 +115,55 @@ def place(g, kind, lm):
     z0, z1 = P[:, 2].min(), P[:, 2].max()
     c = (P.min(0) + P.max(0)) / 2
     if kind == "trench":
-        # torso width from the band a fifth down from the top (below the collar, above the sleeve ends)
-        band = P[(P[:, 2] < z1 - 0.16 * (z1 - z0)) & (P[:, 2] > z1 - 0.26 * (z1 - z0))]
-        bc = np.median(band[:, 0])
-        torso = band[np.abs(band[:, 0] - bc) < np.percentile(np.abs(band[:, 0] - bc), 55)]
-        tw = max(np.ptp(torso[:, 0]), 1e-6)
-        s = (lm["chest_w"] + 0.07) / tw
-        top_z = lm["neck"].z + 0.06          # collar reaches up the neck
-        M = Matrix.Translation(Vector((lm["pelvis"].x, lm["chest_y"] + 0.01, top_z))) @ Matrix.Scale(s, 4) @ Matrix.Translation(Vector((-bc, -c[1], -z1)))
+        # by length: collar a little up the neck, hem just over the knee (Sky's coat)
+        target = (lm["neck"].z + 0.06) - (0.5 * (lm["knee_l"].z + lm["knee_r"].z) - 0.04)
+        s = target / max(z1 - z0, 1e-6)
+        M = Matrix.Scale(s, 4) @ Matrix.Translation(Vector((-c[0], -c[1], -z1)))
+        g.data.transform(M)
+        face_front(g)
+        P = _pts(g)
+        c2 = (P.min(0) + P.max(0)) / 2
+        g.data.transform(Matrix.Translation(Vector((lm["pelvis"].x - c2[0], lm["chest_y"] + 0.01 - c2[1], lm["neck"].z + 0.06))))
+        return s
     elif kind == "turtleneck":
         band = P[(P[:, 2] < z1 - 0.3 * (z1 - z0)) & (P[:, 2] > z1 - 0.45 * (z1 - z0))]
         bc = np.median(band[:, 0])
         torso = band[np.abs(band[:, 0] - bc) < np.percentile(np.abs(band[:, 0] - bc), 60)]
         tw = max(np.ptp(torso[:, 0]), 1e-6)
-        s = (lm["chest_w"] + 0.012) / tw
-        top_z = lm["head"].z + 0.035         # the roll of the neck sits under the jaw
+        s = 1.0                               # made for a body of her size: only placed
+        top_z = lm["head"].z + 0.02          # the roll of the neck sits under the jaw
         M = Matrix.Translation(Vector((lm["pelvis"].x, lm["chest_y"], top_z))) @ Matrix.Scale(s, 4) @ Matrix.Translation(Vector((-bc, -c[1], -z1)))
     else:
         g.data.transform(Matrix.Identity(4))
         return 1.0
     g.data.transform(M)
     return s
+
+
+def face_front(g):
+    """Turn a coat about Z so its open front (the widest empty sector round the body below the chest) faces -Y."""
+    P = _pts(g)
+    z0, z1 = P[:, 2].min(), P[:, 2].max()
+    c = (P.min(0) + P.max(0)) / 2
+    band = P[(P[:, 2] > z0 + 0.25 * (z1 - z0)) & (P[:, 2] < z0 + 0.55 * (z1 - z0))]
+    ang = np.degrees(np.arctan2(band[:, 1] - c[1], band[:, 0] - c[0])) % 360
+    hist, _ = np.histogram(ang, bins=72, range=(0, 360))
+    empty = hist < max(1, 0.15 * np.median(hist))
+    # longest run of empty bins (wrapping)
+    best, run, start, best_start = 0, 0, 0, 0
+    for i in range(144):
+        if empty[i % 72]:
+            if run == 0:
+                start = i
+            run += 1
+            if run > best:
+                best, best_start = run, start
+        else:
+            run = 0
+    gap = ((best_start + best / 2) * 5.0) % 360
+    rot = math.radians(-90 - gap)
+    g.data.transform(Matrix.Translation(Vector(c)) @ Matrix.Rotation(rot, 4, "Z") @ Matrix.Translation(Vector(-c)))
+    print(f"GARMENT front gap at {gap:.0f} deg ({best * 5} deg wide), turned {math.degrees(rot):.0f} deg")
 
 
 def sleeve_dirs(g, lm):
@@ -249,8 +277,7 @@ def push_out(g, body, gap=0.004):
 
 def fit_boots(body, rig, lm):
     """One boot model, scaled to the foot, placed on each foot (the second mirrored)."""
-    g = _import("boots")
-    stand_up(g, "boots")
+    g = _import("boots")             # already upright (Z up, toe along Y): no stand_up
     P = _pts(g)
     length = np.ptp(P[:, 1])
     foot_len = (lm["toe_l"] - lm["ankle_l"]).length + 0.11
@@ -294,7 +321,8 @@ def wear(body, rig, kind, log=print):
         log(f"GARMENT boots placed on both feet ({sum(len(b.data.polygons) for b in objs)} faces)")
         return objs
     g = _import(kind)
-    stand_up(g, kind)
+    if kind == "trench":                 # the turtleneck file is already upright (its sleeves make it widest in X)
+        stand_up(g, kind)
     s = place(g, kind, lm)
     # share a pose: arms along the sleeves
     dirs = sleeve_dirs(g, lm)

@@ -17,9 +17,9 @@ import bpy, os, math
 import numpy as np
 from mathutils import Vector
 
-TONE = (170, 116, 90)          # sRGB, Sky's warm tan
+TONE = (150, 96, 72)          # sRGB, Sky's warm tan
 BROW = (38, 27, 24)             # sRGB, dark brown-black
-LIPS = (128, 58, 62)            # sRGB, berry
+LIPS = (108, 46, 46)            # sRGB, berry
 RNG = np.random.default_rng(11)
 
 
@@ -97,6 +97,19 @@ def _blur(a, ry, rx):
     return out
 
 
+def brow_band(P, Nn, eL, eR):
+    """A soft band over each eye covering where any brow could be (1 cm to 3.5 cm above the eye's centre)."""
+    m = np.zeros(P.shape[:2], np.float32)
+    ok = ~np.isnan(P[..., 0])
+    x, z = P[..., 0], P[..., 2]
+    for e, side in ((eL, 1.0), (eR, -1.0)):
+        u = (x - (e[0] - side * 0.020)) * side / 0.054
+        inside = (u > -0.1) & (u < 1.1) & (z > e[2] + 0.008) & (z < e[2] + 0.036)
+        soft = np.clip(1 - np.maximum(np.abs(u - 0.5) - 0.5, 0) / 0.1, 0, 1)
+        m = np.maximum(m, np.where(ok & inside & (Nn[..., 1] < -0.1), soft, 0))
+    return _blur(m, 3, 3)
+
+
 def brows(P, Nn, eL, eR):
     """Strand-textured eyebrow mask (0..1) for each texel's 3D point. Character's left is +X; front is -Y."""
     mask = np.zeros(P.shape[:2], np.float32)
@@ -105,8 +118,8 @@ def brows(P, Nn, eL, eR):
     for e, side in ((eL, 1.0), (eR, -1.0)):
         # u runs from the inner end (near the nose) to the tail
         u = (x - (e[0] - side * 0.016)) * side / 0.046
-        zc = e[2] + 0.017 + 0.010 * np.sin(np.clip(u, 0, 1) * math.pi * 0.85) - 0.006 * np.clip(u - 0.7, 0, 1) / 0.3
-        thick = 0.0068 * (1.0 - 0.5 * np.clip(u, 0, 1)) + 0.0018
+        zc = e[2] + 0.0155 + 0.004 * np.sin(np.clip(u, 0, 1) * math.pi * 0.8) - 0.004 * np.clip(u - 0.75, 0, 1) / 0.25
+        thick = 0.0085 * (1.0 - 0.4 * np.clip(u, 0, 1)) + 0.0025
         d = np.abs(z - zc)
         m = np.clip(1.0 - d / thick, 0, 1) ** 0.7
         m *= np.clip(u * 6, 0, 1) * np.clip((1.05 - u) * 8, 0, 1)
@@ -129,7 +142,11 @@ def liner(P, Nn, eL, eR):
         dx = (x - e[0]) / 0.016
         lid = e[2] + 0.0052 * np.sqrt(np.clip(1 - dx ** 2, 0, 1)) + 0.0012 * dx * np.sign(e[0])
         band = np.clip(1 - np.abs(z - lid) / 0.0022, 0, 1) * (np.abs(dx) < 1.15)
-        m = np.maximum(m, np.where(ok, band, 0))
+        # Sky's wing: past the outer corner the line lifts and thins over about 8 mm
+        outer = (x - e[0]) * np.sign(e[0]) / 0.016            # >1 beyond the outer corner
+        wz = e[2] + 0.0035 + 0.0055 * np.clip(outer - 0.95, 0, 0.6) / 0.6
+        wing = np.clip(1 - np.abs(z - wz) / (0.0018 * np.clip(1.6 - outer, 0.2, 1)), 0, 1) * (outer > 0.85) * (outer < 1.55)
+        m = np.maximum(m, np.where(ok, np.maximum(band, wing), 0))
     return m
 
 
@@ -168,6 +185,12 @@ def face_texture(body, eyes, tex_dir, size=2048, log=print):
         # real photographed skin, shifted to Sky's tone, with the Fab model's own pore and vein detail on top
         ref = np.median(base[size // 3:2 * size // 3, size // 3:2 * size // 3].reshape(-1, 3), axis=0)
         base = base * (tone / np.maximum(ref, 1e-4))[None, None, :]
+        # the donor's own brows and lash line sit where this head has no brow: clear a band over each eye to plain
+        # skin (the forehead's colour just above it) before Sky's brows are drawn
+        band = brow_band(P, Nn, eL, eR)
+        above = (~np.isnan(P[..., 2])) & (P[..., 2] > 0.5 * (eL[2] + eR[2]) + 0.04) & (P[..., 2] < 0.5 * (eL[2] + eR[2]) + 0.07) & (band < 0.05) & (Nn[..., 1] < -0.3)
+        fore = np.median(base[above].reshape(-1, 3), axis=0) if above.any() else tone
+        base = base * (1 - band[..., None]) + fore[None, None, :] * band[..., None]
         col = base * (1.0 + (detail - 1.0) * 0.35)
     else:
         col = tone[None, None, :] * detail
@@ -181,9 +204,9 @@ def face_texture(body, eyes, tex_dir, size=2048, log=print):
     near_mouth = np.where(np.isnan(ell), 0.0, np.clip((1.3 - ell) / 0.4, 0, 1)) * (Nn[..., 1] < -0.3)
     lipm = np.clip(np.maximum(red, 0.65) * near_mouth, 0, 1)
     col = col * (1 - lipm[..., None] * 0.75) + lin(LIPS)[None, None, :] * detail * lipm[..., None] * 0.75
-    b = brows(P, Nn, eL, eR) * 0.95
+    b = brows(P, Nn, eL, eR)
     col = col * (1 - b[..., None]) + lin(BROW)[None, None, :] * b[..., None]
-    l = liner(P, Nn, eL, eR) * 0.75
+    l = liner(P, Nn, eL, eR) * 0.8
     col = col * (1 - l[..., None]) + lin(BROW)[None, None, :] * 0.5 * l[..., None]
     out = np.concatenate([to_srgb(col), np.ones((size, size, 1))], axis=2).astype(np.float32)
     im = bpy.data.images.new("tanu_face_skin", size, size, alpha=False)

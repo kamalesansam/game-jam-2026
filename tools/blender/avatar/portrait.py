@@ -92,6 +92,8 @@ def shoot(scene, head, height, out_dir, name, samples=96, shots=("full", "face",
         one("full", 50, 4.6, Vector((head.x, head.y, height * 0.52)), 18, 1.2, 5.6, (1000, 1500))
     if "face" in shots:
         one("face", 85, 1.05, face, 14, face.z + 0.03, 2.8, (1000, 1250))
+    if "front" in shots:
+        one("front", 85, 1.0, face, 0, face.z, 4.0, (1000, 1250))
     if "three" in shots:
         one("three", 85, 1.15, face, -38, face.z + 0.04, 2.8, (1000, 1250))
     print("DONE", name)

@@ -95,6 +95,9 @@ def drape(scene, rig, body, coat, pose, frames=40, log=print):
     s.air_damping = 1.5
     s.vertex_group_mass = "pin"
     s.pin_stiffness = 1.0
+    if "gather" in coat.vertex_groups:
+        s.vertex_group_shrink = "gather"     # the belt pulls the cloth in at the waist
+        s.shrink_min = 0.22
     cc = cl.collision_settings
     cc.distance_min = 0.006
     cc.use_self_collision = True

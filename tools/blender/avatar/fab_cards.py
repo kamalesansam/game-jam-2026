@@ -59,7 +59,7 @@ def import_cards():
     # the Alina body tells us her skull's size
     skull = None
     for o in new:
-        if o.type == "MESH" and any(m and m.name == "Std_Skin_Head" for m in o.data.materials):
+        if o.type == "MESH" and any(m and m.name.startswith("Std_Skin_Head") for m in o.data.materials):
             ev = o.evaluated_get(dg)
             pts = np.array([(o.matrix_world @ v.co)[:] for v in ev.data.vertices])
             top = pts[:, 2].max()
@@ -117,7 +117,7 @@ def wave(hair, center, top, length, amp=0.016, seed=3):
         pieces.append(comp)
     for comp in pieces:
         ph = rng.uniform(0, 6.28)
-        fr = rng.uniform(16, 24)          # radians per metre of drop: a wave every 26 to 40 cm
+        fr = rng.uniform(24, 34)          # radians per metre of drop: a wave every 18 to 26 cm
         a_ = amp * rng.uniform(0.7, 1.3)
         for v in comp:
             drop = max(0.0, top - v.co.z)
@@ -197,7 +197,7 @@ def add_hair(body, rig, eyes, build_dir, log=print):
         if drop > lim * 0.8:
             v.co.z = top - (lim * 0.8 + (drop - lim * 0.8) * (lim * 0.2) / max(length - lim * 0.8, 1e-3))
     length = lim
-    wave(hair, center, top, length, amp=0.045)
+    wave(hair, center, top, length, amp=0.06)
     recolour(hair, top, length)
     # bone chains, and weights from each vertex's drop and direction round the head
     head_obj = fab_hair.Head(body, eyes)
