@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { loadRoom } from '../engine/room.js';
-import { rainGlass, rainFall } from '../engine/rain.js';
+import { addRain } from '../engine/rain.js';
 import { lightCone } from '../engine/beams.js';
 import { wetFloor } from '../engine/wetfloor.js';
 
@@ -19,16 +19,10 @@ export async function buildKitchen(renderer, onProgress) {
   key.shadow.camera.near = 0.2;
   key.shadow.camera.far = 7;
 
-  // rain running down the window, and falling outside it
-  const w = data.window;
-  const glass = rainGlass(w.width, w.height, { color: 0xa9c4ff, density: 90 });
-  glass.position.set(w.center[0], w.center[1], w.center[2] - 0.04);
-  group.add(glass);
-  ticks.push(glass.userData.tick);
-  const rain = rainFall({ count: 380, box: [7, 5.5, 3.2] });
-  rain.position.set(w.center[0], -0.6, w.center[2] - 2.0);
-  group.add(rain);
-  ticks.push(rain.userData.tick);
+  // rain: beads and runs on the window, drops falling outside, mist, splashes on the ledge (textures from tools/blender/rain.py)
+  const rain = addRain(room, '/rooms/kitchen');
+  group.add(...rain.parts);
+  ticks.push(rain.tick);
 
   // the glass of iced water and the bead that starts the chain
   const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xdfeeff, roughness: 0.04, transparent: true, opacity: 0.25, envMapIntensity: 2.0, side: THREE.DoubleSide, depthWrite: false });

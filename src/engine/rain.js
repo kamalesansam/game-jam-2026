@@ -1,55 +1,341 @@
 import * as THREE from 'three';
 
-// Rain running down a pane of glass. Additive, so it only ever adds light: streak heads, their trails and beads.
-export function rainGlass(w, h, { color = 0x9fc4ff, density = 70 } = {}) {
+// Rain, built from textures rendered in Blender (tools/blender/rain.py):
+//   rain_beads.png    still beads on the glass: normal in RGB, water cover in A, a 0.4 m tile
+//   rain_runs.png     drops running down the glass, 32 frames of a 0.25 x 0.5 m tile
+//   rain_streaks.png  eight falling drops, motion-blurred over 1/50 s
+//   rain_splash.png   a drop hitting the ledge, 8 frames
+// Rain is almost invisible water. What you see is light: the street bent through each bead on the glass,
+// and falling drops only where something bright is behind them or the kitchen light catches them.
+
+const RUN_FRAMES = 32, RUN_FPS = 15;
+
+function load(url, { srgb = false, repeat = false } = {}) {
+  const t = new THREE.TextureLoader().load(url);
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = 4;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+// Shared: where a ray from the camera lands on the backdrop picture, and how bright the street is there.
+const BACKDROP_GLSL = `
+  uniform sampler2D uBackdrop; uniform vec3 uBdCenter; uniform vec2 uBdSize;
+  vec2 backdropUv(vec3 from, vec3 dir){
+    float t = (uBdCenter.z - from.z) / dir.z;
+    vec3 hit = from + dir * t;
+    return (hit.xy - uBdCenter.xy) / uBdSize + 0.5;
+  }`;
+
+function backdropUniforms(room) {
+  const bd = room.data.backdrop;
+  return {
+    uBackdrop: { value: room.backdrop.material.map },
+    uBdCenter: { value: new THREE.Vector3().fromArray(bd.center) },
+    uBdSize: { value: new THREE.Vector2(bd.width, bd.height) },
+  };
+}
+
+// ---------------------------------------------------------------- water on the window
+// Each bead is a small lens: the shader bends the view ray by the bead's normal and reads the street picture
+// where the bent ray lands, so every drop holds a tiny, upside-down, softened copy of the lamps outside.
+// Bead rims go dark where the light inside the drop reflects away, and the kitchen lamp glints on the tops.
+export function rainGlass(room, base, { lamp = new THREE.Vector3(), lampColor = new THREE.Color(1, 0.6, 0.3) } = {}) {
+  const w = room.data.window;
   const material = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(color) }, uSize: { value: new THREE.Vector2(w, h) }, uDensity: { value: density } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    transparent: true, depthWrite: false,
+    uniforms: {
+      uTime: { value: 0 }, uSize: { value: new THREE.Vector2(w.width, w.height) },
+      uBeads: { value: load(`${base}/rain_beads.png`, { repeat: true }) },
+      uRuns: { value: load(`${base}/rain_runs.png`) },
+      uLamp: { value: lamp.clone() }, uLampColor: { value: lampColor.clone() },
+      ...backdropUniforms(room),
+    },
+    vertexShader: `
+      varying vec2 vUv; varying vec3 vWorld;
+      void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
     fragmentShader: `
-      uniform float uTime; uniform vec3 uColor; uniform vec2 uSize; uniform float uDensity; varying vec2 vUv;
-      float hash(float n){ return fract(sin(n) * 43758.5453); }
-      float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      uniform float uTime; uniform vec2 uSize; uniform sampler2D uBeads; uniform sampler2D uRuns;
+      uniform vec3 uLamp; uniform vec3 uLampColor;
+      ${BACKDROP_GLSL}
+      varying vec2 vUv; varying vec3 vWorld;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+      // one frame of the running-drop flipbook, for a tile-local position l in 0..1
+      vec4 runFrame(float f, vec2 l){
+        f = mod(f, ${RUN_FRAMES}.0);
+        vec2 cell = vec2(mod(f, 8.0), floor(f / 8.0));
+        vec2 uv = vec2((cell.x + l.x) / 8.0, 1.0 - (cell.y + 1.0 - l.y) / 4.0);
+        uv = clamp(uv, vec2((cell.x + 0.002) / 8.0, 1.0 - (cell.y + 0.998) / 4.0), vec2((cell.x + 0.998) / 8.0, 1.0 - (cell.y + 0.002) / 4.0));
+        return texture2D(uRuns, uv);
+      }
+      vec4 runs(vec2 p){
+        vec2 tile = vec2(0.25, 0.5);
+        vec2 id = floor(p / tile);
+        vec2 l = fract(p / tile);
+        float r = hash(id);
+        if (r > 0.5) l.x = 1.0 - l.x;                          // mirror half the tiles so the pattern never lines up
+        float f = uTime * ${RUN_FPS}.0 * (0.8 + 0.4 * hash(id + 7.0)) + r * ${RUN_FRAMES}.0;
+        vec4 a = runFrame(floor(f), l), b = runFrame(floor(f) + 1.0, l);
+        vec4 c = mix(a, b, fract(f));
+        if (r > 0.5) c.r = 1.0 - c.r;                           // a mirrored normal points the other way
+        return c;
+      }
+
       void main(){
-        vec2 p = vUv * uSize;                      // metres on the glass
-        float cols = uDensity;
-        float cx = p.x * cols / 2.0;
-        float id = floor(cx);
-        float fx = fract(cx) - 0.5;
-        float speed = 0.25 + hash(id * 1.7) * 0.9;
-        float phase = hash(id * 5.3) * 7.0;
-        float wob = sin(p.y * 9.0 + id) * 0.12 * hash(id * 9.1);
-        float y = fract(p.y * 0.35 + uTime * speed * 0.35 + phase);   // 0 at the head, rising behind it
-        float head = smoothstep(0.05, 0.0, y) * smoothstep(0.32, 0.0, abs(fx + wob));
-        float trail = smoothstep(0.75, 0.0, y) * smoothstep(0.1, 0.0, abs(fx + wob)) * 0.35;
-        float on = step(0.45, hash(id * 3.1));
-        vec2 g = floor(p * 55.0);
-        float bead = step(0.985, hash2(g)) * 0.5;
-        float a = (head * 1.6 + trail) * on + bead;
-        gl_FragColor = vec4(uColor * a, a);
+        vec2 p = vUv * uSize;                                    // metres across the glass
+        vec4 b = texture2D(uBeads, p / 0.4);
+        vec4 b2 = texture2D(uBeads, p / 0.4 * 1.7 + 0.31);       // a second, smaller layer of mist beads
+        vec4 rn = runs(p);
+        // a running drop sweeps the beads off its path
+        float wipe = smoothstep(0.0, 0.5, rn.a);
+        float aB = b.a * (1.0 - wipe);
+        float aB2 = b2.a * (1.0 - wipe) * 0.8;
+        vec3 n = vec3(0.0, 0.0, 1.0);
+        float cover = 0.0;
+        if (aB2 > 0.0) { n = mix(n, b2.rgb * 2.0 - 1.0, aB2); cover = aB2; }
+        if (aB > 0.0)  { n = mix(n, b.rgb * 2.0 - 1.0, aB); cover = max(cover, aB); }
+        if (rn.a > 0.0){ n = mix(n, rn.rgb * 2.0 - 1.0, rn.a); cover = max(cover, rn.a); }
+        n = normalize(n);
+
+        vec3 view = normalize(vWorld - cameraPosition);
+        // the bent ray: a drop is a strong lens, so the tilt of its surface swings the ray a long way
+        vec3 bent = normalize(view - vec3(n.xy, 0.0) * 0.55);
+        vec2 buv = backdropUv(vWorld, bent);
+        float inside = step(0.0, buv.x) * step(buv.x, 1.0) * step(0.0, buv.y) * step(buv.y, 1.0);
+        vec3 street = textureLod(uBackdrop, clamp(buv, 0.0, 1.0), 1.5).rgb * mix(0.35, 1.0, inside);
+        // dark rims: near the edge of a drop the light reflects away inside it, so the street is not seen there
+        float rim = smoothstep(0.25, 0.85, n.z);
+        vec3 col = street * mix(0.22, 1.1, rim);
+        // the kitchen behind you reflects off the curved water: warm glint from the lamp, faint warm sheen
+        vec3 toLamp = normalize(uLamp - vWorld);
+        vec3 h = normalize(toLamp - view);
+        float spec = pow(max(dot(n, h), 0.0), 180.0);
+        float fres = pow(1.0 - max(dot(n, -view), 0.0), 4.0);
+        col += uLampColor * (spec * 6.0 + fres * 0.05);
+        float a = smoothstep(0.02, 0.35, cover);
+
+        // the glass itself: a thin film of wet haze, cleared where drops have run down
+        float haze = 0.12 * (1.0 - smoothstep(0.0, 0.2, rn.a));
+        vec3 hazeCol = textureLod(uBackdrop, clamp(backdropUv(vWorld, view), 0.0, 1.0), 5.0).rgb * 1.2;
+        col = mix(hazeCol, col, a);
+        a = max(a, haze);
+        gl_FragColor = vec4(col, a);
       }`,
   });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w.width, w.height), material);
+  mesh.renderOrder = 3;
   mesh.userData.tick = (t) => { material.uniforms.uTime.value = t; };
   return mesh;
 }
 
-// Falling rain outside: a few hundred thin streaks recycled through a box.
-export function rainFall({ count = 500, box = [8, 6, 4], color = 0x8fb2e8 } = {}) {
-  const geo = new THREE.PlaneGeometry(0.012, 0.55);
-  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  const mesh = new THREE.InstancedMesh(geo, mat, count);
-  const seeds = Array.from({ length: count }, () => [Math.random(), Math.random(), Math.random(), 7 + Math.random() * 5]);
-  const m = new THREE.Matrix4();
-  mesh.userData.tick = (t) => {
-    for (let i = 0; i < count; i++) {
-      const [sx, sy, sz, v] = seeds[i];
-      const y = box[1] - ((sy * box[1] + t * v) % box[1]);
-      m.makeTranslation((sx - 0.5) * box[0], y, (sz - 0.5) * box[2]);
-      mesh.setMatrixAt(i, m);
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-  };
+// ---------------------------------------------------------------- rain falling outside
+// Thousands of drops, each a quad carrying one Blender-rendered motion-blurred drop. They move on the GPU.
+// A drop shows only as much as the light behind it (read from the street picture along the view ray) and the
+// spill of warm light from the kitchen window, so rain stands out against the lamp and vanishes against the dark.
+export function rainFall(room, base, { count = 4200, box = [9, 6.5, 4.2], windowLight = new THREE.Color(1.0, 0.62, 0.32) } = {}) {
+  const w = room.data.window;
+  const quad = new THREE.PlaneGeometry(1, 1);
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.index = quad.index;
+  geo.setAttribute('position', quad.getAttribute('position'));
+  geo.setAttribute('uv', quad.getAttribute('uv'));
+  const seed = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    seed[i * 4] = Math.random(); seed[i * 4 + 1] = Math.random();
+    seed[i * 4 + 2] = Math.pow(Math.random(), 0.7);            // more drops far away than close up
+    seed[i * 4 + 3] = Math.random();
+  }
+  geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 4));
+  geo.instanceCount = count;
+  const origin = new THREE.Vector3(w.center[0], 0, w.center[2] - 0.12);
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: {
+      uTime: { value: 0 }, uTex: { value: load(`${base}/rain_streaks.png`) },
+      uOrigin: { value: origin }, uBox: { value: new THREE.Vector3(...box) },
+      uWin: { value: new THREE.Vector4(w.center[0], w.center[1], w.width, w.height) },
+      uWinLight: { value: windowLight },
+      ...backdropUniforms(room),
+    },
+    vertexShader: `
+      attribute vec4 aSeed; uniform float uTime; uniform vec3 uOrigin; uniform vec3 uBox; uniform vec4 uWin; uniform vec3 uWinLight;
+      ${BACKDROP_GLSL}
+      varying vec2 vUv; varying vec3 vLight; varying float vVariant;
+      void main(){
+        float speed = 7.0 + aSeed.w * 2.5;                       // metres a second, about terminal speed
+        float y = uBox.y - mod(aSeed.y * uBox.y + uTime * speed, uBox.y) - 0.4;
+        float depth = aSeed.z * uBox.z;                           // metres out from the glass
+        vec3 c = uOrigin + vec3((aSeed.x - 0.5) * uBox.x - y * 0.05, y, -depth)   // a slight lean, from the wind;
+        // a quad 3 cm wide and 24 cm long (the drop's 1/50 s smear), standing upright, turned to face the camera
+        vec3 toCam = cameraPosition - c; toCam.y = 0.0; toCam = normalize(toCam);
+        vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), toCam));
+        vec3 pos = c + side * position.x * 0.03 + vec3(0.0, 1.0, 0.0) * position.y * 0.24;
+        vUv = uv; vVariant = floor(aSeed.w * 8.0);
+        // light behind the drop: the street picture, blurred, along the ray from the eye through the drop
+        vec3 dir = normalize(c - cameraPosition);
+        vec2 buv = backdropUv(c, dir);
+        vec3 behind = textureLod(uBackdrop, clamp(buv, 0.0, 1.0), 4.0).rgb;
+        float lum = dot(behind, vec3(0.3, 0.55, 0.15));
+        // light from the kitchen: strongest just outside the glass, falling off with distance and outside the frame
+        vec2 off = abs(c.xy - uWin.xy) / (uWin.zw * 0.5);
+        float inBeam = smoothstep(1.6, 0.6, max(off.x, off.y * 1.2));
+        vec3 spill = uWinLight * inBeam * exp(-depth * 1.1) * 0.35;
+        vLight = behind * 3.0 + vec3(smoothstep(0.08, 0.5, lum)) * behind * 6.0 + spill;
+        vLight *= mix(1.0, 0.45, aSeed.z);                        // far drops are thinner on screen
+        gl_Position = projectionMatrix * viewMatrix * vec4(pos, 1.0);
+      }`,
+    fragmentShader: `
+      uniform sampler2D uTex; varying vec2 vUv; varying vec3 vLight; varying float vVariant;
+      void main(){
+        vec2 uv = vec2((vVariant + vUv.x) / 8.0, vUv.y);
+        float a = texture2D(uTex, uv).a;
+        gl_FragColor = vec4(vLight * a, 1.0);
+      }`,
+  });
+  const mesh = new THREE.Mesh(geo, material);
   mesh.frustumCulled = false;
+  mesh.renderOrder = 2;
+  mesh.userData.tick = (t) => { material.uniforms.uTime.value = t; };
   return mesh;
+}
+
+// ---------------------------------------------------------------- mist
+// Heavy rain fills the air with spray that glows around every light. Two slow sheets of drifting noise,
+// lit by the street picture behind them, so the haze is bright only around the lamps and lit windows.
+export function rainMist(room, { layers = [1.3, 2.6] } = {}) {
+  const w = room.data.window;
+  const group = new THREE.Group();
+  const mats = [];
+  for (const [i, depth] of layers.entries()) {
+    const material = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uTime: { value: 0 }, uSeed: { value: i * 17.0 }, ...backdropUniforms(room) },
+      vertexShader: 'varying vec3 vWorld; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }',
+      fragmentShader: `
+        uniform float uTime; uniform float uSeed;
+        ${BACKDROP_GLSL}
+        varying vec3 vWorld;
+        float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+        float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int k = 0; k < 5; k++){ s += a * noise(p); p *= 2.03; a *= 0.5; } return s; }
+        void main(){
+          vec2 q = vWorld.xy * 0.55 + vec2(uTime * 0.09, -uTime * 0.22) + uSeed;
+          float m = fbm(q + fbm(q * 0.7 - uTime * 0.05));
+          m = smoothstep(0.35, 0.85, m);
+          vec3 dir = normalize(vWorld - cameraPosition);
+          vec3 light = textureLod(uBackdrop, clamp(backdropUv(vWorld, dir), 0.0, 1.0), 6.0).rgb;
+          gl_FragColor = vec4(light * m * 0.55 + vec3(0.004, 0.006, 0.012) * m, 1.0);
+        }`,
+    });
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(14, 8), material);
+    sheet.position.set(w.center[0], w.center[1], w.center[2] - depth);
+    sheet.renderOrder = 1;
+    group.add(sheet);
+    mats.push(material);
+  }
+  group.userData.tick = (t) => { for (const m of mats) m.uniforms.uTime.value = t; };
+  return group;
+}
+
+// ---------------------------------------------------------------- splashes and ripples on the outside ledge
+// The ledge under the window holds a film of water. Drops land on it: each one a Blender-rendered splash crown
+// (8 frames, 60 ms) and a ring that spreads across the film and fades.
+export function rainLedge(room, base, { count = 26, ledge = 0.16, windowLight = new THREE.Color(1.0, 0.62, 0.32) } = {}) {
+  const w = room.data.window;
+  const y0 = w.center[1] - w.height / 2 + 0.004;
+  const z0 = w.center[2] - 0.04 - ledge / 2;
+  const group = new THREE.Group();
+
+  // ripple rings on the water film: drawn as glints of the window light on each ring's crest
+  const film = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uLight: { value: windowLight }, uSize: { value: new THREE.Vector2(w.width, ledge) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform float uTime; uniform vec3 uLight; uniform vec2 uSize; varying vec2 vUv;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main(){
+        vec2 p = vUv * uSize;
+        float s = 0.0;
+        for (int k = 0; k < 2; k++){
+          vec2 cell = vec2(0.09 + float(k) * 0.03);
+          vec2 g = floor(p / cell); vec2 f = p / cell - g - 0.5;
+          float h = hash(g + float(k) * 9.1);
+          float life = fract(uTime * (0.9 + h) + h * 7.0);       // each cell gets a drop about once a second
+          vec2 c = (vec2(hash(g + 3.3), hash(g + 5.7)) - 0.5) * 0.5;
+          float d = length((f - c) * cell) ;
+          float r = life * 0.035;
+          float ring = exp(-pow((d - r) / 0.0025, 2.0)) * (1.0 - life) * (1.0 - life);
+          s += ring;
+        }
+        float edge = smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.85, vUv.y);
+        gl_FragColor = vec4(uLight * s * 0.35 * edge + vec3(0.01, 0.012, 0.016) * edge, 1.0);
+      }`,
+  });
+  const filmMesh = new THREE.Mesh(new THREE.PlaneGeometry(w.width, ledge), film);
+  filmMesh.rotation.x = -Math.PI / 2;
+  filmMesh.position.set(w.center[0], y0, z0);
+  group.add(filmMesh);
+
+  // splash crowns
+  const quad = new THREE.PlaneGeometry(1, 1);
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.index = quad.index;
+  geo.setAttribute('position', quad.getAttribute('position'));
+  geo.setAttribute('uv', quad.getAttribute('uv'));
+  const seed = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) { seed[i * 3] = Math.random(); seed[i * 3 + 1] = Math.random(); seed[i * 3 + 2] = Math.random(); }
+  geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 3));
+  geo.instanceCount = count;
+  const splash = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uTex: { value: load(`${base}/rain_splash.png`) }, uLight: { value: windowLight },
+      uLedge: { value: new THREE.Vector4(w.center[0], y0, z0, w.width) }, uDepth: { value: ledge } },
+    vertexShader: `
+      attribute vec3 aSeed; uniform float uTime; uniform vec4 uLedge; uniform float uDepth;
+      varying vec2 vUv; varying float vFrame;
+      void main(){
+        float period = 0.5 + aSeed.z * 0.9;
+        float cyc = uTime / period + aSeed.x * 13.0;
+        float k = floor(cyc);
+        float life = fract(cyc) * period;                         // seconds since this drop landed
+        vFrame = life < 0.06 ? floor(life / 0.06 * 8.0) : -1.0;   // the crown lasts 60 ms
+        float hx = fract(sin(k * 12.9898 + aSeed.y * 78.233) * 43758.5453);
+        float hz = fract(sin(k * 4.1414 + aSeed.x * 21.17) * 24634.6345);
+        vec3 c = vec3(uLedge.x + (hx - 0.5) * uLedge.w * 0.95, uLedge.y, uLedge.z + (hz - 0.5) * uDepth * 0.8);
+        vec3 toCam = cameraPosition - c; toCam.y = 0.0; toCam = normalize(toCam);
+        vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), toCam));
+        vec3 pos = c + side * position.x * 0.05 + vec3(0.0, 1.0, 0.0) * (position.y * 0.05 + 0.012);
+        vUv = uv;
+        gl_Position = projectionMatrix * viewMatrix * vec4(pos, 1.0);
+      }`,
+    fragmentShader: `
+      uniform sampler2D uTex; uniform vec3 uLight; varying vec2 vUv; varying float vFrame;
+      void main(){
+        if (vFrame < 0.0) discard;
+        vec4 s = texture2D(uTex, vec2((vFrame + vUv.x) / 8.0, vUv.y));
+        gl_FragColor = vec4((s.rgb * 0.6 + uLight * 0.5) * s.a, 1.0);
+      }`,
+  });
+  const crowns = new THREE.Mesh(geo, splash);
+  crowns.frustumCulled = false;
+  group.add(crowns);
+  group.userData.tick = (t) => { film.uniforms.uTime.value = t; splash.uniforms.uTime.value = t; };
+  return group;
+}
+
+// Everything above, placed at the room's window. Returns the objects and one tick for the frame loop.
+export function addRain(room, base) {
+  const lamp = room.lights.key ? room.lights.key.position.clone() : new THREE.Vector3(0, 2.5, 0);
+  const lampColor = room.lights.key ? room.lights.key.color.clone() : new THREE.Color(1, 0.6, 0.3);
+  const w = room.data.window;
+  const glass = rainGlass(room, base, { lamp, lampColor });
+  glass.position.set(w.center[0], w.center[1], w.center[2] - 0.04);
+  const fall = rainFall(room, base);
+  const mist = rainMist(room);
+  const ledge = rainLedge(room, base);
+  const parts = [glass, fall, mist, ledge];
+  return { parts, tick: (t) => { for (const p of parts) p.userData.tick(t); } };
 }
