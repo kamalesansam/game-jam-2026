@@ -32,15 +32,15 @@ export function makeShots(k) {
     // 15. blackout: the east door's lock light snaps from green to red
     { to: T.brace, cam: () => ({ pos: P(doorX - 0.35, 1.55, -0.5), look: P(doorX - 3.5, 1.45, 0.2), fov: fov(35) }) },
     // 16-17. low and wide: the brace springs across at chest height toward stranger 2
-    { to: T.rail, cam: (t) => ({ pos: P(wsx(s[1]) + 1.6, 0.7, 0.6), look: P(wsx(s[1]) - 0.3, 1.5, -0.5), fov: fov(24) }), slow: s[1] },
+    { to: T.rail - 0.6, cam: (t) => ({ pos: P(wsx(s[1]) + 1.6, 0.7, 0.6), look: P(wsx(s[1]) - 0.3, 1.5, -0.5), fov: fov(24) }), slow: s[1] },
     // 19-20. you two at the east door, pushing it: locked
-    { to: T.rail + 0.6, cam: () => ({ pos: P(doorX - 0.3, 1.6, 0.6), look: P(doorX - 2.6, 1.5, -0.1), fov: fov(50) }) },
+    { to: T.rail, cam: () => ({ pos: P(doorX - 0.3, 1.6, 0.6), look: P(doorX - 2.6, 1.5, -0.1), fov: fov(50) }) },
     // 22-23. long lens, compressed down the handrail as it rips out of its posts toward camera
     { to: T.railEnd + 0.2, cam: (t) => { const f = railFront(t); return { pos: P(f + 3.2, 1.15, -1.2), look: P(f - 2.0, 1.05, -1.2), fov: fov(135) }; }, slow: s[2] },
     // 21. held breath: the whole span, dark, wind through the open bay. Nothing moves.
-    { to: T.rib - 0.5, cam: () => ({ pos: P(-4.4, 2.9, 1.3), look: P(4.0, 0.7, -0.6), fov: fov(18) }) },
+    { to: T.rib - 1.0, cam: () => ({ pos: P(-4.4, 2.9, 1.3), look: P(4.0, 0.7, -0.6), fov: fov(18) }) },
     // 25-26. straight up at the rib splice, then her face
-    { to: T.rib - 0.1, cam: (t) => ({ pos: P(wsx(s[3]) - 0.2, 1.6, 0.0), look: P(wsx(s[3]), 3.4, -0.1), fov: fov(85) }) },
+    { to: T.rib - 0.6, cam: (t) => ({ pos: P(wsx(s[3]) - 0.2, 1.6, 0.0), look: P(wsx(s[3]), 3.4, -0.1), fov: fov(85) }) },
     { to: T.bearing, cam: () => ({ pos: P(wsx(s[3]) + 1.3, 1.55, 0.6), look: P(wsx(s[3]), 1.6, -0.1), fov: fov(50) }), slow: s[3] },
     // 28. floor level, looking west, as the floor tilts and everything loose slides past
     { to: T.bearing + 0.5, cam: () => ({ pos: P(doorX - 2.6, 0.55, 0.3), look: P(-4.0, 0.5, 0), fov: fov(24) }) },

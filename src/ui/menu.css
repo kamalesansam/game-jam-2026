@@ -404,3 +404,10 @@
 }
 /* wider than the picture: it cannot slide far enough, the lead stands left of the column's usual spot, so the strip goes right */
 @media (min-aspect-ratio: 21 / 9) and (min-width: 900px) { #home .lead-col { justify-content: flex-end; } #home .lead-strip { width: 26%; } }
+
+/* the live lobby: a canvas over the pictures, shown once it has drawn; it hides on every screen but home */
+#home .lobby canvas.live { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 600ms var(--ease-standard); }
+#home .lobby canvas.live.on { opacity: 1; }
+#home.behind .lobby canvas.live { opacity: 0; }
+#home .lobby.live-on .lead { visibility: hidden; }
+#home.still .lobby canvas.live { transition: none; }

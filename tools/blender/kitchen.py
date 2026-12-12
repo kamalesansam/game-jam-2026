@@ -460,7 +460,7 @@ def write_json(out, backdrop, parts=None):
         shellLook={'x_bronze_steel': dict(color=[0.05, 0.047, 0.044], env=0.35), 'baked_marble': dict(env=0.15)},
         # how the room sits on screen: exposure, fog, reflections and the grade (src/rooms/kitchen.js, src/main.js, src/engine/post.js)
         look=dict(exposure=1.25, env=0.9, fog=dict(color=[0.03, 0.024, 0.02], density=0.035), floorMirror=1.5, floorDry=0.45, topMirror=0.5, beadTile=0.32,
-                  post=dict(bloom=0.4, bloomRadius=0.6, bloomThreshold=0.9, black=0.0, vignette=0.45, saturation=1.05, cool=0.6)),
+                  post=dict(bloom=0.18, bloomRadius=0.4, bloomThreshold=1.1, black=0.0, vignette=0.45, saturation=1.05, cool=0.6)),
         fall=[0.32, 0, 0],   # the rack tips north, towards the mat (radians about game x, y, z at the freeze)
         lever_swing=['x', 0.85], breaker_swing=['x', -1.9],
         spots=dict(   # named places the mission script uses
