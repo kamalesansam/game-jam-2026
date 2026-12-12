@@ -176,3 +176,15 @@
 #intro .go { font-family: 'Courier New', monospace; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: #8e9197; }
 
 #chapter .lead { margin: 0 0 18px; font-size: 18px; line-height: 1.5; color: #d9d6cf; }
+
+/* Gothic headings in every chapter: the game's gothic face (the file the title intro uses: UnifrakturCook Bold, SIL Open
+   Font License 1.1) on the chapter card's title and signature, the three headings of the "Small beginnings" card, the
+   title card, the result card, the pause card and the hand-off card. The same rules as levels 3 to 5 have in src/levels/levels.css, here so chapters 1 and 2 get them too.
+   Small text, tips and captions stay plain so they read at a glance. */
+@font-face { font-family: "UnifrakturCook"; src: url("/fonts/unifraktur-cook-700.woff2") format("woff2"); font-weight: 700; font-display: block; }
+body #chapter h2, body #chapter .sign, body #intro h2, #mission #m-card .m-big, #mission #m-result .m-big, body #handoff > p:nth-child(2) {
+  font-family: "UnifrakturCook", Georgia, "Times New Roman", serif; font-weight: 700; font-style: normal; letter-spacing: 0.01em; }
+body #chapter h2 { font-size: clamp(38px, 4.8vw, 60px); line-height: 1.1; }
+body #chapter .sign { font-size: 22px; color: #9a9da3; }
+#mission #m-card .m-big, #mission #m-result .m-big { font-size: clamp(2.5rem, 1.6rem + 3.4vw, 4.4rem); line-height: 1.1; max-width: 22ch; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.75); }
+
