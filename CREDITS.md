@@ -131,10 +131,13 @@ The `reach` clip is keyed by hand in `tools/blender/export_character.py`.
 | drip1-4, toaster, tray, slide, crash1, crash2, peg, early | Kenney "Foley Sounds" and "Impact Sounds" (via github.com/series-ai/jam-ready-assets) | Kenney (kenney.nl) | CC0 1.0 |
 | intro_slap, intro_hit (the title intro's high five and title hit) | Kenney "Impact Sounds" impactPunch_medium_000 and impactPunch_heavy_000 (file identical to the Kenney release) | Kenney (kenney.nl) | CC0 1.0 |
 | bang, pans1, pans2, locked, cut, box, steam, creak, freeze, coin, valve, switch_on, rain_loop, room_loop, fridge_loop | Oculus Audio Pack 1 (via github.com/facebookincubator/meta-open-sound) | Oculus VR, LLC | CC BY 4.0 |
+| group_laugh1, group_laugh2 (the laughter in the ending) | "small group laugh 2.flac" and "small group laugh 6.flac" on Freesound (freesound.org/people/Corsica_S/sounds/30039/ and /30043/): about twenty people laughing during a presentation. Taken as the 5-second clips 1-30039-A-26.wav and 1-30043-A-26.wav of the ESC-50 dataset (github.com/karolpiczak/ESC-50) | tim.kahn (Corsica_S on Freesound) | CC BY 4.0 |
 
 Credit line for the Oculus files: "Oculus Audio Pack 01" by Oculus VR, LLC (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under CC BY 4.0. Files renamed for the game.
 
-Nothing is synthesized. Every sound in the game is one of the recordings listed above, played as it is or with a small change of pitch and level (src/engine/sound.js).
+Credit line for the laughter: "small group laugh 2" and "small group laugh 6" by tim.kahn (https://freesound.org/people/Corsica_S/), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: trimmed, the edges faded, converted to Ogg Vorbis and renamed. The copies used are the 5-second clips in the ESC-50 dataset (K. J. Piczak); that collection as a whole is CC BY-NC 3.0, which is fine for this non-commercial jam entry. For a commercial release, take the two originals from Freesound instead.
+
+Nothing is synthesized. Every sound in the game is one of the recordings listed above, played as it is or with a small change of pitch and level (src/engine/sound.js; the laughter is played by src/ending-main.js).
 
 ## Offline voices (public/voices, 59 files)
 

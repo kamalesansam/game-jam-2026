@@ -230,6 +230,63 @@ function shot(t) {
   fill.position.copy(camera.position); fill.position.y += 0.3;
 }
 
+// ------------------------------------------------------------ the laughter
+// A real recording of a room full of people laughing (public/sfx/group_laugh1.ogg and group_laugh2.ogg, by tim.kahn on
+// Freesound, CC BY 4.0, credited in CREDITS.md). It is played from this page so the shared sound list stays as it is.
+// The two takes overlap so the laughter rolls on, it swells when the whole group laughs together, and it goes down
+// with the picture.
+const laughter = (() => {
+  let ctx = null, out = null, next = 0, vol = 0.58;
+  const takes = [], playing = new Set();
+  try {
+    const v = { master: 80, effects: 80, ...(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null') || {}) };
+    vol = (v.master / 100) * (v.effects / 100) * 0.9;
+  } catch { /* the default level stands */ }
+  const K = SCENE / 21;
+  // each cue: seconds into the reunion, which take, how loud, how fast, and where in the take it starts
+  const CUES = [
+    [0.7, 1, 0.5, 1.0, 0], [3.4, 0, 0.62, 1.0, 0], [7.6, 1, 0.55, 0.95, 0.25], [10.2, 0, 0.6, 1.05, 2.3],
+    [12.4, 1, 0.6, 1.03, 0], [15.0, 0, 0.9, 1.0, 0], [17.4, 1, 0.82, 0.96, 0], [19.2, 0, 0.9, 0.95, 0],
+    [22.0, 1, 0.75, 1.0, 0.25], [23.4, 0, 0.8, 1.04, 0],
+  ];
+  function start([, i, lv, rate, from]) {
+    const buf = takes[i];
+    if (!buf) return;
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buf; src.playbackRate.value = rate;
+    const n = ctx.currentTime, len = (buf.duration - from) / rate;
+    g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(lv, n + 0.2);
+    g.gain.setValueAtTime(lv, n + Math.max(0.25, len - 0.6)); g.gain.linearRampToValueAtTime(0, n + len);
+    src.connect(g).connect(out); src.start(n, from);
+    playing.add(src); src.onended = () => playing.delete(src);
+  }
+  return {
+    get state() { return { ctx: ctx ? ctx.state : 'none', takes: takes.filter(Boolean).length, next, playing: playing.size, gain: out ? out.gain.value : 0 }; },
+    unlock() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!ctx) {
+        ctx = new AC(); out = ctx.createGain(); out.gain.value = vol; out.connect(ctx.destination);
+        ['group_laugh1', 'group_laugh2'].forEach((name, i) => fetch(`/sfx/${name}.ogg`).then((r) => r.arrayBuffer())
+          .then((b) => ctx.decodeAudioData(b)).then((buf) => { takes[i] = buf; }).catch(() => {}));
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+    },
+    // called every frame of the reunion with its clock: starts each cue when its moment comes (a cue missed by more
+    // than a second, because sound was not allowed yet, is dropped: half a laugh would sound cut)
+    tick(t) {
+      const on = ctx && ctx.state === 'running';
+      while (next < CUES.length && t >= CUES[next][0] * K) { const c = CUES[next++]; if (on && t - c[0] * K < 1) start(c); }
+    },
+    level(k) { if (out) out.gain.setTargetAtTime(vol * Math.max(0, Math.min(1, k)), ctx.currentTime, 0.08); },
+    stop() {
+      if (!ctx) return;
+      next = CUES.length; out.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
+      setTimeout(() => { for (const s of [...playing]) { try { s.stop(); } catch { /* already over */ } } }, 600);
+    },
+  };
+})();
+
 // ------------------------------------------------------------ the beats
 function toScene() {
   state.phase = 'scene'; state.t = 0;
@@ -246,17 +303,17 @@ function toFin() {
   if (state.phase === 'fin') return;
   state.phase = 'fin';
   black.style.transition = 'none'; black.style.opacity = '1'; card.hidden = true; cap.style.opacity = '0'; skipHint.hidden = true;
-  renderer.setAnimationLoop(null); sound.quiet();
+  renderer.setAnimationLoop(null); sound.quiet(); laughter.stop();
   if (document.pointerLockElement) document.exitPointerLock();
   fin.hidden = false; void fin.offsetWidth; fin.style.opacity = '1';
   document.getElementById('again').focus({ preventScroll: true });
 }
 addEventListener('keydown', (e) => {
-  sound.unlock();
+  sound.unlock(); laughter.unlock();
   if (state.phase === 'fin') { if (e.key === 'm' || e.key === 'M' || e.key === 'Escape') location.assign(LOBBY); return; }
   if (e.code === 'Space' || e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); toFin(); }
 });
-addEventListener('pointerdown', () => sound.unlock());
+addEventListener('pointerdown', () => { sound.unlock(); laughter.unlock(); });
 
 let capOn = -1;
 function frame(dtReal) {
@@ -273,20 +330,22 @@ function frame(dtReal) {
   for (const p of people) live(p, dt, t, all);
   shade.update();
   shot(t);
+  laughter.tick(t);
   if (state.phase === 'scene') {
     const i = CAPTIONS.findIndex(([a, b]) => t * (FAST ? 3.4 : 1) >= a && t * (FAST ? 3.4 : 1) < b);
     if (i !== capOn) { capOn = i; if (i >= 0) { cap.textContent = CAPTIONS[i][2]; cap.style.opacity = '1'; } else cap.style.opacity = '0'; }
     if (t >= SCENE) toFade();
   } else if (state.phase === 'fade') {
     state.fadeT += dtReal;
+    laughter.level(1 - state.fadeT / FADE);
     if (state.fadeT >= FADE + 0.7) { toFin(); return; }
   }
   post.render(t);
 }
 const clock = new THREE.Clock();
-sound.unlock();
+sound.unlock(); laughter.unlock();
 state.ready = true; wait.textContent = '';
 // one frame behind the black, so every shader is built before the picture opens
 shot(0); for (const p of people) p.a.update(0.016); post.render(0);
 renderer.setAnimationLoop(() => frame(Math.min(clock.getDelta(), 1)));
-window.__ending = { state, people, frame, toScene, toFade, toFin, camera, renderer, scene, post, play, shot };
+window.__ending = { state, people, frame, toScene, toFade, toFin, camera, renderer, scene, post, play, shot, laughter };
