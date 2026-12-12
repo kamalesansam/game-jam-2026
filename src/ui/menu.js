@@ -72,7 +72,7 @@ const el = (tag, attrs = {}, ...kids) => {
 };
 const kbd = (k) => el('kbd', { text: k });
 const state = { mode: 'solo', lead: store.get('lead', 'sam'), backTo: null, tab: 'home', paused: false };
-const savedCount = () => store.get('saved', []).length;
+const savedCount = () => store.get('saved', []).filter((v) => typeof v === 'number').length;   // levels only: the list also holds 'end' once the ending has been seen
 
 // ------------------------------------------------------------------ the shell
 const TABS = [
@@ -779,7 +779,7 @@ function pause() {
     player.name ? el('div', { class: 'n who' }, el('span', { text: 'Playing' }), el('span', { text: player.name })) : null,
     el('div', { class: 'n' }, el('span', { text: 'Saved' }), el('span', { text: String(savedCount()) })),
     el('div', { class: 'n' }, el('span', { text: 'In progress' }), el('span', { text: '1' })),
-    el('div', { class: 'n' }, el('span', { text: 'Still to come' }), el('span', { text: String(MISSIONS.length - savedCount() - 1) })));
+    el('div', { class: 'n' }, el('span', { text: 'Still to come' }), el('span', { text: String(Math.max(0, MISSIONS.length - savedCount() - 1)) })));
   screen('pause', [el('div', { class: 'pausewrap' }, el('div', { class: 'crest' }, emblem({ size: 260, wire: true }), tally), wheel)], { backTo: resume, hints: [['Up Down', 'Move'], ['Enter', 'OK']] });
   setKeys([['Up Down', 'Move'], ['Enter', 'OK'], ['Esc', 'Resume']]);
   lay(); requestAnimationFrame(lay);
