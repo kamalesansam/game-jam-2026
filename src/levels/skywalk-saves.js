@@ -109,7 +109,6 @@ export function makeEscort({ people, player, partner, x0, doorX, prompts, tip, s
         let i = 0;
         for (const q of line) {
           const n = i++;
-          let hold = false;
           // once their leader is off the glass they walk on past them, so nobody at the back of the line is left on it
           const out = lead.pos.x < x0 - 0.45 ? -1 : lead.pos.x > doorX + 0.15 ? 1 : 0;
           if (out < 0) wallSpot(q, tmp);   // west: to their place along the landing's walls
@@ -119,27 +118,35 @@ export function makeEscort({ people, player, partner, x0, doorX, prompts, tip, s
             // Their place is on the far side of their leader (she turned round, or walked up to them): they step to
             // one side first and then go past her, each file on its own side. Or there is no room behind her and their
             // place is beside her or in front (the line closed up at an end wall): they stand apart there, so she can
-            // walk out between them. If she is along the glass only the other side has room: the file already there
-            // keeps wide and the other comes across beside her. The other lead counts too when they stand in the way
-            // of someone crossing; with no room on either side they wait where they are.
+            // walk out between them. The other lead counts too when they stand in the way of someone crossing.
             const a = q.a.pos.x - lead.pos.x, b = tmp.x - lead.pos.x;
             const cross = a * b < 0, packed = (lead.pos.x - tmp.x) * side < 0.6;
             if (cross || packed) {
-              const way = Math.sign(b), too = cross && (other.pos.x - q.a.pos.x) * way > -0.45 && (tmp.x - other.pos.x) * way > -0.45;
-              const hi = too ? Math.max(lz + KEEP, other.pos.z + BODY + 0.05) : lz + KEEP, lo = too ? Math.min(lz - KEEP, other.pos.z - BODY - 0.05) : lz - KEEP;
-              const openP = hi <= EDGE, openM = lo >= -EDGE;
-              if (!openP && !openM) hold = true;
-              else {
-                const plus = line.length === 1 ? q.a.pos.z >= lz : !!(n & 1);
-                const s = openP && openM ? (plus ? 1 : -1) : openP ? 1 : -1;
-                const wide = !(openP && openM) && line.length > 1 && plus === (s > 0) ? 0.58 : 0;
-                const lane = s > 0 ? Math.min(EDGE, hi + wide) : Math.max(-EDGE, lo - wide);
-                if (cross && Math.abs(a) < 1.15 && Math.abs(q.a.pos.z - lane) > 0.16) tmp.set(q.a.pos.x, 0, lane); else tmp.z = lane;
+              const way = Math.sign(b) || -side;
+              // how far out a file must be to pass on the +z side and on the -z side, and whether the glass leaves room
+              const sides = (too) => {
+                const hi = too ? Math.max(lz + KEEP, other.pos.z + BODY + 0.05) : lz + KEEP, lo = too ? Math.min(lz - KEEP, other.pos.z - BODY - 0.05) : lz - KEEP;
+                return [hi, lo, hi <= EDGE + 0.1, lo >= -EDGE - 0.1];
+              };
+              let [hi, lo, openP, openM] = sides(cross && (other.pos.x - q.a.pos.x) * way > -0.45 && (tmp.x - other.pos.x) * way > -0.45);
+              // the two leads take up the whole width between them: round their own leader at least, out of her way
+              if (!openP && !openM) [hi, lo, openP, openM] = sides(false);
+              const plus = line.length === 1 ? q.a.pos.z >= lz : !!(n & 1);
+              const s = openP && openM ? (plus ? 1 : -1) : openP ? 1 : -1;
+              let lane = s > 0 ? Math.min(EDGE, hi) : Math.max(-EDGE, lo), back = 0;
+              if (!(openP && openM) && line.length > 1) {
+                // Only one side has room (she is along the glass, or the other lead is). The file already on that
+                // side keeps wide and the other comes across beside her; if there is no width for two, the one
+                // coming across drops back and falls in behind.
+                const own = plus === (s > 0), far = lane + s * 0.58, mate = line[n ^ 1];
+                if (Math.abs(far) <= EDGE + 0.02) { if (own) lane = Math.max(-EDGE, Math.min(EDGE, far)); }
+                else if (!own && mate && Math.abs(mate.a.pos.x - q.a.pos.x) < 0.5) back = 0.62;
               }
+              if (cross && Math.abs(a) < 1.15 && Math.abs(q.a.pos.z - lane) > 0.16) tmp.set(q.a.pos.x - way * back, 0, lane); else tmp.z = lane;
             }
           }
           const dd = Math.hypot(tmp.x - q.a.pos.x, tmp.z - q.a.pos.z);
-          if (dd > 0.15 && !hold) stepTo(q, tmp.x, tmp.z, dd > 1.5 ? 3.4 : 2.2, dt);
+          if (dd > 0.15) stepTo(q, tmp.x, tmp.z, dd > 1.5 ? 3.4 : 2.2, dt);
           else { q.a.glide(q.a.pos.x, q.a.pos.z, dt); q.a.face(lead.pos.x, lead.pos.z, dt); }
         }
       }
