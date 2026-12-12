@@ -1,0 +1,186 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { makePost } from './engine/post.js';
+import { warmScene } from './engine/warm.js';
+import { buildKitchen } from './rooms/kitchen.js';
+import { makePlay } from './play.js';
+import { makeKitchenMission } from './missions/kitchen1.js';
+import { sound } from './engine/sound.js';
+import { preloadPeople } from './engine/people.js';
+
+// the kitchen's three people, fetched side by side from the start while the room builds
+preloadPeople(['sam', 'tanu', 'grace']);
+
+// Level 2, the cafe kitchen, built on the page that plays it (/?level=2, see src/main.js). Leaving it for the menu opens a
+// fresh page, which frees the kitchen.
+// Budget for one room: 350k triangles and 300 draw calls on screen, two shadow lights, 60 fps on a laptop GPU.
+const BUDGET = { triangles: 350000, calls: 300 };
+
+const canvas = document.getElementById('stage');
+if (new URLSearchParams(location.search).has('stats')) document.documentElement.classList.add('stats');
+const hudView = document.getElementById('hud-view');
+const hudStats = document.getElementById('hud-stats');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false; // the room is still until a chain runs, so shadows are drawn once
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x04060a);
+scene.fog = new THREE.FogExp2(0x15110e, 0.085); // haze: lifts the far walls the way the fog does in the Blender render
+const camera = new THREE.PerspectiveCamera(36, 1, 0.05, 80);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+
+hudView.textContent = 'Loading the kitchen.';
+// loading progress, for the loading screen (src/ui): models first, then the people, then the mission
+let loadTotal = 4;
+const loadStep = (done, label) => window.dispatchEvent(new CustomEvent('bat:load', { detail: { done, total: loadTotal, label } }));
+const kitchen = await buildKitchen(renderer, (n, total) => { hudStats.textContent = `${n} of ${total} models`; loadTotal = total + 3; loadStep(n, 'Loading the kitchen'); });
+scene.environment = kitchen.env;
+scene.environmentIntensity = kitchen.look.env ?? 0.9;
+if (kitchen.look.exposure !== undefined) renderer.toneMappingExposure = kitchen.look.exposure;
+if (kitchen.look.fog) { scene.fog.color.setRGB(...kitchen.look.fog.color); scene.fog.density = kitchen.look.fog.density; }
+scene.add(kitchen.group);
+renderer.shadowMap.needsUpdate = true;
+
+const post = makePost(renderer, scene, camera, kitchen.look.post || {});
+let cinema = null, film = null;   // the premonition film, set up below once the mission exists
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  const dpr = Math.min(window.devicePixelRatio, 1.25);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h, false);
+  post.setSize(w, h, dpr);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  if (cinema) cinema.resize();
+}
+window.addEventListener('resize', resize);
+resize();
+
+function show(name) {
+  if (play.active) play.stop();
+  controls.enabled = true;
+  const c = kitchen.cameras[name];
+  camera.position.set(...c.pos);
+  controls.target.set(...c.look);
+  camera.fov = c.fov;
+  camera.updateProjectionMatrix();
+  controls.update();
+  hudView.textContent = `Cafe kitchen, ${name} view. Keys 1 2 3 change the shot. Drag to look. Enter to walk.`;
+}
+loadStep(loadTotal - 3, 'Waking the people');
+const play = await makePlay({ canvas, camera, room: kitchen, scene });
+loadStep(loadTotal - 2, 'Setting the chain');
+const mission = await makeKitchenMission({ room: kitchen, play, scene, camera, renderer, cameras: kitchen.cameras });
+loadStep(loadTotal - 1, 'Almost there');
+let lastDt = 0;
+// The level's premonition film (src/cinema, from the design thread). Loaded only if those files are present, so the
+// game still runs without them: the kitchen then opens straight on its title card.
+const filmFiles = import.meta.glob('./cinema/*.js');
+if (filmFiles['./cinema/cinema.js'] && filmFiles['./cinema/premo-kitchen.js']) {
+  const [{ makeCinema }, { kitchenPremonition }] = await Promise.all([filmFiles['./cinema/cinema.js'](), filmFiles['./cinema/premo-kitchen.js']()]);
+  cinema = makeCinema({ camera, canvas });
+  film = () => kitchenPremonition({ mission, renderer });
+  // the film camera's shaders compile now, behind the loading screen, not on the film's opening shot
+  if (!new URLSearchParams(location.search).has('nofilm')) post.warm();
+}
+// every texture and shader the film and the level draw goes to the GPU now, behind the loading screen, not on the frame
+// each person first appears (src/engine/warm.js)
+await warmScene(renderer, scene, camera);
+// walk({ film: false }) opens the level without the film, as ?nofilm does: the edge checks use it, because with no film
+// to wait for, the level is running by the time walk() returns.
+// Each walk() is a fresh start. One whose film was cut short by a newer walk() (a restart during the film) stops
+// there, and the newer one opens the level after its own film.
+let walks = 0;
+async function walk(opts = {}) {
+  const mine = ++walks;
+  controls.enabled = false;
+  play.input.lock();   // inside the click that started the level, so the mouse is captured for after the film
+  hudView.textContent = ''; document.getElementById('hud-title').hidden = true;
+  if (cinema && film && opts.film !== false && !new URLSearchParams(location.search).has('nofilm')) {
+    // the film plays on the live room: Grace at her mat, the leads out of shot
+    mission.grace.root.visible = true; mission.player.root.visible = false; mission.partner.root.visible = false;
+    mission.grace.teleport(kitchen.data.spots.mat[0], kitchen.data.spots.mat[2]);
+    renderer.shadowMap.autoUpdate = true;
+    // a restart from the pause screen arrives with the level still running: during the film it is not, so Esc skips
+    // the film as it does the first time, instead of opening the pause screen over it
+    play.active = false;
+    // the film camera (depth of field, motion blur) is on for the film only: src/engine/lens.js
+    await post.film.play(cinema, film(), { pose: (t) => mission.pose(t, { lever: null, breaker: null }), reduced: () => !!mission.st.calm });
+    if (mine !== walks) return;
+  } else if (cinema && cinema.active) cinema.skip();   // no film this time: one still playing ends here
+  play.start();
+  // People move, so shadows are drawn every frame. The room's own shadows are already baked into it,
+  // so only the people are drawn into the shadow map: that keeps the extra pass tiny.
+  kitchen.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+  renderer.shadowMap.autoUpdate = true;
+  play.input.lock();
+  hudStats.hidden = !new URLSearchParams(location.search).has('stats'); document.getElementById('hud-title').hidden = true;
+  mission.start();
+}
+play.input.onLockLost = () => { if (play.active) mission.pause(true); };
+window.addEventListener('blur', () => { if (play.active) mission.pause(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && play.active) mission.pause(true); });
+const names = Object.keys(kitchen.cameras);
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'f' || e.key === 'F') return;   // full screen is the menu's (src/ui/menu.js), on every screen
+  if (cinema && cinema.active) { if (e.key === 'Escape') cinema.skip(); return; }
+  if (e.key === 'Enter' && !play.active) return walk();
+  if (play.active) {
+    if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { const on = !mission.st.paused; mission.pause(on); if (!on) play.input.lock(); }
+    else if (mission.st.paused && (e.key === 'r' || e.key === 'R')) { mission.restart(); play.input.lock(); }
+    // to the menu: a fresh page, so the kitchen is freed (src/main.js)
+    else if ((mission.st.paused || mission.st.phase === 'done' || mission.st.phase === 'lost') && (e.key === 'm' || e.key === 'M')) location.assign('/');
+    return;
+  }
+  const i = '123'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);
+});
+show(new URLSearchParams(location.search).get('view') || 'hero');
+
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); mission.hud.show(true); mission.hud.result('The picture was lost.', 'Press R to reload.'); window.addEventListener('keydown', (k) => { if (k.key === 'r' || k.key === 'R') location.reload(); }); });
+const small = () => { const on = window.innerWidth < 900; document.getElementById('small').hidden = !on; if (on && play.active) mission.pause(true); };
+window.addEventListener('resize', small); small();
+// settings from the menu (src/ui/menu.js): volume, mouse speed, quality, reduced motion and the menu typeface
+const FONTS = { archivo: '"Archivo"', plex: '"IBM Plex Sans"', barlow: '"Barlow"' };
+function applySettings(v) {
+  v = { master: 80, effects: 80, sensitivity: 50, quality: 'high', reducedMotion: false, font: 'archivo', ...(v || {}) };
+  sound.volume((v.master / 100) * (v.effects / 100) * 0.9);
+  play.follow.sens = 0.0008 + (v.sensitivity / 100) * 0.0032;
+  mission.st.calm = !!v.reducedMotion;
+  if (v.quality === 'low' && !lowQuality) dropQuality();
+  if (FONTS[v.font]) document.documentElement.style.setProperty('--font-ui', `${FONTS[v.font]}, "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif`);
+}
+window.addEventListener('bat:settings', (e) => applySettings(e.detail));
+const clock = new THREE.Clock();
+let frames = 0, acc = 0, warm = 0, slow = 0, lowQuality = false;
+function dropQuality() { lowQuality = true; kitchen.mirror.visible = false; if (kitchen.topMirror) kitchen.topMirror.visible = false; renderer.shadowMap.enabled = false; scene.traverse((m) => { if (m.material) m.material.needsUpdate = true; }); }
+applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null'));
+renderer.info.autoReset = false;
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  const t = clock.elapsedTime;
+  kitchen.tick(t, camera);
+  if (cinema && cinema.active) { cinema.tick(dt); mission.grace.update(dt); }
+  else if (play.active) { play.update(dt); mission.frame(dt, t); } else controls.update();
+  renderer.info.reset();
+  post.render(t, dt);
+  warm += dt;
+  if (warm < 1.5) return;
+  frames += 1; acc += dt;
+  if (acc >= 0.5) {
+    // a slow machine: after three seconds under 40 frames a second, the mirror puddles and live shadows switch off
+    slow = frames / acc < 40 && !document.hidden && document.hasFocus() && play.active ? slow + acc : 0;
+    if (slow > 3 && !lowQuality) dropQuality();
+    const info = renderer.info.render;
+    hudStats.textContent = `${Math.round(frames / acc)} fps. ${info.triangles.toLocaleString('en')} of ${BUDGET.triangles.toLocaleString('en')} triangles. ${info.calls} of ${BUDGET.calls} draw calls.`;
+    frames = 0; acc = 0;
+  }
+});
+
+window.__game = { scene, renderer, camera, controls, kitchen, post, show, play, walk, mission, cinema };
+loadStep(loadTotal, 'Ready');
+canvas.addEventListener('click', () => { if (!play.active) return; if (mission.st.paused) mission.pause(false); play.input.lock(); });
