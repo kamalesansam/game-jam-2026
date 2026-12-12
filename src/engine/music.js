@@ -1,9 +1,10 @@
-// The score: one quiet loop for the menus and one for each level (public/music, written for the game in
-// tools/music/compose.py). Each file is cut so its end runs into its start, so it loops with no seam.
-// It plays under the rain and the voices, never over them: a pause, the intro film or a death card turn it down.
+// The score: a quiet piano loop for the menus (written for the game in tools/music/compose.py) and, in the levels,
+// no tune at all: a low, uneasy rumble that sits under the rain while the chain runs (tools/sfx/build.py).
+// Each file is cut so its end runs into its start, so it loops with no seam.
+// A pause, the intro film or a death card turn it down.
 // The level is Volume x Music from Settings (src/ui/menu.js sends 'bat:settings').
-const CUES = { menu: 123.871, skywalk: 109.7143, kitchen: 103.7838 };   // seconds in one loop, from compose.py
-const DUCK = { pause: 0.35, card: 0.25, film: 0.3, intro: 0 };        // how far each reason turns it down
+const CUES = { menu: 123.871, tension: 101.195 };   // seconds in one loop
+const DUCK = { pause: 0.35, card: 0.25, film: 0.8, intro: 0 };        // how far each reason turns it down
 const FADE = 1.6;
 
 let ctx = null, out = null, duckGain = null, level = 0.48, want = null, cur = null;

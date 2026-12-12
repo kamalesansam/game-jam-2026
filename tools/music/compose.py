@@ -166,7 +166,7 @@ def kitchen():
     s.swell(2, 32, 40, 40, 110)
     return s
 
-CUES = {'menu': menu, 'skywalk': skywalk, 'kitchen': kitchen}
+CUES = {'menu': menu}   # the level cues below are not in the game: the levels play a low tension bed instead (tools/sfx/build.py)
 
 def render(name, song):
     os.makedirs(TMP, exist_ok=True); os.makedirs(OUT, exist_ok=True)

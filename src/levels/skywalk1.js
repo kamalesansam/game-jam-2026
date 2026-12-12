@@ -716,7 +716,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       try { lead = JSON.parse(localStorage.getItem('bat.lead') || 'null') || lead; } catch { /* keep */ }
       if (lead !== player.id && lead === partner.id) { player.swapLook(partner); const id = player.id; player.id = partner.id; partner.id = id; }
       for (const a of [player, partner, ...crowd]) a.root.visible = true;
-      sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); music.play('skywalk');
+      sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); music.play('tension');
       st.paused = false; play.frozen = false; hud.show(true); story.start();
       enter(new URLSearchParams(location.search).has('live') ? 'live' : 'premo');
     },
