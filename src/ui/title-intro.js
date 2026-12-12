@@ -14,7 +14,8 @@
 // (sessionStorage bat.titleIntro), never on a level page or with ?noboot / ?nointro, and Esc, Enter, Space or a
 // click skips it (the first click only turns the sound on if the browser held it back).
 // As it lets go of the screen it starts the lobby's music (src/engine/music.js); on a visit with no intro the lobby's
-// music starts at once. Its own score and effects follow the game's volume settings and the music switch.
+// music starts at once, and a watch starts it if the intro ever goes without ending properly. Its own score and
+// effects follow the game's volume settings and the music switch, and ?nomusic keeps them silent too.
 // The leads are the game's own models (public/characters/sam.glb, tanu.glb) with their walk and idle clips; the
 // high five is posed over the clips here with a two-bone reach, in world terms, so it holds for any Bip01 skeleton.
 // Sounds: public/sfx/intro_slap.ogg and intro_hit.ogg (Kenney Impact Sounds, CC0), see CREDITS.md.
@@ -56,10 +57,40 @@ const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const span = (t, a, b) => clamp01((t - a) / (b - a));
 
-// the lobby's own music. index.html is also the kitchen's page (?level=2 and the check flags): no lobby there.
-const LOBBY = !debug && !['level', 'noboot', 'nofilm', 'view', 'stats', 'still'].some((k) => q.has(k));
+// the lobby's own music. index.html is also the kitchen's page (?level=2 and the check flags): no lobby there, and
+// none while a check holds the intro still (?introdebug alone). ?introdebug&introplay replays the intro for someone
+// watching, so it ends in the lobby's music like any visit.
+const HELD = debug && !q.has('introplay');
+const LOBBY = !HELD && !['level', 'noboot', 'nofilm', 'view', 'stats', 'still'].some((k) => q.has(k));
+const MUTE = q.has('nomusic');   // silent checks: the intro's own score and effects stay off as well
+let lobbyBy = '';                // what started the lobby's music (checks read window.__titleIntroLobby)
+function lobby(by) {
+  if (!LOBBY || lobbyBy) return;
+  lobbyBy = by; window.__titleIntroLobby = by;
+  try { score.play('lobby'); } catch (e) { console.error(e); }
+}
 
-if (wanted()) start(); else if (LOBBY) score.play('lobby');
+if (!wanted()) lobby('no intro');
+else {
+  try { start(); } catch (e) {   // the intro could not be set up: the home screen shows without it
+    console.error('[title intro]', e);
+    document.getElementById('title-intro')?.remove(); window.__titleIntroOn = false;
+    lobby('intro failed');
+  }
+  // The net under all of it: once the loading screen has gone and the intro is not on screen, the lobby is what the
+  // player sees, so its music plays and its 3D draws, whatever became of the intro.
+  if (LOBBY) {
+    const watch = setInterval(() => {
+      if (lobbyBy) { clearInterval(watch); return; }
+      const boot = document.getElementById('boot'), r = document.getElementById('title-intro');
+      const loading = !!boot && boot.isConnected && !boot.classList.contains('leaving');
+      const up = !!r && r.isConnected && !r.hidden && !r.classList.contains('gone');
+      if (loading || up) return;
+      console.warn('[title intro] the intro went without starting the lobby music: started by the watch');
+      window.__titleIntroOn = false; lobby('watch');
+    }, 500);
+  }
+}
 
 function start() {
   try { sessionStorage.setItem('bat.titleIntro', '1'); } catch { /* storage off */ }
@@ -106,7 +137,7 @@ function start() {
   const flashEl = root.querySelector('.ti-flash');
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }
-  catch { root.remove(); return; }
+  catch { root.remove(); window.__titleIntroOn = false; lobby('no 3D'); return; }   // no 3D on this machine: straight to the home screen
   renderer.setPixelRatio(1);   // the game is loading underneath: keep the intro light so it runs on laptop graphics
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -122,7 +153,7 @@ function start() {
     fetch(`/sfx/${n}.ogg`).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).then((b) => { bufs[n] = b; }).catch(() => {});
   }
   function play(n, gain = 1, rate = 1) {
-    if (!ctx || ctx.state !== 'running' || !bufs[n]) return;
+    if (MUTE || !ctx || ctx.state !== 'running' || !bufs[n]) return;
     const s = ctx.createBufferSource(); s.buffer = bufs[n]; s.playbackRate.value = rate;
     const g = ctx.createGain(); g.gain.value = gain * mix.fx; s.connect(g).connect(ctx.destination); s.start();
   }
@@ -147,7 +178,7 @@ function start() {
   const scoreOff = score.onChange(() => levels());
   if (ctx) fetch('/sfx/intro_music.ogg').then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).then((b) => { bufs.music = b; }).catch(() => {});
   function musicAt(sec) {   // sec: where the intro is now, in seconds from its first frame
-    if (music || !ctx || ctx.state !== 'running' || !bufs.music || sec >= bufs.music.duration - 1) return;
+    if (MUTE || music || !ctx || ctx.state !== 'running' || !bufs.music || sec >= bufs.music.duration - 1) return;
     music = ctx.createBufferSource(); music.buffer = bufs.music;
     musicGain = ctx.createGain(); musicGain.gain.setValueAtTime(0.0001, ctx.currentTime);
     musicGain.gain.exponentialRampToValueAtTime(Math.max(0.0001, mix.score), ctx.currentTime + (sec < 0.3 ? 0.05 : 0.4));
@@ -161,12 +192,12 @@ function start() {
   }
   // a low swell under the walk-in: filtered noise, felt more than heard
   function swell() {
-    if (!ctx || ctx.state !== 'running') return;
+    if (MUTE || !ctx || ctx.state !== 'running') return;
     const len = ctx.sampleRate * 3.2, b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     const s = ctx.createBufferSource(); s.buffer = b;
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(90, ctx.currentTime); f.frequency.exponentialRampToValueAtTime(900, ctx.currentTime + 3.0);
-    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.22 * mix.fx, ctx.currentTime + 2.9); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 3.2);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(Math.max(0.0001, 0.22 * mix.fx), ctx.currentTime + 2.9); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 3.2);
     s.connect(f).connect(g).connect(ctx.destination); s.start();
   }
 
@@ -551,11 +582,11 @@ function start() {
   function finish() {
     if (ended) return; ended = true;
     window.__titleIntroOn = false;
+    lobby('finish');   // first, so nothing below can leave the lobby silent. Its music comes in under the intro's last bars
     cancelAnimationFrame(raf);
     removeEventListener('keydown', onKey, true); removeEventListener('pointerdown', onPointer, true);
     removeEventListener('bat:settings', onSettings); scoreOff();
     root.classList.add('gone'); musicOut(t >= T.end ? 1.6 : 0.5);
-    if (LOBBY) score.play('lobby');   // the lobby's music comes in under the intro's last bars
     setTimeout(() => {
       root.remove(); composer.dispose?.(); renderer.dispose(); mirror.dispose?.(); pmrem.dispose();
       leads.forEach((L) => L.mixer.stopAllAction());
@@ -580,7 +611,7 @@ function start() {
   if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
   // Chrome holds sound back until the page has had a click: say so, quietly, for as long as that is the case
   const soundEl = root.querySelector('.ti-sound');
-  const soundHint = () => soundEl.classList.toggle('on', !!ctx && ctx.state !== 'running' && !ended);
+  const soundHint = () => soundEl.classList.toggle('on', !MUTE && !!ctx && ctx.state !== 'running' && !ended);
   if (ctx) { ctx.addEventListener('statechange', soundHint); setTimeout(soundHint, 900); }
 
   const api = {

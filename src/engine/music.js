@@ -39,7 +39,7 @@ let vol = 0.6, off = false, master = 0.8, seenMusic = null;
 let scene = null;        // the scene asked for (kept while the switch is off, so on can pick it up)
 let voices = [];         // each: { el, file, level, gain, target, rate, heir }
 let duckTo = 1, duckNow = 1, duckRate = 2, hushTo = 1, hushNow = 1;
-let timer = null, last = 0, locked = false, hidden = false;
+let timer = null, last = 0, locked = false, hidden = false, lastTry = 0;
 const subs = new Set();
 
 function settings() { try { return window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null'); } catch { return null; } }
@@ -71,7 +71,9 @@ function start(v) {
   try { p = v.el.play(); } catch { /* not ready */ }
   if (p && p.catch) p.catch((e) => { if (e && e.name === 'NotAllowedError') lock(); });
 }
-const GESTURES = ['pointerdown', 'keydown', 'touchstart'];
+// a browser holds sound back until the page has had a click or a key: any of these ends the hold
+const GESTURES = ['pointerdown', 'pointerup', 'mousedown', 'click', 'keydown', 'keyup', 'touchstart', 'touchend'];
+const acted = () => { try { return !!navigator.userActivation && navigator.userActivation.hasBeenActive; } catch { return false; } };
 function lock() { if (locked) return; locked = true; for (const t of GESTURES) addEventListener(t, unlock, true); }
 function unlock() {
   if (!locked) return;
@@ -103,6 +105,13 @@ function tick() {
     }
   }
   voices = voices.filter((v) => { const over = v.el.ended || (v.target === 0 && v.gain <= 0); if (over) close(v); return !over; });
+  // once a second: a hold ends as soon as the page has had its click or key, whichever event carried it, and a piece
+  // that should be sounding but is paused gets another try
+  if (now - lastTry > 1000) {
+    lastTry = now;
+    if (locked) { if (acted()) unlock(); }
+    else for (const v of voices) if (v.target > 0 && v.el.paused && !v.el.ended) start(v);
+  }
   if (!voices.length && duckNow === duckTo && hushNow === hushTo) { clearInterval(timer); timer = null; }
 }
 function fadeAll(seconds) { for (const v of voices) { v.target = 0; v.heir = true; v.rate = 1 / Math.max(0.05, seconds); } }
