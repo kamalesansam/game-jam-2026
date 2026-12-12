@@ -9,9 +9,13 @@ const LINES = [
   ['Small can be big too', 'One sugar cube, flicked at the right thing, brings down something many times its size. One word moves a person. Stop the big thing with a small one.'],
 ];
 let open = false;
+// the concept card shows once a visit, before whichever chapter is played first
+export const introDue = () => { try { return !sessionStorage.getItem('bat.intro'); } catch { return true; } };
+const introDone = () => { try { sessionStorage.setItem('bat.intro', '1'); } catch { /* storage off */ } };
 export const introOpen = () => open;
 
 export function showIntro() {
+  introDone();
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const el = document.createElement('div'); el.id = 'intro';
   const row = document.createElement('div'); row.className = 'row';

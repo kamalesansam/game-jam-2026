@@ -6,7 +6,7 @@ import { makePlay } from './play.js';
 import { makeKitchenMission } from './missions/kitchen1.js';
 import { sound } from './engine/sound.js';
 import { minigameOpen } from './story/minigames.js';
-import { showIntro, showChapter, introOpen } from './story/intro.js';
+import { showIntro, showChapter, introOpen, introDue } from './story/intro.js';
 let introSeen = false;
 
 // Budget for one room: 350k triangles and 300 draw calls on screen, two shadow lights, 60 fps on a laptop GPU.
@@ -90,7 +90,7 @@ async function walk(opts = {}) {
   hudView.textContent = ''; document.getElementById('hud-title').hidden = true;
   if (cinema && film && opts.film !== false && !new URLSearchParams(location.search).has('nofilm')) {
     // the first time in a visit: what the game is about, before the vision
-    if (!introSeen) { introSeen = true; sound.unlock(); await showIntro(); }
+    if (!introSeen && introDue()) { introSeen = true; sound.unlock(); await showIntro(); }
     await showChapter({ n: 2, title: 'The cafe kitchen', tasks: 'Flick a sugar cube, knock the skillet away, talk to Grace.' });
     // the film plays on the live room: Grace at her mat, the leads out of shot
     mission.grace.root.visible = true; mission.player.root.visible = false; mission.partner.root.visible = false;

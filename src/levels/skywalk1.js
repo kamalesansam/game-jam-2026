@@ -373,7 +373,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
   function enter(phase) {
     st.phase = phase; say('enter');
-    if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; st.lastShot = -1; st.shotReal = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
+    if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; st.lastShot = -1; st.premoAt = performance.now(); st.shotReal = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
     if (phase === 'title') { clearOfPeople([0, 99, 0]); resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
     if (phase === 'weigh') {
       resetWorld(); place(false); st.t = -0.6; st.held = false; pose(-0.6); play.cinema = null; player.locked = false; partner.locked = false;
@@ -501,7 +501,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
 
   function stepPremo(dt, input) {
-    if (input.hit('Space') || input.hit('Enter')) { skip(); return; }
+    if (input.hit('Space')) { skip(); return; }
     const shot = SHOTS[st.shot];
     if (st.cardOn || st.slowing || st.whiteT != null) { if (st.slowing) { const t0 = st.t; st.t += dt; stepCrowd(dt, st.t, true, st.slowing); cues(t0, st.t); pose(st.t); aim(); } return; }
     if (shot.slow && !st.dead[shot.slow.a.id]) {
@@ -552,7 +552,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     play.cinema = { pos: clearOfPeople(c.pos), look: c.look };
     if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
   }
-  function skip() { if (st.phase !== 'premo') return; clearOfPeople([0, 99, 0]); card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.timeScale = 1; white.style.opacity = '0'; enter('title'); }
+  function skip() { if (st.phase !== 'premo' || performance.now() - (st.premoAt || 0) < 1000) return; clearOfPeople([0, 99, 0]); card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.timeScale = 1; white.style.opacity = '0'; enter('title'); }
 
   // Q: send the partner to the door release when you are looking at it (or at the door)
   function command() {
