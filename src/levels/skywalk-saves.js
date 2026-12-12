@@ -57,11 +57,35 @@ export function makeEscort({ people, player, partner, x0, doorX, prompts, tip, s
   const west = (x) => x < x0 - 0.45;
   const trail = new Map();   // per leader: +1 when they last headed east (their line lies to the west), -1 for west
   const wallSpot = (q, out) => { const w = WALL[people.indexOf(q) % WALL.length]; return out.set(x0 + w[0], 0, w[1]); };
+  // Nobody walks through a lead. These people are set down where their step ends (Actor.glide), and a body set down
+  // inside a lead shoves the lead out of the way: a line that turned round with its leader walked through her and
+  // carried her backwards down the span, into the landing. So they go round her (see step), and no step of theirs
+  // ends inside either lead: it stops at arm's length, and never out through the glass or an end wall.
+  const KEEP = 0.68, BODY = 0.57, EDGE = 1.1, leads = [player, partner];
+  // one step toward (tx, tz) at `pace`
+  const stepTo = (q, tx, tz, pace, dt) => {
+    const px = q.a.pos.x, pz = q.a.pos.z, dx = tx - px, dz = tz - pz, dd = Math.hypot(dx, dz);
+    if (dd < 1e-4) { q.a.glide(px, pz, dt); return; }
+    const len = Math.min(dd, pace * dt);
+    let x = px + (dx / dd) * len, z = pz + (dz / dd) * len;
+    for (const l of leads) {
+      let ox = x - l.pos.x, oz = z - l.pos.z, d = Math.hypot(ox, oz);
+      if (d >= BODY || d < 1e-3) continue;
+      ox *= BODY / d; oz *= BODY / d;
+      // met head on, and the lead is not standing where this one is going: they slide round, on the side that has room
+      if (Math.hypot(l.pos.x + ox - px, l.pos.z + oz - pz) < len * 0.5 && Math.hypot(tx - l.pos.x, tz - l.pos.z) > BODY + 0.1) {
+        let side = pz >= l.pos.z ? 1 : -1; if (Math.abs(l.pos.z + side * BODY) > EDGE) side = -side;
+        oz += side * len; d = Math.hypot(ox, oz); ox *= BODY / d; oz *= BODY / d;
+      }
+      x = Math.max(x0 - 2.12, l.pos.x + ox); z = Math.max(-EDGE, Math.min(EDGE, l.pos.z + oz));
+      if (px <= doorX - 0.3 && l.pos.x <= doorX) x = Math.min(x, doorX - 0.3);   // nor through the door's wall
+    }
+    q.a.glide(x, z, dt);
+  };
   // a step toward (x, z) at a walk; true once they are there
   const walkTo = (q, x, z, pace, dt) => {
-    const dx = x - q.a.pos.x, dz = z - q.a.pos.z, dd = Math.hypot(dx, dz);
-    if (dd <= 0.05) { q.a.glide(q.a.pos.x, q.a.pos.z, dt); return true; }
-    const k = Math.min(dd, pace * dt) / dd; q.a.glide(q.a.pos.x + dx * k, q.a.pos.z + dz * k, dt); return false;
+    if (Math.hypot(x - q.a.pos.x, z - q.a.pos.z) <= 0.05) { q.a.glide(q.a.pos.x, q.a.pos.z, dt); return true; }
+    stepTo(q, x, z, pace, dt); return false;
   };
 
   return {
@@ -81,16 +105,41 @@ export function makeEscort({ people, player, partner, x0, doorX, prompts, tip, s
         const far = near - side * 0.75 * (rows - 1), wall = side > 0 ? x0 - 2.0 : doorX - 0.6, over = side > 0 ? wall - far : far - wall;
         if (over > 0) near += side * over;   // no room behind: they close up round the leader, never through the wall
         const mid = Math.max(-0.55, Math.min(0.55, lead.pos.z));
+        const lz = lead.pos.z, other = lead === player ? partner : player;
         let i = 0;
         for (const q of line) {
           const n = i++;
+          let hold = false;
           // once their leader is off the glass they walk on past them, so nobody at the back of the line is left on it
           const out = lead.pos.x < x0 - 0.45 ? -1 : lead.pos.x > doorX + 0.15 ? 1 : 0;
           if (out < 0) wallSpot(q, tmp);   // west: to their place along the landing's walls
           else if (out) tmp.set(lead.pos.x + out * (0.6 + 0.6 * i), 0, lead.pos.z + 0.45 * ((i % 2) * 2 - 1));
-          else tmp.set(near - side * 0.75 * (n >> 1), 0, mid + (line.length === 1 ? 0 : (n & 1) ? 0.42 : -0.42));
-          const dx = tmp.x - q.a.pos.x, dz = tmp.z - q.a.pos.z, dd = Math.hypot(dx, dz);
-          if (dd > 0.15) { const k = Math.min(dd, (dd > 1.5 ? 3.4 : 2.2) * dt) / dd; q.a.glide(q.a.pos.x + dx * k, q.a.pos.z + dz * k, dt); }
+          else {
+            tmp.set(near - side * 0.75 * (n >> 1), 0, mid + (line.length === 1 ? 0 : (n & 1) ? 0.42 : -0.42));
+            // Their place is on the far side of their leader (she turned round, or walked up to them): they step to
+            // one side first and then go past her, each file on its own side. Or there is no room behind her and their
+            // place is beside her or in front (the line closed up at an end wall): they stand apart there, so she can
+            // walk out between them. If she is along the glass only the other side has room: the file already there
+            // keeps wide and the other comes across beside her. The other lead counts too when they stand in the way
+            // of someone crossing; with no room on either side they wait where they are.
+            const a = q.a.pos.x - lead.pos.x, b = tmp.x - lead.pos.x;
+            const cross = a * b < 0, packed = (lead.pos.x - tmp.x) * side < 0.6;
+            if (cross || packed) {
+              const way = Math.sign(b), too = cross && (other.pos.x - q.a.pos.x) * way > -0.45 && (tmp.x - other.pos.x) * way > -0.45;
+              const hi = too ? Math.max(lz + KEEP, other.pos.z + BODY + 0.05) : lz + KEEP, lo = too ? Math.min(lz - KEEP, other.pos.z - BODY - 0.05) : lz - KEEP;
+              const openP = hi <= EDGE, openM = lo >= -EDGE;
+              if (!openP && !openM) hold = true;
+              else {
+                const plus = line.length === 1 ? q.a.pos.z >= lz : !!(n & 1);
+                const s = openP && openM ? (plus ? 1 : -1) : openP ? 1 : -1;
+                const wide = !(openP && openM) && line.length > 1 && plus === (s > 0) ? 0.58 : 0;
+                const lane = s > 0 ? Math.min(EDGE, hi + wide) : Math.max(-EDGE, lo - wide);
+                if (cross && Math.abs(a) < 1.15 && Math.abs(q.a.pos.z - lane) > 0.16) tmp.set(q.a.pos.x, 0, lane); else tmp.z = lane;
+              }
+            }
+          }
+          const dd = Math.hypot(tmp.x - q.a.pos.x, tmp.z - q.a.pos.z);
+          if (dd > 0.15 && !hold) stepTo(q, tmp.x, tmp.z, dd > 1.5 ? 3.4 : 2.2, dt);
           else { q.a.glide(q.a.pos.x, q.a.pos.z, dt); q.a.face(lead.pos.x, lead.pos.z, dt); }
         }
       }
