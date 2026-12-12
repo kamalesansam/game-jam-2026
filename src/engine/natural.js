@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 
 // Small corrections laid over the clips so a lead reads as a person and not a mannequin.
-// The clips came from the stand-in skeleton and were never fitted to the leads: in the idle the wrists bend back so the
-// hands point forward like claws and the upper arms hang swept back, and in the walk the arms hardly swing. Over the
-// pose, every frame, this:
-//  - hangs the upper arm under the shoulder, and swings it against the leg on the same side, so the walk has a real
-//    arm swing that follows the steps (it is driven by the thighs, so it stays in step at any speed)
-//  - bends the elbow softly, more as the arm comes forward
+// The leads' clips (rebuilt 12 Dec by tools/blender/export_character.py and tools/avatar/lead_clips.mjs) are the
+// capture's own motion, arms included: the walk swings its arms and the run carries them bent, so by default the arms
+// are left to the clip. What still needs a hand is the hands themselves: Sam's hand mesh was never fitted to the
+// stand-in skeleton, so his wrists bend back and his fingers splay like claws. Over the pose, every frame, this:
 //  - straightens the wrist so the hand carries on from the forearm with a slight flex
 //  - lays the fingers in a relaxed half-curl, each joint a little more than the one before
+//  - and only if asked for (`arms: 1`, for a model whose clips hold the arms stiff): hangs the upper arm under the
+//    shoulder, swings it against the leg on the same side and bends the elbow softly
 // It works in world terms (bone directions), not in one rig's local axes, so it holds for any Bip01 skeleton.
 // The leads' faces are skinned to the head bone only, so there are no lids or eyes to move here.
 
@@ -27,26 +27,27 @@ const pos = (b, v) => b.getWorldPosition(v);
 function dir(b, child, out) { pos(child, out); return out.sub(pos(b, tmpW)).normalize(); }
 
 export class Natural {
-  constructor(model, { arms = 1, hands = 1, curl = 0.9 } = {}) {
+  constructor(model, { arms = 0, wrists = 1, hands = 1, curl = 0.9 } = {}) {
     this.model = model;
     const B = {};
     model.traverse((o) => { if (o.isBone) B[o.name.replace(/[ .]/g, '_')] = o; });
     const g = (n) => B[`Bip01_${n}`];
     this.ok = !!(g('L_UpperArm') && g('R_UpperArm'));
-    this.opts = { arms, hands, curl };
+    this.opts = { arms, wrists, hands, curl };
     this.side = ['L', 'R'].map((s) => ({
       s, upper: g(`${s}_UpperArm`), thigh: g(`${s}_Thigh`), calf: g(`${s}_Calf`), fore: g(`${s}_Forearm`), hand: g(`${s}_Hand`),
       fingers: [0, 1, 2, 3, 4].map((f) => [g(`${s}_Finger${f}`), g(`${s}_Finger${f}1`), g(`${s}_Finger${f}2`)].filter(Boolean)),
     }));
   }
 
-  // active (0 to 1): how much of the body is free; a one-off action such as reaching for a switch takes it back
+  // active (0 to 1): how much of the body is free; a one-off action such as reaching for a switch takes the arms and
+  // wrists back. The fingers stay relaxed throughout: no clip poses them.
   update(active = 1) {
-    if (!this.ok) return;
     this.model.updateMatrixWorld(true);
+    if (!this.ok) return;
     const root = this.model.getWorldQuaternion(new THREE.Quaternion());
     const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(root);
-    const a = this.opts.arms * active, h = this.opts.hands * active;
+    const a = this.opts.arms * active, wr = this.opts.wrists * active, h = this.opts.hands;
     const d1 = new THREE.Vector3(), d2 = new THREE.Vector3(), q = new THREE.Quaternion();
     for (const S of this.side) {
       if (!S.upper || !S.fore || !S.hand) continue;
@@ -69,13 +70,13 @@ export class Natural {
         turnWorld(S.fore, q.setFromUnitVectors(d2, d2.clone().lerp(wantF, 0.85 * a).normalize()));
       }
       // wrist: the hand carries on from the forearm, flexed a touch toward the palm side, never bent back
-      {
+      if (wr > 0) {
         dir(S.fore, S.hand, d1);
         const mid = S.fingers[2][0] || S.fingers[1][0];
         if (mid) {
           dir(S.hand, mid, d2);
           const want = d1.clone().addScaledVector(fwd, 0.08).normalize();
-          turnWorld(S.hand, q.setFromUnitVectors(d2, d2.clone().lerp(want, a).normalize()));
+          turnWorld(S.hand, q.setFromUnitVectors(d2, d2.clone().lerp(want, wr).normalize()));
         }
       }
       // fingers: a relaxed half-curl. Biped finger joints hinge about their own z.
