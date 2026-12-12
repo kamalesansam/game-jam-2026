@@ -6,11 +6,12 @@ import { sound } from '../engine/sound.js';
 import { makeDeathCard, portraitOf } from '../ui/deathcard.js';
 import { HairSway } from '../engine/hairsway.js';
 import { makeShots } from './skywalk1-shots.js';
+import { makeCollapse } from './skywalk1-physics.js';
 
 // Level 1, the glass skywalk, 24 floors up. Design: docs/superpowers/specs (draft 5), section "Level 1".
-// The collapse is one continuous chain. Every moving thing is posed from the chain clock alone (pose(t)), with each
-// piece following a falling-body or hinged-rod curve worked out once at load. So the chain runs the same on every
-// machine, can be slowed for the cut-aways and wound back for the restart, and a death can be seen coming:
+// The collapse is one continuous chain on real physics (skywalk1-physics.js): the span, the strip, the braces, the rails,
+// the pebble, grit and glass are Jolt rigid bodies, simulated once at load and read back from the chain clock alone
+// (pose(t)). So the chain runs the same on every machine, can be slowed for the cut-aways and wound back for the restart, and a death can be seen coming:
 // a hazard is checked at t + LEAD, so the slow motion starts before contact and the card cuts in just before it.
 export const T = {
   crack: 0.4, bolt: 2.2, react: 2.5, strip: 2.6, stripLet: 2.78, holdFrom: 2.0, power: 3.0, brace: 3.4,
@@ -19,7 +20,6 @@ export const T = {
 const LEAD = 0.2;               // chain seconds between a death being certain and the contact
 const SLOW = 0.12, RAMP = 0.25, HOLD = 0.5;   // design doc 5.1: ramp to 0.12 speed over 0.25 s, hold half a second
 const REACH = 0.95, FACING = Math.PI / 3;
-const G = 9.81;
 const TEXT = {
   card1: '11:10:51 PM. The skywalk.', card2: 'It has not happened yet. Get off the glass.',
   send: 'Look at the button by the door and press Q. Your partner will hold it.',
@@ -34,15 +34,6 @@ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const span01 = (t, a, b) => clamp01((t - a) / (b - a));
 const ease = (k) => k * k * (3 - 2 * k);
 const V = (a) => new THREE.Vector3().fromArray(a);
-
-// A rod of length L hinged at one end, let go at angle a0 from upright (or, with fromLevel, a0 down from level):
-// theta'' = (3g / 2L) * sin(theta), starting at angular speed w0 (the kick of whatever let it go). Integrated once, read back as a table.
-function hingedRod(L, a0, until, stop = Math.PI / 2, w0 = 0, fromLevel = false) {
-  const dt = 1 / 600, k = (3 * G) / (2 * L), out = [a0];
-  let a = a0, w = w0;
-  for (let t = dt; t <= until; t += dt) { w += k * (fromLevel ? Math.cos(a) : Math.sin(a)) * dt; a = Math.min(stop, a + w * dt); out.push(a); }
-  return (tau) => (tau <= 0 ? a0 : out[Math.min(out.length - 1, Math.floor(tau / dt))]);
-}
 
 export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) {
   const d = room.data, hud = makeHud(camera), card = makeDeathCard();
@@ -62,7 +53,6 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     p.attach(obj); return p;
   };
   // light strip: hangs from its east hanger, swings down, then that hanger rips too
-  const stripL = d.strip.p1[0] - d.strip.p0[0];
   const stripPivot = pivotFor(parts.strip_w, V(d.strip.p1));
   if (parts.strip_w_glow) stripPivot.attach(parts.strip_w_glow);
   // the two web braces (south panel: the cross brace, north panel: the roof rib), each hinged at its bottom chord
@@ -86,32 +76,26 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   renderer.localClippingEnabled = true;
   // the pack's red glow in the crack, held under the lamps' brightness so it reads as light in the glass, not a mark on screen
   for (const n of ['sw_crack', 'sw_crack_edge']) parts[n]?.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.clippingPlanes = [crackPlane]; m.material.emissiveIntensity = Math.min(m.material.emissiveIntensity ?? 1, 1) * 0.35; } });
-  const pebbleRest = parts.sw_pebble ? parts.sw_pebble.position.clone() : null;
 
-  // motion curves, once
-  const stripSwing = hingedRod(stripL, 0.0, 1.2, Math.PI / 2, 0, true);           // from level, about the east hanger
-  const braceFall = hingedRod(brace.h, 0.04, 2.0, Math.acos(Math.min(1, 1.6 / brace.h)), 1.1);   // sheared at the top, kicked in   // comes to rest across the tube
-  const ribFall = hingedRod(rib.h, 0.04, 2.0, Math.acos(Math.min(1, 1.6 / rib.h)), 1.1);
-  const spanFall = hingedRod(x1 - x0, 0.0055, 4.0, 1.35, 0.3);   // the bearing lets go with a lurch                    // about the east bearing, west end first
-  // the strip: swings down about its east hanger, that hanger rips while it swings, it falls turning, the low end
-  // lands, and the high end comes down after it until the strip lies on the walkway
-  const pv = d.span.pivot, yP = d.strip.p1[1], xP = d.strip.p1[0];
-  const sw1 = stripSwing(T.stripLet - T.strip), swW = (stripSwing(T.stripLet - T.strip + 0.01) - sw1) / 0.01;
-  const freeFall = (tau) => ({ a: Math.min(Math.PI / 2, sw1 + swW * tau), y: yP - 0.5 * G * tau * tau });
-  let landT = 1;
-  for (let tau = 0; tau < 2; tau += 0.001) { const f = freeFall(tau); if (f.y - stripL * Math.sin(f.a) < 0.03) { landT = tau; break; } }
-  const land = freeFall(landT), lowX = xP - stripL * Math.cos(land.a);
-  const stripAt = (t) => {   // where the east hanger end is (x, y) and the strip's angle down from level
-    if (t < T.strip) return { x: xP, y: yP, a: 0 };
-    if (t < T.stripLet) return { x: xP, y: yP, a: stripSwing(t - T.strip) };
-    const tau = t - T.stripLet;
-    if (tau < landT) { const f = freeFall(tau); return { x: xP, y: f.y, a: f.a }; }
-    const s2 = tau - landT, y = Math.max(0.04, land.y - G * landT * s2 - 0.5 * G * s2 * s2);
-    const a = Math.asin(clamp01((y - 0.03) / stripL));
-    return { x: lowX + stripL * Math.cos(a), y, a };
-  };
-  const stripRest = stripAt(T.stripLet + landT + 2);
-  const spanAngle = (t) => (t < T.bolt ? 0 : t < T.bearing ? 0.05 / (x1 - x0) : spanFall(t - T.bearing));
+  // the pebble waits in the roof seam until it drops, just before the opening's first frame (lift, below)
+  const pebblePivot = parts.sw_pebble ? pivotFor(parts.sw_pebble, parts.sw_pebble.getWorldPosition(new THREE.Vector3())) : null;
+  // the collapse, simulated once: every piece hands over its pivot and the box of its mesh at rest
+  span.updateMatrixWorld(true);
+  const restBox = (o) => new THREE.Box3().setFromObject(o, true);
+  let glassMaterial = null;
+  span.traverse((m) => { if (!glassMaterial && m.isMesh && /^sw_rail_glass/.test(m.name)) glassMaterial = m.material; });
+  const fall = makeCollapse({
+    d, T, span, debrisParent: span.parent, glassMaterial,
+    pieces: {
+      strip: { pivot: stripPivot, box: restBox(parts.strip_w) },
+      brace: { pivot: brace.piv, box: restBox(parts.brace_s) },
+      rib: { pivot: rib.piv, box: restBox(parts.brace_n) },
+      rails: rails.map((r, i) => ({ pivot: r.piv, box: restBox(parts['rail_' + i]), xa: r.xa, xb: r.xb })),
+      pebble: pebblePivot ? { pivot: pebblePivot, box: restBox(parts.sw_pebble), lift: 0.9 } : null,
+    },
+  });
+  const landT = fall.landT;
+  const stripRest = fall.centreOf('strip', T.stripLet + landT + 1);
 
   // ------------------------------------------------------------ people
   const player = play.player;
@@ -158,17 +142,17 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const hazards = {
     strip(x, z, t) {
       if (t < T.strip || z > -0.62) return false;
-      const s = stripAt(t), low = s.y - stripL * Math.sin(s.a), reachX = s.x - stripL * Math.cos(s.a);
-      return low < HEAD && s.y > 0.3 && x > reachX - R && x < s.x + R;
+      const [ex, ey, wx, wy] = fall.stripEnds(t);
+      return Math.min(ey, wy) < HEAD && Math.max(ey, wy) > 0.3 && x > Math.min(ex, wx) - R && x < Math.max(ex, wx) + R;
     },
-    brace: (x, z, t) => braceHits(brace, braceFall, T.brace, x, z, t),
-    rib: (x, z, t) => braceHits(rib, ribFall, T.rib, x, z, t),
+    brace: (x, z, t) => braceHits(brace, 'brace', T.brace, x, z, t),
+    rib: (x, z, t) => braceHits(rib, 'rib', T.rib, x, z, t),
     rail: (x, z, t) => t >= T.rail && x > x0 && x < x1 && z > -0.25 && x < railFront(t) + R,
     door: (x, z, t, a) => !!a && !st.through[a.id] && (t >= T.railEnd + LEAD + 0.05 || (t >= T.railEnd && !(st.doorK > 0.7 && x > doorX - 1.0 && Math.abs(z) < 0.7))),
   };
-  function braceHits(b, fall, t0, x, z, t) {
+  function braceHits(b, name, t0, x, z, t) {
     if (t < t0 || x < b.x[0] - R || x > b.x[1] + R) return false;
-    const ang = fall(t - t0), across = b.south ? b.z - z : z - b.z;   // how far in from its wall
+    const ang = fall.angle(name, t), across = b.south ? b.z - z : z - b.z;   // how far in from its wall
     if (across < 0 || across > b.h * Math.sin(ang) + R) return false;
     return across / Math.max(Math.tan(ang), 1e-3) < HEAD;   // the brace's height above this point is under a head
   }
@@ -178,29 +162,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const doorLeaves = [[parts.door_n, -1], [parts.door_s, 1]].filter(([p]) => p).map(([p, s]) => [p, p.position.clone(), s]);
   const fallen = { strip: null, brace: null, rib: null };
   function pose(t) {
-    // pebble: drops from the roof seam, pings on the glass, skitters a hand's width
-    if (parts.sw_pebble && pebbleRest) {
-      const p = parts.sw_pebble.position.copy(pebbleRest);
-      if (t < 0) p.y += Math.min(0.9, 0.5 * G * t * t); else { const k = Math.min(t, 0.5); p.y += Math.abs(Math.sin(k * 14)) * 0.03 * Math.exp(-k * 8); p.x += 0.09 * (1 - Math.exp(-t * 5)); }
-    }
     // crack: a hairline from the bolt, then running
     const kc = ease(span01(t, T.crack, T.bolt));
     crackPlane.constant = d.bolt[0] + (crackEnd - d.bolt[0]) * kc + (kc > 0 ? 0.02 : -0.05);
-    // the span: drops five centimetres at the bolt, then goes about the east bearing
-    span.rotation.z = spanAngle(t);
-    // strip
-    const s = stripAt(t);
-    stripPivot.position.set(s.x - pv[0], s.y - pv[1], d.strip.p1[2] - pv[2]);
-    stripPivot.rotation.z = s.a;
-    // the two braces
-    for (const [b, fall, t0] of [[brace, braceFall, T.brace], [rib, ribFall, T.rib]]) b.piv.rotation.x = (b.south ? -1 : 1) * (t < t0 ? 0 : fall(t - t0));
-    // the handrail tears free run by run, whips in across the tube and hangs there
-    for (const r of rails) {
-      const go = T.rail + (T.railEnd - T.rail) * ((r.xa - x0) / (x1 - x0)), tau = t - go;
-      // torn from its west post, it swings in about the east one like a gate thrown open, overshoots and hangs
-      const k = tau <= 0 ? 0 : 1.45 - 1.45 * Math.exp(-tau * 5) * Math.cos(tau * 11);
-      r.piv.rotation.set(0, -k, tau > 0 ? -0.35 * (1 - Math.exp(-tau * 3)) : 0);
-    }
+    // the span and every loose piece, from the simulation
+    fall.pose(t);
     // power: a dip at the bolt, a stutter as the strip goes, then dark at three seconds
     let p = 1;
     if (t > T.bolt && t < T.bolt + 0.25) p = 0.4 + 0.6 * Math.abs(Math.sin((t - T.bolt) * 31));
@@ -213,7 +179,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     // the door
     for (const [leaf, rest, side] of doorLeaves) leaf.position.set(rest.x, rest.y, rest.z + side * 0.88 * ease(st.doorK));
     // fallen pieces become things to walk round
-    block('strip', t > T.stripLet + landT, [(lowX + stripRest.x) / 2, 0.1, -1.05]);
+    block('strip', t > T.stripLet + landT, [stripRest.x, 0.1, -1.05]);
     block('brace', t > T.brace + 0.7, [(brace.x[0] + brace.x[1]) / 2, 0.5, 0.95]);
     block('rib', t > T.rib + 0.7, [(rib.x[0] + rib.x[1]) / 2, 0.5, -0.95]);
   }
@@ -539,7 +505,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
 
   const level = {
-    st, T, hud, card, pose, player, partner, four, strangers, hazards, send, kill,
+    st, T, hud, card, pose, fall, player, partner, four, strangers, hazards, send, kill,
     get timeScale() { return st.timeScale; },
     start() {
       let lead = player.id;
