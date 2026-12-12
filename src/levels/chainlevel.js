@@ -307,8 +307,8 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       const how = st.cut.root ? 'root' : (cfg.rule ? st.cut.a || st.cut.b : st.cut.a && st.cut.b) ? 'strands' : 'away';
       // straight to the hand-off: you made it, and which level is next
       // the same full-screen card every level uses (src/story/handoff.js); the last floor keeps its own closing line
-      if (cfg.next) st.handOff = handOff({ next: { n: cfg.id + 1, name: cfg.nextName }, saved: `${cfg.savedFrom || cfg.text.saved[how][0]}${plus}`, isPaused: () => st.paused, go: () => { st.handOff = null; if (st.phase === 'saved') enter('done'); } });
-      else hud.result('You made it.', `${cfg.text.saved[how][0]} That was the last floor.${plus}`);
+      if (cfg.next) st.handOff = handOff({ next: { n: cfg.id + 1, name: cfg.nextName }, saved: st.skipped ? 'Chapter skipped.' : `${cfg.savedFrom || cfg.text.saved[how][0]}${plus}`, isPaused: () => st.paused, go: () => { st.handOff = null; if (st.phase === 'saved') enter('done'); } });
+      else hud.result('You made it.', `${st.skipped ? 'Chapter skipped.' : cfg.text.saved[how][0]} That was the last floor.${plus}`);
       if (pay) { st.savedPaid = true; coins.add(worth, `${cfg.name} saved`); }
       st.saved = true; drawPanel();
       try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const list = Array.isArray(v) ? v : []; if (!list.includes(cfg.id)) localStorage.setItem('bat.saved', JSON.stringify([...list, cfg.id])); } catch { /* no storage */ }
@@ -633,6 +633,18 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     // after a miss: the room as it was, the planning time again (the vision is not shown twice)
     again() { who.root.visible = true; resetWorld(); place(); st.read = cfg.read || 300; st.intro = true; captions.hide(); hud.result(null); enter('read'); },
     skip() { if (cinema.active) cinema.skip(); },
+    // a bought skip (the controls panel's "Skip for 10 coins"): the chapter ends as won and hands over to the next one,
+    // without the +50 for a rescue, so a skip can never earn coins. Not during a film (the vision or the night).
+    canSkipChapter() { return !cinema.active && (st.phase === 'card' || st.phase === 'read' || st.phase === 'miss'); },
+    skipChapter() {
+      if (!level.canSkipChapter()) return false;
+      if (st.carry) dropCarry();
+      closeChat(); endSkill();
+      st.paused = false; play.frozen = false; st.savedPaid = true; st.skipped = true; st.cut = NONE; who.root.visible = true;
+      panel.hidden = true; hud.result(null); hud.card(null); hud.clock(''); hud.clearLabels(); hints.clear(); talk.show(false);
+      for (const t of tasks) { t.ring.visible = false; if (t.ghost) t.ghost.visible = false; }
+      enter('saved'); return true;
+    },
     stop() { endSkill(); hud.clearLabels(); hints.clear(); closeChat(); talk.show(false); coins.show(false); panel.hidden = true; st.phase = 'off'; hud.show(false); sound.quiet(); },
     pause(on) {
       if (st.phase === 'off' || st.phase === 'film' || st.phase === 'live' || st.paused === on) return;
