@@ -1,3 +1,5 @@
+import '../ui/access.js';   // the player's own keys arrive here already turned into the keys below
+
 // Keyboard and mouse. `down` is held now, `hit` is pressed since the last frame.
 export class Input {
   constructor(canvas) {
