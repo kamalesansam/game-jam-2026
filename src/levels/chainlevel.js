@@ -266,6 +266,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     st.phase = phase; st.t = 0; st.said = null; say('enter'); hud.tip('', 0.01);
     if (phase === 'card') { resetWorld(); place(); hud.show(true); hud.card(cfg.card[0], cfg.card[1]); hud.clock(''); play.cinema = { pos: cfg.cardCam.pos, look: cfg.cardCam.look }; }
     if (phase === 'read') {
+      play.follow.dist = 3.4; play.follow.height = 1.65; camera.fov = 62; camera.updateProjectionMatrix();   // less zoomed in
       play.cinema = null; play.input.release(); talk.show(true); coins.show(true); armHints();
       if (!st.intro) { st.intro = true; hud.keys(KEYS, 12); talk.say(cfg.say.intro(player, partner, who), { interrupt: true }); }
     }
@@ -459,6 +460,9 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
 
   // the partner keeps near you, a step behind
   function stepPartner(dt) {
+    // the partner stays put and watches: following the player put them in the way (user, 12 Dec)
+    partner.walk(0, 0, dt); partner.face(player.pos.x, player.pos.z, dt); return;
+    // eslint-disable-next-line no-unreachable
     // beside the player and a little ahead, out of the follow camera's line (behind, it filled the middle of the screen)
     const [bx, bz] = besideOf(player.pos.x, player.pos.z, player.facing);
     const dx = bx - partner.pos.x, dz = bz - partner.pos.z, d = Math.hypot(dx, dz);
@@ -533,6 +537,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     if (it) { const c = hands.centreOf(it), d = Math.hypot(c.x - player.pos.x, c.z - player.pos.z); if ((!t || d < flat(player.pos, spotOf(t))) && (!toy || d < flat(player.pos, toy.at))) return `Press E to pick up ${chain.hands.items[it.id].name || 'it'}.`; }
     if (toy && (!t || flat(player.pos, toy.at) < flat(player.pos, spotOf(t)) - 0.15)) return `Press E: ${toy.verb}.`;
     if (t && t.type === 'adjust') return `Press E: ${t.what}.`;
+    if (!t && !toy && cfg.text.goal) return st.done && Object.values(st.done).some(Boolean) ? 'Done. Press T to let the night run, or stop another link.' : cfg.text.goal;
     if (t) return t.type === 'carry' ? `Press E to pick up the ${t.what}.` : t.type === 'talk' ? `Press E to talk to ${cfg.name}.` : `Press E: ${t.what}.`;
     return '';
   }

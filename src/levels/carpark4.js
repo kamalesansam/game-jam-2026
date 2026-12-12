@@ -36,6 +36,7 @@ export default {
   ],
   // the test valve on the first column is not in the room's build yet: a small red one is added here
   text: {
+    goal: 'Stop the PARK sign falling on Frank. Take the flask off the top stair, or stand the wet-floor sign by the red valve. Then press T.',
     panel: 'A rolling flask starts it. Each small thing you do is +20 coins. T lets the night run.',
     rescue: 'Frank goes home',
     hint: 'Look for the glowing labels: the wet-floor sign, the steel pipe by the van, the barrier lock and Frank.',

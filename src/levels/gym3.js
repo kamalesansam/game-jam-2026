@@ -89,6 +89,7 @@ export default {
   // any one small thing is enough here: each one breaks the only chain there is
   rule: (cut) => cut.root || cut.a || cut.b || cut.away,
   text: {
+    goal: 'Stop the bar falling on Joel. Clip the spring collar (on the floor by the bench) onto the bar, or move his phone away, or raise the red safety arms. Then press T.',
     panel: 'A 30-gram clip on the floor starts it. Each small thing you do is +20 coins. T lets the night run.',
     rescue: 'Joel walks out of the gym',
     hint: 'Look for the glowing labels: the collar, his phone, the safety arms and Joel.',

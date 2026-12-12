@@ -34,6 +34,7 @@ export default {
   ],
   colliders: [],
   text: {
+    goal: 'Stop the hoist falling on Claire. Take the coaster off the edge of the bar and put it somewhere safe. Then press T.',
     panel: 'A coaster starts it. Each small thing you do is +20 coins. T lets the night run.',
     rescue: 'Claire walks out into the night',
     hint: 'Look for the glowing labels: the coaster on the bar, the tap, the blind cord and Claire.',
