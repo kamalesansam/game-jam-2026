@@ -81,13 +81,21 @@ export function makeCredits({ cast = [], team = [], onAgain, onMenu }) {
   <p class="keys">Space speeds it up. Enter skips to the end.</p>`;
   document.body.appendChild(el);
   const roll = el.querySelector('.roll');
-  el.querySelector('[data-do="again"]').addEventListener('click', () => onAgain && onAgain());
-  el.querySelector('[data-do="menu"]').addEventListener('click', () => onMenu && onMenu());
-  let y = 0, on = false, done = false, fast = false;
+  // the buttons only answer once they have been up for a moment: the Enter that skipped the roll must not press one
+  const ready = () => done && performance.now() - doneAt > 600;
+  el.querySelector('[data-do="again"]').addEventListener('click', () => ready() && onAgain && onAgain());
+  el.querySelector('[data-do="menu"]').addEventListener('click', () => ready() && onMenu && onMenu());
+  let y = 0, on = false, done = false, doneAt = 0, fast = false;
   const SPEED = 62;   // pixels a second: the whole file in a little over a minute
-  window.addEventListener('keydown', (e) => { if (!on) return; if (e.code === 'Space') { fast = true; e.preventDefault(); } if (e.key === 'Enter' && !done) finish(); });
+  window.addEventListener('keydown', (e) => {
+    if (!on) return;
+    if (e.code === 'Space' && !done) { fast = true; e.preventDefault(); }
+    // Enter skips the roll. finish() puts the focus on "Play again" during this same key press, and the browser would
+    // then press that button with it (and a held Enter would press it on its repeats): so this press is ours alone.
+    if (e.key === 'Enter' && (!done || e.repeat || !ready())) { e.preventDefault(); if (!done) finish(); }
+  });
   window.addEventListener('keyup', (e) => { if (e.code === 'Space') fast = false; });
-  function finish() { done = true; roll.parentElement.style.opacity = '0'; el.classList.add('done'); el.querySelector('.keys').textContent = ''; el.querySelector('[data-do="again"]').focus(); }
+  function finish() { done = true; doneAt = performance.now(); roll.parentElement.style.opacity = '0'; el.classList.add('done'); el.querySelector('.keys').textContent = ''; el.querySelector('[data-do="again"]').focus(); }
   return {
     el,
     get active() { return on; }, get done() { return done; },
