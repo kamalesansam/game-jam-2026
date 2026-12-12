@@ -260,6 +260,7 @@ function home() {
       tile('', 'fresh', '/home/skywalk.jpg', 'New game', 'Play alone or with a partner', modePick),
       tile('', 'together', '/home/tile-together.jpg', 'Play together', 'Two laptops, one room code', together),
       tile('', 'missions', '/home/tile-missions.jpg', 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions),
+      tile('', 'play', '/home/tile-story.jpg', 'Games', 'Pick a game: the physics games and the story', () => { location.assign('/games.html'); }),
       tile('', 'howto', '/home/tile-howto.jpg', 'How to play', 'The keys and the thread', howTo),
       el('div', { class: 'lead-col' },
         el('button', { class: 'lead-strip', type: 'button', 'aria-label': `You are ${lead.name}. Change lead`, on: { click: leadPick } },
