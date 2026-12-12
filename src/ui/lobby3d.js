@@ -160,6 +160,7 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
   }
   function frame(ms) {
     raf = requestAnimationFrame(frame);
+    if (window.__titleIntroOn) return;   // the title intro is on screen: the lobby waits under it
     const dt = Math.min(0.05, last ? (ms - last) / 1000 : 0.016);
     last = ms;
     const t = ms / 1000;
