@@ -19,3 +19,13 @@
 #skill .big.pop { animation: skill-pop 2.4s cubic-bezier(0.2, 0, 0, 1) forwards; }
 @keyframes skill-pop { 0% { opacity: 0; transform: scale(1.5); } 12% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #skill .big.pop { animation: none; opacity: 1; } }
+
+/* Gothic headings in levels 3 to 5: the game's gothic face (the same file the title intro uses: UnifrakturCook Bold, SIL Open
+   Font License 1.1) on the chapter card's title and signature, the level's own title card, the result card and the hand-off
+   card. Small text, tips and captions stay in the plain face so they read at a glance. */
+@font-face { font-family: "UnifrakturCook"; src: url("/fonts/unifraktur-cook-700.woff2") format("woff2"); font-weight: 700; font-display: block; }
+body #chapter h2, body #chapter .sign, #mission #m-card .m-big, #mission #m-result .m-big, body #handoff > p:nth-child(2) {
+  font-family: "UnifrakturCook", Georgia, "Times New Roman", serif; font-weight: 700; font-style: normal; letter-spacing: 0.01em; }
+body #chapter h2 { font-size: clamp(38px, 4.8vw, 60px); line-height: 1.1; }
+body #chapter .sign { font-size: 22px; color: #9a9da3; }
+#mission #m-card .m-big, #mission #m-result .m-big { font-size: clamp(2.5rem, 1.6rem + 3.4vw, 4.4rem); line-height: 1.1; max-width: 22ch; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.75); }

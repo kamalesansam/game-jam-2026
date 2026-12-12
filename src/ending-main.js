@@ -31,17 +31,20 @@ const CAPTIONS = [
 // ------------------------------------------------------------ the words on screen (red, black and silver)
 const css = document.createElement('style');
 css.textContent = `
+  /* the game's gothic face (the same file the title intro uses: UnifrakturCook Bold, SIL Open Font License 1.1) for the big words; small text stays plain so it reads at a glance */
+  @font-face { font-family: "UnifrakturCook"; src: url("/fonts/unifraktur-cook-700.woff2") format("woff2"); font-weight: 700; font-display: block; }
   #end-black { position: fixed; inset: 0; background: #070606; opacity: 1; z-index: 10; pointer-events: none; }
   #end-card, #end-fin { position: fixed; inset: 0; z-index: 12; display: grid; place-content: center; text-align: center; padding: 6vh 8vw; box-sizing: border-box; font-family: var(--font-ui, "Segoe UI", Arial, sans-serif); color: #e6e6e6; transition: opacity 1.4s ease; }
   #end-card .k, #end-fin .k { margin: 0 0 1.6vh; color: #d02a32; font-size: clamp(0.8rem, 1.3vw, 1rem); font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; }
-  #end-card h1 { margin: 0; font-size: clamp(2.4rem, 6vw, 4.4rem); font-weight: 700; line-height: 1.05; }
+  #end-card .k { margin: 0 0 1vh; font-family: "UnifrakturCook", Georgia, "Times New Roman", serif; font-size: clamp(1.5rem, 2.8vw, 2.4rem); letter-spacing: 0.02em; text-transform: none; }
+  #end-card h1 { margin: 0; font-family: "UnifrakturCook", Georgia, "Times New Roman", serif; font-size: clamp(3.2rem, 8vw, 6rem); font-weight: 700; line-height: 1.05; letter-spacing: 0.01em; color: #e9e9e9; }
   #end-card .s { margin: 3vh auto 0; max-width: 34em; font-size: clamp(1rem, 1.7vw, 1.25rem); line-height: 1.5; color: #b8b8b8; }
   #end-card .w { margin: 5vh 0 0; font-size: 0.9rem; color: #858585; min-height: 1.3em; }
   #end-cap { position: fixed; left: 0; right: 0; bottom: 9vh; z-index: 5; margin: 0; padding: 0 10vw; text-align: center; font-family: var(--font-ui, "Segoe UI", Arial, sans-serif); font-size: clamp(1.05rem, 1.9vw, 1.45rem); line-height: 1.45; color: #ececec; text-shadow: 0 2px 14px #000, 0 0 3px #000; opacity: 0; transition: opacity 0.9s ease; pointer-events: none; }
   #end-skip { position: fixed; right: 3vw; bottom: 4vh; z-index: 13; margin: 0; font-family: var(--font-ui, "Segoe UI", Arial, sans-serif); font-size: 0.8rem; letter-spacing: 0.08em; color: #858585; pointer-events: none; }
   #end-fin { opacity: 0; }
   #end-fin[hidden], #end-card[hidden], #end-skip[hidden] { display: none; }
-  #end-fin h2 { margin: 0; font-size: clamp(4rem, 12vw, 9rem); font-weight: 300; letter-spacing: 0.18em; text-indent: 0.18em; color: #dcdcdc; line-height: 1; }
+  #end-fin h2 { margin: 0; font-family: "UnifrakturCook", Georgia, "Times New Roman", serif; font-size: clamp(5.5rem, 16vw, 12rem); font-weight: 700; letter-spacing: 0.02em; color: #dcdcdc; line-height: 1; }
   #end-fin .row { display: flex; gap: 2.2vw; justify-content: center; margin: 6vh 0 0; flex-wrap: wrap; }
   #end-fin button { font: inherit; font-size: clamp(1rem, 1.5vw, 1.15rem); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; padding: 0.95em 2.2em; border-radius: 2px; cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
   #end-fin #again { background: #d02a32; color: #fff; border: 1px solid #d02a32; }
