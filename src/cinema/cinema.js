@@ -30,8 +30,9 @@ import { death } from '../story/death.js';
 //   orbit   { around: [x,y,z], radius, height, from, to }: the camera circles the point (degrees, 0 = +z), looking at it
 //   flash   seconds of a white flash frame at the cut in (the impact punctuation)
 //   start   called as the shot starts (to bring someone into the frame for it)
-//   warp    { eye: () => Vector3 }: the vision ends. The last vision frame is held, spun and pulled back into the seer's
-//           eye while the camera flies out of it (needs the post chain's warp, given to makeCinema as post)
+//   warp    { eye: () => Vector3 }: the vision ends. The last vision frame is held and pulled straight back into the
+//           seer's eye with a radial motion blur and a glitch, never a turn, while the camera flies out of it (needs
+//           the post chain's warp, given to makeCinema as post). No roll on a warp shot.
 const SCOPE = 2.39;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (k) => k * k * (3 - 2 * k);
@@ -146,7 +147,7 @@ export function makeCinema({ camera, canvas, post = null }) {
       if (s.roll) camera.rotateZ(THREE.MathUtils.degToRad(s.roll[0] + (s.roll[1] - s.roll[0]) * m));
       if (s.warp && post && post.warp) {
         camera.updateMatrixWorld(); eyeV.copy(s.warp.eye()).project(camera);
-        post.warp.set(u, eyeV.x * 0.5 + 0.5, eyeV.y * 0.5 + 0.5, reduced.matches ? 0 : 1);
+        post.warp.set(u, eyeV.x * 0.5 + 0.5, eyeV.y * 0.5 + 0.5, reduced.matches ? 0 : 1, run.local);
       }
       run.onFrame(run.local, s);
       if (run.local >= s.dur) begin(run.i + 1);

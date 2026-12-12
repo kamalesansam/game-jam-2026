@@ -5,7 +5,7 @@ import { makePlay } from './play.js';
 import { makeKitchenMission } from './missions/kitchen1.js';
 import { sound } from './engine/sound.js';
 import { makeCinema } from './cinema/cinema.js';
-import { kitchenPremonition } from './cinema/premo-kitchen.js';
+import { kitchenHint } from './cinema/premo-kitchen.js';
 
 // A preview page for the level premonitions: the built kitchen, Grace, and her premonition played live.
 // Click or Enter plays it again. F toggles full screen. ?once plays it once and stops (for recording).
@@ -50,13 +50,13 @@ const once = new URLSearchParams(location.search).has('once');
 async function run() {
   sound.unlock(); sound.bed('rain', true); sound.bed('hum', true);
   note.hidden = true;
-  await cinema.play(kitchenPremonition({ mission, renderer }), { pose: (t) => mission.pose(t, { lever: null, breaker: null }) });
+  await cinema.play(kitchenHint({ mission }), { pose: (t) => mission.pose(t, { lever: null, breaker: null }) });
   mission.pose(0, { lever: null, breaker: null });
   mission.player.root.visible = false;
   note.hidden = false; note.textContent = 'Click or press Enter to play it again. F for full screen.';
   window.__premoDone = (window.__premoDone || 0) + 1;
 }
-note.textContent = 'Click or press Enter to play Grace\'s premonition. F for full screen.';
+note.textContent = 'Click or press Enter to play Grace\'s hint vision. F for full screen.';
 window.addEventListener('keydown', (e) => {
   if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); }
   if (e.key === 'Enter' && !cinema.active) run();

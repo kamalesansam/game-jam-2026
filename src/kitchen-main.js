@@ -110,7 +110,7 @@ async function walk(opts = {}) {
     // a restart from the pause screen arrives with the level still running: during the film it is not, so Esc skips
     // the film as it does the first time, instead of opening the pause screen over it
     play.active = false;
-    music.play('kitchen'); music.dread('film', true);   // the premonition: people die in it, so the dark drone, not the underscore
+    music.play('kitchen'); music.dread('film', true);   // the hint vision: Death's own look at the room, so the dark drone, not the underscore
     // the film camera (depth of field, motion blur) is on for the film only: src/engine/lens.js
     await post.film.play(cinema, film(), { pose: (t) => mission.pose(t, { lever: null, breaker: null }), reduced: () => !!mission.st.calm });
     music.dread('film', false);

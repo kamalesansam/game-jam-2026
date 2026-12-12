@@ -17,6 +17,14 @@ shots, objects, look or content.
 | Flash frames | 1 to 2 frames of near white on the hardest cuts (about every 15 s) |
 | Darkness | a 1 to 2 s near-black, near-still frame before the biggest event |
 
+## Premonition or hint
+
+Only level 1 has a full premonition: the whole accident, deaths and all, cut to the rules below. Every later level
+opens on a **hint**: the same grammar, but only the small things that will start it, in the order they go wrong, and
+it stops on the thing to watch before anyone is hurt. No kill shot, no freeze on a face, no death card. A death is
+only ever seen in play, when the save fails (owner, 12 Dec). Rules 2, 3 and 10 are for level 1's premonition and for
+deaths in play; a hint uses the rest.
+
 ## The rules
 
 1. **Object first.** The thing that kills is introduced before the person, alone in frame, small or far, drifting
@@ -34,8 +42,10 @@ shots, objects, look or content.
    A pull-out is used only to reveal what something is attached to, or at the end, out of the seer's eye.
 7. **Breathe before the big one.** A wide, dark, nearly still shot of about 1 s right before the kill. The sound drops.
 8. **Punctuate the hardest cuts** with a white flash of 2 to 3 frames (`flash: 0.08`), at most three per film.
-9. **End inside the seer.** The last frame of the vision is held, spun like a whirlpool and pulled back into the lead's
-   eye while the camera flies back out of that eye with a roll that settles (`warp`), ending on the lead's face.
+9. **End inside the seer.** The last frame of the vision is held and pulled straight back into the lead's eye with a
+   radial motion blur and a glitch: the picture streaks along the rays from the eye, bands of it slide sideways, the
+   colours part, a little static. Nothing turns: no spin in the picture and no roll on the camera (owner, 12 Dec).
+   Under it the camera flies back out of that eye and ends on the lead's face (`warp`, about 1.1 s).
 10. **Faces react, if the rig allows.** In the freeze, the victim's face is the subject: eyes wide, brows up, mouth
     opening to scream. When the person almost escapes (the last-moment turn), a short gasp, not a full scream.
 
