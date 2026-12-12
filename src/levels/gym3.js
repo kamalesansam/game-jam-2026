@@ -89,7 +89,7 @@ export default {
   // any one small thing is enough here: each one breaks the only chain there is
   rule: (cut) => cut.root || cut.a || cut.b || cut.away,
   text: {
-    goal: 'Stop the bar falling on Joel. Clip the spring collar (on the floor by the bench) onto the bar, or move his phone away, or raise the red safety arms. Then press T.',
+    goal: 'Make the bench safe for Joel. Four things: clip the spring collar (on the floor by the bench) onto the bar, move his phone out of his sight, raise the red safety arms, and talk to Joel. Then press T.',
     panel: 'A 30-gram clip on the floor starts it. Each small thing you do is +20 coins. T lets the night run.',
     rescue: 'Joel walks out of the gym',
     hint: 'Look for the glowing labels: the collar, his phone, the safety arms and Joel.',
@@ -111,18 +111,19 @@ export default {
   lost: { title: 'Joel never walked out of the gym.', cause: 'A 30-gram spring collar, left on the floor.' },
   tasks: {
     // pick the collar up off the floor and carry it to the bare end of the bar: it clicks on by itself
-    collar: { type: 'grab', item: 'collar', kind: 'An object', name: 'Clip the collar back on the bar', short: 'the collar', label: 'Spring collar', what: 'clip the collar onto the bar', at: [B.x - 0.95, 0.03, B.z - 0.05], kills: 'root', sounds: ['locked', 'bang'] },
+    collar: { type: 'grab', item: 'collar', kind: 'An object', name: 'Clip the collar back on the bar', short: 'the collar', label: 'Spring collar', what: 'clip the collar onto the bar', todo: 'clip the spring collar onto the bar', at: [B.x - 0.95, 0.03, B.z - 0.05], kills: 'root', sounds: ['locked', 'bang'] },
     // move his phone out of his sight, or drop it face down (throwing it works too)
-    phone: { type: 'grab', item: 'phone', kind: 'An object', name: 'Get the phone out of his sight', short: 'the phone', label: 'Joel\'s phone', what: 'move the phone', at: [B.x + 1.12, 0.02, 1.6], kills: 'a', sounds: ['tray'] },
+    phone: { type: 'grab', item: 'phone', kind: 'An object', name: 'Get the phone out of his sight', short: 'the phone', label: 'Joel\'s phone', what: 'move the phone', todo: 'move Joel\'s phone out of his sight', at: [B.x + 1.12, 0.02, 1.6], kills: 'a', sounds: ['tray'] },
     // the safety arms: each E lifts them one hole (from the top they drop back to the bottom)
-    pins: { type: 'adjust', kind: 'An object', name: 'Set the safety arms', short: 'the safety arms', label: 'Safety arms', what: 'lift the safety arms one hole', at: [B.x + B.pinX, 0.5, B.z + 0.2], stand: [B.x + B.pinX + 0.55, 0, B.z - 0.15], reach: 1.1, kills: 'b', sounds: ['locked'] },
-    joel: { type: 'talk', kind: 'A character', name: 'Talk Joel off the bench', short: 'Joel', label: 'Joel', at: [B.x, 0.95, B.z - 0.45], stand: [B.x + 0.75, 0, B.z + 0.55], kills: 'away' },
+    pins: { type: 'adjust', kind: 'An object', name: 'Set the safety arms', short: 'the safety arms', label: 'Safety arms', what: 'lift the safety arms one hole', todo: 'raise the red safety arms', at: [B.x + B.pinX, 0.5, B.z + 0.2], stand: [B.x + B.pinX + 0.55, 0, B.z - 0.15], reach: 1.1, kills: 'b', sounds: ['locked'] },
+    // he stays on the bench: you tell him what is wrong and he waits while you make it safe
+    joel: { type: 'talk', kind: 'A character', name: 'Tell Joel what is wrong', short: 'Joel', label: 'Joel', todo: 'talk to Joel', at: [B.x, 0.95, B.z - 0.45], stand: [B.x + 0.75, 0, B.z + 0.55] },
   },
   talk: {
     open: ['One more set. I am going for a new best.', 'Spotter? Nah, I do this every night.', 'Do not touch the music, it is my zone.', 'If my phone goes, ignore it.'],
-    good: ['Joel, the night desk is calling for you. Something about your car.', 'My car? Ugh. Fine, I will go see.'],
+    good: ['Joel, your left collar is off the bar. Give us a minute to make it safe.', 'Huh. I did not even see that. Go on then, I will wait.'],
     bad: [['Joel, that bar is going to kill you!', 'It is a hundred kilos, I have done it a hundred times.'], ['Nice form.', 'Thanks. Now let me finish.'], ['Can I work in?', 'After this set.'], ['We saw the future. Get up.', 'You two need sleep.']],
-    after: 'Desk says it was nothing. I will wait by the door till you two are done.',
+    after: 'Go on, I am waiting. Then I am going for my best.',
   },
   say: {
     intro: (p, q) => [[p, 'Joel, benching alone at this hour. Something in here is going to hurt him tonight.'], [q, 'Something small. It always starts small.'],
@@ -130,7 +131,7 @@ export default {
     collar: (p, q) => [[q, 'Collar is on. Those plates are not going anywhere.']],
     phone: (p, q) => [[p, 'Phone is face down. Nothing to look at.']],
     pins: (p, q) => [[q, 'Safety arms are set. If the bar drops, it lands on steel.'], [p, 'Two pins in the right holes.']],
-    joel: (p, q) => [[q, 'He is off the bench.']],
+    joel: (p, q) => [[q, 'He is waiting for us. Let us make it safe.']],
     saved: {
       root: (p, q, w) => [[w, 'New best! Did you see that?'], [p, 'We saw it.'], [q, 'One little clip. That is all it ever was.']],
       strands: (p, q, w) => [[w, 'That was close. Good thing the arms were up.'], [q, 'Good thing.'], [p, 'The thread is going down. Next floor.']],
@@ -381,7 +382,7 @@ export default {
       s.push({ dur: 2.0, lens: 35, chain: [0, T.rep0 + T.rep], cam: CAM.joel, caption: 'Joel starts his set.' });
       s.push({ dur: 1.6, lens: 35, chain: [T.rep0 + T.rep, T.phone - 0.1], cam: CAM.plates, caption: cut.root ? 'The collar holds the plates tight.' : 'The left plates creep out with every rep.' });
       if (cut.root || cut.a) {
-        s.push({ dur: 1.8, lens: 35, chain: [T.phone - 0.1, T.dip + 0.8], cam: CAM.phone, caption: cut.a ? 'His phone buzzes face down. He never looks.' : 'His phone lights up. He turns, the bar wobbles, and he steadies it.' });
+        s.push({ dur: 1.8, lens: 35, chain: [T.phone - 0.1, T.dip + 0.8], cam: CAM.phone, caption: cut.a ? 'His phone buzzes, out of his sight. He never looks.' : 'His phone lights up. He turns, the bar wobbles, and he steadies it.' });
         s.push({ dur: 2.4, lens: 35, chain: [T.dip + 0.8, T.freeze], cam: CAM.joel, caption: 'He finishes the set and racks the bar.' });
         return s;
       }
@@ -441,7 +442,7 @@ export default {
     function frame(dt, time, c) {
       if (lineFade > 0) { lineFade = Math.max(0, lineFade - dt); repLine.material.opacity = throatLine.material.opacity = 0.85 * Math.min(1, lineFade); }
       if (c.phase === 'read' || c.phase === 'card' || c.phase === 'off') {
-        S.collar = !!c.done.collar; S.down = !!c.done.phone; S.joel = !(c.done.joel || c.done.away);
+        S.collar = !!c.done.collar; S.down = !!c.done.phone; S.joel = true;   // he stays on the bench while you work
         if (!c.skill) S.pin = skillPin.h;
         S.lit = 0; apply();
       }
@@ -467,7 +468,8 @@ export default {
       // the room says what is stopped: the collar is on the bar, the phone is face down or out of his sight
       judge(h) {
         const c = h.byId.collar, ph = h.byId.phone, out = {};
-        if (!c.pinned && h.centreOf(c).distanceTo(SNAP) < 0.3) { h.pin(c, true); kit.bursts.sparks(SNAP.clone(), 30, 1.2); }
+        // forgiving: from the front of the bench the hand stops 40 cm short of the bar end
+        if (!c.pinned && h.centreOf(c).distanceTo(SNAP) < 0.65) { h.pin(c, true); kit.bursts.sparks(SNAP.clone(), 30, 1.2); }
         out.collar = c.pinned;
         const up = tmp.set(0, 1, 0).applyQuaternion(ph.o.quaternion).y;
         out.phone = h.held !== ph && (up < -0.5 || h.centreOf(ph).distanceTo(ph.c0) > 1.3);

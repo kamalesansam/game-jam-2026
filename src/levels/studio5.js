@@ -34,7 +34,7 @@ export default {
   ],
   colliders: [],
   text: {
-    goal: 'Stop the hoist falling on Claire. Take the coaster off the edge of the bar and put it somewhere safe. Then press T.',
+    goal: 'Make the studio safe for Claire. Four things: take the coaster off the edge of the bar, shut the boiling tap behind the bar, tie off the blind cord by the far window, and talk to Claire. Then press T.',
     panel: 'A coaster starts it. Each small thing you do is +20 coins. T lets the night run.',
     rescue: 'Claire walks out into the night',
     hint: 'Look for the glowing labels: the coaster on the bar, the tap, the blind cord and Claire.',
@@ -55,16 +55,17 @@ export default {
   lost: { title: 'Claire never walked out into the night.', cause: 'A coaster, one millimetre over the edge of the bar.' },
   tasks: {
     // the first link: pick the coaster up off the edge of the bar and put it anywhere it cannot fall onto the floor panel
-    route: { type: 'grab', item: 'coaster', kind: 'An object', name: 'Take the coaster off the edge of the bar', short: 'the coaster', label: 'Coaster on the bar', what: 'move the coaster', at: [-2.4, 0.95, -0.43], kills: 'root', sounds: ['tray'] },
-    tap: { type: 'press', kind: 'An action', name: 'Shut the boiling tap', short: 'the tap', label: 'Boiling tap', what: 'shut the tap\'s lever', at: [-4.35, 1.4, -1.15], stand: [-4.75, 0, -0.15], reach: 1.5, kills: 'b', sounds: ['valve'] },
-    cord: { type: 'press', kind: 'An action', name: 'Tie off the blind cord', short: 'the cord', label: 'Blind cord', what: 'tie off the blinds\' stop cord', at: [5.34, 1.45, -3.9], stand: [4.5, 0, -3.0], reach: 1.6, kills: 'a', sounds: ['switch'] },
-    claire: { type: 'talk', kind: 'A character', name: 'Talk Claire away from the table', short: 'Claire', label: 'Claire', kills: 'away' },
+    route: { type: 'grab', item: 'coaster', kind: 'An object', name: 'Take the coaster off the edge of the bar', short: 'the coaster', label: 'Coaster on the bar', what: 'move the coaster', todo: 'take the coaster off the edge of the bar', at: [-2.4, 0.95, -0.43], kills: 'root', sounds: ['tray'] },
+    tap: { type: 'press', kind: 'An action', name: 'Shut the boiling tap', short: 'the tap', label: 'Boiling tap', what: 'shut the tap\'s lever', todo: 'shut the boiling tap behind the bar', at: [-4.35, 1.4, -1.15], stand: [-4.75, 0, -0.15], reach: 1.5, kills: 'b', sounds: ['valve'] },
+    cord: { type: 'press', kind: 'An action', name: 'Tie off the blind cord', short: 'the cord', label: 'Blind cord', what: 'tie off the blinds\' stop cord', todo: 'tie off the blind cord by the far window', at: [5.34, 1.45, -3.9], stand: [4.5, 0, -3.0], reach: 1.6, kills: 'a', sounds: ['switch'] },
+    // she stays at her table: you tell her what is wrong and she lets you tidy up
+    claire: { type: 'talk', kind: 'A character', name: 'Tell Claire what is wrong', short: 'Claire', label: 'Claire', todo: 'talk to Claire' },
   },
   talk: {
     open: ['Oh! You made me jump. Nobody comes up here this late.', 'Listen to that storm on the glass.', 'I left the bar tap open, I think. Is it hissing?', 'Do not touch the floor panel by the bar, it runs the whole room.'],
-    good: ['Claire, there is a car with its lights on downstairs. Is it yours?', 'Oh no, my battery. Thank you!'],
+    good: ['Claire, the bar tap is still running and a coaster is about to fall. Can we tidy up?', 'Oh, would you? I have not looked up in hours.'],
     bad: [['Claire, the hoist is going to fall on you!', 'That hoist has hung there since they built this place.'], ['Nice view.', 'It is better without the storm.'], ['Can we have a drink?', 'The bar is closed, sorry.'], ['We saw the future.', 'Then you know I have to finish these notes.']],
-    after: 'Not my car after all. I will wait by the lift.',
+    after: 'Thank you. I will be done soon.',
   },
   say: {
     intro: (p, q) => [[p, 'The studio. Claire is bent over her notes at the low table.'], [q, 'Something tiny in this room is going to bring something heavy down.'],
@@ -72,7 +73,7 @@ export default {
     route: (p, q) => [[q, 'A spoon, a straw and a stirrer, and it rolled straight into the ice.'], [p, 'Nothing left on the edge to fall.']],
     tap: (p, q) => [[p, 'Tap is shut. No steam.']],
     cord: (p, q) => [[q, 'Blind cord is tied off.']],
-    claire: (p, q) => [[q, 'She is out from under it.']],
+    claire: (p, q) => [[q, 'Claire is glad of the help.']],
     saved: {
       root: (p, q, w) => [[w, 'Was that the pipes? This building.'], [p, 'Just the pipes.'], [q, 'One coaster. That is all it ever was.']],
       strands: (p, q, w) => [[w, 'Why did the blinds come down?'], [q, 'Storm, probably.'], [p, 'That is all four of them. The thread is pulling at us now.']],

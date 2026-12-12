@@ -61,6 +61,8 @@ export function makeGrab({ physics, player, follow, camera }) {
     sound.play('slide', 0.35);
     return it;
   }
+  // set an item down exactly here, at rest (a thing that settles into its place)
+  function place(it, pos) { if (held === it) held = null; physics.put(it.body, pos, it.q0); physics.release(it.body); }
   function pin(it, on) {
     it.pinned = on;
     if (on) { if (held === it) held = null; physics.hold(it.body); physics.put(it.body, new THREE.Vector3(0, -20, 0), it.q0); }   // parked under the floor
@@ -100,5 +102,5 @@ export function makeGrab({ physics, player, follow, camera }) {
     for (const it of items) { it.pinned = false; it.touched = false; it.speed = 0; physics.put(it.body, it.c0, it.q0); if (it.still) physics.hold(it.body); else physics.release(it.body); }
     step();
   }
-  return { add, step, near, grab, drop, throw: toss, pin, reset, centreOf, items, byId, get held() { return held; } };
+  return { add, step, near, grab, drop, throw: toss, pin, place, reset, centreOf, items, byId, get held() { return held; } };
 }

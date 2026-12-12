@@ -36,7 +36,7 @@ export default {
   ],
   // the test valve on the first column is not in the room's build yet: a small red one is added here
   text: {
-    goal: 'Stop the PARK sign falling on Frank. Take the flask off the top stair, or stand the wet-floor sign by the red valve. Then press T.',
+    goal: 'Make the car park safe for Frank. Four things: stand the wet-floor sign by the red valve, lever the van up (put the concrete block under the steel pipe, then lean on the pipe), lock the barrier arm by the booth, and talk to Frank. Then press T.',
     panel: 'A rolling flask starts it. Each small thing you do is +20 coins. T lets the night run.',
     rescue: 'Frank goes home',
     hint: 'Look for the glowing labels: the wet-floor sign, the steel pipe by the van, the barrier lock and Frank.',
@@ -49,7 +49,6 @@ export default {
     },
   },
   clues: [
-    { id: 'flask', texts: ['Where does tonight begin? Go and look at the top of the ramp.', 'Something small is sitting on the last stair, ready to roll.', 'Pick up the flask on the stair before it rolls.'] },
     { id: 'sign', texts: ['Something rolling down the ramp knocks the trolley into the sprinkler valve on the first column.', 'The trolley needs something in its way before the valve.', 'Carry the wet-floor sign and stand it by the red valve.'] },
     { id: 'lever', texts: ['That van is parked on a slope.', 'Its wheel chock is skewed. Water will float it right out.', 'Slide the concrete block under the pipe, close to the van, then lean on the pipe.'] },
     { id: 'lock', texts: ['Frank said the barrier arm sticks.', 'If the trolley hits the barrier on its release side, the arm flies up.', 'Throw the barrier\'s manual lock.'] },
@@ -57,20 +56,19 @@ export default {
   ],
   lost: { title: 'Frank never went home.', cause: 'Joel\'s flask, rolling down the ramp into a trolley left at the bottom.' },
   tasks: {
-    // the very first link: pick Joel's flask up off the stair before it rolls
-    flask: { type: 'grab', item: 'flask', kind: 'An object', name: 'Pick up the flask on the stair', short: 'the flask', label: 'Flask', what: 'pick up the flask', at: [-16, 0.97, -2.1], kills: 'root', sounds: ['tray'] },
     // a real steel pipe over a concrete block: drag the block to the right spot under it, then lean on the far end (E)
-    lever: { type: 'adjust', kind: 'An object', name: 'Lever the van up so the chock goes in', short: 'the lever', label: 'Steel pipe', what: 'lean on the pipe', at: [0.5, 0.3, -1.05], stand: [1.2, 0, -0.5], reach: 1.2, kills: 'a', sounds: ['locked'] },
+    lever: { type: 'adjust', kind: 'An object', name: 'Lever the van up so the chock goes in', short: 'the lever', label: 'Steel pipe', what: 'lean on the pipe', todo: 'lever the van up (concrete block under the pipe, then lean on it)', at: [0.5, 0.3, -1.05], stand: [1.2, 0, -0.5], reach: 1.2, kills: 'a', sounds: ['locked'] },
     // stand the wet-floor sign in front of the valve, so the trolley hits the sign
-    sign: { type: 'grab', item: 'sign', kind: 'An object', name: 'Stand the wet-floor sign by the valve', short: 'the sign', label: 'Wet-floor sign', what: 'wet-floor sign', at: [-7.55, 0, 2.15], kills: 'root', sounds: ['slide'] },
-    lock: { type: 'press', kind: 'An action', name: 'Throw the barrier\'s manual lock', short: 'the lock', label: 'Barrier lock', what: 'throw the barrier\'s lock', at: [7.4, 1.0, 3.35], stand: [7.4, 0, 2.3], reach: 1.6, kills: 'b', sounds: ['switch', 'locked'] },
-    frank: { type: 'talk', kind: 'A character', name: 'Get Frank out of the booth', short: 'Frank', label: 'Frank', at: [9.2, 1.75, 0.8], stand: [8.9, 0, 2.3], kills: 'away' },
+    sign: { type: 'grab', item: 'sign', kind: 'An object', name: 'Stand the wet-floor sign by the valve', short: 'the sign', label: 'Wet-floor sign', what: 'wet-floor sign', todo: 'stand the wet-floor sign by the red valve', at: [-7.55, 0, 2.15], kills: 'root', sounds: ['slide'] },
+    lock: { type: 'press', kind: 'An action', name: 'Throw the barrier\'s manual lock', short: 'the lock', label: 'Barrier lock', what: 'throw the barrier\'s lock', todo: 'lock the barrier arm by the booth', at: [7.4, 1.0, 3.35], stand: [7.4, 0, 2.3], reach: 1.6, kills: 'b', sounds: ['switch', 'locked'] },
+    // he stays in the booth: you tell him what is wrong and he lets you get on with it
+    frank: { type: 'talk', kind: 'A character', name: 'Tell Frank what is wrong', short: 'Frank', label: 'Frank', todo: 'talk to Frank', at: [9.2, 1.75, 0.8], stand: [8.9, 0, 2.3] },
   },
   talk: {
     open: ['Residents only after eleven. Oh, it is you two.', 'That van has been parked on a slope with one click of handbrake all week.', 'Barrier arm sticks. I keep telling them.', 'Somebody left a trolley at the bottom of the ramp again.'],
-    good: ['Frank, your phone is ringing upstairs at the lift. Sounded urgent.', 'At this hour? Right, coming.'],
+    good: ['Frank, that van is on a slope and your barrier arm sticks. Mind if we sort them out?', 'Be my guest. I am not moving till this log is done.'],
     bad: [['Frank, the sign is going to fall on you!', 'That sign has hung there for twenty years.'], ['Nice booth.', 'It is a box with a heater. Thanks.'], ['Can we park here?', 'Residents only. I just said.'], ['We saw the future, Frank.', 'And did you see me finishing this log?']],
-    after: 'Phone stopped. I will wait here by the lift.',
+    after: 'Still writing. You two carry on.',
   },
   say: {
     intro: (p, q) => [[p, 'The car park. Frank is in his booth, writing up the log.'], [q, 'Water dripping somewhere. Something down here is already going wrong.'],
@@ -78,7 +76,7 @@ export default {
     lever: (p, q) => [[q, 'You lifted a van on your own!'], [p, 'A pipe and a block did. The chock is square now.']],
     sign: (p, q) => [[q, 'The trolley will hit the sign, not the valve.']],
     lock: (p, q) => [[q, 'Barrier arm is locked down.']],
-    frank: (p, q) => [[q, 'Frank is out of the booth.']],
+    frank: (p, q) => [[q, 'Frank is fine with it. Let us get to work.']],
     saved: {
       root: (p, q, w) => [[w, 'Who left a trolley in my aisle?'], [p, 'Kids, probably.'], [q, 'One sign in the right place.']],
       strands: (p, q, w) => [[w, 'Is that the sprinkler valve leaking?'], [q, 'Better call it in, Frank.'], [p, 'The thread is going up. All the way up.']],
@@ -146,7 +144,7 @@ export default {
     water.rotation.x = -Math.PI / 2; water.position.set(-5.6, 0.007, 1.0); water.scale.set(0.01, 0.01, 1); water.visible = false; room.group.add(water);
     const falls = (cut) => !cut.root && !(cut.a && cut.b);
     function pose(t, cut) {
-      if (t < 0 || cut.moved.has('flask')) { if (t < 0 && !hands.free) placeFlask(); return poseRest(t, cut); }
+      if (t < 0) { placeFlask(); return poseRest(t, cut); }
       const k = span(t, T.flask, T.trolley);
       const fx = -16 + 6.2 * k; flask.position.set(fx, 0.045 + 0.185 * Math.max(0, -11 - fx), -2.1 + 2.7 * k); flask.rotation.set(Math.PI / 2, 0, 0); flask.rotateY(-k * 45);
       return poseRest(t, cut);
@@ -232,7 +230,7 @@ export default {
     // The car park's own skill: the lever. A steel pipe under the van's front, over a concrete block you slide along it.
     // Push down on the far end. Too far from the van and you cannot move it; too close and it barely lifts. Find the
     // spot where one person's weight lifts a van just enough for Tanu to kick the chock in square.
-    const LV = { load: [-0.95, -1.05], len: 2.4, y0: 0.1, top: 0.2, push: 120, van: 650, travel: 0.62, need: 0.045, dL: 0.75 };
+    const LV = { load: [-0.95, -1.05], len: 2.4, y0: 0.1, top: 0.2, push: 160, van: 650, travel: 0.62, need: 0.03, dL: 0.75 };
     const steelM = new THREE.MeshStandardMaterial({ color: 0xc4c8ce, metalness: 0.7, roughness: 0.3, emissive: new THREE.Color(0.05, 0.05, 0.06) });
     const lvPivot = new THREE.Group(); room.group.add(lvPivot);
     const lvPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, LV.len, 14), steelM);
@@ -303,6 +301,8 @@ export default {
       frame(dt, time, on) { blockRing.material.opacity = on && !lv.won ? 0.4 + 0.3 * Math.sin(time * 5) : 0; },
     };
     leverSkill.reset();
+    // the block starts a few steps away, past the far end of the pipe: carrying it to the ring is the job
+    block.position.set(2.1, LV.top / 2, -1.6);
     // ------------------------------------------------------------ hands on
     // the pipe rests on the concrete block wherever the player drags it; leaning on the far end (E) lifts the van
     // only when the block is close enough to the van for a person to win, and far enough for the lift to clear the chock
@@ -322,7 +322,7 @@ export default {
         lv.dL = dL; const st2 = lvState();
         press.k = 0; press.good = st2.moment >= 1 && st2.lift >= LV.need;
         if (st2.moment < 1) { kit.sound.play('locked', 0.3); return { good: false, line: 'It will not budge. The block is too far from the van. Push it closer.' }; }
-        if (st2.lift < LV.need) { kit.sound.play('slide', 0.3); return { good: false, line: `It lifts, but only ${(st2.lift * 100).toFixed(1)} centimetres. Move the block back from the van a little.` }; }
+        if (st2.lift < LV.need) { kit.sound.play('slide', 0.3); return { good: false, line: 'It lifts, but not enough. Move the block back from the van a little.' }; }
         return { good: true, line: 'It is up! I kicked the chock in square.' };
       },
     };
@@ -341,15 +341,24 @@ export default {
       if (k >= 1.8) { press.k = -1; tiltVan(0); }
     }
     hands.items = {
-      flask: { o: flask, mass: 0.5, name: 'Joel\'s flask', hold: 0.2, high: 0.95, knock: 'tray', still: true },
       sign: P.wet_sign ? { o: P.wet_sign, mass: 2.5, name: 'the wet-floor sign', hold: 0.45, high: 0.4, friction: 0.9, knock: 'slide' } : null,
       block: { o: block, mass: 18, name: 'the concrete block', hold: 0.4, high: 0.35, knock: 'bang' },
     };
     if (!hands.items.sign) delete hands.items.sign;
     const SIGN_AT = V([-7.55, 0, 2.15]), tmpV = new THREE.Vector3();
+    // where the block works: a painted ring on the floor under the pipe. Set the block down near it and it settles there
+    const SWEET = V([LV.load[0] + 0.28, LV.top / 2, LV.load[1]]);
+    const sweetRing = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.25, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.2, 0.5), transparent: true, opacity: 0.55, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    sweetRing.rotation.x = -Math.PI / 2; sweetRing.position.set(SWEET.x, 0.012, SWEET.z); room.group.add(sweetRing);
+    const snapBlock = (h) => {
+      const b = h.byId.block; if (!b) return;
+      const c = h.centreOf(b), d = Math.hypot(c.x - SWEET.x, c.z - SWEET.z);
+      sweetRing.visible = !(d < 0.06);
+      if (h.held !== b && d > 0.06 && d < 0.6 && c.y < 0.4) { h.place(b, SWEET); kit.sound.play('bang', 0.4); kit.bursts.dust(SWEET.clone(), 30, 0.8); }
+    };
     hands.judge = (h) => {
-      const out = {}, fl = h.byId.flask, sg = h.byId.sign;
-      out.flask = h.held === fl || h.centreOf(fl).distanceTo(fl.c0) > 0.5;
+      const out = {}, sg = h.byId.sign;
+      snapBlock(h);
       if (sg) { const c = h.centreOf(sg); const up = tmpV.set(0, 1, 0).applyQuaternion(sg.o.quaternion).y; out.sign = h.held !== sg && Math.hypot(c.x - SIGN_AT.x, c.z - SIGN_AT.z) < 1.0; void up; }   // standing or knocked flat, it is in the trolley's way
       return out;
     };
