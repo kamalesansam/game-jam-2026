@@ -1,6 +1,6 @@
 import { juice } from '../engine/juice.js';
 
-// The game feel of the gym, the car park and the studio that the sound cues alone cannot give (src/engine/juice.js has
+// The game feel of the gym, the car park, the studio and the west landing that the sound cues alone cannot give (src/engine/juice.js has
 // the rest): the heartbeat as the minute comes near, a beat of warm light for each thing done that takes the person out
 // of the chain (more for the one that stops it at the root), another when they walk away from where it lands, and the
 // heart held high through the minute itself when nothing has saved them. It only watches the level (floor-level.js);

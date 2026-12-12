@@ -13,7 +13,7 @@ juice.attach({ play });                         // once the player exists: steps
 play.update(dt * juice.scale);                  // hit-stop and slow motion reach the world through this
 ```
 
-It is on the skywalk, the kitchen, levels 3 to 5 (`src/floor-main.js`) and the ending. A page that swaps its player
+It is on the skywalk, the kitchen, levels 3 to 6 (`src/floor-main.js`) and the ending. A page that swaps its player
 or its scene (the tower) calls `juice.attach({ play, scene })` again; that costs nothing.
 
 ## Five levels, by how much the moment matters
@@ -66,7 +66,7 @@ From a file that should not import it:
 Each level keeps a small watcher that only reads the level's state: `src/levels/skywalk-juice.js` (the heartbeat on
 the glass, the door release filling under your finger, a beat for every person off the glass),
 `src/missions/kitchen-juice.js` (the heartbeat, the beat when the strip is made safe, the slow fall of the rack) and
-`src/levels/floor-juice.js` (levels 3 to 5: the heartbeat in the last twenty seconds, a beat for each thing done).
+`src/levels/floor-juice.js` (levels 3 to 6: the heartbeat in the last twenty seconds, a beat for each thing done).
 Copy one for a new level.
 
 ## Cards
