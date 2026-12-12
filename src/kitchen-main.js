@@ -138,6 +138,8 @@ window.addEventListener('keydown', (e) => {
     else if (mission.st.paused && (e.key === 'r' || e.key === 'R')) { mission.restart(); play.input.lock(); }
     // to the menu: a fresh page, so the kitchen is freed (src/main.js)
     else if ((mission.st.paused || mission.st.menu || mission.st.phase === 'done' || mission.st.phase === 'lost') && (e.key === 'm' || e.key === 'M')) location.assign('/');
+    // Grace is saved: Enter goes on to level 3, the gym (src/floor-main.js), with the room code if two are playing
+    else if (mission.st.phase === 'done' && e.key === 'Enter') { const here = new URLSearchParams(location.search), to = new URLSearchParams({ level: '3' }); for (const k of ['room', 'as', 'lead', 'local']) if (here.has(k)) to.set(k, here.get(k)); location.assign('/?' + to); }
     return;
   }
   const i = '123'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);
@@ -160,6 +162,7 @@ function applySettings(v) {
 window.addEventListener('bat:settings', (e) => applySettings(e.detail));
 const clock = new THREE.Clock();
 let frames = 0, acc = 0, warm = 0, slow = 0, lowQuality = false;
+let kitchenDone = false, nextTold = false;
 function dropQuality() { lowQuality = true; kitchen.mirror.visible = false; if (kitchen.topMirror) kitchen.topMirror.visible = false; renderer.shadowMap.enabled = false; scene.traverse((m) => { if (m.material) m.material.needsUpdate = true; }); }
 applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null'));
 renderer.info.autoReset = false;
@@ -169,6 +172,12 @@ renderer.setAnimationLoop(() => {
   kitchen.tick(t, camera);
   if (cinema && cinema.active) { cinema.tick(dt); mission.grace.update(dt); }
   else if (play.active) { play.update(dt); mission.frame(dt, t); } else controls.update();
+  if (!kitchenDone && (mission.st.phase === 'saved' || mission.st.phase === 'done')) {
+    // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
+    kitchenDone = true;
+    try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const got = Array.isArray(v) ? v : []; if (!got.includes(2)) localStorage.setItem('bat.saved', JSON.stringify([...got, 2])); } catch { /* storage off */ }
+  }
+  if (kitchenDone && mission.st.phase === 'done' && !nextTold && mission.st.t > 9) { nextTold = true; mission.hud.tip('Enter for the next level: the gym. M for the menu.', 600); }
   renderer.info.reset();
   post.render(t, dt);
   warm += dt;
