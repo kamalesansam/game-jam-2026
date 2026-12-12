@@ -17,6 +17,7 @@ export const T = {
   crack: 0.4, bolt: 2.2, react: 2.5, strip: 2.6, stripLet: 2.78, holdFrom: 2.0, power: 3.0, brace: 3.4,
   rail: 4.8, railEnd: 5.4, rib: 6.2, bearing: 7.4, partner: 8.4, you: 9.0, end: 9.8,
 };
+const EMERGENCY = 1.1;           // candela of each amber battery lamp after the power cut
 const LEAD = 0.2;               // chain seconds between a death being certain and the contact
 const SLOW = 0.12, RAMP = 0.25, HOLD = 0.5;   // design doc 5.1: ramp to 0.12 speed over 0.25 s, hold half a second
 const REACH = 0.95, FACING = Math.PI / 3;
@@ -159,6 +160,16 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
   // ------------------------------------------------------------ pose: every moving thing at chain time t
   const lamps = Object.entries(room.lights).filter(([n]) => n.startsWith('lamp_')).map(([, l]) => [l, l.intensity]);
+  // emergency light: when the mains go, the battery lights the floor-level strips amber, low, so faces still read in
+  // the dark. Three lamps at ankle height along the walkway, on the span, and the rail light lines warmed to match.
+  const AMBER = new THREE.Color(0xff9a3c);
+  const emergency = [-3.1, 0, 3.1].map((x, i) => {
+    const l = new THREE.PointLight(AMBER, 0, 4.5, 2); l.castShadow = false;
+    l.position.copy(span.worldToLocal(new THREE.Vector3(x, 0.18, i === 1 ? 1.25 : -1.25))); span.add(l); return l;
+  });
+  const railLines = room.lampGlow.filter((m) => /rail_lights/.test(m.name)).map((m) => {
+    m.material = m.material.clone(); return [m, m.material.emissive.clone()];
+  });
   const doorLeaves = [[parts.door_n, -1], [parts.door_s, 1]].filter(([p]) => p).map(([p, s]) => [p, p.position.clone(), s]);
   const fallen = { strip: null, brace: null, rib: null };
   function pose(t) {
@@ -174,6 +185,13 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (t >= T.power) p = 0;
     for (const [l, i0] of lamps) l.intensity = i0 * p;
     for (const m of room.lampGlow) m.material.emissiveIntensity = m.userData.glow * p;
+    // the battery takes over a moment after the dark, with a stutter as it comes in
+    const tb = t - T.power - 0.35;
+    const e = tb < 0 ? 0 : tb < 0.25 ? (Math.sin(tb * 90) > 0 ? 0.7 : 0.1) : 1;
+    for (const l of emergency) l.intensity = EMERGENCY * e;
+    for (const [m, c] of railLines) {
+      if (e > 0) { m.material.emissive.copy(AMBER); m.material.emissiveIntensity = m.userData.glow * 0.12 * e; } else m.material.emissive.copy(c);
+    }
     const lit = 0.3 + 0.7 * p;   // what is left without the lamps: the city through the glass
     for (const [mat, e, c] of room.spanBaked) { if (mat.emissiveIntensity !== undefined) mat.emissiveIntensity = e * lit; if (c && mat.isMeshBasicMaterial) mat.color.copy(c).multiplyScalar(lit); }
     // the door
