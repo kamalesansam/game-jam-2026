@@ -57,7 +57,11 @@ export class Natural {
         dir(S.upper, S.fore, d1);
         const back = d1.dot(fwd);
         const swing = THREE.MathUtils.clamp(-legF * 1.1, -0.36, 0.4);
-        const want = d1.clone().addScaledVector(fwd, (0.03 + swing - back) * a).normalize();
+        // and in to the body: some clips (Tanu's) idle with the arms held out in an A-pose; bring the upper arm in to
+        // a small gap from the side (outward lean at most `out`, never pulled across the body)
+        const side = new THREE.Vector3(1, 0, 0).applyQuaternion(root), lat = d1.dot(side), out = 0.14;
+        const inward = Math.abs(lat) > out ? (Math.sign(lat) * out - lat) : 0;
+        const want = d1.clone().addScaledVector(fwd, (0.03 + swing - back) * a).addScaledVector(side, inward * a).normalize();
         turnWorld(S.upper, q.setFromUnitVectors(d1, want));
         // elbow: a soft bend, more as the arm comes forward
         dir(S.upper, S.fore, d1); dir(S.fore, S.hand, d2);
