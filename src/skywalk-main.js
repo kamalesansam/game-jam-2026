@@ -5,6 +5,12 @@ import { buildSkywalk, SKY_TURN } from './rooms/skywalk.js';
 import { makePlay } from './play.js';
 import { makeSkywalkLevel } from './levels/skywalk1.js';
 import { sound } from './engine/sound.js';
+import { preloadPeople } from './engine/people.js';
+import { levelBoot } from './ui/level-boot.js';
+
+// Only the ten people on the skywalk, fetched side by side from the first moment, behind the loading screen.
+levelBoot('the skywalk');
+preloadPeople(['sam', 'tanu', 'grace', 'joel', 'frank', 'claire', 'stranger_cleaner', 'stranger_courier', 'stranger_office', 'stranger_technician']);
 
 // Level 1, the skywalk, on its own page (skywalk.html) until the menu loads levels by name.
 // ?view: orbit the empty skywalk (keys 1 to 4 change the shot). ?live: skip the opening. ?stats: frame time and budget.

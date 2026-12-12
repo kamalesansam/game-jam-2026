@@ -6,6 +6,10 @@ import { buildKitchen } from './rooms/kitchen.js';
 import { makePlay } from './play.js';
 import { makeKitchenMission } from './missions/kitchen1.js';
 import { sound } from './engine/sound.js';
+import { preloadPeople } from './engine/people.js';
+
+// the kitchen's three people, fetched side by side from the start while the room builds
+preloadPeople(['sam', 'tanu', 'grace']);
 
 // Level 2, the cafe kitchen, built on the page that plays it (/?level=2, see src/main.js). Leaving it for the menu opens a
 // fresh page, which frees the kitchen.
