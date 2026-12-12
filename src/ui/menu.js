@@ -252,6 +252,7 @@ function tile(cls, icon, img, name, help, fn) {
     el('span', { class: 'sel' }, el('span', { class: 'big' }, glyph(icon, 44), name), el('span', { class: 'help', text: help })));
 }
 function home() {
+  state.mode = 'solo';   // back from the room screens with no room: the corner says Solo again
   const saved = store.get('progress', null);
   const m = MISSIONS.find((x) => x.id === (saved?.mission || 1));
   const lead = LEADS.find((l) => l.id === state.lead);
