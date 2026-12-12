@@ -240,9 +240,10 @@ const kv = (k, v, hot) => el('div', { class: `kv${hot ? ' hot' : ''}` }, el('spa
 const subStrip = (t) => el('div', { class: 'sub', text: t });
 
 // ------------------------------------------------------------------ home: a wide banner, four tiles, tonight's panel
+// only the banner carries a picture (where the player left off); the other tiles are plain: an icon and a name
 function tile(cls, icon, img, name, help, fn) {
-  return el('button', { class: `tile ${cls}`, type: 'button', on: { click: fn } },
-    el('img', { src: img, alt: '' }), el('span', { class: 'slab' }, glyph(icon, 48)), el('span', { class: 'name', text: name }),
+  return el('button', { class: `tile ${cls}${img ? '' : ' plain'}`, type: 'button', on: { click: fn } },
+    img ? el('img', { src: img, alt: '' }) : null, el('span', { class: 'slab' }, glyph(icon, 48)), el('span', { class: 'name', text: name }),
     el('span', { class: 'sel' }, el('span', { class: 'big' }, glyph(icon, 44), name), el('span', { class: 'help', text: help })));
 }
 function home() {
@@ -251,11 +252,12 @@ function home() {
   const lead = LEADS.find((l) => l.id === state.lead);
   screen('home', [
     el('div', { class: 'hub' },
-      tile('banner', 'play', m.img, saved ? 'Continue' : 'Start the story', `Level ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, () => (saved ? start(m.id) : modePick())),
-      tile('', 'fresh', '/home/skywalk.jpg', 'New game', 'Play alone or with a partner', modePick),
-      tile('', 'together', '/home/tile-together.jpg', 'Play together', 'Two laptops, one room code', together),
-      tile('', 'missions', '/home/tile-missions.jpg', 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions),
-      tile('', 'howto', '/home/tile-howto.jpg', 'How to play', 'The keys and the thread', howTo),
+      saved ? tile('banner', 'play', m.img, `Continue: level ${m.id}, ${m.name.replace(/^The /, 'the ')}`, `${m.who}, ${m.time}. Pick up where you left off.`, () => start(m.id))
+            : tile('banner', 'play', m.img, 'New game', 'Start at level 1, the skywalk', modePick),
+      saved ? tile('', 'fresh', null, 'New game', 'Start again from level 1', modePick) : tile('', 'missions', null, 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions),
+      tile('', 'together', null, 'Play together', 'Two laptops, one room code', together),
+      saved ? tile('', 'missions', null, 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions) : tile('', 'settings', null, 'Settings', 'Sound, mouse, picture, full screen', () => settingsScreen()),
+      tile('', 'howto', null, 'How to play', 'The keys, one step at a time', howTo),
       el('div', { class: 'lead-col' },
         el('button', { class: 'lead-strip', type: 'button', 'aria-label': `You are ${lead.name}. Change lead`, on: { click: leadPick } },
           el('strong', { text: lead.name }), el('span', {}, 'Change lead', el('span', { class: 'chev', text: '›' })))),
