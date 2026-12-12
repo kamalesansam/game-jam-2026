@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { loadGLB } from './assets.js';
+import { keepBind } from './natural.js';
 
 // People come from public/characters: characters.json lists each person's file, height and where the clips live.
 let list = null;
@@ -14,6 +15,8 @@ export async function loadPerson(id, tint = null) {
   const gltf = await file(entry.file);
   const clipsFrom = entry.clips && entry.clips !== entry.file ? await file(entry.clips) : gltf;
   const model = SkeletonUtils.clone(gltf.scene);
+  keepBind(model);                       // before any clip poses it: the relaxed hands are built from the bind pose
+  model.userData.natural = !!entry.natural;
   model.traverse((m) => {
     if (!m.isMesh) return;
     m.castShadow = true; m.frustumCulled = false;
