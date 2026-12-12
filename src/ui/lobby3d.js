@@ -150,7 +150,7 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
   }
   new ResizeObserver(resize).observe(box);
 
-  let frames = 0, slow = 0;
+  let frames = 0, shown = 0, slow = 0, blackFor = 0;
   function looksBlack() {
     const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4);
     let sum = 0;
@@ -169,15 +169,18 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     }
     room.tick?.(t);
     lead?.update(dt);
-    (post || renderer).render(scene, camera);
+    if (post) post.render(t); else renderer.render(scene, camera);   // post.render takes the time (for the grain), not the scene
     // show the live lobby only once a frame has really drawn: a black frame (a model or shader that failed) keeps the pictures
-    if (!ready && frames >= 3) {
-      if (looksBlack()) { api.stop(); api.failed = true; emit(); return; }
-      ready = true; canvas.classList.add('on'); emit();
+    // The first frames are black while the room's textures and the lead are still arriving, so a black frame only
+    // counts once the lead is in, and only gives up after about eight seconds of black.
+    if (!ready && frames >= 3 && lead) {
+      if (!looksBlack()) { ready = true; canvas.classList.add('on'); emit(); }
+      else if ((blackFor += dt) > 8) { api.stop(); api.failed = true; emit(); return; }
     }
     // a machine that cannot keep up gets the still pictures back instead of a stuttering lobby
-    frames++; if (dt > 1 / 24) slow++;
-    if (frames === 120 && slow > 80) { api.stop(); canvas.classList.remove('on'); api.failed = true; emit(); }
+    // (judged only once it shows: the frames while the lead's textures upload are always slow)
+    frames++; if (ready) { shown++; if (dt > 1 / 24) slow++; }
+    if (shown === 120 && slow > 80) { api.stop(); canvas.classList.remove('on'); api.failed = true; emit(); }
   }
 
   const api = {
