@@ -7,16 +7,17 @@
   },
   "sam": {
     "file": "sam.glb",
-    "height": 1.78,
+    "height": 1.77,
     "clips": "sam.glb",
-    "note": "Manuel Animated 001. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach."
+    "note": "HAIRLINE Sam (the team's own model from the character sheets: MakeHuman CC0 head and skin, curly hair, hoodie, headphones) on the stand-in skeleton. Built by tools/avatar/hairline_leads.mjs: chin tuft painted out, face sharpened, detail normal maps, soft hair. Clips inside the GLB: idle, walk, jog, reach.",
+    "natural": true
   },
   "tanu": {
     "file": "tanu.glb",
-    "height": 1.7,
+    "height": 1.72,
     "clips": "tanu.glb",
-    "hair": "Hair bones HairNN_0..3 under Bip01 Head; swing them with src/engine/hairsway.js",
-    "note": "Fab 'Modern Female: Cat Girl' by BOXTANK2025 (Personal licence), own face and skin, carried onto the stand-in skeleton; turtleneck from 'Women Turtleneck' (Juan Ledezma, CC BY); hair recoloured toward Sky's sheet. About 30k triangles. Clips: idle, walk, jog, reach."
+    "note": "HAIRLINE Sky (the team's own model from Sky's sheet: long dark red hair, coat) on the stand-in skeleton. Built by tools/avatar/hairline_leads.mjs: face sharpened, detail normal map, matte cloth, soft hair. No Hair bones, so the hair does not swing. Clips inside the GLB: idle, walk, jog, reach.",
+    "natural": true
   },
   "grace": {
     "file": "grace.glb",

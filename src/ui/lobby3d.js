@@ -11,6 +11,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildSkywalk, SKY_TURN } from '../rooms/skywalk.js';
 import { makePost } from '../engine/post.js';
 import { HairSway } from '../engine/hairsway.js';
+import { Natural, keepBind } from '../engine/natural.js';
 
 // the lobby camera and the lead's mark, as in tools/blender/skywalk.py (Blender (x, y, z) is game (x, z, -y))
 const CAM = new THREE.Vector3(-5.0, 0.95, -0.3);
@@ -81,6 +82,7 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
 
   function makePerson(gltf) {
     const model = gltf.scene;
+    keepBind(model);
     model.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = false; } });
     const root = new THREE.Group();
     root.add(model);
@@ -95,6 +97,7 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     const parts = { pelvis: B('Pelvis'), spine: B('Spine'), chest: B('Spine2') || B('Spine1'), neck: B('Neck'), head: B('Head'),
       lUpper: B('L_UpperArm'), rUpper: B('R_UpperArm') };
     const sway = new HairSway(model);
+    const life = new Natural(model);   // relaxed arms and hands over the idle
 
     // idle poses: where the weight sits and where the head looks. A new one every 5 to 10 seconds, eased in.
     const POSES = [
@@ -130,6 +133,7 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
         turn(parts.neck, now.down * 0.5, now.look * 0.4, now.tilt * 0.5);
         turn(parts.head, now.down * 0.5 + micro * 0.01, now.look * 0.6 + micro * 0.03, now.tilt * 0.5);
         model.updateMatrixWorld(true);
+        life.update(1);
         sway.update(dt);
       },
     };

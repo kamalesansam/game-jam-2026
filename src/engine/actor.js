@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeRig } from './ozz.js';
 import { HairSway } from './hairsway.js';
+import { Natural } from './natural.js';
 
 // A person in the room: a physics character for where they can go, a rigged model and clips for how they look.
 // Movement is made to look natural the way games usually do it:
@@ -238,6 +239,12 @@ export class Actor {
       a.setEffectiveWeight(a.getEffectiveWeight() + weight);
     }
     L.mixer.update(0);
+    }
+    // the leads: relaxed arms and hands, and an arm swing that follows the steps (src/engine/natural.js), laid over
+    // the pose and held back while a one-off action such as a reach has the body
+    if (L.model.userData.natural) {
+      L.life ||= new Natural(L.model);
+      L.life.update(1 - w.over);
     }
     // hair that swings (Tanu): after the pose, so it follows the head
     L.sway ||= new HairSway(L.model);
