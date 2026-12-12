@@ -54,6 +54,19 @@ export function makeTalk(camera) {
     now = null;
   }
   const secsFor = (text) => Math.min(5, 1.4 + text.length * 0.045);
+  // A bubble dropped to the bottom sits just above whatever is already docked there (the level's instruction line,
+  // a premonition caption, the answers to pick from), so it never covers their words.
+  const DOCKED = ['m-tip', 'premo-cap', 'choice'];
+  function pinnedY(h) {
+    let y = h - 150;
+    for (const id of DOCKED) {
+      const el = document.getElementById(id);
+      if (!el || el.hidden || !el.textContent.trim()) continue;
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.top - 12 < y) y = r.top - 12;
+    }
+    return Math.max(70, y);
+  }
 
   const talk = {
     log,
@@ -73,6 +86,7 @@ export function makeTalk(camera) {
       if (now) { wait -= dt; if (wait <= 0) end(); }
       if (!now && queue.length) start(queue.shift());
       const w = window.innerWidth, h = window.innerHeight;
+      let floor = null;
       for (const [actor, b] of bubbles) {
         if (b.hidden) continue;
         v.copy(actor.root.position); v.y += (actor.height || 1.75) + 0.28;
@@ -81,7 +95,8 @@ export function makeTalk(camera) {
         // drops to the bottom of the screen like a subtitle, without its tail
         const off = v.z > 1 || !actor.root.visible || Math.abs(v.x) > 1.02 || v.y < -1.02 || v.y > 1.2;
         b.classList.toggle('pinned', off);
-        const x = off ? w / 2 : Math.min(w - 140, Math.max(140, (v.x + 1) / 2 * w)), y = off ? h - 150 : Math.max(70, (1 - v.y) / 2 * h);
+        if (off && floor === null) floor = pinnedY(h);
+        const x = off ? w / 2 : Math.min(w - 140, Math.max(140, (v.x + 1) / 2 * w)), y = off ? floor : Math.max(70, (1 - v.y) / 2 * h);
         b.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       }
     },
