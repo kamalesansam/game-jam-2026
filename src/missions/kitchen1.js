@@ -388,7 +388,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (phase === 'read') { resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; play.input.release(); sound.bed('rain', true); sound.bed('hum', true); }
     if (phase === 'live') {
       hud.clock(''); graceU = graceWant = 12; prompts.hide();
-      if (saves.S.carrying) saves.reset();   // a jug still in your hand when the drop falls is a jug that caught nothing
+      if (saves.S.carrying) saves.dropJug();   // a jug still in your hand when the drop falls is a jug that caught nothing
       if (saves.skilletOut) { st.cut.lever = 0; st.fixed.lever = true; }   // nothing can knock the lever now
     }
     if (phase === 'saved') {
