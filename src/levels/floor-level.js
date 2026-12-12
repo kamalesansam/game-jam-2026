@@ -298,6 +298,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   async function runChain() {
     if (st.phase === 'chain' || st.phase === 'off') return;
     st.phase = 'chain';
+    hud.tip('');   // the minute has come: no tip from before it stays over what follows
     const cut = { ...st.cut, moved: new Set(st.cut.moved) };
     const fatal = dead(cut);
     for (const id of Object.keys(st.carry)) if (st.carry[id]) { st.carry[id] = null; st.set[id] = true; }   // nobody holds a thing through the film
