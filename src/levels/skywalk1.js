@@ -10,6 +10,7 @@ import { captions } from '../story/captions.js';
 import { coins } from '../story/coins.js';
 import { makeTalk } from '../story/talk.js';
 import '../story/story.css';
+import { makeWeigh } from './weigh.js';
 
 // Level 1, the glass skywalk, 24 floors up. Design: docs/superpowers/specs (draft 5), section "Level 1".
 // The collapse is one continuous chain. Every moving thing is posed from the chain clock alone (pose(t)), with each
@@ -38,6 +39,8 @@ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const span01 = (t, a, b) => clamp01((t - a) / (b - a));
 const ease = (k) => k * k * (3 - 2 * k);
 const V = (a) => new THREE.Vector3().fromArray(a);
+// how long a shot's caption needs on screen to be read (real seconds)
+const readFor = (s) => (s && s.caption ? 1.3 + s.caption.length * 0.05 : 0.6);
 
 // A rod of length L hinged at one end, let go at angle a0 from upright (or, with fromLevel, a0 down from level):
 // theta'' = (3g / 2L) * sin(theta), starting at angular speed w0 (the kick of whatever let it go). Integrated once, read back as a table.
@@ -53,7 +56,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   talk.show(false);
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
   const st = { phase: 'off', t: 0, paused: false, calm: false, log: [], dead: {}, doom: null, hold: null, jammed: false,
-    doorK: 0, through: {}, said: null, slow: 1, sent: false, timeScale: 1, shot: null, winT: 0 };
+    doorK: 0, through: {}, said: null, slow: 1, sent: false, timeScale: 1, shot: null, winT: 0, shotReal: 0, lastShot: -1 };
   const reduced = { get matches() { return media.matches || st.calm; } };
   const say = (e) => st.log.push([+st.t.toFixed(3), st.phase, e]);
   const x0 = d.span.x0, x1 = d.span.x1, doorX = d.door.x, btn = V(d.button);
@@ -143,6 +146,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     { a: await mk('stranger_rib', 0, 0, 0x8c9a9c, 'temp'), x: 1.7, z: -0.7, v: 0.28, hit: 'rib' },
   ];
   const crowd = [...four.map((f) => f.a), ...strangers.map((s) => s.a)];
+  // before the pebble falls: weight on the glass (weigh.js)
+  const weigh = makeWeigh({ scene, d, hud, talk, player, partner, strangers, play });
   // long hair swings after the body has been posed (the avatar thread's hair bones; inert on a model without them)
   const sways = [player, partner, ...crowd].map((a) => [a, new HairSway(a.look.model)]);
   const portraits = new Map();
@@ -368,9 +373,20 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
   function enter(phase) {
     st.phase = phase; say('enter');
-    if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
-    if (phase === 'title') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
+    if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; st.lastShot = -1; st.shotReal = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
+    if (phase === 'title') { clearOfPeople([0, 99, 0]); resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
+    if (phase === 'weigh') {
+      resetWorld(); place(false); st.t = -0.6; st.held = false; pose(-0.6); play.cinema = null; player.locked = false; partner.locked = false;
+      camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.tip('', 0.01);
+      hud.keys('W A S D to move. Mouse to look. E asks someone to follow you, E again asks them to wait. Enter lets the pebble fall.', 8);
+      weigh.start();
+    }
+    if (phase === 'held') {   // the pebble lands on a pane with nobody on it: a ping, and nothing else
+      weigh.stop(true); st.held = true; st.t = -0.6; player.locked = true; hud.clock('');
+      play.cinema = { pos: [d.bolt[0] + 1.3, 0.75, d.bolt[2] + 1.1], look: [d.bolt[0], 0.1, d.bolt[2]] };
+    }
     if (phase === 'live') {
+      weigh.stop(); st.held = false;
       if (!st.talked) { st.talked = true; talk.say([[player, 'One pebble. That is all it took.'], [partner, 'Then we get everyone off the glass. Send me to the door button.'], [player, 'Go!']], { interrupt: true }); }
       resetWorld(); place(false); st.t = -0.6; play.cinema = null; player.locked = false; partner.locked = false;
       camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('W A S D or the arrow keys to move. Mouse to look. Q sends your partner. E uses what is in front of you.', 6);
@@ -380,7 +396,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       talk.say([[partner, 'We made it. All of us.'], [player, 'Because we saw the pebble first.']], { interrupt: true });
       sound.play('saved'); st.winT = 0; st.said = null; hud.tip('', 0.01); hud.unlabel('release'); }
     if (phase === 'done') {
-      hud.result(TEXT.win, TEXT.winSmall);
+      if (st.held) {
+        hud.result('The glass held.', 'One small step, and the pebble only pinged. ' + TEXT.winSmall);
+        if (!st.paid) { st.paid = true; coins.add(50, 'the glass held'); }
+        talk.say([[partner, 'That is it? A ping?'], [player, 'One step to the left. That was all it took.']], { interrupt: true });
+      } else hud.result(TEXT.win, TEXT.winSmall);
       // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
       try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const done = Array.isArray(v) ? v : []; if (!done.includes(1)) localStorage.setItem('bat.saved', JSON.stringify([...done, 1])); } catch { /* storage off: the menu keeps level 2 shut */ }
     }
@@ -434,7 +454,19 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (st.phase === 'premo') return stepPremo(dt, input);
     if (st.phase === 'title') {
       st.t += dt; pose(-0.6);
-      if (st.t > (reduced.matches ? 1.5 : 3.0) || input.hit('Space') || input.hit('Enter')) { hud.card(null); enter('live'); }
+      if (st.t > (reduced.matches ? 1.5 : 3.0) || input.hit('Space') || input.hit('Enter')) { hud.card(null); enter('weigh'); }
+      return;
+    }
+    if (st.phase === 'weigh') {
+      if (input.hit('KeyR')) { enter('weigh'); return; }
+      const r = weigh.step(dt, input);
+      if (r === 'held') enter('held'); else if (r === 'falls') enter('live');
+      return;
+    }
+    if (st.phase === 'held') {
+      const t0 = st.t; st.t += dt; const t = Math.min(st.t, T.crack - 0.05);
+      cues(t0, t); pose(t);
+      if (st.t > 2.6) enter('done');
       return;
     }
     if (st.phase === 'live') {
@@ -465,7 +497,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       if (st.winT > 1.2 && st.t > T.end + 1.2) enter('done');
       return;
     }
-    if (st.phase === 'done') { stepThrough(dt); if (input.hit('KeyR')) enter('live'); }
+    if (st.phase === 'done') { if (!st.held) stepThrough(dt); if (input.hit('KeyR')) enter('weigh'); }
   }
 
   function stepPremo(dt, input) {
@@ -487,17 +519,40 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       }
     }
     if (st.t > T.end + 1.5 && !SHOTS.some((x) => x.cardFor === 'player')) { st.whiteT = 0; st.timeScale = 0; return; }   // a cut without the leads' cards still ends
-    const t0 = st.t; st.t += dt;
+    // reading pace: a short shot plays in slow motion, and holds at its end, until its caption has been on long enough to read
+    const read = readFor(shot), dur = Math.max(0.05, shot.to - (st.shot > 0 ? SHOTS[st.shot - 1].to : (shot.from ?? shot.to - 1)));
+    const rate = reduced.matches ? 1 : Math.min(1, Math.max(0.12, dur / read));
+    const hold = st.t >= shot.to && st.shotReal < read && !shot.cardFor;
+    const t0 = st.t; if (!hold) st.t += dt * rate;
     stepCrowd(dt, st.t, true, shot.slow); cues(t0, st.t); pose(st.t);
-    if (st.t >= shot.to && !shot.cardFor && (!shot.slow || st.dead[shot.slow.a.id] || st.t > shot.to + 1.5)) st.shot = Math.min(SHOTS.length - 1, st.shot + 1);
+    if (st.t >= shot.to && st.shotReal >= read && !shot.cardFor && (!shot.slow || st.dead[shot.slow.a.id] || st.t > shot.to + 1.5)) st.shot = Math.min(SHOTS.length - 1, st.shot + 1);
     aim();
+  }
+  // The opening's shots were framed for the older, smaller leads. Keep the camera out of everyone's head: someone
+  // right against the lens is left out of the frame, and someone just beside it pushes the camera back a little.
+  const camHidden = new Set();
+  function clearOfPeople(pos) {
+    for (const a of camHidden) a.root.visible = true;
+    camHidden.clear();
+    const p = pos.slice();
+    for (const a of [player, partner, ...crowd]) {
+      if (!a.root.visible || p[1] > (a.height || 1.8) + 0.35) continue;
+      const dx = p[0] - a.pos.x, dz = p[2] - a.pos.z, dd = Math.hypot(dx, dz);
+      if (dd >= 0.45 && dd < 0.8) { const k = 0.8 / dd; p[0] = a.pos.x + dx * k; p[2] = Math.max(-1.0, Math.min(1.0, a.pos.z + dz * k)); }
+    }
+    // whoever is still against the lens after that is left out of this frame
+    for (const a of [player, partner, ...crowd]) {
+      if (!a.root.visible || p[1] > (a.height || 1.8) + 0.35) continue;
+      if (Math.hypot(p[0] - a.pos.x, p[2] - a.pos.z) < 0.5) { a.root.visible = false; camHidden.add(a); }
+    }
+    return p;
   }
   function aim() {
     const c = SHOTS[st.shot].cam(st.t);
-    play.cinema = { pos: c.pos, look: c.look };
+    play.cinema = { pos: clearOfPeople(c.pos), look: c.look };
     if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
   }
-  function skip() { if (st.phase !== 'premo') return; card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.timeScale = 1; white.style.opacity = '0'; enter('title'); }
+  function skip() { if (st.phase !== 'premo') return; clearOfPeople([0, 99, 0]); card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.timeScale = 1; white.style.opacity = '0'; enter('title'); }
 
   // Q: send the partner to the door release when you are looking at it (or at the door)
   function command() {
@@ -518,7 +573,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
   function frame(dt, time) {
     realTime(dt);
+    if (st.shot !== st.lastShot) { st.lastShot = st.shot; st.shotReal = 0; } else if (st.phase === 'premo' && !st.cardOn && !st.slowing && !st.paused) st.shotReal += dt;
     hud.tick(dt, tmp);
+    weigh.frame(dt, time);
     captions.show(st.phase === 'premo' && !st.paused && SHOTS[st.shot] ? SHOTS[st.shot].caption : '');
     if (!st.paused) talk.tick(dt);
     layDead();
@@ -544,14 +601,14 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       const a = reduced.matches ? 0 : shake(st.t);
       if (a > 0) { camera.position.x += Math.sin(time * 71) * a; camera.position.y += Math.cos(time * 83) * a * 0.7; camera.rotation.z += Math.sin(time * 47) * a * 0.15; }
     }
-    if (st.phase === 'won' || st.phase === 'done') {   // from the doorway, the span goes
+    if (st.phase === 'won' || (st.phase === 'done' && !st.held)) {   // from the doorway, the span goes
       play.cinema = { pos: [doorX + 0.9, 1.62, 0.55], look: [-1.5, 0.6 - 0.3 * span01(st.t, T.bearing, T.end), 0] };
       if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
     }
   }
 
   const level = {
-    st, T, hud, card, pose, player, partner, four, strangers, hazards, send, kill,
+    st, T, hud, card, pose, player, partner, four, strangers, hazards, send, kill, weigh,
     get timeScale() { return st.timeScale; },
     start() {
       let lead = player.id;
@@ -560,10 +617,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       for (const a of [player, partner, ...crowd]) a.root.visible = true;
       sound.unlock(); sound.bed('rain', true); sound.bed('hum', true);
       st.paused = false; play.frozen = false; hud.show(true); talk.show(true); coins.show(true);
-      enter(new URLSearchParams(location.search).has('live') ? 'live' : 'premo');
+      const q = new URLSearchParams(location.search);
+      enter(q.has('live') ? 'live' : q.has('weigh') ? 'weigh' : 'premo');
     },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },
-    restart() { st.paused = false; play.frozen = false; hud.card(null); enter('live'); },
+    restart() { st.paused = false; play.frozen = false; hud.card(null); enter(st.phase === 'live' ? 'live' : 'weigh'); },
     step, frame, skip,
     skipTo(phase, t = 0) { enter(phase); st.t = t; pose(t); },
     // swap the opening's camera work: pass a function (kit) => shots, the same shape as skywalk1-shots.js makes

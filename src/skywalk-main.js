@@ -5,6 +5,7 @@ import { buildSkywalk, SKY_TURN } from './rooms/skywalk.js';
 import { makePlay } from './play.js';
 import { makeSkywalkLevel } from './levels/skywalk1.js';
 import { sound } from './engine/sound.js';
+import { showChapter } from './story/intro.js';
 
 // Level 1, the skywalk, on its own page (skywalk.html) until the menu loads levels by name.
 // ?view: orbit the empty skywalk (keys 1 to 4 change the shot). ?live: skip the opening. ?stats: frame time and budget.
@@ -67,23 +68,25 @@ loadStep(loadTotal - 2, 'Setting the chain');
 const level = await makeSkywalkLevel({ room, play, scene, camera, renderer });
 loadStep(loadTotal - 1, 'Almost there');
 
-function begin() {
+async function begin() {
   controls.enabled = false;
   play.start();
   room.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });   // the light is baked in: only people cast live shadows
   play.input.lock();
   document.getElementById('press').hidden = true;
   hudView.textContent = ''; hudStats.hidden = !q.has('stats'); document.getElementById('hud-title').hidden = true;
+  if (!q.has('live') && !q.has('weigh') && !q.has('nofilm')) await showChapter({ n: 1, title: 'The glass skywalk', tasks: 'Watch the weight on the glass, and move people off the pane by the bolt.' });
   level.start();
 }
-play.input.onLockLost = () => { if (play.active && level.st.phase === 'live') level.pause(true); };
-window.addEventListener('blur', () => { if (play.active && level.st.phase === 'live') level.pause(true); });
+const playing = () => level.st.phase === 'live' || level.st.phase === 'weigh';
+play.input.onLockLost = () => { if (play.active && playing()) level.pause(true); };
+window.addEventListener('blur', () => { if (play.active && playing()) level.pause(true); });
 const names = Object.keys(room.cameras);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !play.active) return begin();
   if (play.active) {
     if ((e.code === 'Space' || e.key === 'Enter') && level.st.phase === 'premo') { level.skip(); return; }
-    if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && level.st.phase === 'live') { const on = !level.st.paused; level.pause(on); if (!on) play.input.lock(); }
+    if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && playing()) { const on = !level.st.paused; level.pause(on); if (!on) play.input.lock(); }
     else if (level.st.paused && (e.key === 'r' || e.key === 'R')) { level.restart(); play.input.lock(); }
     // after the escape: on to level 2 (the menu opens the kitchen straight away), or back to the menu
     else if (level.st.phase === 'done' && e.key === 'Enter') location.assign('/?level=2');

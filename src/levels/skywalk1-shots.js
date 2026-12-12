@@ -34,7 +34,7 @@ export function makeShots(k) {
     // 16-17. low and wide: the brace springs across at chest height toward stranger 2
     { caption: "A cross brace springs loose.", to: T.rail - 0.6, cam: (t) => ({ pos: P(wsx(s[1]) + 1.6, 0.7, 0.6), look: P(wsx(s[1]) - 0.3, 1.5, -0.5), fov: fov(24) }), slow: s[1] },
     // 19-20. you two at the east door, pushing it: locked
-    { caption: "You two are trapped at the door.", to: T.rail, cam: () => ({ pos: P(doorX - 0.3, 1.6, 0.6), look: P(doorX - 2.6, 1.5, -0.1), fov: fov(50) }) },
+    { caption: "You two are trapped at the door.", to: T.rail, cam: () => ({ pos: P(doorX - 2.8, 1.5, 0.3), look: P(doorX - 0.4, 1.35, -0.1), fov: fov(35) }) },   // a two-shot from down the walkway: the leads against the locked door
     // 22-23. long lens, compressed down the handrail as it rips out of its posts toward camera
     { caption: "The handrail tears out of its posts.", to: T.railEnd + 0.2, cam: (t) => { const f = railFront(t); return { pos: P(f + 3.2, 1.15, -1.2), look: P(f - 2.0, 1.05, -1.2), fov: fov(135) }; }, slow: s[2] },
     // 21. held breath: the whole span, dark, wind through the open bay. Nothing moves.

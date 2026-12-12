@@ -4,9 +4,15 @@
 import lines from '../src/story/voice-lines.json';
 import { voiceKey } from '../src/story/voice-key.js';
 
-const VOICES = { sam: 'TX3LPaxmHKxFdv7VOQHJ', tanu: 'EXAVITQu4vr4xnSDxMaL', grace: 'pFZP5JQG7iQjIQuC4Bku' };
+const VOICES = { sam: 'TX3LPaxmHKxFdv7VOQHJ', tanu: 'EXAVITQu4vr4xnSDxMaL', grace: 'pFZP5JQG7iQjIQuC4Bku',
+  // the skywalk strangers: Meera, Ravi, Joseph, Ana
+  stranger_strip: 'XrExE9yKIg1WjnnlVkGX', stranger_brace: 'nPczCjzI2devNBz1zQrb', stranger_rail: 'onwK4e9ZLuTAKqWW03F9', stranger_rib: 'XB0fDUnXU5powFXDhCwa',
+  // levels 3 to 5: Joel in the gym, Frank in the car park, Claire in the studio
+  joel: 'iP95p4xoKVk53GoZ742B', frank: 'pqHfZKP75CvOlQylNhV4', claire: 'Xb7hH8MSUJpSbSDYk0k2' };
 const $ = (id) => document.getElementById(id);
 const log = (s) => { $('log').textContent += s + '\n'; $('log').scrollTop = 1e9; };
+// is this line already in the game? (public/ is served at the root)
+const exists = (path) => fetch(`/${path}`, { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok && /audio/.test(r.headers.get('content-type') || '')).catch(() => false);
 const b64 = (buf) => { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 
 $('go').onclick = async () => {
@@ -17,7 +23,7 @@ $('go').onclick = async () => {
   let done = 0, made = 0, failed = 0;
   for (const { speaker, text } of todo) {
     const path = `voices/${speaker}/${voiceKey(text)}.mp3`;
-    if (!out[path]) {
+    if (!out[path] && !(await exists(path))) {   // lines already in the game are skipped, so a rerun only records new ones
       const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICES[speaker]}?output_format=mp3_44100_128`, {
         method: 'POST',
         headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
@@ -37,7 +43,7 @@ $('go').onclick = async () => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
     a.download = 'by-a-thread-voices.json'; document.body.append(a); a.click();
   }
-  log(`\nDone. ${made} made, ${failed} failed.${made ? ' Saved as by-a-thread-voices.json in your Downloads folder.' : ''}`);
+  log(`\nDone. ${made} new, ${failed} failed.${made ? ' Saved as by-a-thread-voices.json in your Downloads folder.' : ''}`);
   window.__voicesDone = { made, failed };
   document.title = failed ? 'Voices: some failed' : 'Voices: done';
   $('go').disabled = false;

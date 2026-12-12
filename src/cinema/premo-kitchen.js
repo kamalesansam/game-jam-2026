@@ -4,7 +4,7 @@ import { portraitOf } from '../ui/deathcard.js';
 // Shot list: design doc section 4.2, storyboard docs/superpowers/specs/boards/storyboard-level2-grace.jpg.
 // Chain times come from the kitchen level itself (src/missions/kitchen1.js, T), so the film shows exactly what will happen.
 // PACE stretches every camera shot (not the chain inside it), so each step of the chain plays slower and reads clearly.
-const PACE = 1.9;
+const PACE = 2.2;
 export function kitchenPremonition({ mission, renderer }) {
   const T = mission.T, g = mission.grace;
   const at = (x) => x;   // positions are the built kitchen's, in metres (game axes, Y up)
@@ -40,5 +40,5 @@ export function kitchenPremonition({ mission, renderer }) {
     { caption: "It has not happened yet. Small beginnings grow. Stop this one while it is small.", dur: 1.6, lens: 50, chain: [0, 0], cam: { pos: [0.95, 1.6, 0.45], look: [0.35, 1.5, -0.87] }, to: { pos: [0.85, 1.6, 0.35], look: [0.35, 1.5, -0.87] }, sounds: ['rewind'] },
   ]);
 }
-// every camera shot held PACE times longer; a caption never shows for less than 2.4 s
-const withPace = (shots) => shots.map((s) => (s.dur ? { ...s, dur: Math.max(s.dur * PACE, s.caption ? 2.4 : 0) } : s));
+// every camera shot held PACE times longer, and never shorter than its caption takes to read
+const withPace = (shots) => shots.map((s) => (s.dur ? { ...s, dur: Math.max(s.dur * PACE, s.caption ? 1.3 + s.caption.length * 0.05 : 0) } : s));

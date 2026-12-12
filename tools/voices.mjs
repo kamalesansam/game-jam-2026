@@ -10,6 +10,13 @@ const VOICES = {
   sam: { id: 'TX3LPaxmHKxFdv7VOQHJ', name: 'Liam' },      // young man, warm
   tanu: { id: 'EXAVITQu4vr4xnSDxMaL', name: 'Sarah' },    // young woman, soft
   grace: { id: 'pFZP5JQG7iQjIQuC4Bku', name: 'Lily' },    // older woman, British
+  stranger_strip: { id: 'XrExE9yKIg1WjnnlVkGX', name: 'Matilda' },   // Meera, on the skywalk
+  stranger_brace: { id: 'nPczCjzI2devNBz1zQrb', name: 'Brian' },     // Ravi
+  stranger_rail: { id: 'onwK4e9ZLuTAKqWW03F9', name: 'Daniel' },     // Joseph
+  stranger_rib: { id: 'XB0fDUnXU5powFXDhCwa', name: 'Charlotte' },   // Ana
+  joel: { id: 'iP95p4xoKVk53GoZ742B', name: 'Chris' },     // Joel, the gym: young man, casual
+  frank: { id: 'pqHfZKP75CvOlQylNhV4', name: 'Bill' },      // Frank, the car park: older man
+  claire: { id: 'Xb7hH8MSUJpSbSDYk0k2', name: 'Alice' },    // Claire, the studio: British woman
 };
 const key = process.env.ELEVENLABS_API_KEY;
 if (!key) { console.error('Set ELEVENLABS_API_KEY first.'); process.exit(1); }
