@@ -459,7 +459,8 @@ export function makeFilm(lens) {
     // reduced, if given, says whether the game's own setting asks for less motion: a function, asked every frame (as
     // main.js passes it), or true or false for the whole film. It is passed on to cinema.play too, as given. A film
     // still playing is skipped first, so its own await returns, and only the film playing now can switch the lens off.
-    // An onFrame of the caller's gets each shot as it was written.
+    // An onFrame of the caller's gets each shot as it was written. The list cinema.play gets is a new one (some shots
+    // are copied, see whole), with the list's own named fields (scene, actors, setup...) carried over.
     async play(cinema, shots, opts = {}) {
       const { reduced, onFrame } = opts;
       if (cinema.active) cinema.skip();
@@ -468,7 +469,8 @@ export function makeFilm(lens) {
       film.begin();
       calm = typeof reduced === 'function' ? reduced : typeof reduced === 'boolean' ? () => reduced : null;
       try {
-        return await cinema.play(shots.map(whole), { ...opts, onFrame: (local, s) => { if (current === mine) film.shot(s, local); if (onFrame) onFrame(local, source.get(s) || s); } });
+        const list = Object.assign(shots.map(whole), Object.fromEntries(Object.entries(shots).filter(([key]) => String(Number(key) >>> 0) !== key)));
+        return await cinema.play(list, { ...opts, onFrame: (local, s) => { if (current === mine) film.shot(s, local); if (onFrame) onFrame(local, source.get(s) || s); } });
       } finally { if (current === mine) { current = null; film.end(); } }
     },
   };

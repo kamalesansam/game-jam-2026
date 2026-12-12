@@ -159,7 +159,7 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     }
     room.tick?.(t);
     lead?.update(dt);
-    (post || renderer).render(scene, camera);
+    if (post) post.render(t, dt); else renderer.render(scene, camera);   // post.render takes the clock, not the scene
     if (!ready) { ready = true; canvas.classList.add('on'); emit(); }
     // a machine that cannot keep up gets the still pictures back instead of a stuttering lobby
     frames++; if (dt > 1 / 24) slow++;
