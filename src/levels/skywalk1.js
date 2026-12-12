@@ -3,6 +3,7 @@ import { Actor } from '../engine/actor.js';
 import { loadPerson } from '../engine/people.js';
 import { makeHud } from '../missions/hud.js';
 import { sound } from '../engine/sound.js';
+import { music } from '../engine/music.js';
 import { makeDeathCard, portraitOf } from '../ui/deathcard.js';
 import { makeShots } from './skywalk1-shots.js';
 import { makeSparks } from './skywalk1-sparks.js';
@@ -509,6 +510,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
   function enter(phase) {
     st.phase = phase; say('enter');
+    music.duck('film', phase === 'premo');   // the opening film has its own voices: the score waits under them
     if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
     if (phase === 'title') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; camera.position.set(-6.4, 1.5, 0.6); camera.lookAt(4.6, 1.25, 0); hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
     if (phase === 'live') {
@@ -712,11 +714,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       try { lead = JSON.parse(localStorage.getItem('bat.lead') || 'null') || lead; } catch { /* keep */ }
       if (lead !== player.id && lead === partner.id) { player.swapLook(partner); const id = player.id; player.id = partner.id; partner.id = id; }
       for (const a of [player, partner, ...crowd]) a.root.visible = true;
-      sound.unlock(); sound.bed('rain', true); sound.bed('hum', true);
+      sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); music.play('skywalk');
       st.paused = false; play.frozen = false; hud.show(true); story.start();
       enter(new URLSearchParams(location.search).has('live') ? 'live' : 'premo');
     },
-    pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },
+    pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; music.duck('pause', on); hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },
     restart() { st.paused = false; play.frozen = false; hud.card(null); enter('live'); },
     step, frame, skip,
     skipTo(phase, t = 0) { enter(phase); st.t = t; pose(t); },

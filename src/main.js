@@ -6,6 +6,7 @@ import { buildKitchen } from './rooms/kitchen.js';
 import { makePlay } from './play.js';
 import { makeKitchenMission } from './missions/kitchen1.js';
 import { sound } from './engine/sound.js';
+import { music } from './engine/music.js';
 
 // Budget for one room: 350k triangles and 300 draw calls on screen, two shadow lights, 60 fps on a laptop GPU.
 const BUDGET = { triangles: 350000, calls: 300 };
@@ -103,8 +104,10 @@ async function walk(opts = {}) {
     // a restart from the pause screen arrives with the level still running: during the film it is not, so Esc skips
     // the film as it does the first time, instead of opening the pause screen over it
     play.active = false;
+    music.play('kitchen'); music.duck('film', true);   // the score starts low under the film's voices
     // the film camera (depth of field, motion blur) is on for the film only: src/engine/lens.js
     await post.film.play(cinema, film(), { pose: (t) => mission.pose(t, { lever: null, breaker: null }), reduced: () => !!mission.st.calm });
+    music.duck('film', false);
     if (mine !== walks) return;
   } else if (cinema && cinema.active) cinema.skip();   // no film this time: one still playing ends here
   play.start();

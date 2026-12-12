@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { music } from '../engine/music.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 // The red death card (design doc section 5.2, approved by Sam): a hard cut to near black, the person's face and shoulders
@@ -228,6 +229,7 @@ export function makeDeathCard() {
     // portrait: a canvas from portraitOf (or null). len: 'level' (about 3.3 s) or 'film' (about 2.3 s).
     // The card runs on its own clock; tick(dt) advances it and returns true while it is showing.
     show({ portrait = null, name = '', line = '', len = 'level', reduced = false, seed = 7 } = {}) {
+      music.duck('card', true);
       const P = plan(len);
       cur = { P, who: buildPerson(portrait, seed), name, line, reduced, t: 0, end: reduced ? 1.2 : P.end };
       cv.setAttribute('aria-label', name ? `${name}. ${line}` : 'A stranger');
@@ -240,7 +242,7 @@ export function makeDeathCard() {
       if (cur.t >= cur.end) { cur = null; return false; }
       return true;
     },
-    hide() { cur = null; cv.hidden = true; },
+    hide() { cur = null; cv.hidden = true; music.duck('card', false); },
     duration(len = 'level', reduced = false) { return reduced ? 1.2 : plan(len).end; },
   };
   return card;

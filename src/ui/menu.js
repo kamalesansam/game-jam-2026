@@ -5,6 +5,7 @@ import './cursor.js';
 import { boot } from './loader.js';
 import { emblem, glyph } from './emblem.js';
 import { makeLiveLobby } from './lobby3d.js';
+import { music } from '../engine/music.js';
 
 // one mission in six levels, in the order the four would have died. A level opens when the one before it is done:
 // a level page records that by adding its id to localStorage 'bat.saved' (a JSON array). ?all opens every built level.
@@ -490,7 +491,7 @@ function credits() {
 
 // ------------------------------------------------------------------ pause: the mark and its tally on the left, a wheel on the right
 function pause() {
-  state.paused = true; root.classList.add('pause'); resumeBtn.hidden = false;
+  state.paused = true; root.classList.add('pause'); resumeBtn.hidden = false; music.duck('pause', true);
   root.hidden = false; cursor.on();
   const m = MISSIONS.find((x) => x.id === store.get('progress', { mission: 1 }).mission) || MISSIONS[0];
   const items = [
@@ -530,7 +531,7 @@ function pause() {
   pause._lay = lay;
 }
 window.addEventListener('resize', () => { if (state.paused && !root.hidden) pause._lay?.(); });
-function leavePause() { state.paused = false; root.classList.remove('pause'); resumeBtn.hidden = true; }
+function leavePause() { music.duck('pause', false); state.paused = false; root.classList.remove('pause'); resumeBtn.hidden = true; }
 function resume(how) {
   leavePause(); hide();
   if (how === 'esc') return;   // the level stays on its own "click to carry on" card
@@ -542,7 +543,8 @@ function resume(how) {
 function intro(next) {
   const box_ = el('div', { id: 'intro', role: 'dialog', 'aria-label': 'Intro' });
   const video = el('video', { src: INTRO.src, poster: INTRO.poster, playsinline: true, preload: 'auto' });
-  const done = () => { video.pause(); box_.remove(); window.removeEventListener('keydown', onKey, true); next(); };
+  music.duck('intro', true);
+  const done = () => { music.duck('intro', false); video.pause(); box_.remove(); window.removeEventListener('keydown', onKey, true); next(); };
   const onKey = (e) => { if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); done(); } };
   const skip = el('button', { class: 'skip', type: 'button', on: { click: done } }, kbd('Enter'), 'Skip');
   video.addEventListener('ended', done);
@@ -590,6 +592,7 @@ function show() {
   if (g?.show) try { g.show('hero'); } catch { /* the hero view is optional */ }
   if (document.pointerLockElement) document.exitPointerLock();
   root.hidden = false; cursor.on(); clockStart = performance.now(); tickClock(); home();
+  if (!goLevel) music.play('menu');   // a level page goes straight on to its level and its own cue
 }
 function hide() { root.hidden = true; cursor.off(); if (live) { live.wanted = false; live.stop(); } }
 
