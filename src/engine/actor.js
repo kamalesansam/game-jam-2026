@@ -11,6 +11,37 @@ import { HairSway } from './hairsway.js';
 // The blending itself is done by ozz-animation when its WebAssembly build is present (src/engine/ozz.js),
 // and by three.js's animation mixer otherwise. Both are fed the same clips, times and weights.
 const ACCEL = 7.5, BRAKE = 11, TURN = 9.5;   // m/s^2, m/s^2, rad/s
+const LEAN = 0.022, BANK = 0.05, LEAN_MAX = 0.12;   // radians of lean per m/s^2 of speeding up, and per rad/s of turning
+
+// How far the ground moves under a planted foot in one cycle of a clip, measured from the clip itself, so the step
+// rate in the game can match the speed exactly and the feet do not slide. Also the phase where the left foot lands,
+// so walk and jog can be blended with their steps lined up.
+function measureGait(root, model, dur, poseAt) {
+  const feet = [];
+  model.traverse((o) => { if (o.isBone && /foot/i.test(o.name) && !/toe|end|ik|nub|ball/i.test(o.name)) feet.push(o); });
+  if (feet.length < 2) return null;
+  const left = feet.find((f) => /left|_l_|_l$|\.l$|l_foot|lfoot/i.test(f.name)) || feet[0];
+  const right = feet.find((f) => f !== left && /right|_r_|_r$|\.r$|r_foot|rfoot/i.test(f.name)) || feet.find((f) => f !== left);
+  const n = 48, pts = { l: [], r: [] }, v = new THREE.Vector3();
+  const facing = root.rotation.y; root.rotation.y = 0; root.position.set(0, 0, 0);
+  for (let i = 0; i <= n; i++) {
+    poseAt(i / n); root.updateMatrixWorld(true);
+    pts.l.push(root.worldToLocal(left.getWorldPosition(v.clone()))); pts.r.push(root.worldToLocal(right.getWorldPosition(v.clone())));
+  }
+  root.rotation.y = facing;
+  const speeds = []; let land = null;
+  for (const side of ['l', 'r']) {
+    const P = pts[side], low = Math.min(...P.map((q) => q.y));
+    for (let i = 0; i < n; i++) {
+      const planted = P[i].y < low + 0.03 && P[i + 1].y < low + 0.03;
+      if (planted) speeds.push(-(P[i + 1].z - P[i].z) * n / dur);
+      if (side === 'l' && land === null && planted && i > 0 && !(P[i - 1].y < low + 0.03)) land = i / n;
+    }
+  }
+  speeds.sort((a, b) => a - b);
+  const ground = speeds.length ? speeds[Math.floor(speeds.length / 2)] : 0;
+  return ground > 0.3 ? { stride: ground * dur, land: land ?? 0 } : null;
+}
 
 export class Actor {
   constructor(name, physics, x, z, { speed = 1.55, jog = 3.2 } = {}) {
@@ -60,13 +91,28 @@ export class Actor {
       }
     }
     const k = height / 1.8;
+    const prevLook = this.look;
     this.look = {
       id: undefined, model, height, rig, mixer, actions, dur, sameGait: have.jog === have.walk, sway: null,
       w: { idle: 1, walk: 0, jog: 0, over: 0 },
       ph: { idle: 0, loco: 0, over: 0 },
       // ground covered by one cycle of each gait, from the person's height (two steps to a cycle)
-      stride: { walk: 1.42 * k, jog: 2.05 * k },
+      stride: { walk: 1.42 * k, jog: 2.05 * k }, land: { walk: 0, jog: 0 }, lean: 0, bank: 0, lastSpeed: 0, lastFacing: this.facing,
     };
+    // measure the real stride of each gait from its clip (falls back to the height rule if a clip has no clear steps)
+    for (const g of ['walk', 'jog']) {
+      if (!have[g]) continue;
+      const poseAt = (r) => {
+        if (rig) rig.pose([[g, r, 1]]);
+        else { for (const a of Object.values(actions)) a.setEffectiveWeight(0); actions[g].time = r * dur[g]; actions[g].setEffectiveWeight(1); mixer.update(0); }
+      };
+      const m = measureGait(this.root, model, dur[g], poseAt);
+      if (m) { this.look.stride[g] = m.stride; this.look.land[g] = m.land; }
+    }
+    // never run faster than the jog clip can carry without its feet skating: at most a third over its own pace
+    if (have.jog && have.jog !== have.walk) this.jogSpeed = Math.min(this.jogSpeed, (this.look.stride.jog / dur.jog) * 1.3);
+    this.root.position.copy(this.pos); this.root.rotation.y = this.facing;
+    void prevLook;
   }
 
   // Trade looks with another actor (the lead chosen in the menu takes the player's place, the other becomes the partner).
@@ -139,6 +185,17 @@ export class Actor {
     this.root.rotation.y = this.facing;
     const L = this.look;
     if (!L) return;
+    // the body leans into a speed-up and back on a stop, and banks into a turn, pivoting at the feet
+    {
+      const acc = (this.moving - L.lastSpeed) / Math.max(dt, 1e-4);
+      let turn = this.facing - L.lastFacing; turn = Math.atan2(Math.sin(turn), Math.cos(turn)) / Math.max(dt, 1e-4);
+      L.lastSpeed = this.moving; L.lastFacing = this.facing;
+      const k = Math.min(1, dt * 6), cl = (x) => Math.max(-LEAN_MAX, Math.min(LEAN_MAX, x));
+      L.lean += (cl(acc * LEAN) - L.lean) * k;
+      L.bank += (cl(-turn * BANK * Math.min(1, this.moving / 1.5)) - L.bank) * k;
+      this.root.rotation.order = 'YXZ';
+      this.root.rotation.x = L.lean; this.root.rotation.z = L.bank;
+    }
     const s = this.moving, { w, ph, dur, stride } = L;
     // how much of each gait at this speed
     const go = Math.min(1, s / 0.45);
@@ -153,10 +210,12 @@ export class Actor {
     // clocks: idle runs at its own pace; walk and jog share one step cycle whose rate matches the ground covered
     if (dur.idle) ph.idle = (ph.idle + dt / dur.idle) % 1;
     if (dur.walk) {
-      const walkRate = THREE.MathUtils.clamp(s / stride.walk, 0.55 / dur.walk, 1.7 / dur.walk);   // cycles a second
-      const jogRate = THREE.MathUtils.clamp(s / stride.jog, 0.6 / dur.jog, 1.5 / dur.jog);
+      // one shared cycle: its length is the blend of the two measured strides, so ground covered = feet moved
       const mix = w.jog / (w.walk + w.jog + 1e-6);
-      ph.loco = (ph.loco + dt * (go > 0.05 ? walkRate + (jogRate - walkRate) * mix : 1 / dur.walk)) % 1;
+      const len = stride.walk + (stride.jog - stride.walk) * mix;
+      const cycle = dur.walk + ((dur.jog || dur.walk) - dur.walk) * mix;
+      const rate = THREE.MathUtils.clamp(s / len, 0.35 / cycle, 1.9 / cycle);   // cycles a second
+      ph.loco = (ph.loco + dt * (go > 0.05 ? rate : 0.5 / dur.walk)) % 1;
     }
     let overName = null;
     if (this.current && dur[this.current.name]) {
@@ -166,7 +225,7 @@ export class Actor {
     }
     const base = 1 - (overName ? w.over : 0);
     const layers = [['idle', ph.idle, w.idle * base], ['walk', ph.loco, (L.sameGait ? w.walk + w.jog : w.walk) * base]];
-    if (!L.sameGait) layers.push(['jog', ph.loco, w.jog * base]);
+    if (!L.sameGait) layers.push(['jog', (ph.loco + L.land.jog - L.land.walk + 1) % 1, w.jog * base]);
     if (overName) layers.push([overName, ph.over, w.over]);
     if (L.rig) L.rig.pose(layers);
     else {
