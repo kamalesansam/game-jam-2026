@@ -1,0 +1,31 @@
+{
+ "character": "public/characters/claire.glb",
+ "clips": {
+  "walk": {
+   "src": "assets-src/mixamo/f_walk.fbx",
+   "style": {
+    "arm_swing": 0.9
+   }
+  },
+  "stroll": {
+   "src": "assets-src/mixamo/f_walk_normal.fbx",
+   "style": {
+    "stride": 0.82,
+    "pace": 0.85,
+    "arm_swing": 0.85
+   }
+  },
+  "jog": {
+   "src": "assets-src/mixamo/slow_run.fbx",
+   "style": {}
+  },
+  "idle": {
+   "self": "idle",
+   "loop": true
+  },
+  "reach": {
+   "self": "reach",
+   "loop": false
+  }
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "character": "public/characters/grace.glb",
+ "clips": {
+  "walk": {
+   "src": "assets-src/rocketbox/anims/f_walk_neutral_01.fbx",
+   "style": {
+    "side": 2.0
+   }
+  },
+  "stroll": {
+   "src": "assets-src/rocketbox/anims/f_walk_neutral_01.fbx",
+   "style": {
+    "side": 2.4,
+    "stride": 0.68,
+    "cadence": 0.74
+   }
+  },
+  "jog": {
+   "src": "assets-src/rocketbox/anims/f_run_slow_01.fbx",
+   "style": {
+    "side": 1.0,
+    "stride": 1.1,
+    "cadence": 1.07
+   }
+  },
+  "idle": {
+   "self": "idle",
+   "loop": true
+  },
+  "reach": {
+   "self": "reach",
+   "loop": false
+  }
+ }
+}

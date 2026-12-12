@@ -1,0 +1,46 @@
+{
+ "character": "public/characters/stranger_courier.glb",
+ "clips": {
+  "walk": {
+   "src": "assets-src/rocketbox/anims/m_walk_neutral_01.fbx",
+   "style": {
+    "head": -5,
+    "side": 1.6,
+    "cadence": 1.08,
+    "lean": 3,
+    "arm_swing": 1.1
+   }
+  },
+  "stroll": {
+   "src": "assets-src/rocketbox/anims/m_walk_neutral_01.fbx",
+   "style": {
+    "head": -5,
+    "side": 2.0,
+    "lean": 2,
+    "stride": 0.75,
+    "cadence": 0.82
+   }
+  },
+  "jog": {
+   "src": "assets-src/rocketbox/anims/m_run_slow_01.fbx",
+   "style": {
+    "side": 1.0,
+    "stride": 1.12,
+    "cadence": 1.08,
+    "lean": 2
+   }
+  },
+  "idle": {
+   "self": "idle",
+   "loop": true
+  },
+  "reach": {
+   "self": "reach",
+   "loop": false
+  },
+  "react": {
+   "self": "react",
+   "loop": false
+  }
+ }
+}

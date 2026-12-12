@@ -1,0 +1,37 @@
+{
+ "character": "assets-src/t4nu/tanu.glb",
+ "grip_src": "assets-src/rocketbox/anims/f_run_slow_01.fbx",
+ "clips": {
+  "walk": {
+   "src": "assets-src/mixamo/f_walk_feminine.fbx",
+   "style": {}
+  },
+  "stroll": {
+   "src": "assets-src/mixamo/f_walk_normal.fbx",
+   "style": {
+    "stride": 0.82,
+    "pace": 0.85
+   }
+  },
+  "jog": {
+   "src": "assets-src/mixamo/slow_run.fbx",
+   "style": {}
+  },
+  "idle": {
+   "self": "idle",
+   "loop": true,
+   "style": {
+    "relax": 1.0,
+    "grip": 0.35
+   }
+  },
+  "reach": {
+   "self": "reach",
+   "loop": false,
+   "style": {
+    "relax_L": 1.0,
+    "grip_L": 0.35
+   }
+  }
+ }
+}

@@ -1,0 +1,100 @@
+{
+ "character": "public/characters/stranger_office.glb",
+ "clips": {
+  "walk": {
+   "src": "assets-src/rocketbox/anims/f_walk_neutral_01.fbx",
+   "style": {
+    "side": 1.8,
+    "cadence": 1.05,
+    "arm_swing": 0.85,
+    "arm_swing_R": 0.35,
+    "elbow_swing_R": 0.5,
+    "elbow_R": -6,
+    "arm_out_R": 9,
+    "hold_R": 0.85,
+    "hold_frame": "hand",
+    "grip_R": 0.8
+   }
+  },
+  "stroll": {
+   "src": "assets-src/rocketbox/anims/f_walk_neutral_01.fbx",
+   "style": {
+    "side": 2.0,
+    "stride": 0.7,
+    "cadence": 0.76,
+    "arm_swing": 0.8,
+    "arm_swing_R": 0.3,
+    "elbow_swing_R": 0.5,
+    "elbow_R": -6,
+    "arm_out_R": 9,
+    "hold_R": 0.85,
+    "hold_frame": "hand",
+    "grip_R": 0.8
+   }
+  },
+  "jog": {
+   "src": "assets-src/rocketbox/anims/f_run_slow_01.fbx",
+   "style": {
+    "side": 1.0,
+    "stride": 1.1,
+    "cadence": 1.07,
+    "arm_swing_R": 0.25,
+    "elbow_swing_R": 0.3,
+    "elbow_R": -62,
+    "arm_out_R": 12,
+    "arm_fwd_R": 12,
+    "hold_R": 0.85,
+    "hold_frame": "hand",
+    "grip_R": 0.8
+   }
+  },
+  "idle": {
+   "self": "idle",
+   "loop": true,
+   "style": {
+    "hold_R": 0.9,
+    "hold_frame": "hand",
+    "arm_out_R": 5,
+    "grip_R": 0.8
+   }
+  },
+  "reach": {
+   "self": "reach",
+   "loop": false,
+   "style": {
+    "hold_R": 0.9,
+    "hold_frame": "hand",
+    "arm_out_R": 5,
+    "grip_R": 0.8
+   }
+  },
+  "react": {
+   "self": "react",
+   "loop": false,
+   "style": {
+    "still_R": 0.85,
+    "hold_R": 0.9,
+    "hold_frame": "hand",
+    "arm_out_R": 6,
+    "grip_R": 0.8
+   }
+  },
+  "phone": {
+   "self": "phone",
+   "loop": true,
+   "style": {
+    "hold_R": 0.9,
+    "hold_frame": "hand",
+    "arm_out_R": 5,
+    "grip_R": 0.8
+   }
+  }
+ },
+ "props": [
+  {
+   "node": "laptop_bag",
+   "shape": "laptop_bag",
+   "hand": "R"
+  }
+ ]
+}

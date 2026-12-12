@@ -1,0 +1,94 @@
+{
+ "character": "public/characters/stranger_technician.glb",
+ "grip_src": "assets-src/rocketbox/anims/f_run_slow_01.fbx",
+ "clips": {
+  "walk": {
+   "src": "assets-src/rocketbox/anims/m_walk_neutral_02.fbx",
+   "style": {
+    "head": -4,
+    "side": 2.0,
+    "cadence": 0.95,
+    "lean": 2,
+    "arm_swing": 0.9,
+    "arm_swing_R": 0.15,
+    "elbow_swing_R": 0.4,
+    "elbow_R": -10,
+    "arm_out_R": 18,
+    "hold_R": 0.85,
+    "hold_frame": "hand",
+    "grip_R": 0.8
+   }
+  },
+  "stroll": {
+   "src": "assets-src/rocketbox/anims/m_walk_neutral_02.fbx",
+   "style": {
+    "head": -3,
+    "side": 2.2,
+    "lean": 2,
+    "stride": 0.72,
+    "cadence": 0.78,
+    "arm_swing_R": 0.15,
+    "elbow_swing_R": 0.4,
+    "elbow_R": -10,
+    "arm_out_R": 18,
+    "hold_R": 0.85,
+    "hold_frame": "hand",
+    "grip_R": 0.8
+   }
+  },
+  "jog": {
+   "src": "assets-src/rocketbox/anims/m_run_slow_01.fbx",
+   "style": {
+    "side": 1.0,
+    "stride": 1.05,
+    "cadence": 1.02,
+    "arm_swing_R": 0.25,
+    "elbow_swing_R": 0.3,
+    "elbow_R": -40,
+    "arm_out_R": 25,
+    "arm_fwd_R": 6,
+    "hold_R": 0.85,
+    "hold_frame": "hand",
+    "grip_R": 0.8
+   }
+  },
+  "idle": {
+   "self": "idle",
+   "loop": true,
+   "style": {
+    "hold_R": 0.9,
+    "hold_frame": "hand",
+    "arm_out_R": 8,
+    "grip_R": 0.8
+   }
+  },
+  "reach": {
+   "self": "reach",
+   "loop": false,
+   "style": {
+    "hold_R": 0.9,
+    "hold_frame": "hand",
+    "arm_out_R": 8,
+    "grip_R": 0.8
+   }
+  },
+  "react": {
+   "self": "react",
+   "loop": false,
+   "style": {
+    "still_R": 0.85,
+    "hold_R": 0.9,
+    "hold_frame": "hand",
+    "arm_out_R": 6,
+    "grip_R": 0.8
+   }
+  }
+ },
+ "props": [
+  {
+   "node": "toolbag",
+   "shape": "toolbag",
+   "hand": "R"
+  }
+ ]
+}
