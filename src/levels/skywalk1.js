@@ -78,8 +78,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const crackEnd = d.crack[d.crack.length - 1][0];
   const crackPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), x0), crackBack = new THREE.Plane(new THREE.Vector3(1, 0, 0), -x0);
   renderer.localClippingEnabled = true;
-  // the pack's red glow in the crack, held under the lamps' brightness so it reads as light in the glass, not a mark on screen
-  for (const n of ['sw_crack', 'sw_crack_edge']) parts[n]?.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.clippingPlanes = [crackPlane, crackBack]; m.material.emissiveIntensity = Math.min(m.material.emissiveIntensity ?? 1, 1) * 0.35; } });
+  // the crack catches the light the way broken glass does: pale and silvery (Sam ruled out red guide lines)
+  for (const n of ['sw_crack', 'sw_crack_edge']) parts[n]?.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.clippingPlanes = [crackPlane, crackBack]; m.material.color?.set(0xe4ecef); m.material.emissive?.set(0x9aa6ab); m.material.emissiveIntensity = 0.12; m.material.roughness = 0.15; m.material.metalness = 0.3; } });
 
   // the pebble comes in on the courier's shoe, pops out on the threshold plate and skitters into the glass joint by the
   // bolt cover (CHIP), where the gust's pane edge closes on it and chips the glass. The crack runs from that chip.
@@ -120,8 +120,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   function fourAt(f, t, out) {
     const turn = T.bolt + 0.3 + f.delay, walkTo = Math.max(-9.2, f.x + 0.42 * Math.min(t, turn));
     if (t < turn) return out.set(walkTo, 0, f.z);
-    const run = (t - turn) * 3.0, back = walkTo - run;
-    return out.set(Math.max(back, -9.5), 0, f.z * (back < -6.4 ? 0.4 : 1));
+    // from 0.42 m/s east to 3 m/s west with a quarter-second turn: v = -3 + 3.42 e^(-u/0.25), integrated
+    const u = t - turn, back = walkTo - 3.0 * u + 3.42 * 0.25 * (1 - Math.exp(-u / 0.25));
+    return out.set(Math.max(back, -9.5), 0, f.z * (1 - 0.6 * ease(span01(-back, 5.9, 6.9))));
   }
   // a stranger walks east until the bolt goes, then stands looking back at the noise
   const strangerAt = (s, t, out) => out.set(s.x + s.v * Math.min(t, T.bolt), 0, s.z);
@@ -183,7 +184,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (t < t0 || x < b.x[0] - R || x > b.x[1] + R) return false;
     const ang = fall.angle(name, t), across = b.south ? b.z - z : z - b.z;   // how far in from its wall
     if (across < 0 || across > b.h * Math.sin(ang) + R) return false;
-    return across / Math.max(Math.tan(ang), 1e-3) < HEAD;   // the brace's height above this point is under a head
+    // the brace's height above the side of the body nearest the wall: a shoulder and head are in its way before the centre is
+    return Math.max(0, across - R) / Math.max(Math.tan(ang), 1e-3) < HEAD + 0.12;
   }
 
   // ------------------------------------------------------------ pose: every moving thing at chain time t
@@ -229,8 +231,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     fall.pose(t);
     // power: a dip at the bolt, a stutter as the strip goes, then dark at three seconds
     let p = 1;
-    if (t > T.bolt && t < T.bolt + 0.25) p = 0.4 + 0.6 * Math.abs(Math.sin((t - T.bolt) * 31));
-    if (t > T.strip && t < T.power) p = 0.25 + 0.75 * (Math.sin(t * 57) > 0.1 ? 1 : 0.15);
+    // at most three slow dips a second (WCAG 2.3.1), and none with reduced motion
+    const dip = (c, w) => Math.exp(-(((t - c) / w) ** 2));
+    if (!reduced.matches && t < T.power) p = 1 - 0.5 * dip(T.bolt + 0.1, 0.07) - 0.6 * dip(T.strip + 0.05, 0.06) - 0.7 * dip(T.strip + 0.32, 0.06);
     if (t >= T.power) p = 0;
     for (const [l, i0] of lamps) l.intensity = i0 * p;
     for (const m of room.lampGlow) m.material.emissiveIntensity = m.userData.glow * p;
@@ -357,15 +360,31 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
   // once a frame, after the people have moved: the dead lie down and ride the span
   const q = new THREE.Quaternion(), qy = new THREE.Quaternion(), qx = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+  // How a struck body goes over: not an eased turn but a toppling body, a 1.7 m rod about its feet given a shove, so it is
+  // slow to start and fast to land (theta'' = 3g / 2L sin theta), then a small bounce off the floor and still. Worked out
+  // once at 120 Hz; the feet skid back a little as it lands.
+  const TOPPLE = (() => {
+    const out = [], g = 9.81, L = 1.7, land = Math.PI * 0.48, h = 1 / 120;
+    let th = 0.06, w = 0.9;
+    for (let i = 0; i < 240; i++) {
+      out.push(th);
+      w += (3 * g / (2 * L)) * Math.sin(th) * h; th += w * h;
+      if (th > land) { th = land; w = -w * 0.22; }
+      if (th >= land - 1e-3 && Math.abs(w) < 0.15) w = 0;
+    }
+    return out;
+  })();
+  const toppled = (u) => { const x = clamp01(u * 120 / (TOPPLE.length - 1)) * (TOPPLE.length - 1), i = Math.floor(x), j = Math.min(i + 1, TOPPLE.length - 1); return TOPPLE[i] + (TOPPLE[j] - TOPPLE[i]) * (x - i); };
   function layDead() {
     for (const a of [...crowd, player, partner]) {
       const k = st.dead[a.id];
       if (!k) continue;
-      const fall = ease(clamp01((st.t - k.t) / 0.55));
-      qy.setFromAxisAngle(Y, k.facing); qx.setFromAxisAngle(X, -fall * Math.PI * 0.48);
+      const th = toppled(Math.max(0, st.t - k.t)), fall = th / (Math.PI * 0.48);
+      qy.setFromAxisAngle(Y, k.facing); qx.setFromAxisAngle(X, -th);
       if (k.onSpan) { a.root.position.copy(span.localToWorld(tmp.copy(k.local))); a.root.quaternion.copy(span.quaternion).multiply(qy).multiply(qx); }
       else { a.root.position.copy(k.world); a.root.quaternion.copy(qy).multiply(qx); }
       a.root.position.y += 0.05 * fall;
+      a.root.position.x += Math.sin(k.facing) * 0.18 * fall * fall; a.root.position.z += Math.cos(k.facing) * 0.18 * fall * fall;   // the feet skid
     }
   }
 
@@ -409,7 +428,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   function enter(phase) {
     st.phase = phase; say('enter');
     if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
-    if (phase === 'title') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
+    if (phase === 'title') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; camera.position.set(-6.4, 1.5, 0.6); camera.lookAt(4.6, 1.25, 0); hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
     if (phase === 'live') {
       resetWorld(); place(false); st.t = -0.6; play.cinema = null; player.locked = false; partner.locked = false;
       camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('W A S D or the arrow keys to move. Mouse to look. Q sends your partner. E uses what is in front of you.', 6);
@@ -445,7 +464,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     }
     if (st.phase !== 'premo') return;
     if (st.cardOn) {
-      if (!card.tick(dt)) { card.hide(); st.cardOn = false; st.timeScale = 1; if (st.cardFor === 'player') { st.whiteT = 0; st.timeScale = 0; } }
+      if (!card.tick(dt)) {
+        // the frame the card goes must already be the next picture: the white for the player, else the next shot's camera
+        if (st.cardFor === 'player') { st.whiteT = 0.08; white.style.opacity = '1'; card.hide(); st.cardOn = false; st.timeScale = 0; return; }
+        card.hide(); st.cardOn = false; st.timeScale = 1; nextShot(); aim(); camera.position.fromArray(play.cinema.pos); camera.lookAt(...play.cinema.look);
+      }
       return;
     }
     if (st.whiteT !== null && st.whiteT !== undefined) {
@@ -531,8 +554,12 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (st.t > T.end + 1.5 && !SHOTS.some((x) => x.cardFor === 'player')) { st.whiteT = 0; st.timeScale = 0; return; }   // a cut without the leads' cards still ends
     const t0 = st.t; st.t += dt;
     stepCrowd(dt, st.t, true, shot.slow); cues(t0, st.t); pose(st.t);
-    if (st.t >= shot.to && !shot.cardFor && (!shot.slow || st.dead[shot.slow.a.id] || st.t > shot.to + 1.5)) st.shot = Math.min(SHOTS.length - 1, st.shot + 1);
+    nextShot();
     aim();
+  }
+  function nextShot() {
+    const shot = SHOTS[st.shot];
+    if (st.t >= shot.to && !shot.cardFor && (!shot.slow || st.dead[shot.slow.a.id] || st.t > shot.to + 1.5)) st.shot = Math.min(SHOTS.length - 1, st.shot + 1);
   }
   function aim() {
     const c = SHOTS[st.shot].cam(st.t);
