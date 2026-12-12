@@ -4,17 +4,28 @@
  "clips": {
   "walk": {
    "src": "assets-src/mixamo/standard_walk.fbx",
-   "style": {}
+   "style": {
+    "upright": 0.8,
+    "trunk": 3
+   }
   },
   "stroll": {
    "src": "assets-src/mixamo/m_walk_standard.fbx",
    "style": {
-    "pace": 0.85
+    "stride": 0.92,
+    "pace": 0.85,
+    "upright": 0.8,
+    "trunk": 2,
+    "bob": 0.6
    }
   },
   "jog": {
    "src": "assets-src/mixamo/slow_run.fbx",
-   "style": {}
+   "style": {
+    "upright": 0.3,
+    "knee_floor": 20,
+    "trunk": 10
+   }
   },
   "idle": {
    "self": "idle",
