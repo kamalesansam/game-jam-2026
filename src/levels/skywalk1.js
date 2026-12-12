@@ -115,8 +115,12 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     { a: await mk('stranger_rib', 0, 0, null, 'stranger_technician'), x: 1.7, z: -0.7, v: 0.28, hit: 'rib' },
   ];
   const crowd = [...four.map((f) => f.a), ...strangers.map((s) => s.a)];
+  // the death card's portraits, one per look (the leads can trade looks at the start). level.warmCards() builds them
+  // behind the loading screen: built on first use each one froze the card for 0.15 to 0.7 s, and caught the person
+  // mid-fall. Each is taken in the person's standing pose (one update at no time step puts the idle on).
   const portraits = new Map();
-  const portrait = (a) => { if (!portraits.has(a)) portraits.set(a, portraitOf(renderer, a.look)); return portraits.get(a); };
+  const portrait = (a) => { if (!portraits.has(a.look)) portraits.set(a.look, portraitOf(renderer, a.look)); return portraits.get(a.look); };
+  const warmCards = () => { for (const a of [player, partner, ...strangers.map((s) => s.a)]) { a.update(0); portrait(a); } };
 
   // where the four are at chain time t: a slow walk east onto the glass, then back west and through the lobby door
   function fourAt(f, t, out) {
@@ -713,7 +717,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },
     restart() { st.paused = false; play.frozen = false; hud.card(null); enter('live'); },
-    step, frame, skip,
+    step, frame, skip, warmCards,
     skipTo(phase, t = 0) { enter(phase); st.t = t; pose(t); },
     // test hook, like play.push: the crowd where they are at chain time t, animated by one frame (frame-by-frame checks)
     debugPeople(t, dt = 1 / 30) {

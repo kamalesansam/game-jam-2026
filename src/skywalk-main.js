@@ -5,6 +5,7 @@ import { buildSkywalk, SKY_TURN } from './rooms/skywalk.js';
 import { makePlay } from './play.js';
 import { makeSkywalkLevel } from './levels/skywalk1.js';
 import { sound } from './engine/sound.js';
+import { warmScene } from './engine/warm.js';
 
 // Level 1, the skywalk, on its own page (skywalk.html) until the menu loads levels by name.
 // ?view: orbit the empty skywalk (keys 1 to 4 change the shot). ?live: skip the opening. ?stats: frame time and budget.
@@ -66,6 +67,11 @@ const play = await makePlay({ canvas, camera, room, scene });
 loadStep(loadTotal - 2, 'Setting the chain');
 const level = await makeSkywalkLevel({ room, play, scene, camera, renderer });
 loadStep(loadTotal - 1, 'Almost there');
+// every texture and shader the film and the level draw goes to the GPU now, behind the loading screen, not on the frame
+// each piece or person first comes into view (src/engine/warm.js)
+await warmScene(renderer, scene, camera);
+// the death card's portraits, after the warm-up, so they only build their own shaders
+level.warmCards();
 
 function begin() {
   controls.enabled = false;
