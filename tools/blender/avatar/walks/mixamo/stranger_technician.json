@@ -15,7 +15,9 @@
     "hold_R": 0.85,
     "hold_frame": "hand",
     "grip_R": 0.8,
-    "arm_out_R": 10
+    "arm_out_R": 10,
+    "upright": 0.8,
+    "trunk": 3
    }
   },
   "stroll": {
@@ -25,7 +27,11 @@
     "hold_frame": "hand",
     "grip_R": 0.8,
     "arm_out_R": 10,
-    "pace": 0.85
+    "pace": 0.85,
+    "upright": 0.8,
+    "trunk": 2,
+    "stride": 0.9,
+    "bob": 0.6
    }
   },
   "jog": {
@@ -38,7 +44,10 @@
     "elbow_swing_R": 0.3,
     "elbow_R": -30,
     "arm_out_R": 20,
-    "arm_fwd_R": 6
+    "arm_fwd_R": 6,
+    "upright": 0.3,
+    "knee_floor": 20,
+    "trunk": 10
    }
   },
   "idle": {
