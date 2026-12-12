@@ -686,6 +686,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
         praise: { kicker: together() ? 'You both made it' : 'You made it', hero: 'Off the glass' }, after: () => { if (st.phase === 'done') hud.tip(small, 3600); } });   // the reward has said it: only the one instruction stays
       // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
       try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const done = Array.isArray(v) ? v : []; if (!done.includes(1)) localStorage.setItem('bat.saved', JSON.stringify([...done, 1])); } catch { /* storage off: the menu keeps level 2 shut */ }
+      window.dispatchEvent(new CustomEvent('bat:beaten', { detail: { id: 1 } }));   // src/net/player.js logs the save for a named player
     }
     story.enter(phase);
   }

@@ -12,6 +12,7 @@ import { makeHud } from './missions/hud.js';
 import { makeTally, mark, people, PEOPLE } from './ui/tally.js';
 import { preloadPortraits } from './ui/threadcard.js';
 import { makeCredits } from './ui/credits.js';
+import { player as me } from './net/player.js';
 
 // The ending (ending.html). Spec: docs/superpowers/specs/2026-12-12-ending-and-save-moments-design.md, part 2.
 // The west landing, where the span was. The pebble that started it is still in the threshold: take it (played).
@@ -94,6 +95,7 @@ const TIMES = { sam: '11:11 PM', tanu: '11:11 PM', grace: '11:14 PM', joel: '11:
 const saved = people();
 for (const p of PEOPLE) mark(p.id, saved[p.id + 'At'] || TIMES[p.id]);
 const credits = makeCredits({
+  by: me.name,   // the credits name the player who saved the six (never spoken, only written)
   cast: PEOPLE.map((p) => ({ id: p.id, name: p.name, time: saved[p.id + 'At'] || TIMES[p.id] })),
   team: [['Made by', 'Sam Kamalesan, Tanushka V'], ['Code, scenes and sound', 'Claude, under their direction']],   // (the owner's wording, as on the menu's credits screen)
   onAgain: () => { try { localStorage.removeItem('bat.people'); } catch { /* nothing kept */ } location.assign('/skywalk.html?play'); },
@@ -188,6 +190,7 @@ window.addEventListener('bat:settings', (e) => applySettings(e.detail));
 try { applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null')); } catch { applySettings(null); }
 // reaching the ending is kept, so the menu can offer it again
 try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const done = Array.isArray(v) ? v : []; if (!done.includes('end')) localStorage.setItem('bat.saved', JSON.stringify([...done, 'end'])); } catch { /* storage off */ }
+me.sync();
 
 // the waiting view: the gap, from the landing
 camera.position.set(-6.6, 1.6, 0.9); camera.lookAt(2, 1.0, -0.3);

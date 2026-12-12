@@ -6,6 +6,7 @@
 // Supabase project set (src/net/config.js), or with ?local in the address, a BroadcastChannel stands in: two tabs of
 // the same browser on one laptop can then play together, which is how the co-op is tested.
 import { SUPABASE } from './config.js';
+import { player, setPartnerName } from './player.js';
 
 const GONE_AFTER = 3.5;   // seconds without a word from the partner before they count as gone
 
@@ -25,7 +26,7 @@ export async function openRoom(code, role) {
   const me = role, other = role === 'host' ? 'guest' : 'host';
   const setHere = (on, info) => {
     if (on) room.lastHeard = performance.now();
-    if (info) room.partner = info;
+    if (info) { room.partner = info; setPartnerName(info.name); }   // their nickname, for the words on screen
     if (room.here === on) return;
     room.here = on;
     for (const fn of partnerFns) fn(on);
@@ -37,8 +38,8 @@ export async function openRoom(code, role) {
     if (fns) for (const fn of fns) fn(msg.data);
   };
   // a hello every second: it says I am still here, and who I am playing
-  let hello = {};
-  room.hello = (info) => { hello = { ...hello, ...info }; room.send('hi', hello); };
+  let hello = { name: player.name };
+  room.hello = (info) => { hello = { ...hello, ...info, name: player.name }; room.send('hi', hello); };
   const beat = setInterval(() => {
     room.send('hi', hello);
     if (room.here && performance.now() - room.lastHeard > GONE_AFTER * 1000) setHere(false);
