@@ -255,7 +255,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   function goSolo() { coop.solo = true; coop.goneAt = 0; if (st.menu) { st.menu = false; play.input.enabled = true; st.paused = true; } play.frozen = !!st.paused; hud.card(st.paused ? TEXT.paused : null, st.paused ? TEXT.pausedSmall : ''); say('solo'); }
   function driveRemote(dt) {
     const m = coop.remote;
-    if (st.through[partner.id] || st.dead[partner.id]) return;
+    // through the door they are walked on by stepThrough; in the lift lobby (west) they are still their own to move, and may come back
+    if ((st.through[partner.id] && !st.west[partner.id]) || st.dead[partner.id]) return;
     if (!m || m.ph !== st.phase) { partner.walk(0, 0, dt); return; }
     const dx = m.x - partner.pos.x, dz = m.z - partner.pos.z, dd = Math.hypot(dx, dz);
     if (dd > 2.5) { partner.teleport(m.x, m.z, m.f); return; }
@@ -269,8 +270,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (h.ph !== st.phase) return;
     if (!st.doom && !st.rewind && !h.doom && !h.rw) { if (Math.abs(h.t - st.t) > 0.25) st.t = h.t; else st.t += (h.t - st.t) * 0.3; }
     st.hold = h.hold; st.jammed = h.jammed; st.through = { ...h.through };
+    st.west = { ...(h.west || {}) };   // before the locks below: in the lift lobby you keep your feet
     for (const id of Object.keys(st.through)) if (!st.west[id]) actorById(id).locked = true;
-    st.west = { ...(h.west || {}) }; escort.applyNetState(h.esc, actorById); st.before = h.bf ?? st.before;
+    escort.applyNetState(h.esc, actorById); st.before = h.bf ?? st.before;
     if (h.doom && !st.doom && !st.rewind) doom(actorById(h.doom.id), h.doom.how);
   }
   function coopSend() {
