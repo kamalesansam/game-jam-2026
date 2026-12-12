@@ -78,7 +78,7 @@ async function begin() {
   if (!q.has('live') && !q.has('weigh') && !q.has('nofilm') && introDue()) await showIntro();
   // Space on the card skips the vision it leads into, as Space does during the vision
   let skipFilm = false;
-  if (!q.has('live') && !q.has('weigh') && !q.has('nofilm')) skipFilm = (await showChapter({ n: 1, title: 'The glass skywalk', vision: false })).skip;
+  if (!q.has('live') && !q.has('weigh') && !q.has('nofilm')) skipFilm = (await showChapter({ n: 1, title: 'The glass skywalk', vision: true })).skip;
   level.start({ skipFilm });
 }
 // a vision replayed at the end of a round pauses like play does (Esc), and Space skips it
