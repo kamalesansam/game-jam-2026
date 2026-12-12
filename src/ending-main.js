@@ -42,7 +42,7 @@ const CAST = [
   { id: 'stranger_cleaner', name: 'Ruth', from: [1.5, 3.15], via: [0.1, 3.0], thanks: [-1.25, 2.36], out: [[-2.55, 3.3], [-3.6, 3.35]], spot: [-4.2, 2.95], hands: 'heart' },
   { id: 'stranger_courier', name: 'Courier', from: [2.0, 3.55], via: [0.2, 3.35], thanks: [-1.2, 2.94], out: [[-2.55, 3.3], [-3.6, 3.45]], spot: [-4.2, 3.7], hands: 'wave' },
   { id: 'grace', name: 'Grace', from: [2.9, 2.4], thanks: [-1.75, 1.95], out: [], spot: [-2.9, 0.6], hands: 'heart' },
-  { id: 'joel', name: 'Joel', from: [3.1, 3.1], thanks: [-2.1, 2.4], out: [[-2.55, 3.3]], spot: [-3.55, 3.75], hands: 'shake' },
+  { id: 'joel', name: 'Joel', from: [3.1, 3.1], thanks: [-2.28, 2.4], out: [[-2.55, 3.3]], spot: [-3.55, 3.75], hands: 'shake' },
   { id: 'frank', name: 'Frank', from: [3.8, 2.6], thanks: [-1.75, 1.95], out: [[-2.5, 1.15]], spot: [-3.45, 1.1], hands: 'cap' },
   { id: 'claire', name: 'Claire', from: [4.0, 3.3], thanks: [-1.75, 1.95], out: [], spot: [-2.9, 3.5], hands: 'bow' },
 ];
@@ -188,8 +188,8 @@ const hold = (t, a, b, edge = 0.6) => ramp(t, a, a + edge) * (1 - ramp(t, b - ed
 const V = () => new THREE.Vector3();
 const BONES = {
   s1: 'Bip01_Spine1', s2: 'Bip01_Spine2', neck: 'Bip01_Neck', head: 'Bip01_Head',
-  uar: 'Bip01_R_UpperArm', far: 'Bip01_R_Forearm', har: 'Bip01_R_Hand', mr: 'Bip01_R_Finger2',
-  ual: 'Bip01_L_UpperArm', fal: 'Bip01_L_Forearm', hal: 'Bip01_L_Hand', ml: 'Bip01_L_Finger2',
+  uar: 'Bip01_R_UpperArm', far: 'Bip01_R_Forearm', har: 'Bip01_R_Hand', mr: 'Bip01_R_Finger2', ir: 'Bip01_R_Finger1', pr: 'Bip01_R_Finger4',
+  ual: 'Bip01_L_UpperArm', fal: 'Bip01_L_Forearm', hal: 'Bip01_L_Hand', ml: 'Bip01_L_Finger2', il: 'Bip01_L_Finger1', pl: 'Bip01_L_Finger4',
   mcl: 'Bip01_LMouthCorner', mcr: 'Bip01_RMouthCorner', ckl: 'Bip01_LCheek', ckr: 'Bip01_RCheek',
   lul: 'Bip01_LUpperlip', lur: 'Bip01_RUpperlip', ebl: 'Bip01_LEyeBlinkBottom', ebr: 'Bip01_REyeBlinkBottom',
   etl: 'Bip01_LEyeBlinkTop', etr: 'Bip01_REyeBlinkTop', jaw: 'Bip01_MJaw',
@@ -235,6 +235,127 @@ function oneHand(a, S) {
   across.addScaledVector(fingers, -across.dot(fingers)).normalize();
   return { fingers, across };
 }
+// ---- an ordinary pair of hands for someone whose own are one piece with the forearm (Sam)
+// Sam's own hands are about 7 cm long and sit mostly inside his long sleeves, with a spiked glove rim around them: fine
+// hanging at his side, but held up to wave or held out to shake they read as a stump. For this page he gets a pair of
+// ordinary hands: the hand of one of the other people here (cut from their skin where it follows the hand and finger
+// bones, with its own copy of those bones, so the fingers can curl), set at the end of his sleeve. It is placed every
+// frame from the forearm, so nothing has to twist the sleeve to turn the palm. His own little hand is folded away
+// inside the sleeve. If any step fails he keeps what he had.
+function bodyOf(a, S) {
+  let body = null, most = 0;
+  a.root.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const fore = o.skeleton.bones.findIndex((x) => x.name === `Bip01_${S}_Forearm`); if (fore < 0) return;
+    const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight; let n = 0;
+    for (let i = 0; i < si.count; i++) for (let k = 0; k < 4; k++) if (sw.getComponent(i, k) > 0.5 && si.getComponent(i, k) === fore) { n++; break; }
+    if (n > most) { most = n; body = { o, fore }; }
+  });
+  return body;
+}
+// the piece of skin that is the hand: the largest piece, joined edge to edge, that follows nothing but the forearm
+function islandOf(o, fore) {
+  const g = o.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, idx = g.index;
+  if (!idx) return null;
+  const N = pos.count, rep = new Int32Array(N), seen = new Map(), par = new Int32Array(N);
+  for (let i = 0; i < N; i++) {
+    const k = `${Math.round(pos.getX(i) * 2e4)},${Math.round(pos.getY(i) * 2e4)},${Math.round(pos.getZ(i) * 2e4)}`, j = seen.get(k);
+    if (j === undefined) { seen.set(k, i); rep[i] = i; } else rep[i] = j;
+    par[i] = i;
+  }
+  const find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+  for (let t = 0; t < idx.count; t += 3) { const a = find(rep[idx.getX(t)]); par[find(rep[idx.getX(t + 1)])] = a; par[find(rep[idx.getX(t + 2)])] = a; }
+  const all = new Map(), on = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    let w = 0; for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === fore) w += sw.getComponent(i, k);
+    if (w > 0.5) on[i] = 1;
+    const c = find(rep[i]); let st = all.get(c); if (!st) all.set(c, st = { n: 0, f: 0 }); st.n++; if (w > 0.5) st.f++;
+  }
+  let best = -1, most = 0; for (const [c, st] of all) if (st.f > 0.9 * st.n && st.n > most) { most = st.n; best = c; }
+  if (best < 0 || most < 200) return null;
+  const list = []; for (let i = 0; i < N; i++) if (find(rep[i]) === best) list.push(i);
+  return { list, on };
+}
+const HAND_TINT = [0.67, 0.54, 0.45];   // the lender's skin is lighter than Sam's
+function newHand(p, S, donor) {
+  const rig = S === 'R' ? p.rigid.r : p.rigid.l, body = bodyOf(p.a, S);
+  if (!rig || !body || !donor) return null;
+  const { o, fore } = body, isl = islandOf(o, fore);
+  if (!isl) return null;
+  // ---- the lender's hand: the skin that follows the hand and finger bones, and a copy of those bones as they were bound
+  const mine = new RegExp(`^Bip01_${S}_(Hand|Finger)`);
+  let from = null;
+  donor.a.root.traverse((m) => {
+    if (!m.isSkinnedMesh) return;
+    const set = new Set(); m.skeleton.bones.forEach((x, i) => { if (mine.test(x.name)) set.add(i); }); if (!set.size) return;
+    const si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, keep = new Uint8Array(si.count); let n = 0;
+    for (let i = 0; i < si.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (set.has(si.getComponent(i, k))) w += sw.getComponent(i, k); if (w > 0.5) { keep[i] = 1; n++; } }
+    if (n > 60 && (!from || n > from.n)) from = { m, set, keep, n };
+  });
+  if (!from || !from.m.geometry.index) return null;
+  const dm = from.m, dg = dm.geometry, dsk = dm.skeleton, di = dg.index;
+  const hi = dsk.bones.findIndex((x) => x.name === `Bip01_${S}_Hand`); if (hi < 0) return null;
+  const root = dsk.bones[hi].clone(true), nb = [], old = [];
+  root.traverse((x) => { const i = dsk.bones.findIndex((y) => y.name === x.name); if (x.isBone && i >= 0) { nb.push(x); old.push(i); } });
+  const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4();
+  nb.forEach((x, i) => {
+    if (x === root) { x.position.set(0, 0, 0); x.quaternion.identity(); x.scale.set(1, 1, 1); return; }
+    const pi = dsk.bones.findIndex((y) => y.name === x.parent.name);
+    m1.copy(dsk.boneInverses[pi]).multiply(m2.copy(dsk.boneInverses[old[i]]).invert()).decompose(x.position, x.quaternion, x.scale);
+    x.userData.rest = x.quaternion.clone();
+  });
+  const map = new Map(old.map((x, i) => [x, i])), used = new Map(), order = [], tri = [];
+  for (let t = 0; t < di.count; t += 3) {
+    const a = di.getX(t), b = di.getX(t + 1), c = di.getX(t + 2);
+    if (!from.keep[a] || !from.keep[b] || !from.keep[c]) continue;
+    for (const v of [a, b, c]) { if (!used.has(v)) { used.set(v, order.length); order.push(v); } tri.push(used.get(v)); }
+  }
+  if (order.length < 60) return null;
+  const geo = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'uv', 'tangent']) {
+    const src = dg.attributes[name]; if (!src) continue;
+    const arr = new Float32Array(order.length * src.itemSize);
+    order.forEach((v, i) => { for (let k = 0; k < src.itemSize; k++) arr[i * src.itemSize + k] = src.getComponent(v, k); });
+    geo.setAttribute(name, new THREE.BufferAttribute(arr, src.itemSize));
+  }
+  const dsi = dg.attributes.skinIndex, dsw = dg.attributes.skinWeight, ji = new Uint16Array(order.length * 4), jw = new Float32Array(order.length * 4);
+  order.forEach((v, i) => { for (let k = 0; k < 4; k++) { ji[i * 4 + k] = map.get(dsi.getComponent(v, k)) ?? 0; jw[i * 4 + k] = dsw.getComponent(v, k); } });   // what followed the forearm follows the wrist
+  geo.setAttribute('skinIndex', new THREE.BufferAttribute(ji, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(jw, 4));
+  geo.setIndex(tri);
+  const mat = dm.material.clone(); mat.color.setRGB(...HAND_TINT);
+  const mesh = new THREE.SkinnedMesh(geo, mat); mesh.name = `hand_${S}`; mesh.castShadow = true; mesh.frustumCulled = false;
+  const holder = new THREE.Group(); holder.name = `wrist_${S}`; holder.add(root);
+  holder.scale.setScalar(dsk.bones[hi].getWorldScale(new THREE.Vector3()).x * (p.a.height || 1.75) / (donor.a.height || 1.8));
+  mesh.bind(new THREE.Skeleton(nb, old.map((x) => dsk.boneInverses[x].clone())), dm.bindMatrix);
+  // which way that hand's fingers run and where its thumb side is, seen from its wrist
+  const at = (n) => nb.find((x) => x.name === `Bip01_${S}_Finger${n}`);
+  if (!at(1) || !at(2) || !at(4) || at(2).parent !== root) return null;
+  const fl = at(2).position.clone().normalize(), al = at(1).position.clone().sub(at(4).position);
+  al.addScaledVector(fl, -al.dot(fl)).normalize();
+  const local = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(fl, al, new THREE.Vector3().crossVectors(fl, al))).invert();
+  // ---- his own arm: where the sleeve ends, and his little hand folded away up the sleeve
+  const inv = o.skeleton.boneInverses[fore], pos = o.geometry.attributes.position, v = new THREE.Vector3(), mine2 = new Set(isl.list);
+  const P = (i) => v.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix).applyMatrix4(inv);
+  let far = 0, near = Infinity, cuff = 0;
+  for (const i of isl.list) { const d = P(i).length(); far = Math.max(far, d); near = Math.min(near, d); }
+  for (let i = 0; i < pos.count; i++) if (isl.on[i] && !mine2.has(i)) cuff = Math.max(cuff, P(i).length());
+  cuff = Math.min(Math.max(cuff, near + 0.3 * (far - near)), far);
+  const anchor = new THREE.Vector3(), tuck = new THREE.Vector3(); let na = 0, nt = 0;
+  for (const i of isl.list) {
+    const d = P(i).length();
+    if (d > cuff - 0.14 * far && d < cuff - 0.05 * far) { anchor.add(v); na++; }
+    if (d < near + 0.2 * (far - near)) { tuck.x += pos.getX(i); tuck.y += pos.getY(i); tuck.z += pos.getZ(i); nt++; }
+  }
+  if (!na || !nt) return null;
+  anchor.divideScalar(na); tuck.divideScalar(nt);
+  o.geometry = o.geometry.clone();
+  const mp = o.geometry.attributes.position;
+  for (const i of isl.list) mp.setXYZ(i, tuck.x, tuck.y, tuck.z);
+  mp.needsUpdate = true;
+  scene.add(holder); p.a.root.add(mesh);
+  const fingers = [1, 2, 3, 4].flatMap((n) => ['', '1', '2'].map((k) => at(`${n}${k}`)).filter(Boolean));
+  return { S, mesh, holder, root, fore: o.skeleton.bones[fore], rig, anchor, al, local, fingers, palm: 0.7 * at(2).position.length() * holder.scale.x, F: new THREE.Vector3(), T: new THREE.Vector3(), w: 0, curl: 0 };
+}
 function person(a, lead) {
   const b = {}, byName = {};
   a.root.traverse((o) => { if (o.isBone) byName[o.name] = o; });
@@ -244,6 +365,7 @@ function person(a, lead) {
   for (const k of ['mcl', 'mcr', 'ckl', 'ckr', 'lul', 'lur', 'ebl', 'ebr', 'etl', 'etr']) if (b[k]) rest[k] = b[k].position.clone();
   if (a.look) a.look.ph.idle = Math.random();   // nobody breathes in step
   const p = { a, b, rest, lead, id: a.id, yaw: 0, pitch: 0, smile: 0, blink: 2 + Math.random() * 3, ph: Math.random() * 6.28, spot: null, thanks: null, in: null, out: null, line: null, hands: '' };
+  p.fingers = [1, 2, 3, 4].flatMap((n) => ['', '1', '2'].map((k) => byName[`Bip01_R_Finger${n}${k}`]).filter(Boolean));   // right hand, knuckle to tip
   p.rigid = { r: oneHand(a, 'R'), l: oneHand(a, 'L') };
   people.push(p); cast[a.id] = p; return p;
 }
@@ -279,6 +401,12 @@ await shrink(play.player.model);
 }
 step('Bringing everyone together:');
 const sam = cast.sam, tanu = cast.tanu;
+for (const p of people) {
+  if (!p.rigid.r && !p.rigid.l) continue;
+  const lender = cast.frank || cast.stranger_courier;
+  p.graft = {};
+  for (const S of ['R', 'L']) { try { p.graft[S.toLowerCase()] = newHand(p, S, lender); } catch (err) { console.warn('[ending] no new hand', S, err); p.graft[S.toLowerCase()] = null; } }
+}
 
 // when each one sets off: to reach the two of them just before their line, and to move on just after it.
 // The four strangers come over together, and Mira speaks for them.
@@ -371,6 +499,47 @@ function rollHand(fore, hand, rig, thumb, w) {
   tD.copy(thumb); tD.addScaledVector(axis, -tD.dot(axis)).normalize();
   turnWorld(fore, qr.setFromAxisAngle(axis, Math.atan2(axis.dot(v1.crossVectors(tC, tD)), tC.dot(tD)) * w));
 }
+// a hand that follows its own bones, turned about the line of its fingers until its thumb side lies toward `thumb`
+function rollTo(hand, mid, idx, pinky, thumb, w) {
+  if (!hand || !mid || !idx || !pinky || w <= 0.002) return;
+  hand.getWorldPosition(tH); mid.getWorldPosition(tM);
+  const axis = tX.copy(tM).sub(tH).normalize();
+  idx.getWorldPosition(tC); pinky.getWorldPosition(tD); tC.sub(tD); tC.addScaledVector(axis, -tC.dot(axis)).normalize();
+  tD.copy(thumb); tD.addScaledVector(axis, -tD.dot(axis)).normalize();
+  turnWorld(hand, qr.setFromAxisAngle(axis, Math.atan2(axis.dot(v1.crossVectors(tC, tD)), tC.dot(tD)) * w));
+}
+// ---- Sam's new hands (newHand): set at the end of the sleeve every frame, after the arm has been posed
+const qh = new THREE.Quaternion(), qg = new THREE.Quaternion(), mB = new THREE.Matrix4(), bx = V(), by = V(), bz = V();
+const CURL = [0.55, 0.7, 0.45];   // knuckle, middle and last joint of a finger, in radians at a full curl
+const joint = (b) => (/\d\d$/.test(b.name) ? (b.name.endsWith('2') ? 2 : 1) : 0);
+const tQ = V();
+function handQ(h, F, T, out) {
+  bx.copy(F).normalize(); const d = T.dot(bx); by.copy(T).addScaledVector(bx, -d).normalize(); bz.crossVectors(bx, by);
+  return out.setFromRotationMatrix(mB.makeBasis(bx, by, bz)).multiply(h.local);
+}
+// a gesture asks for the hand: fingers along F, thumb side toward T, w of the way there, fingers curled by `curl` (0 open, 1 closed)
+function askHand(h, F, T, w, curl) { h.F.copy(F); h.T.copy(T); h.w = w; h.curl = curl; }
+function placeHands(p) {
+  if (!p.graft) return;
+  for (const h of [p.graft.r, p.graft.l]) {
+    if (!h) continue;
+    h.fore.updateWorldMatrix(true, false);
+    h.fore.getWorldQuaternion(qf);
+    // at rest it lies where his own hand did: fingers down the line of the arm, thumb to the front
+    handQ(h, tC.copy(h.rig.fingers).applyQuaternion(qf), tD.copy(h.rig.across).applyQuaternion(qf), qh);
+    if (h.w > 0.002) qh.slerp(handQ(h, h.F, h.T, qg), h.w);
+    h.holder.position.copy(h.anchor).applyMatrix4(h.fore.matrixWorld);
+    h.holder.quaternion.copy(qh);
+    for (const b of h.fingers) b.quaternion.copy(b.userData.rest);
+    h.holder.updateMatrixWorld(true);
+    // the fingers: a little curled at rest, opened to wave, closed round the other hand to shake
+    const c = (0.4 + (h.curl - 0.4) * h.w) * (h.S === 'R' ? 1 : -1);
+    tX.copy(h.al).applyQuaternion(qh).normalize();   // the line across the palm, in the room
+    for (const b of h.fingers) turn(b, tX, c * CURL[joint(b)]);
+    h.holder.updateMatrixWorld(true);
+    h.w = 0;
+  }
+}
 // hands held together low in front, the way someone stands to bow
 function clasp(p, w) {
   if (w <= 0.002 || !p.b.s1) return; dirs(p);
@@ -439,7 +608,8 @@ function wave(p, w, t) {
   if (w <= 0.002 || !up) return; dirs(p);
   const out = left ? lf : rt, s = Math.sin(t * 6.2832 * 1.15 + p.ph);
   const fore = left ? p.b.fal : p.b.far, hand = left ? p.b.hal : p.b.har, rig = left ? p.rigid.l : p.rigid.r;
-  if (rig && fore && hand) {
+  const gh = p.graft && (left ? p.graft.l : p.graft.r);
+  if (rig && fore && hand && !gh) {
     // a hand that is one piece with its forearm: the elbow is lifted out to the side, the forearm stands up from it
     // and sways from the elbow, and it is turned until the fingers point up and the open palm faces the way the body does
     up.getWorldPosition(tS); fore.getWorldPosition(tE); hand.getWorldPosition(tH);
@@ -453,22 +623,47 @@ function wave(p, w, t) {
   }
   up.getWorldPosition(tg).addScaledVector(out, 0.2 + 0.07 * s).addScaledVector(UP, 0.3).addScaledVector(fw, 0.2);
   reach(up, fore, hand, tg, w, pole.set(0, -1, 0).addScaledVector(out, 0.6));
-  aim(hand, left ? p.b.ml : p.b.mr, want.copy(UP).addScaledVector(out, 0.35 * s), w * 0.9);
+  if (gh) askHand(gh, want.copy(UP).addScaledVector(out, 0.35 * s), left ? rt : lf, w, 0.1);   // open palm to the front
+  else aim(hand, left ? p.b.ml : p.b.mr, want.copy(UP).addScaledVector(out, 0.35 * s), w * 0.9);
 }
 // two people shake right hands at a point between them
 const grip = V();
 function shake(pa, pb, w, t) {
   if (w <= 0.002 || !pa.b.uar || !pb.b.uar) return;
   pa.b.uar.getWorldPosition(v1); pb.b.uar.getWorldPosition(v2);
-  grip.copy(v1).add(v2).multiplyScalar(0.5); grip.y = Math.min(v1.y, v2.y) - 0.33 + 0.022 * w * Math.sin(t * 6.2832 * 1.3);
+  grip.copy(v1).add(v2).multiplyScalar(0.5); grip.y = Math.min(v1.y, v2.y) - 0.3 + 0.022 * w * Math.sin(t * 6.2832 * 1.3);
   for (const p of [pa, pb]) {
     dirs(p);
     // a hand that is one piece with its forearm has its "wrist" bone at the fingertips: those go past the meeting
     // point into the other palm, and the forearm is rolled thumb up
-    tg.copy(grip).addScaledVector(fw, p.rigid.r ? 0.06 : -0.035);
+    const gh = p.graft && p.graft.r;
+    if (gh || !p.rigid.r) {
+      // palm against palm, thumbs up, fingers closed round the other hand: each palm a finger's width to its owner's
+      // right of the meeting point
+      want.copy(fw).addScaledVector(UP, -0.08).normalize();
+      tg.copy(grip).addScaledVector(rt, 0.014);
+      pole.set(0, -1, 0).addScaledVector(rt, 0.45);
+      if (gh) {
+        // the arm brings the old fingertip bone there first; then the little that is left, so the new palm is on the spot
+        reach(p.b.uar, p.b.far, p.b.har, tg, w, pole);
+        p.b.far.updateWorldMatrix(true, false); p.b.har.getWorldPosition(tQ);
+        tC.copy(gh.anchor).applyMatrix4(p.b.far.matrixWorld).addScaledVector(want, gh.palm);
+        tQ.addScaledVector(tD.copy(tg).sub(tC), w);
+        reach(p.b.uar, p.b.far, p.b.har, tQ, 1, pole);
+        askHand(gh, want, UP, w, 1);
+      } else {
+        reach(p.b.uar, p.b.far, p.b.har, tQ.copy(tg).addScaledVector(want, -0.065), w, pole);
+        aim(p.b.har, p.b.mr, want, w * 0.9); rollTo(p.b.har, p.b.mr, p.b.ir, p.b.pr, UP, w * 0.9);
+        if (p.b.ir && p.b.pr) {
+          p.b.ir.getWorldPosition(tC); p.b.pr.getWorldPosition(tD); tX.copy(tC).sub(tD).normalize();
+          for (const b of p.fingers) turn(b, tX, 0.75 * w * CURL[joint(b)]);
+        }
+      }
+      continue;
+    }
+    tg.copy(grip).addScaledVector(fw, 0.06);
     reach(p.b.uar, p.b.far, p.b.har, tg, w, pole.set(0, -1, 0).addScaledVector(rt, 0.45));
-    if (p.rigid.r) rollHand(p.b.far, p.b.har, p.rigid.r, UP, w);
-    else aim(p.b.har, p.b.mr, want.copy(fw).addScaledVector(UP, -0.1), w * 0.9);
+    rollHand(p.b.far, p.b.har, p.rigid.r, UP, w);
   }
 }
 
@@ -529,7 +724,8 @@ function live(p, dt, t) {
     else if (p.hands === 'cap') cap2(p, g);
     else if (p.hands === 'wave' || p.hands === 'waveL') wave(p, g, t);
     else if (p.hands === 'bow') clasp(p, g);
-    if (bye > 0) { if (p.hands === 'bow' || p.id === 'stranger_cleaner') heart(p, bye); else wave(p, bye, t); }
+    // Mira stands right behind Sam: a raised hand of hers showed above his head like a hand of his own
+    if (bye > 0) { if (p.hands === 'bow' || p.id === 'stranger_cleaner' || p.id === 'stranger_office') heart(p, bye); else wave(p, bye, t); }
   } else {
     // the two leads: they wait, turn to the people coming, answer, and at the end look at us
     const other = p === sam ? tanu : sam;
@@ -557,6 +753,7 @@ function live(p, dt, t) {
   }
   p.smile += (smile - p.smile) * Math.min(1, dt * 2.5);
   face(p, dbg.smile ?? p.smile, dbg.open ?? open, dt);
+  placeHands(p);
 }
 
 // ------------------------------------------------------------ the camera: a few held shots, cut on each new speaker
