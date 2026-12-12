@@ -71,6 +71,9 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
 
   // ------------------------------------------------------------ people
   const player = play.player;
+  // these rooms have no steps: a person must never step up onto a bench, a box or a thing someone set down (Jolt's
+  // default lets a character climb 40 cm, which stood the partner on the gym bench, floating)
+  try { const su = play.physics.update.mWalkStairsStepUp; su.SetY(0.06); play.physics.update.mWalkStairsStepUp = su; } catch { /* older build */ }
   const mk = async (name, at) => {
     const a = new Actor(name, play.physics, at[0], at[1]);
     const p = await loadPerson(name); a.setModel(p.model, p.clips, p.height); a.id = p.id;
