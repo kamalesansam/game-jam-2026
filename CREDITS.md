@@ -1,5 +1,7 @@
 # Credits and disclosure
 
+By a Thread is made by **Sam Kamalesan** and **Tanushka V**.
+
 This file lists every outside resource in the game, as the jam rules ask (rules 5 and 6).
 Raw downloads are kept out of the repository in `assets-src/`. The files in `public/` are our optimised copies:
 meshes simplified and compressed, textures resized and converted.

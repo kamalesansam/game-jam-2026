@@ -1,0 +1,24 @@
+# Cloudflare Pages headers (same rules as vercel.json)
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/characters/*
+  Cache-Control: public, max-age=0, must-revalidate
+/models/*
+  Cache-Control: public, max-age=0, must-revalidate
+/textures/*
+  Cache-Control: public, max-age=0, must-revalidate
+/rooms/*
+  Cache-Control: public, max-age=0, must-revalidate
+/props/*
+  Cache-Control: public, max-age=0, must-revalidate
+/home/*
+  Cache-Control: public, max-age=0, must-revalidate
+/hdri/*
+  Cache-Control: public, max-age=0, must-revalidate
+/voices/*
+  Cache-Control: public, max-age=0, must-revalidate
+/fonts/*
+  Cache-Control: public, max-age=0, must-revalidate
+/cursor/*
+  Cache-Control: public, max-age=0, must-revalidate
