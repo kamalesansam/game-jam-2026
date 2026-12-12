@@ -177,13 +177,25 @@
 #home .tile.plain .name { left: calc(var(--pad) * 2 + var(--u) * 34); top: 0; display: flex; align-items: center; background: none; padding: 0 var(--pad) 0 calc(var(--u) * 6); font-size: max(15px, calc(var(--u) * 19)); }
 /* the third column is where the lead stands in the picture. It holds one short strip at its top left, clear of the lead */
 #home .lead-col { grid-column: 3; grid-row: 1 / span 3; min-width: 0; display: flex; align-items: flex-start; pointer-events: none; }
+#home .lead-drop { pointer-events: auto; position: relative; width: 30%; }
 #home .lead-strip {
-  pointer-events: auto; appearance: none; border: 0; margin: 0; width: 30%; box-sizing: border-box; min-height: var(--barh); padding: calc(var(--u) * 8) var(--pad);
+  appearance: none; border: 0; margin: 0; width: 100%; box-sizing: border-box; min-height: var(--barh); padding: calc(var(--u) * 8) var(--pad);
   background: var(--strip); color: var(--page); text-align: left; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: calc(var(--u) * 2);
 }
 #home .lead-strip strong { font-size: var(--t-lg); font-weight: 600; line-height: 1.1; letter-spacing: 0.04em; text-transform: uppercase; }
 #home .lead-strip span { font-size: var(--t-sm); line-height: 1.4; color: var(--dim); white-space: nowrap; display: flex; align-items: center; gap: calc(var(--u) * 6); }
-#home .lead-strip .chev { font-size: 1.4em; line-height: 1; color: inherit; }
+#home .lead-strip .chev { font-size: 1.4em; line-height: 1; color: inherit; transform: rotate(90deg); transition: transform 160ms var(--ease-standard); }
+#home .lead-strip[aria-expanded="true"] .chev { transform: rotate(-90deg); }
+/* the dropdown: the two leads, flush under the strip. The one in the lobby is marked */
+#home .lead-list { position: absolute; left: 0; right: 0; top: 100%; display: flex; flex-direction: column; background: var(--strip); box-shadow: 0 1px 0 0 color-mix(in srgb, var(--page) 18%, transparent) inset; }
+#home .lead-list[hidden] { display: none; }
+#home .lead-opt {
+  appearance: none; border: 0; margin: 0; box-sizing: border-box; min-height: var(--rowh); padding: 0 var(--pad); background: none; color: var(--page); text-align: left;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--pad); font-size: var(--t-md); letter-spacing: 0.04em; text-transform: uppercase;
+}
+#home .lead-opt small { font-size: var(--t-sm); color: var(--dim); letter-spacing: 0; text-transform: none; white-space: nowrap; }
+#home .lead-opt:focus { background: var(--page); color: var(--dark); }
+#home .lead-opt:focus small { color: var(--ink-dim); }
 #home .lead-strip:focus { background: var(--page); color: var(--dark); }
 #home .lead-strip:focus span { color: var(--ink-dim); }
 #home .lead-strip:focus .chev { color: var(--accent); }
@@ -399,7 +411,7 @@
   #home .hub > .lead-col { grid-column: 1; grid-row: 1; justify-content: flex-start; }
   #home .hub > .tile, #home .hub > .tile.banner { grid-column: 1; }
   #home .hub > .tile.banner { grid-row: 2; }
-  #home .lead-strip { display: none; }   /* the lead stands in the middle here; the lead picker is under New game */
+  #home .lead-drop { display: none; }   /* the lead stands in the middle here; the lead picker is under New game */
   #home .tile .slab .glyph svg { width: 36px; }
   #home .tile.banner .slab .glyph svg { width: 44px; }
   #home .tile .sel .big, #home .tile.banner .sel .big { padding: 0 14px; gap: 10px; font-size: 19px; }
@@ -432,7 +444,7 @@
   #home .wheel { min-height: 360px; }
 }
 /* wider than the picture: it cannot slide far enough, the lead stands left of the column's usual spot, so the strip goes right */
-@media (min-aspect-ratio: 21 / 9) and (min-width: 900px) { #home .lead-strip { width: 22%; } }
+@media (min-aspect-ratio: 21 / 9) and (min-width: 900px) { #home .lead-drop { width: 22%; } }
 
 /* the live lobby: a canvas over the pictures, shown once it has drawn; it hides on every screen but home */
 #home .lobby canvas.live { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 600ms var(--ease-standard); }

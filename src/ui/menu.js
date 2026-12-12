@@ -258,20 +258,43 @@ function home() {
   screen('home', [
     el('div', { class: 'hub' },
       // one column of choices on the left: the start card (where you left off), then a plain list; the lead stands on the right
-      saved ? tile('banner', 'play', m.img, 'Continue', `Level ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, () => start(m.id))
+      saved ? tile('banner', 'play', m.img, 'Continue', `Level ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, () => leadPick(continueFrom(m.id)))
             : tile('banner', 'play', m.img, 'New game', 'Level 1. The skywalk. 11:10 PM.', modePick),
       ...(saved ? [tile('', 'fresh', null, 'New game', 'Start again from level 1', modePick)] : []),
       tile('', 'missions', null, 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions),
       tile('', 'together', null, 'Play together', 'Two laptops, one room code', together),
       tile('', 'settings', null, 'Settings', 'Sound, mouse, picture, full screen', () => settingsScreen()),
       tile('', 'howto', null, 'How to play', 'The keys, one step at a time', howTo),
-      el('div', { class: 'lead-col' },
-        el('button', { class: 'lead-strip', type: 'button', 'aria-label': `You are ${lead.name}. Change lead`, on: { click: leadPick } },
-          el('strong', { text: lead.name }), el('span', {}, 'Change lead', el('span', { class: 'chev', text: '›' })))),
+      el('div', { class: 'lead-col' }, leadDrop(lead)),
     ),
   ], { tab: 'home', lobby: true, hints: [['Q', 'E'], ['Arrows', 'Move'], ['Enter', 'OK']] });
   keys.firstChild.replaceChildren(kbd('Q'), kbd('E'), 'Sections');
 }
+
+// The strip over the lobby: the lead's name, and under it a dropdown of the two leads. Choosing a name changes who
+// stands in the lobby, there and then. The full "Who are you" screen comes with New game and with Continue.
+let leadMenu = null;       // the open dropdown's close(), for Esc and for a click anywhere else
+let leadFocus = false;     // the next home screen starts on the strip (a name was just chosen there)
+function leadDrop(lead) {
+  const close = (refocus) => { if (list.hidden) return; list.hidden = true; btn.setAttribute('aria-expanded', 'false'); leadMenu = null; if (refocus) btn.focus({ preventScroll: true }); };
+  const open = () => { list.hidden = false; btn.setAttribute('aria-expanded', 'true'); leadMenu = close; list.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true }); };
+  const choose = (id) => {
+    leadMenu = null;
+    if (id !== state.lead) { state.lead = id; store.set('lead', id); }
+    leadFocus = true; home();   // the lobby, the name in the corner and the strip all follow
+  };
+  const btn = el('button', { class: 'lead-strip', type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': `You are ${lead.name}. Change lead`, 'data-first': leadFocus || null,
+    on: { click: () => (list.hidden ? open() : close(true)) } },
+  el('strong', { text: lead.name }), el('span', {}, 'Change lead', el('span', { class: 'chev', text: '›' })));
+  const list = el('div', { class: 'lead-list', role: 'listbox', 'aria-label': 'Lead', hidden: true },
+    LEADS.map((l) => el('button', { class: 'lead-opt', type: 'button', role: 'option', 'aria-selected': String(l.id === state.lead), on: { click: () => choose(l.id) } },
+      el('span', { text: l.name }), l.id === state.lead ? el('small', { text: 'In the lobby' }) : null)));
+  leadFocus = false; leadMenu = null;
+  // the keyboard moving on to a tile closes it; the pointer wandering off (which only drops the highlight) does not
+  const drop = el('div', { class: 'lead-drop', on: { focusout: (e) => { if (e.relatedTarget && !drop.contains(e.relatedTarget)) close(false); } } }, btn, list);
+  return drop;
+}
+window.addEventListener('pointerdown', (e) => { if (leadMenu && !e.target.closest?.('.lead-drop')) leadMenu(false); }, true);
 
 // ------------------------------------------------------------------ new game: mode, then who you are
 function modePick() {
@@ -289,16 +312,20 @@ function modePick() {
   )], { backTo: home, tab: 'home', say: 'New game. Choose how you play.' });
 }
 
-function leadPick() {
+// "Who are you": the last step of New game, and the first of Continue. `from` says where it came from and what Begin does.
+const NEW_GAME = { path: () => [['Home', home], ['New game', modePick]], backTo: () => modePick, label: 'Begin', begin: () => intro(() => start(firstLevel())) };
+const continueFrom = (id) => ({ path: () => [['Home', home], ['Continue', () => leadPick(continueFrom(id))]], backTo: () => home, label: 'Continue', begin: () => start(id) });
+function leadPick(from) {
+  if (!from || typeof from.begin !== 'function') from = NEW_GAME;
   const lead = LEADS.find((l) => l.id === state.lead);
   const faces = [
     ...LEADS.map((l) => el('button', { class: 'face', type: 'button', 'aria-pressed': String(state.lead === l.id), 'aria-label': l.name, 'data-first': state.lead === l.id || null,
-      on: { click: () => { state.lead = l.id; store.set('lead', l.id); leadPick(); } } }, el('img', { src: l.img, alt: '' }), el('span', { class: 'nm', text: l.name }))),
+      on: { click: () => { state.lead = l.id; store.set('lead', l.id); leadPick(from); } } }, el('img', { src: l.img, alt: '' }), el('span', { class: 'nm', text: l.name }))),
     ...OTHERS.map((n) => el('button', { class: 'face', type: 'button', disabled: true, 'aria-label': `${n}, one of the four you save` }, glyph('lock', 22), el('span', { class: 'nm', text: n }))),
   ];
   screen('leadpick', [el('div', { class: 'split pick' },
     el('div', { class: 'list' },
-      pathEl([['Home', home], ['New game', modePick]]),
+      pathEl(from.path()),
       el('section', { class: 'grid-panel' },
         el('div', { class: 'title' }, el('span', { text: 'Who are you' }), el('small', { text: `${LEADS.indexOf(lead) + 1}/${LEADS.length}` })),
         el('div', { class: 'faces-box' }, el('div', { class: 'faces' }, faces)))),
@@ -306,9 +333,9 @@ function leadPick() {
       el('div', { class: 'figure', style: `background-color: ${lead.sheet}` }, el('img', { src: lead.figure, alt: `${lead.name}, from the character sheet: front three-quarter view.` })),
       el('div', { class: 'top' }, el('strong', { text: lead.name }), el('span', { text: 'Lead' })),
       el('div', { class: 'body' }, el('p', { text: `${lead.role}.` }), el('p', { text: 'In solo, the other lead goes where you send them.' }),
-        el('button', { class: 'primary', type: 'button', text: 'Begin', on: { click: () => intro(() => start(firstLevel())) } })),
+        el('button', { class: 'primary', type: 'button', text: from.label, on: { click: from.begin } })),
       el('div', { class: 'cond' }, el('span', { text: 'The other four' }), el('span', { text: 'Grace, Joel, Frank and Claire are the people you save.' }))),
-  )], { backTo: modePick, tab: 'home', hints: [['Arrows', 'Choose'], ['Enter', 'OK']], say: 'Choose your lead. Each is shown from their character sheet.' });
+  )], { backTo: from.backTo(), tab: 'home', hints: [['Arrows', 'Choose'], ['Enter', 'OK']], say: 'Choose your lead. Each is shown from their character sheet.' });
 }
 
 // ------------------------------------------------------------------ play together
@@ -679,6 +706,7 @@ window.addEventListener('keydown', (e) => {
   }
   e.stopPropagation();
   const inText = document.activeElement?.tagName === 'INPUT';
+  if (e.key === 'Escape' && leadMenu) { e.preventDefault(); leadMenu(true); return; }
   if (e.key === 'Escape' && state.backTo) { e.preventDefault(); state.backTo('esc'); return; }
   if (inText) return;
   if (!state.paused && (e.key === 'q' || e.key === 'Q' || e.key === 'e' || e.key === 'E')) {
