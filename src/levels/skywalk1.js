@@ -47,6 +47,7 @@ const TEXT = {
   coopWin: 'You both made it off the glass.', coopWinHost: 'Press Enter to go on, together. R plays it again.', coopWinGuest: 'Press Enter to go on. Your partner picks the floor. R plays it again.',
   wait: 'Waiting for your partner.', waitSmall: 'They are still on the opening.', gone: 'Your partner dropped out.', goneSmall: 'Waiting for them to come back.',
   goneSolo: 'Waiting for them to come back. Press C to carry on alone.', theyPaused: 'Your partner paused. The night goes on.', coopPausedSmall: 'The night goes on without you. Click to carry on. M for the menu.',
+  notIn: 'They are not in yet. Press C to carry on alone.', wentSolo: 'Your partner carried on alone.', wentSoloSmall: 'Press C to play alone too.',
   dead: { strip: 'The light strip came down.', kid: 'He was still on the glass.', brace: 'The cross brace came in.', rail: 'The handrail tore loose.', door: 'The door stayed shut.', rib: 'The roof rib came down.', span: 'The span went.' },
 };
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -248,9 +249,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   if (link) {
     try {
       const room = await openRoom(link.code, link.role);
-      coop = { ...link, room, host: link.role === 'host', solo: false, remote: null, keys: new Set(), goneAt: 0, sentAt: 0 };
+      coop = { ...link, room, host: link.role === 'host', solo: false, remote: null, keys: new Set(), goneAt: 0, sentAt: 0, met: false };
       room.hello({ lead: player.id, level: 1 });
       room.on('p', (m) => { coop.remote = m; if (!coop.host && m.s) applyHost(m.s); });
+      // gone: what they last sent is not where they are when they come back. met: they have been in this room at all
+      room.onPartner((on) => { if (on) coop.met = true; else coop.remote = null; });
       room.on('key', (k) => coop.keys.add(k));
       // the guest asked someone to come with them, or everyone with them to wait: the host does it, as the guest's lead
       room.on('lead', (m) => { if (coop.host && !coop.solo && escort.people[m.i]) escort.lead(escort.people[m.i], partner); });
@@ -258,18 +261,23 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       room.on('stay', () => { if (coop.host && !coop.solo) escort.stay(partner); });
       // the host went on: by the lift to the floor it picked (src/levels/skywalk-lobby.js), or straight to the kitchen
       room.on('next', (m) => { if (!coop.host) location.assign((m && pageOf(m.floor, { code: coop.code, role: coop.role, lead: player.id })) || kitchenPage()); });
-      window.addEventListener('keydown', (e) => { if ((e.key === 'c' || e.key === 'C') && together() && coop.goneAt && performance.now() - coop.goneAt > 10000) goSolo(); });
+      window.addEventListener('keydown', (e) => { if ((e.key === 'c' || e.key === 'C') && together() && coop.goneAt && (coop.room.partner?.solo || performance.now() - coop.goneAt > 10000)) goSolo(); });
     } catch (err) { console.warn('co-op room could not open, playing solo', err); }
   }
   const together = () => !!coop && !coop.solo;
   const leads = () => !together() || coop.host;
   const hit = (code) => play.input.hit(code) || (together() && coop.host && coop.keys.delete(code));
   const actorById = (id) => (id === player.id ? player : id === partner.id ? partner : crowd.find((a) => a.id === id) || partner);
-  function kitchenPage() { return coop ? `/?level=2&room=${coop.code}&as=${coop.role}&lead=${player.id}` : '/?level=2'; }
-  function goSolo() { coop.solo = true; coop.goneAt = 0; if (st.menu) { st.menu = false; play.input.enabled = true; st.paused = true; } play.frozen = !!st.paused; hud.card(st.paused ? TEXT.paused : null, st.paused ? TEXT.pausedSmall : ''); say('solo'); }
+  // (after a dropout and C you are on your own: the kitchen opens solo, not as half of a room nobody else is in)
+  function kitchenPage() { return together() ? `/?level=2&room=${coop.code}&as=${coop.role}&lead=${player.id}` : '/?level=2'; }
+  function goSolo() { coop.solo = true; coop.goneAt = 0; if (st.menu) { st.menu = false; play.input.enabled = true; st.paused = true; } play.frozen = !!st.paused; hud.card(st.paused ? TEXT.paused : null, st.paused ? TEXT.pausedSmall : ''); say('solo');
+    coop.room.hello({ solo: 1 });   // if they come back, their screen says so; it does not wait for a night that is no longer shared
+    if (st.phase === 'wait') enter('before');   // alone from the waiting screen: the night starts, it does not wait for nobody
+  }
   function driveRemote(dt) {
     const m = coop.remote;
-    if (st.through[partner.id] || st.dead[partner.id]) return;
+    // through the door they are walked on by stepThrough; in the lift lobby (west) they are still their own to move, and may come back
+    if ((st.through[partner.id] && !st.west[partner.id]) || st.dead[partner.id]) return;
     if (!m || m.ph !== st.phase) { partner.walk(0, 0, dt); return; }
     const dx = m.x - partner.pos.x, dz = m.z - partner.pos.z, dd = Math.hypot(dx, dz);
     if (dd > 2.5) { partner.teleport(m.x, m.z, m.f); return; }
@@ -284,8 +292,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (h.ph !== st.phase) return;
     if (!st.doom && !st.rewind && !h.doom && !h.rw) { if (Math.abs(h.t - st.t) > 0.25) st.t = h.t; else st.t += (h.t - st.t) * 0.3; }
     st.hold = h.hold; st.jammed = h.jammed; st.through = { ...h.through };
+    st.west = { ...(h.west || {}) };   // before the locks below: in the lift lobby you keep your feet
     for (const id of Object.keys(st.through)) if (!st.west[id]) actorById(id).locked = true;
-    st.west = { ...(h.west || {}) }; escort.applyNetState(h.esc, actorById); st.before = h.bf ?? st.before;
+    escort.applyNetState(h.esc, actorById); st.before = h.bf ?? st.before;
     if (h.doom && !st.doom && !st.rewind) doom(actorById(h.doom.id), h.doom.how);
   }
   function coopSend() {
@@ -300,17 +309,25 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   function coopHold() {
     if (!together() || st.phase === 'off' || st.phase === 'premo' || st.phase === 'title') return;
     // only a dropout holds the night for both; a pause is your own (see pause)
-    const gone = !coop.room.here;
+    const left = !!coop.room.partner?.solo;   // they pressed C while this side was away: there is nobody to play with
+    const gone = !coop.room.here || left;
     if (gone && !coop.goneAt) coop.goneAt = performance.now();
     if (!gone) coop.goneAt = 0;
+    // back in the room (a reload, a lost line) but still on their opening film: the night waits for them, as it did at the start
+    const opening = !gone && (st.phase === 'before' || st.phase === 'live') && (!coop.remote || ['off', 'premo', 'title'].includes(coop.remote.ph));
     if (st.paused || st.menu) return;
-    if (gone) {
-      play.frozen = true; coop.holding = true;
+    if (gone || opening) {
+      play.frozen = true; coop.holding = gone ? 'gone' : 'opening';
       const late = performance.now() - coop.goneAt > 10000;
-      hud.card(TEXT.gone, late ? TEXT.goneSolo : TEXT.goneSmall);
+      if (left) hud.card(TEXT.wentSolo, TEXT.wentSoloSmall);
+      else if (gone && coop.met) hud.card(TEXT.gone, late ? TEXT.goneSolo : TEXT.goneSmall);
+      else hud.card(TEXT.wait, gone && late ? TEXT.notIn : TEXT.waitSmall);   // never seen in this room: still loading, not "dropped out"
     } else if (coop.holding) {
+      const was = coop.holding;
       coop.holding = false; play.frozen = false;
       hud.card(st.phase === 'wait' ? TEXT.wait : null, st.phase === 'wait' ? TEXT.waitSmall : '');
+      // they have sat through the opening again: the time on the cracked glass starts over, for both
+      if (was === 'opening' && coop.host && (st.phase === 'before' || st.phase === 'live')) enter('before');
     }
   }
   const HEAD = 1.7, R = 0.28;
@@ -688,6 +705,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const done = Array.isArray(v) ? v : []; if (!done.includes(1)) localStorage.setItem('bat.saved', JSON.stringify([...done, 1])); } catch { /* storage off: the menu keeps level 2 shut */ }
     }
     story.enter(phase);
+    // two laptops: your own pause outlives a death and the rewind (your hands stay off), so its card must too
+    if (st.menu && (phase === 'before' || phase === 'live')) hud.card(TEXT.paused, TEXT.coopPausedSmall);
   }
 
   // a death (a lead's, or someone you had to get off the glass): slow into it, cut to the card before the contact,
@@ -909,6 +928,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (st.phase === 'live' && !st.doom && !st.rewind) {
       const g = guide();
       if (g !== st.said) { st.said = g; hud.tip(g || '', g ? 1e9 : 0.01); if (g) sound.play('send'); }
+    }
+    // two laptops, on the cracked glass: say so there too while your partner has their menu up
+    if (st.phase === 'before' && together()) {
+      const g = coop.remote?.paused ? TEXT.theyPaused : null;
+      if (g !== st.said) { st.said = g; if (g) { hud.tip(g, 1e9); sound.play('send'); } else hud.tip('', 0.01); }
     }
     // the wall clock: 11:10:52 when you are back at the crack, on through the time on the glass and the night itself
     const wall = (sec) => hud.clock(`11:${String(10 + Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec) % 60).padStart(2, '0')} PM`);
