@@ -84,7 +84,7 @@ let lastDt = 0;
 const filmFiles = import.meta.glob('./cinema/*.js');
 if (filmFiles['./cinema/cinema.js'] && filmFiles['./cinema/premo-kitchen.js']) {
   const [{ makeCinema }, { kitchenPremonition }] = await Promise.all([filmFiles['./cinema/cinema.js'](), filmFiles['./cinema/premo-kitchen.js']()]);
-  cinema = makeCinema({ camera, canvas });
+  cinema = makeCinema({ camera, canvas, post });
   film = () => kitchenPremonition({ mission, renderer });
   // the film camera's shaders compile now, behind the loading screen, not on the film's opening shot
   if (!new URLSearchParams(location.search).has('nofilm')) post.warm();

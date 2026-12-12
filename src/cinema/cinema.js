@@ -19,18 +19,42 @@ import { death } from '../story/death.js';
 //   caption a line under the picture (src/story/captions.js, teammate t4nu's); it stays up until a shot gives a new
 //           one ('' clears it), and every line stays long enough to be read
 //   voice   a line Death whispers as the shot starts, in its own voice (src/story/death.js); the captions are the narration
+//
+// The shot grammar (docs/cinema/shot-grammar.md) adds:
+//   speed   [[u, k], ...]: a speed ramp. u is real progress through the shot (0 to 1), k is progress through the chain
+//           range. A steep part plays faster than life, a flat part is slow motion; [[0,0],[0.25,0.9],[1,1]] runs the
+//           first 90% of the range at real speed or faster, then nearly freezes on the impact for the rest of the shot.
+//   zoom    mm at the end of the shot: the lens zooms from lens to zoom across it (zoomIn: true makes the zoom accelerate)
+//   move    how the camera travels from cam to to: 'smooth' (default), 'linear', 'in' (accelerates), 'out' (decelerates)
+//   roll    [from, to] degrees of camera roll across the shot
+//   orbit   { around: [x,y,z], radius, height, from, to }: the camera circles the point (degrees, 0 = +z), looking at it
+//   flash   seconds of a white flash frame at the cut in (the impact punctuation)
+//   start   called as the shot starts (to bring someone into the frame for it)
+//   warp    { eye: () => Vector3 }: the vision ends. The last vision frame is held, spun and pulled back into the seer's
+//           eye while the camera flies out of it (needs the post chain's warp, given to makeCinema as post)
 const SCOPE = 2.39;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (k) => k * k * (3 - 2 * k);
 // 100% into 25%: the derivative falls from 1 to 0.25 across the shot, normalised so the range is still covered exactly
 const ramp = (u) => (u - 0.375 * u * u) / 0.625;
+// a piecewise linear curve through [[u, k], ...]
+const curve = (pts, u) => {
+  if (u <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) if (u <= pts[i][0]) { const [a, ka] = pts[i - 1], [b, kb] = pts[i]; return ka + (kb - ka) * (b > a ? (u - a) / (b - a) : 1); }
+  return pts[pts.length - 1][1];
+};
+const moves = { smooth, linear: (k) => k, in: (k) => k * k * k, out: (k) => 1 - (1 - k) ** 3 };
 
-export function makeCinema({ camera, canvas }) {
+export function makeCinema({ camera, canvas, post = null }) {
   const bars = ['top', 'bottom'].map((side) => {
     const b = document.createElement('div');
     Object.assign(b.style, { position: 'fixed', left: 0, right: 0, [side]: 0, height: '0px', background: '#000', zIndex: 25, pointerEvents: 'none', transition: 'height 300ms cubic-bezier(0.2, 0, 0, 1)' });
     document.body.appendChild(b); return b;
   });
+  const flashEl = document.createElement('div');
+  Object.assign(flashEl.style, { position: 'fixed', inset: 0, background: '#f4f8ff', zIndex: 24, pointerEvents: 'none', opacity: 0 });
+  document.body.appendChild(flashEl);
+  const eyeV = new THREE.Vector3();
   const card = makeDeathCard();
   const pace = captionPacer();
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -55,16 +79,24 @@ export function makeCinema({ camera, canvas }) {
     for (const n of s.sounds || []) sound.play(n);
     if (s.caption !== undefined) pace.want(s.caption);
     if (s.voice) death.say(s.voice);
+    if (!s.flash) flashEl.style.opacity = 0;
+    if (s.start) s.start();
     if (s.card) {
       card.show({ portrait: s.card.portrait ? s.card.portrait() : null, name: s.card.name || '', line: s.card.line || '', len: s.card.len || 'level', reduced: reduced.matches, seed: s.card.seed || 7 });
       return;
     }
     card.hide();
     if (s.lens) lens(s.lens);
+    if (post && post.warp) {
+      if (s.warp) post.warp.hold();
+      else if (run.shots[i + 1] && run.shots[i + 1].warp) post.warp.arm();
+      else post.warp.off();
+    }
   }
   // skipped: the words go with the picture; played to the end: the last line stays until it has been read
   function finish(skipped = false) {
-    card.hide(); letterbox(false);
+    card.hide(); letterbox(false); flashEl.style.opacity = 0;
+    if (post && post.warp) post.warp.off();
     if (skipped) { pace.stop(); death.stop(); } else pace.linger();
     const done = run.done; run = null; done();
   }
@@ -92,18 +124,30 @@ export function makeCinema({ camera, canvas }) {
       }
       const u = clamp01(run.local / s.dur);
       if (s.chain) {
-        const k = s.ease === 'ramp' && !reduced.matches ? ramp(u) : u;
+        const k = s.speed && !reduced.matches ? curve(s.speed, u) : s.ease === 'ramp' && !reduced.matches ? ramp(u) : u;
         const t = s.chain[0] + (s.chain[1] - s.chain[0]) * k;
         run.pose(t, s); if (s.at) s.at(t);
       }
-      const m = smooth(u);
-      a.fromArray(s.cam.pos); b.fromArray((s.to || s.cam).pos); tmp.lerpVectors(a, b, s.to ? m : 0);
-      a.fromArray(s.cam.look); b.fromArray((s.to || s.cam).look); look.lerpVectors(a, b, s.to ? m : 0);
+      const m = (moves[s.move] || smooth)(u);
+      if (s.orbit) {
+        const o = s.orbit, ang = THREE.MathUtils.degToRad(o.from + (o.to - o.from) * m);
+        look.fromArray(o.around); tmp.set(look.x + Math.sin(ang) * o.radius, look.y + (o.height || 0), look.z + Math.cos(ang) * o.radius);
+      } else {
+        a.fromArray(s.cam.pos); b.fromArray((s.to || s.cam).pos); tmp.lerpVectors(a, b, s.to ? m : 0);
+        a.fromArray(s.cam.look); b.fromArray((s.to || s.cam).look); look.lerpVectors(a, b, s.to ? m : 0);
+      }
+      if (s.zoom && s.lens) { const z = s.zoomIn ? u * u : smooth(u); lens(s.lens + (s.zoom - s.lens) * z); }
+      if (s.flash) flashEl.style.opacity = reduced.matches ? 0 : Math.max(0, 1 - run.local / s.flash) ** 2 * 0.9;
       if (s.shake && !reduced.matches) {
         const w = s.shake, q = run.local * 31;
         tmp.x += Math.sin(q * 1.3) * w; tmp.y += Math.sin(q * 1.7 + 1) * w * 0.7; look.x += Math.sin(q * 0.9 + 2) * w * 0.5;
       }
       camera.position.copy(tmp); camera.lookAt(look);
+      if (s.roll) camera.rotateZ(THREE.MathUtils.degToRad(s.roll[0] + (s.roll[1] - s.roll[0]) * m));
+      if (s.warp && post && post.warp) {
+        camera.updateMatrixWorld(); eyeV.copy(s.warp.eye()).project(camera);
+        post.warp.set(u, eyeV.x * 0.5 + 0.5, eyeV.y * 0.5 + 0.5, reduced.matches ? 0 : 1);
+      }
       run.onFrame(run.local, s);
       if (run.local >= s.dur) begin(run.i + 1);
     },

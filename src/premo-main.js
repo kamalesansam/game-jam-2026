@@ -28,7 +28,7 @@ renderer.shadowMap.needsUpdate = true;
 const post = makePost(renderer, scene, camera, kitchen.look.post || {});
 const play = await makePlay({ canvas, camera, room: kitchen, scene });
 const mission = await makeKitchenMission({ room: kitchen, play, scene, camera, renderer, cameras: kitchen.cameras });
-const cinema = makeCinema({ camera, canvas });
+const cinema = makeCinema({ camera, canvas, post });
 
 function resize() {
   const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio, 1.25);
@@ -52,6 +52,7 @@ async function run() {
   note.hidden = true;
   await cinema.play(kitchenPremonition({ mission, renderer }), { pose: (t) => mission.pose(t, { lever: null, breaker: null }) });
   mission.pose(0, { lever: null, breaker: null });
+  mission.player.root.visible = false;
   note.hidden = false; note.textContent = 'Click or press Enter to play it again. F for full screen.';
   window.__premoDone = (window.__premoDone || 0) + 1;
 }
