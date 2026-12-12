@@ -1,0 +1,41 @@
+{
+ "character": "public/characters/stranger_cleaner.glb",
+ "clips": {
+  "walk": {
+   "src": "assets-src/mixamo/f_walk_normal.fbx",
+   "style": {
+    "lean": 4,
+    "head": 6,
+    "arm_swing": 0.75
+   }
+  },
+  "stroll": {
+   "src": "assets-src/mixamo/f_walk_normal.fbx",
+   "style": {
+    "stride": 0.82,
+    "pace": 0.85,
+    "lean": 4,
+    "head": 6,
+    "arm_swing": 0.7
+   }
+  },
+  "jog": {
+   "src": "assets-src/mixamo/m_run_weighted.fbx",
+   "style": {
+    "lean": 2
+   }
+  },
+  "idle": {
+   "self": "idle",
+   "loop": true
+  },
+  "reach": {
+   "self": "reach",
+   "loop": false
+  },
+  "react": {
+   "self": "react",
+   "loop": false
+  }
+ }
+}

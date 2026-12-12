@@ -1,0 +1,30 @@
+{
+ "character": "public/characters/crowd_man.glb",
+ "clips": {
+  "walk": {
+   "src": "assets-src/mixamo/standard_walk.fbx",
+   "style": {
+    "arm_swing": 0.9,
+    "cadence": 0.97
+   }
+  },
+  "stroll": {
+   "src": "assets-src/mixamo/m_walk_standard.fbx",
+   "style": {
+    "pace": 0.85
+   }
+  },
+  "jog": {
+   "src": "assets-src/mixamo/slow_run.fbx",
+   "style": {}
+  },
+  "idle": {
+   "self": "idle",
+   "loop": true
+  },
+  "reach": {
+   "self": "reach",
+   "loop": false
+  }
+ }
+}

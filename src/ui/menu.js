@@ -93,10 +93,11 @@ function lobbySize() {
 // every rendered width goes in srcset, and sizes is the drawn width, so the browser takes the smallest file that is sharp
 function setPicture(layer, name) {
   const [source, img] = layer.children;
-  const key = `${name} ${LOBBY.sizes.join(' ')}`;
+  const widths = (LOBBY.sizesFor && LOBBY.sizesFor[name]) || LOBBY.sizes;   // a picture may come in more widths than the others
+  const key = `${name} ${widths.join(' ')}`;
   if (img.dataset.key === key) return false;
   img.dataset.key = key; img.dataset.name = name;
-  const set = (ext) => LOBBY.sizes.map((px) => `${LOBBY.dir}lobby-${name}-${px}.${ext} ${px}w`).join(', ');
+  const set = (ext) => widths.map((px) => `${LOBBY.dir}lobby-${name}-${px}.${ext} ${px}w`).join(', ');
   source.sizes = img.sizes = `${Math.ceil(lobbySize().w) || LOBBY.sizes[0]}px`;
   source.srcset = set('avif'); img.srcset = set('jpg'); img.src = `${LOBBY.dir}lobby-${name}-${LOBBY.sizes[0]}.jpg`;
   return true;
@@ -119,7 +120,7 @@ function layoutLobby() {
     // two thirds of the way across the third column; in the one-column layout, the middle. The whole figure stays inside the column.
     const c = col.getBoundingClientRect(), left = c.left - root.getBoundingClientRect().left;
     const before = lead.box ? (lead.x - lead.box[0]) * w : 0, after = lead.box ? (lead.box[2] - lead.x) * w : 0;
-    const want = left + c.width * (NARROW.matches ? 0.5 : 0.66);
+    const want = left + c.width * 0.5;   // the middle of the open space between the menu and the edge of the screen
     lobbyAt = (before + after < c.width ? Math.min(Math.max(want, left + before), left + c.width - after) : want) / W;
   } else if (lobbyAt == null) lobbyAt = NARROW.matches ? 0.5 : 0.83;
   // slid sideways to put the lead there, but never so far that the picture leaves an edge of the screen bare
@@ -139,6 +140,7 @@ fetch(`${LOBBY.dir}lobby.json`).then((r) => (r.ok ? r.json() : Promise.reject(ne
   if (Array.isArray(j?.frame) && j.frame[0] > 0 && j.frame[1] > 0) LOBBY.frame = [j.frame[0], j.frame[1]];
   if (sizes.length) LOBBY.sizes = sizes;
   LOBBY.leads = leads;
+  if (j?.sizesFor && typeof j.sizesFor === 'object') LOBBY.sizesFor = Object.fromEntries(Object.entries(j.sizesFor).filter(([k, v]) => /^[a-z0-9-]+$/.test(k) && Array.isArray(v) && v.every((n) => Number.isInteger(n) && n > 0)));
   setLobby(state.lead); layoutLobby();
 }).catch(() => { /* the values above stand */ });
 
@@ -252,11 +254,13 @@ function home() {
   const lead = LEADS.find((l) => l.id === state.lead);
   screen('home', [
     el('div', { class: 'hub' },
-      saved ? tile('banner', 'play', m.img, `Continue: level ${m.id}, ${m.name.replace(/^The /, 'the ')}`, `${m.who}, ${m.time}. Pick up where you left off.`, () => start(m.id))
-            : tile('banner', 'play', m.img, 'New game', 'Start at level 1, the skywalk', modePick),
-      saved ? tile('', 'fresh', null, 'New game', 'Start again from level 1', modePick) : tile('', 'missions', null, 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions),
+      // one column of choices on the left: the start card (where you left off), then a plain list; the lead stands on the right
+      saved ? tile('banner', 'play', m.img, 'Continue', `Level ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, () => start(m.id))
+            : tile('banner', 'play', m.img, 'New game', 'Level 1. The skywalk. 11:10 PM.', modePick),
+      ...(saved ? [tile('', 'fresh', null, 'New game', 'Start again from level 1', modePick)] : []),
+      tile('', 'missions', null, 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions),
       tile('', 'together', null, 'Play together', 'Two laptops, one room code', together),
-      saved ? tile('', 'missions', null, 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions) : tile('', 'settings', null, 'Settings', 'Sound, mouse, picture, full screen', () => settingsScreen()),
+      tile('', 'settings', null, 'Settings', 'Sound, mouse, picture, full screen', () => settingsScreen()),
       tile('', 'howto', null, 'How to play', 'The keys, one step at a time', howTo),
       el('div', { class: 'lead-col' },
         el('button', { class: 'lead-strip', type: 'button', 'aria-label': `You are ${lead.name}. Change lead`, on: { click: leadPick } },
@@ -636,6 +640,7 @@ const goLevel = Number(new URLSearchParams(location.search).get('level'));
 (new URLSearchParams(location.search).has('noboot') ? Promise.resolve() : boot()).then(() => {
   show();
   // the live lobby starts loading once the game is in; until it draws its first frame, the pictures show
+  // the live lobby is on: Sam approved its two avatars as they are (2026-12-12). ?still shows the Blender pictures instead.
   if (!new URLSearchParams(location.search).has('still')) {
     live = makeLiveLobby(lobbyEl, { reduced });
     live?.onChange(() => lobbyEl.classList.toggle('live-on', !!(live.ready() && live.hasLead() && !live.failed)));

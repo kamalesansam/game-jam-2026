@@ -1,0 +1,39 @@
+{
+ "character": "public/characters/sam.glb",
+ "clips": {
+  "walk": {
+   "src": "assets-src/rocketbox/anims/m_walk_neutral_02.fbx",
+   "style": {
+    "head": -8,
+    "side": 1.6,
+    "arm_swing": 1.05,
+    "cadence": 1.08
+   }
+  },
+  "stroll": {
+   "src": "assets-src/rocketbox/anims/m_walk_neutral_02.fbx",
+   "style": {
+    "head": -7,
+    "side": 2.0,
+    "stride": 0.72,
+    "cadence": 0.8
+   }
+  },
+  "jog": {
+   "src": "assets-src/rocketbox/anims/m_run_slow_01.fbx",
+   "style": {
+    "side": 1.0,
+    "stride": 1.1,
+    "cadence": 1.07
+   }
+  },
+  "idle": {
+   "self": "idle",
+   "loop": true
+  },
+  "reach": {
+   "self": "reach",
+   "loop": false
+  }
+ }
+}
