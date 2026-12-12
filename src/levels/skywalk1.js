@@ -121,11 +121,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     parts.sw_pebble.scale.multiplyScalar(0.016 / Math.max(size.x, size.y, size.z)); parts.sw_pebble.updateMatrixWorld(true);
   }
   const pebbleHalf = parts.sw_pebble ? new THREE.Box3().setFromObject(parts.sw_pebble, true).getSize(new THREE.Vector3()).y / 2 : 0.01;
-  // its shape for Jolt: the points of its mesh furthest out in 62 directions, in the world at rest
-  const pebbleHull = (() => {
-    if (!parts.sw_pebble) return null;
+  // a shape for Jolt round a piece's mesh: the points of the mesh furthest out in 62 directions, in the world at rest
+  const hullOf = (obj) => {
     const pts = [], v = new THREE.Vector3(), dir = new THREE.Vector3();
-    parts.sw_pebble.traverse((m) => { if (m.isMesh) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) pts.push(v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).clone()); } });
+    obj.updateMatrixWorld(true);
+    obj.traverse((m) => { if (m.isMesh) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) pts.push(v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).clone()); } });
     const out = new Set(), c = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
     for (let k = 0; k < 62; k++) {
       const y = 1 - (2 * (k + 0.5)) / 62, r = Math.sqrt(1 - y * y), a = k * 2.399963;
@@ -135,7 +135,16 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       out.add(best);
     }
     return [...out];
-  })();
+  };
+  const pebbleHull = parts.sw_pebble ? hullOf(parts.sw_pebble) : null;
+  // the bolt's head and washer, split off the plate by the export so the shear can throw them: on a holder at their
+  // centre, which the collapse moves (it rides the span until the bolt goes)
+  const boltHead = parts.sw_bolt ? (() => {
+    const at = new THREE.Box3().setFromObject(parts.sw_bolt, true).getCenter(new THREE.Vector3()), hull = hullOf(parts.sw_bolt);
+    const holder = new THREE.Group(); holder.name = 'bolt_head'; holder.position.copy(at); span.parent.add(holder); holder.updateMatrixWorld(true);
+    holder.attach(parts.sw_bolt);
+    return { mesh: holder, at, hull };
+  })() : null;
   const pebblePivot = parts.sw_pebble ? pivotFor(parts.sw_pebble, parts.sw_pebble.getWorldPosition(new THREE.Vector3())) : null;
 
   // ------------------------------------------------------------ people
@@ -210,7 +219,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     extra: {
       // the courier's right sole: the pebble rides in its tread, lifting a few centimetres with each step
       tread: (t) => strangerAt(strangers[1], t, new THREE.Vector3()).add(new THREE.Vector3(0.05, pebbleHalf + 0.035 * Math.abs(Math.sin(t * Math.PI * 1.9)), -0.09)),
-      pop: POP, chip: CHIP,
+      pop: POP, chip: CHIP, boltHead, crackAt: d.crack[0],
       bay: BAY, bayT: T.brace + 0.2, railFrom: BAY[0],
       phone: propOf(strangers[2].a, /^phone$/), phoneAt: [strangerAt(strangers[2], T.bolt, new THREE.Vector3()).x + 0.25, 0.06, strangerAt(strangers[2], T.bolt, new THREE.Vector3()).z - 0.2], phoneT: T.bearing + 0.05,
       bag: propOf(strangers[1].a, /^courier_bag$/), bagAt: [strangerAt(strangers[1], T.bolt, new THREE.Vector3()).x + 0.3, 0.16, strangerAt(strangers[1], T.bolt, new THREE.Vector3()).z - 0.25], bagT: T.bearing + 0.1,

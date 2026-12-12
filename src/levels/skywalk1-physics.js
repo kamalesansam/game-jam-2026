@@ -188,7 +188,9 @@ export function makeCollapse({ d, T, span, pieces, extra = {}, debrisParent, gla
   const loose = (geo, mat, at, opts, release) => {
     const mesh = geo.isObject3D ? geo : new THREE.Mesh(geo, mat); mesh.visible = false; mesh.castShadow = false; debrisParent.add(mesh);
     const bb = new THREE.Box3().setFromObject(mesh, true), h = bb.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-    const body = make(box([Math.max(h.x, 0.006), Math.max(h.y, 0.004), Math.max(h.z, 0.004)]), at, DYNAMIC, J.EMotionType_Kinematic, opts);
+    // a piece with points of its own (opts.hull, in the world at rest) gets a hull round them, the rest a box
+    const shape = opts.hull ? hullShape(J, opts.hull.map((p) => [p.x - at.x, p.y - at.y, p.z - at.z])) : box([Math.max(h.x, 0.006), Math.max(h.y, 0.004), Math.max(h.z, 0.004)]);
+    const body = make(shape, at, DYNAMIC, J.EMotionType_Kinematic, opts);
     const x = { mesh, body, id: body.GetID(), at: at.clone(), show: release.t, ...release };
     // until its moment a piece is held to the span, so it rides with it and is never an immovable thing in its way
     BI.SetMotionType(x.id, J.EMotionType_Dynamic, J.EActivation_Activate); x.hold = hold(body);
@@ -214,6 +216,20 @@ export function makeCollapse({ d, T, span, pieces, extra = {}, debrisParent, gla
     const o = new THREE.Group(); o.add(m); return o;
   };
 
+  // the bolt: its head and washer shear off the shank as the span drops onto its seat, and fly
+  const bh = extra.boltHead;
+  if (bh) loose(bh.mesh, null, bh.at.clone(), { mass: 0.16, friction: 0.4, restitution: 0.35, spin: 0.05, hull: bh.hull },
+    { show: -Infinity, t: T.bolt, v: [0.85, 2.1, -0.45], w: [16, 28, -11] });
+  // glass at the crack's start spalls off in chips as the bolt goes: thin flakes, a few millimetres across
+  const flake = (size) => { const g = shard(size); g.scale(1, 1, 0.3); g.computeBoundingBox(); return g; };
+  const flakeMat = new THREE.MeshStandardMaterial({ color: 0xdfe8ea, roughness: 0.12, metalness: 0, transparent: true, opacity: 0.7, side: THREE.DoubleSide });
+  const CA = extra.crackAt, rf = seeded(31);   // their own random, so everything after them falls as it did before
+  if (CA) for (let i = 0; i < 9; i++) {
+    const a = rf() * Math.PI * 2, sp = 0.5 + rf() * 1.1;
+    loose(flake(0.004 + rf() * 0.008), flakeMat, new THREE.Vector3(CA[0] + 0.03 + rf() * 0.05, 0.006, CA[2] + (rf() - 0.5) * 0.05),
+      { mass: 0.001, friction: 0.3, restitution: 0.3, spin: 0.1 },
+      { t: T.bolt + rf() * 0.04, v: [Math.cos(a) * sp * 0.6 + 0.2, 0.7 + rf() * 1.0, Math.sin(a) * sp * 0.6], w: [rf() * 40 - 20, rf() * 40 - 20, rf() * 40 - 20] });
+  }
   // grit from the roof seam over the bolt, shaken loose as it shears
   for (let i = 0; i < 9; i++) {
     loose(chip(0.008 + rnd() * 0.014), gritMat, new THREE.Vector3(d.bolt[0] + 0.1 + rnd() * 0.5, 3.3, -0.5 + rnd() * 1.0),
