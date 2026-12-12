@@ -151,6 +151,9 @@ The lines ElevenLabs did not cover (skywalk and weigh, gym, and the four skywalk
 | Ravi (stranger) | am_adam | Brian |
 | Joseph (stranger) | bm_daniel | Daniel |
 | Ana (stranger) | af_river | Charlotte |
+| Mira (Loom Street) | af_nicole | none: made with Kokoro only |
+| Ruth (Loom Street) | bf_emma | none: made with Kokoro only |
+| The van driver (Loom Street) | am_eric | none: made with Kokoro only |
 
 | Part | Licence | Source |
 |---|---|---|
