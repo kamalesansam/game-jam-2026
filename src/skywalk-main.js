@@ -116,8 +116,8 @@ let frames = 0, acc = 0, warm = 0;
 renderer.info.autoReset = false;
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta(), t = clock.elapsedTime;
-  room.tick(t, camera);
   if (play.active) { play.update(dt * level.timeScale); level.frame(dt, t); } else controls.update();
+  room.tick(t, camera);   // after the camera has moved, so a cut through the tube wall shows or hides the towers on time
   renderer.info.reset();
   post.render(t);
   warm += dt; if (warm < 1.5) return;
