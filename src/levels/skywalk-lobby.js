@@ -38,9 +38,16 @@ export async function addLobby(room, renderer) {
     fl.material = new THREE.MeshStandardMaterial({ name: 'lobby_floor', color: 0x000000, emissive: 0xffffff, emissiveMap: b.map, emissiveIntensity: b.color.r,
       roughnessMap: fl.userData.roughnessMap || null, roughness: 1, metalness: 0, envMap: lob.env, envMapIntensity: 0.7 });
   }
-  // the people are not in the bake: one soft warm lamp under the ceiling lights them
+  // the people are not in the bake: one soft warm lamp under the ceiling lights them. It shines down only: a lamp that
+  // shone all round, a hand's width under the ceiling, put a hot patch on the ceiling over itself
   const key = lob.lights.lobby_key;
-  if (key) { key.intensity = 8; key.distance = 8; key.decay = 2; }
+  if (key) {
+    const down = new THREE.SpotLight(key.color, 8, 8, 1.2, 0.7, 2);
+    down.name = 'lobby_key_down'; down.castShadow = false;
+    down.position.copy(key.position); down.target.position.set(key.position.x, 0, key.position.z);
+    key.parent.add(down, down.target);
+    key.intensity = 0;
+  }
   room.group.add(lob.group, car.group);
 
   // ---- the world: the tube, then the lobby, then the car behind the north lift doors
@@ -222,6 +229,7 @@ export function makeWayOn({ room, play, camera, level }) {
       const f = player.facing, lat = (partner.pos.x - player.pos.x) * Math.cos(f) - (partner.pos.z - player.pos.z) * Math.sin(f);
       if (lat * side < -0.3) side = -side;
       to = [player.pos.x - Math.sin(f) * 0.25 + Math.cos(f) * 0.85 * side, player.pos.z - Math.cos(f) * 0.25 - Math.sin(f) * 0.85 * side];
+      look = [partner.pos.x + Math.sin(f) * 3, partner.pos.z + Math.cos(f) * 3];   // standing by, they look the way the lead looks
     }
     const dx = to[0] - partner.pos.x, dz = to[1] - partner.pos.z, dd = Math.hypot(dx, dz);
     // people are solid to one another: the partner never walks into the lead. They go round them, and where the lead
