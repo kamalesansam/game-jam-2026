@@ -23,17 +23,15 @@
 <body>
 <main>
   <h1>Make the character voices</h1>
-  <p>This page asks ElevenLabs to read every line Sam, Tanu and Grace say, and saves the recordings into the game. Your key goes only to ElevenLabs and is never saved.</p>
+  <p>This page asks ElevenLabs to read every line Sam, Tanu and Grace say, and downloads the recordings as one file. Your key goes only to ElevenLabs and is never saved.</p>
   <ol>
     <li>In ElevenLabs, open <b>Developers → API Keys</b>, create a key with Text to Speech access, and copy it.</li>
     <li>Paste it below.</li>
-    <li>Click <b>Choose the game's public folder</b> and pick <code>game-jam-2026\public</code>. Chrome asks to let the page save files there: allow it.</li>
-    <li>Click <b>Make the voices</b>. It takes about two minutes.</li>
+    <li>Click <b>Make the voices</b>. It takes about two minutes, then the voices download as one file, <code>by-a-thread-voices.json</code>. Claude moves them into the game.</li>
   </ol>
   <label for="key">ElevenLabs API key</label>
   <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk_..." />
-  <div><button id="pick" type="button">Choose the game's public folder</button><span id="folder"></span></div>
-  <div><button id="go" type="button" disabled>Make the voices</button></div>
+  <div><button id="go" type="button">Make the voices</button></div>
   <div id="bar"><i></i></div>
   <div id="log"></div>
 </main>

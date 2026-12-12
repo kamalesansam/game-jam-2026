@@ -145,6 +145,13 @@ export function makeFlick({ play, scene, camera, root = document.body }) {
     a.needsUpdate = true; aimDots.visible = true;
     powerBar.style.transform = `scaleY(${run.aim.power.toFixed(3)})`;
   }
+  // the camera: the setup's shot, turned and tilted by the mouse and zoomed by the wheel
+  function view(look, k = 1) {
+    const s0 = run.setup.cam, o = new THREE.Vector3().fromArray(s0.pos).sub(new THREE.Vector3().fromArray(s0.look));
+    const r = o.length() * run.orbit.zoom * k, yaw = Math.atan2(o.x, o.z) + run.orbit.yaw, pitch = Math.max(0.05, Math.min(1.35, Math.asin(o.y / o.length()) + run.orbit.pitch));
+    return { pos: [look.x + r * Math.cos(pitch) * Math.sin(yaw), look.y + r * Math.sin(pitch), look.z + r * Math.cos(pitch) * Math.cos(yaw)], look: look.toArray() };
+  }
+  window.addEventListener('wheel', (e) => { if (run) run.orbit.zoom = Math.max(0.45, Math.min(1.8, run.orbit.zoom * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: true });
   function say(bigText, comboText = '') {
     big.textContent = bigText; big.classList.remove('pop'); void big.offsetWidth; if (bigText) big.classList.add('pop');
     if (comboText !== null) combo.textContent = comboText;
@@ -164,14 +171,16 @@ export function makeFlick({ play, scene, camera, root = document.body }) {
     play(setup) {
       const b = build(setup); resetPieces(b);
       return new Promise((resolve) => {
-        run = { setup, b, phase: 'aim', aim: { yaw: 0, pitch: setup.pitch ?? 0.22, power: 0.35 }, pulling: false, shots: setup.shots || 3, resolve, t: 0, hits: 0, still: 0, camLook: new THREE.Vector3().fromArray(setup.cam.look), slowUntil: 0, shake: 0 };
+        run = { setup, b, phase: 'aim', aim: { yaw: 0, pitch: setup.pitch ?? 0.22, power: 0.35 }, pulling: false, shots: setup.shots || 3, resolve, t: 0, hits: 0, still: 0, camLook: new THREE.Vector3().fromArray(setup.cam.look), slowUntil: 0, shake: 0, orbit: { yaw: 0, pitch: 0, zoom: 1 } };
         ui.hidden = false; shotsEl.textContent = `Sugar cubes: ${run.shots}`;
-        say('', 'Hold the left mouse button, pull back to aim and set the power, let go to flick.');
         play.onLook = (dx, dy) => {
-          if (!run || run.phase !== 'aim') return;
-          if (play.input.dragging) { run.pulling = true; run.aim.power = Math.min(1, Math.max(0, run.aim.power + dy * 0.0035)); run.aim.yaw = Math.max(-0.5, Math.min(0.5, run.aim.yaw - dx * 0.0018)); }
+          if (!run) return;
+          // the mouse alone looks around the line; held down (while aiming) it aims
+          if (!play.input.dragging || run.phase !== 'aim') { run.orbit.yaw -= dx * 0.004; run.orbit.pitch = Math.max(-0.5, Math.min(0.7, run.orbit.pitch - dy * 0.003)); return; }
+          { run.pulling = true; run.aim.power = Math.min(1, Math.max(0, run.aim.power + dy * 0.0035)); run.aim.yaw = Math.max(-0.5, Math.min(0.5, run.aim.yaw - dx * 0.0018)); }
         };
-        play.cinema = { pos: setup.cam.pos, look: setup.cam.look };
+        play.cinema = view(run.camLook);
+        say('', 'Move the mouse to look around. Hold the left button and pull back to aim and set the power, let go to flick. Scroll to zoom.');
       });
     },
     // called once a frame (real seconds) while running
@@ -182,7 +191,7 @@ export function makeFlick({ play, scene, camera, root = document.body }) {
       if (!run) return;
       const { b, setup } = run;
       if (run.phase === 'aim') {
-        drawAim();
+        drawAim(); play.cinema = view(run.camLook);
         if ((run.pulling && !play.input.dragging) || run.fireNow) {   // let go: flick
           run.pulling = false; run.fireNow = false; run.phase = 'fly'; run.t = 0; run.still = 0; aimDots.visible = false;
           for (const p of b.pieces) physics.release(p.body);
@@ -236,8 +245,7 @@ export function makeFlick({ play, scene, camera, root = document.body }) {
       if (run.slowUntil && run.t > run.slowUntil) { play.timeScale = 1; run.slowUntil = 0; }
       // the camera rides along with the fastest piece
       if (lead && leadSpeed > 0.08) { physics.pose(lead.body, tp, tq); run.camLook.lerp(tp, Math.min(1, dt * 3)); }
-      const from = new THREE.Vector3().fromArray(setup.cam.pos).sub(new THREE.Vector3().fromArray(setup.cam.look));
-      const pos = run.camLook.clone().add(from.multiplyScalar(0.85));
+      const pos = new THREE.Vector3().fromArray(view(run.camLook, 0.85).pos);
       if (run.shake > 0 && !reduced) { pos.x += (Math.random() - 0.5) * run.shake; pos.y += (Math.random() - 0.5) * run.shake; run.shake = Math.max(0, run.shake - dt * 0.12); }
       play.cinema = { pos: pos.toArray(), look: run.camLook.toArray() };
       // settled?
@@ -247,7 +255,7 @@ export function makeFlick({ play, scene, camera, root = document.body }) {
         if (setup.goal(state(b))) return api.finish(true);
         if (run.shots <= 0) return api.finish(false);
         say(run.hits ? 'So close' : 'Missed', `Chain ×${run.hits}. Try again.`); combo.style.fontSize = '';
-        run.phase = 'wait'; setTimeout(() => { if (!run) return; resetPieces(b); run.phase = 'aim'; run.hits = 0; run.landed = false; run.camLook.fromArray(setup.cam.look); play.cinema = { pos: setup.cam.pos, look: setup.cam.look }; say('', 'Pull back and let go.'); }, 1400);
+        run.phase = 'wait'; setTimeout(() => { if (!run) return; resetPieces(b); run.phase = 'aim'; run.hits = 0; run.landed = false; run.camLook.fromArray(setup.cam.look); play.cinema = view(run.camLook); say('', 'Pull back and let go.'); }, 1400);
       }
     },
     finish(won) {
