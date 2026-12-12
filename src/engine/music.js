@@ -3,7 +3,7 @@
 // films, the chain while it runs, a death card. Each file is cut so its end runs into its start, so it loops.
 // The level is Volume x Music from Settings (src/ui/menu.js sends 'bat:settings').
 const CUES = { menu: 121.8766, kitchen: 90.2846, dread: 175.7461 };   // seconds in one loop, from build.py
-const DUCK = { pause: 0.35, intro: 0 };        // how far each reason turns it down
+const DUCK = { pause: 0.35, intro: 0, death: 0.5 };        // how far each reason turns it down
 const FADE = 1.6;
 
 let ctx = null, out = null, duckGain = null, level = 0.48, want = null, cur = null, base = null;
@@ -79,6 +79,8 @@ function fromSettings(v) { if (v && Number.isFinite(v.master)) music.volume((v.m
 if (typeof window !== 'undefined') {
   try { fromSettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null')); } catch { /* defaults */ }
   window.addEventListener('bat:settings', (e) => fromSettings(e.detail));
+  // Death's voice is a whisper (src/story/death.js): the music halves while it speaks, so every word is heard
+  window.addEventListener('bat:death', (e) => music.duck('death', !!e.detail?.speaking));
   // browsers start audio only after a click, tap or key press: then the cue that was asked for begins
   const unlock = () => { if (!ensure()) return; const go = () => { if (want) start(want); }; if (ctx.state === 'suspended') ctx.resume().then(go); else go(); };
   for (const type of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(type, unlock, { capture: true, passive: true });
