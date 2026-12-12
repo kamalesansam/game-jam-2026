@@ -51,6 +51,7 @@ export function makeEscort({ people, player, partner, x0, doorX, prompts, tip })
   // So there they stand along its two walls, each in a place of their own, and the middle stays clear to walk.
   const WALL = [[-0.75, -1.02], [-0.75, 1.02], [-1.35, 1.02], [-1.35, -1.02], [-1.95, 1.02]];
   const west = (x) => x < x0 - 0.45;
+  const trail = new Map();   // per leader: +1 when they last headed east (their line lies to the west), -1 for west
   const wallSpot = (q, out) => { const w = WALL[people.indexOf(q) % WALL.length]; return out.set(x0 + w[0], 0, w[1]); };
   // a step toward (x, z) at a walk; true once they are there
   const walkTo = (q, x, z, pace, dt) => {
@@ -66,15 +67,24 @@ export function makeEscort({ people, player, partner, x0, doorX, prompts, tip })
     // move everyone for one step: followers keep in a line behind their leader, the rest stand
     step(dt, t, alive) {
       for (const lead of [player, partner]) {
+        // On the span they walk two abreast behind their leader, along the span. (In single file straight behind, the
+        // line swung out through the glass when the leader turned across the span, and through the end walls when the
+        // leader stood near one with their back to it.)
+        const line = followers(lead).filter(alive);
+        const heading = Math.sin(lead.facing); if (Math.abs(heading) > 0.5) trail.set(lead, Math.sign(heading));   // facing across the span: the line stays where it was
+        const side = trail.get(lead) || 1, rows = Math.ceil(line.length / 2);
+        let near = lead.pos.x - side * 0.85;
+        const far = near - side * 0.75 * (rows - 1), wall = side > 0 ? x0 - 2.0 : doorX - 0.6, over = side > 0 ? wall - far : far - wall;
+        if (over > 0) near += side * over;   // no room behind: they close up round the leader, never through the wall
+        const mid = Math.max(-0.55, Math.min(0.55, lead.pos.z));
         let i = 0;
-        for (const q of followers(lead)) {
-          if (!alive(q)) continue;
-          const back = 0.85 + 0.7 * i++;
+        for (const q of line) {
+          const n = i++;
           // once their leader is off the glass they walk on past them, so nobody at the back of the line is left on it
           const out = lead.pos.x < x0 - 0.45 ? -1 : lead.pos.x > doorX + 0.15 ? 1 : 0;
           if (out < 0) wallSpot(q, tmp);   // west: to their place along the landing's walls
           else if (out) tmp.set(lead.pos.x + out * (0.6 + 0.6 * i), 0, lead.pos.z + 0.45 * ((i % 2) * 2 - 1));
-          else tmp.set(lead.pos.x - Math.sin(lead.facing) * back, 0, lead.pos.z - Math.cos(lead.facing) * back);
+          else tmp.set(near - side * 0.75 * (n >> 1), 0, mid + (line.length === 1 ? 0 : (n & 1) ? 0.42 : -0.42));
           const dx = tmp.x - q.a.pos.x, dz = tmp.z - q.a.pos.z, dd = Math.hypot(dx, dz);
           if (dd > 0.15) { const k = Math.min(dd, (dd > 1.5 ? 3.4 : 2.2) * dt) / dd; q.a.glide(q.a.pos.x + dx * k, q.a.pos.z + dz * k, dt); }
           else { q.a.glide(q.a.pos.x, q.a.pos.z, dt); q.a.face(lead.pos.x, lead.pos.z, dt); }
