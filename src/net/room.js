@@ -6,6 +6,7 @@
 // Supabase project set (src/net/config.js), or with ?local in the address, a BroadcastChannel stands in: two tabs of
 // the same browser on one laptop can then play together, which is how the co-op is tested.
 import { SUPABASE } from './config.js';
+import { player, setPartnerName } from './player.js';
 
 const GONE_AFTER = 3.5;   // seconds without a word from the partner before they count as gone
 
@@ -25,7 +26,12 @@ export async function openRoom(code, role) {
   const me = role, other = role === 'host' ? 'guest' : 'host';
   const setHere = (on, info) => {
     if (on) room.lastHeard = performance.now();
-    if (info) room.partner = info;
+    // a hello from a different page than the last one: they reloaded so fast that they were never seen to go (the
+    // goodbye of a closing page is often lost). Say they left and came back, so nobody plays on against what the
+    // old page last sent.
+    const fresh = on && room.here && info && room.partner && info.sid && room.partner.sid && info.sid !== room.partner.sid;
+    if (info) { room.partner = info; setPartnerName(info.name); }   // their nickname, for the words on screen
+    if (fresh) { for (const fn of partnerFns) fn(false); for (const fn of partnerFns) fn(true); return; }
     if (room.here === on) return;
     room.here = on;
     for (const fn of partnerFns) fn(on);
@@ -37,8 +43,8 @@ export async function openRoom(code, role) {
     if (fns) for (const fn of fns) fn(msg.data);
   };
   // a hello every second: it says I am still here, and who I am playing
-  let hello = {};
-  room.hello = (info) => { hello = { ...hello, ...info }; room.send('hi', hello); };
+  let hello = { sid: Math.random().toString(36).slice(2, 10), name: player.name };   // sid: this page, so a reload can be told from the page before it. name: the player's nickname
+  room.hello = (info) => { hello = { ...hello, ...info, name: player.name }; room.send('hi', hello); };
   const beat = setInterval(() => {
     room.send('hi', hello);
     if (room.here && performance.now() - room.lastHeard > GONE_AFTER * 1000) setHere(false);
