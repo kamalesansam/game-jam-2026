@@ -46,6 +46,9 @@
 /* while the answers' panel is up, the line is in its head strip: the bubble steps aside (src/levels/floor-level.js) */
 #talk.answering .bubble { visibility: hidden; }
 #talk .bubble.in { animation: bubble-in 260ms cubic-bezier(0.2, 0, 0, 1); }
+/* its words type on, as the captions' do (talk.js uses the captions' typeOn) */
+#talk .bubble p i { font-style: normal; }
+#talk .bubble.in p i { animation: cap-type 200ms linear both; animation-delay: calc(190ms + var(--i) * var(--type, 0.02s)); }
 @keyframes bubble-in { from { opacity: 0; margin-top: 8px; } }
 
 /* ---- answering someone: numbered lines above the tip */
@@ -56,4 +59,4 @@
 #choice p { margin: 0; display: flex; gap: calc(var(--pu, 1px) * 12); align-items: center; min-height: calc(var(--pu, 1px) * 44); box-sizing: border-box; padding: calc(var(--pu, 1px) * 6) calc(var(--pu, 1px) * 14);
   background: var(--play-row, rgba(20, 21, 26, 0.82)); border-left: 3px solid var(--accent); font-size: var(--play-t-row, 16px); font-weight: 400; line-height: 1.35; }
 
-@media (prefers-reduced-motion: reduce) { #talk .bubble.in, #premo-cap.in p, #premo-cap.in p i, #premo-cap.open .tag, #premo-cap.open .who { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #talk .bubble.in, #talk .bubble.in p i, #premo-cap.in p, #premo-cap.in p i, #premo-cap.open .tag, #premo-cap.open .who { animation: none; } }

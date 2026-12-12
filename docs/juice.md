@@ -1,55 +1,139 @@
 # Game feel ("juice")
 
 One module, `src/engine/juice.js`, gives every level its feel. A page attaches it once; after that most of it happens
-with no call at all, because it listens to the sound cues the levels already play.
+with no call at all, because it listens to the sound cues the levels already play, to the player's own steps, and to
+the prompt and the HUD on the page.
 
-## Put it on a page (three lines)
+## Put it on a page
 
 ```js
 import { juice } from './engine/juice.js';
 juice.attach({ camera, post, scene });          // once, after makePost
+juice.attach({ play });                         // once the player exists: steps, running and leaning reach the camera
 play.update(dt * juice.scale);                  // hit-stop and slow motion reach the world through this
 ```
 
-The tower moves between floors: call `juice.attach({ scene })` again with the floor's scene.
+It is on the skywalk, the kitchen, levels 3 to 5 (`src/floor-main.js`) and the ending. A page that swaps its player
+or its scene (the tower) calls `juice.attach({ play, scene })` again; that costs nothing.
+
+## Five levels, by how much the moment matters
+
+`juice.level(n, { k, from, at, glow, sound })`. Each level adds to the ones below it.
+
+| Level | For | What the player gets |
+|---|---|---|
+| 1 whisper | something noticed: a prompt found, a hint changed | a faint tick. Nothing moves. |
+| 2 touch | your own hand: a key on a prompt, an answer picked, Q | a click under the finger, the lens leans in a hair, a ring and sparks of light where you touched |
+| 3 beat | it worked: a switch is off, someone comes with you, the door opens, a person is off the glass | a soft knock on the camera, light at the edges of the picture, a ring, the sound of the thing itself |
+| 4 hit | something came down near you | shake, a flash, the colours split, grain, dust; from 0.55 up the lights dip and flicker |
+| 5 slam | something that kills | level 4 at full, a few frames of freeze, the picture streaks from its middle, the sound goes dull for a second, a low rumble carries on |
+
+`k` (0 to 1) is how hard within the level. `from: [x, y, z]` knocks the camera away from that place. `at` is where the
+ring goes: a place in the room or an element. `glow` is `'warm'`, `'cold'` or `'red'`.
 
 ## What happens by itself
 
 | When | What |
 |---|---|
-| a sound cue plays (`sound.play('bolt_shear')`, `collapse`, `tray_crash`, `glass_crack`, `arc_1`, `freeze` ...) | the camera shakes by how heavy it is; the heaviest also freeze the world for a few frames, add a low recorded hit and shake dust loose from above; sparks light the room for a frame; a death splits the lens colours for a moment. The table is `FEEL` in `juice.js`: add a line for a new cue. |
-| the prompt finds a new thing | it wipes in from its accent bar, with a soft click |
-| the prompt's key is pressed | the key cap dips, with a click |
-| a tip, a card or a result changes | it rises and settles into place |
+| a sound cue plays (`sound.play('bolt_shear')`, `collapse`, `tray_crash`, `arc_1`, `cut`, `saved`, `freeze` ...) | the level of feel in the `FEEL` table of `juice.js`. Add a line there for a new cue. |
+| a loose thing is knocked (Jolt) | a recording of that material (metal, wood, glass, ceramic), never the same take twice; a hard one is felt in the camera |
+| the player walks | each real footfall dips and rolls the camera a little; running opens the lens up to 2.4 degrees; strafing leans half a degree; stopping short and walking into a wall are felt and heard |
+| a prompt comes into reach | it wipes in from its accent bar with a tick, and the lens leans in toward it |
+| the prompt's key is pressed | the key dips and throws a ring (level 2). If the level answers in the next frames with its `send` or `cut` cue, the recording of the thing itself plays in its place (pick up, set down, switch, cloth) with a level 3 beat. The verbs are the `USE` table, read from the prompt's own words. |
+| a key is held (`juice.hold(k)`) | the key cap fills, the lens tightens |
+| an answer is picked (1 to 9) | its row flashes where it stood |
+| a tip, a label or a list of answers appears | it rises, or its rows come in left to right |
+| a card or a result is shown (`hud.card`, `hud.result`) | see "Cards" below |
+| slow motion (`juice.slowmo`, `juice.tense`) | film bars close in, the edges streak, a gasp and a slowed whoosh |
 
 ## What a level asks for
 
 | Call | What it does |
 |---|---|
-| `juice.danger(k)` every frame, k 0 to 1 | heartbeat (57 to 133 a minute), the edges of the picture close in and lose a little colour, the clock ticks with the heart. Lets go by itself when the calls stop. |
-| `juice.impact(k)` | something heavy landed: shake, freeze, low hit, dust |
-| `juice.shake(k)` / `juice.kick(x, y, z, fov)` | add shake / knock the camera along its own axes |
-| `juice.hitstop(seconds)` | the world stops for a few frames |
-| `juice.slowmo({ scale, hold, out })`, `juice.slowmo(null)` | the world runs slow, then eases back / ends now |
-| `juice.tense(seconds)` | a held breath (slowed whoosh, one heartbeat) for a level that slows its own clock |
-| `juice.dust([x, y, z], { n, spread })` | a puff of dust where something came down |
-| `juice.flash(k)` | a spark lit the room |
+| `juice.danger(k)` every frame, k 0 to 1 | heartbeat (57 to 133 a minute), the edges of the picture close in and lose a little colour, the clock ticks with the heart and runs hot. Lets go by itself when the calls stop. |
+| `juice.level(n, opts)` | one of the five levels above |
+| `juice.impact(k)` | the scale under levels 4 and 5 |
+| `juice.shake(k)`, `juice.rumble(k, seconds)`, `juice.kick(x, y, z, fov)`, `juice.knock(from, k)` | shake, a low slow sway that holds, a knock along the camera's own axes, a knock away from a place |
+| `juice.hitstop(seconds)`, `juice.slowmo({ scale, hold, out })`, `juice.slowmo(null)`, `juice.tense(seconds)` | freeze for a few frames, run slow, end it now, one held breath |
+| `juice.hold(k)` every frame while a key is held | the key fills, the lens tightens |
+| `juice.flash(k)`, `juice.dip(k, seconds)`, `juice.blur(k)`, `juice.glow(kind, k)`, `juice.muffle(seconds)` | a spark, the lights dipping, the picture streaking, light at its edges, the sound going dull |
+| `juice.push({ fov, seconds })` | a slow push of the lens (the title card does this) |
+| `juice.ping(at, kind)`, `juice.burst(at)`, `juice.dust(pos, opts)`, `juice.motes(k)` | a ring, sparks of light, a puff of dust, dust shaken from above |
 
-From a file that should not import it: `window.dispatchEvent(new CustomEvent('bat:juice', { detail: { do: 'impact', k: 0.6 } }))`.
+From a file that should not import it:
+`window.dispatchEvent(new CustomEvent('bat:juice', { detail: { do: 'level', args: [3, { glow: 'warm' }] } }))`.
 
-Levels 1 and 2 keep their own watchers in `src/levels/skywalk-juice.js` and `src/missions/kitchen-juice.js` (the
-heartbeat on the clock, the slow fall of the kitchen rack). Copy one for a new level.
+Each level keeps a small watcher that only reads the level's state: `src/levels/skywalk-juice.js` (the heartbeat on
+the glass, the door release filling under your finger, a beat for every person off the glass),
+`src/missions/kitchen-juice.js` (the heartbeat, the beat when the strip is made safe, the slow fall of the rack) and
+`src/levels/floor-juice.js` (levels 3 to 5: the heartbeat in the last twenty seconds, a beat for each thing done).
+Copy one for a new level.
+
+## Cards
+
+`hud.card(big, small, tone?)` and `hud.result(big, small, dark?, tone?)` are dressed by `src/ui/bigcard.js` in the look
+of the reward (`src/ui/praise.js`): a small spaced line between two rules, the big line slamming in letter by letter,
+a flare, the red thread drawn under it with a pulse running along it, and the keys in the small line drawn as keys.
+The tone is guessed when it is not given:
+
+| Tone | When | Look |
+|---|---|---|
+| `title` | the big line starts with a time ("11:14 PM. The cafe kitchen.") | film bars, the time between rules, a low hit and a slow push of the lens |
+| `fail` | a dark result, or one whose small line says "again" or "try" | red, the line jolts as it lands |
+| `plain` | any other result | cream on a soft veil |
+| `calm` | "Paused" and other notes | quick and quiet |
+| `wait` | "Waiting for your partner", "dropped out" | calm, with the thread's pulse repeating |
+
+`keycaps(el, text)` (same file) draws the keys in any line: after "press" or "hold", a lone capital or a key's name
+that starts a sentence ("R plays it again", "Enter for the next level"), and the four of "W A S D to move".
+
+## Captions and Death
+
+The strip under a film (`#premo-cap`, `src/story/captions.js`) holds one thing at a time: the narration, or what Death
+is saying aloud (`src/story/death.js`), never both (owner, 13 Dec). Every line arrives the same way: the box opens
+from the left, then the words type on (Death's at the speed of the voice, under a "Death" tag).
+
+Death's lines are timed to the picture, so Death speaks close to on time and the narration makes room:
+
+- A narration line that comes due together with a Death line (a shot with both `caption` and `voice`, or the same
+  chain time on both tracks) steps aside at once. Death tells that beat.
+- A line that is being read gets the rest of its reading time, but Death waits at most 1.2 s for it.
+- While Death speaks the narration waits. When the words end the strip is empty for 0.3 s, then the newest line that
+  came due goes up. Older ones that waited are not shown.
+- A line that has waited for Death longer than its own reading time plus a second is over (the picture has moved on).
+
+So a film's words are one track in practice: wherever Death speaks, write no narration you need read, and leave
+Death's line room (its file length minus the 1.7 s echo) before the next narration line. Measured on 13 Dec: level
+1's opening shows Death for the first 9 s (both opening lines, back to back), then the narration from "The bolt
+shears" on, with Death at 16.9 s, 27.9 s and 30.2 s; six narration lines never show (the title line, the boy, the
+kick, the crack, "You two are trapped", "Your partner."). The kitchen film shows "11:14 PM. The cafe kitchen." and
+then Death's three lines.
+
+## Menu
+
+`src/ui/ui-sounds.js` (loaded by `src/main.js`, nothing waits for it): a tick as the selection moves, a press when
+something is chosen. It has its own tiny player, because the menu page does not load the game's sound engine.
 
 ## Rules it keeps
 
-- Realistic: a handheld camera in a real building. Full shake is 1.3 degrees and 3 cm. No cartoon squash, no gore.
-- Bloom is not touched (one setting, `BLOOM` in `src/engine/post.js`). The vignette, colour split and flash live in the grade pass and are zero at rest.
-- Every sound is a recording (see CREDITS.md, "Game feel").
-- Reduced motion (the menu setting or the system one): no shake, kicks, freeze or slow motion. Sound and a steady vignette stay.
+- Realistic: a handheld camera in a real building. Full shake is about 2 degrees and 3.6 cm. No cartoon squash, no gore.
+- Bloom is not touched (one setting, `BLOOM` in `src/engine/post.js`). The vignette, colour split, flash, streak and
+  grain surge live in the grade pass and are zero at rest.
+- Every sound is a recording (CREDITS.md, "Game feel"). Where there are several takes, the same one never plays twice
+  running, and each plays at a slightly different pitch.
+- Reduced motion (the menu setting or the system one): no shake, kicks, step bob, freeze, slow motion or streaks.
+  Sound, light and the cards' words stay.
+
+## Testing
+
+- `juice.manual = true`, then `juice.step(dt)` each frame, for frame-by-frame checks (otherwise it runs on real time).
+- `window.__juice.state` shows what is on the camera now; `window.__game.feel()` is the level's watcher.
+- The key press on a prompt belongs to the level's answer for 8 frames, not for a time, so a slow test still sees it.
 
 ## Where it comes from
 
 - Squirrel Eiserloh, "Math for Game Programmers: Juicing Your Cameras With Math" (GDC 2016): shake = trauma squared, smooth noise, mostly rotation. https://gdcvault.com/play/1023146/Math-for-Game-Programmers-Juicing
 - Jan Willem Nijman (Vlambeer), "The Art of Screenshake" (2013): camera kick, a few frames of freeze on a hit, bigger sound.
 - Martin Jonasson and Petri Purho, "Juice It or Lose It" (2012): easing and sound on everything that moves. https://gdcvault.com/play/1016487/Juice-It-or-Lose
+- Steve Swink, "Game Feel" (2008): the response to the player's own input comes first.
 - Hit-stop lengths: 0.03 to 0.09 s here; studies put the pleasant range for 3D action at about 0.1 to 0.2 s and practitioners at 0.04 to 0.06 s. https://www.scitepress.org/Papers/2024/124614/124614.pdf

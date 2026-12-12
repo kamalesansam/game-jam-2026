@@ -130,7 +130,7 @@ const S = {
   pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov0: 0, moved: false,
 };
 const v = new THREE.Vector3(), f = new THREE.Vector3(), q4 = new THREE.Quaternion(), rad = Math.PI / 180;
-let reducedMedia = null;
+let reducedMedia = null, wired = false;
 const still = () => juice.calm || (reducedMedia && reducedMedia.matches);
 
 // ------------------------------------------------------------------------------------------------ the camera
@@ -162,15 +162,17 @@ function take() {
 // recording plays, src/engine/footsteps.js) dips the camera a few millimetres and rolls it a hair toward that foot;
 // a jog opens the lens a little; a sideways step leans into it; stopping from a jog carries on for an instant; walking
 // into something knocks back. Small enough to feel and not to see.
+// is the camera riding with the player's own walk (not a card, a fixed shot, a pause, or someone on the floor)
+const walking = () => { const p = S.play, a = p && p.player; return !!(a && S.camera && p.active && !p.frozen && !p.cinema && !a.locked && !a.down); };
 function footfall(actor, run = 0, weight = 1) {
-  if (!S.play || actor !== S.play.player || still()) return;
+  if (!S.play || actor !== S.play.player || still() || !walking()) return;
   S.side = -S.side;
   S.bobV -= (0.085 + 0.15 * run) * (0.6 + 0.4 * weight);
   S.tiltV += S.side * (0.28 + 0.5 * run) * rad * 4;
 }
 function move(dt) {
   const p = S.play, a = p && p.player, c = S.camera;
-  const on = !!(a && c && p.active && !p.frozen && !p.cinema && !a.locked && !a.down);
+  const on = walking();
   const sp = on ? a.moving : 0, want = on ? a.vel.length() : 0;
   const run = on ? clamp((sp - a.speed * 1.1) / Math.max(0.2, a.jogSpeed - a.speed * 1.1)) : 0;
   S.runFov += (run * 2.4 - S.runFov) * Math.min(1, dt * 2.6);
@@ -410,8 +412,11 @@ export const juice = {
         try { draw(t, dt); } finally { take(); }
       };
     }
-    for (const [name, [gain, file, built]] of Object.entries(REC)) sound.add(name, { gain, file: file || name, built: built || null });
-    for (const [kind, names] of Object.entries(KNOCK)) sound.knocks(kind, names);
+    if (!wired) {   // the recordings are named once, however many times a page attaches (a new play, a new scene)
+      wired = true;
+      for (const [name, [gain, file, built]] of Object.entries(REC)) sound.add(name, { gain, file: file || name, built: built || null });
+      for (const [kind, names] of Object.entries(KNOCK)) sound.knocks(kind, names);
+    }
     sound.onPlay = heard;
     // a loose thing knocked hard near you is felt as well as heard
     sound.onHit = (kind, k) => { if (k > 0.45) juice.shake(0.05 + 0.1 * Math.min(1, k)); };

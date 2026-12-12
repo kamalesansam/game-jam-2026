@@ -58,7 +58,9 @@ function start(text) {
 function pump() {
   clearTimeout(timer); timer = null;
   if (!waiting.length) return;
-  // one voice at a time, and never over a narration line that has only just gone up: Death waits for it to be read
+  // One voice at a time: a line waits for the words of the one before it, then follows straight on. A line that finds
+  // the narration on the strip asks it to make room (captions.yield): at once if the two came due together, otherwise
+  // after the rest of that line's reading time, and never more than a moment (captions.js has the rules).
   if (spoken() && captions.yield()) start(waiting.shift());
   if (waiting.length) timer = setTimeout(pump, 80);
 }
@@ -72,6 +74,7 @@ export const death = {
     clearTimeout(timer); timer = null; waiting = [];
     if (now && !now.audio.paused) fade(now.audio, secs);
     now = null; tell(false);
+    captions.speak(null);   // a line Death was still waiting to say gives its turn on the strip back
   },
   get speaking() { return !spoken() || waiting.length > 0; },
 };

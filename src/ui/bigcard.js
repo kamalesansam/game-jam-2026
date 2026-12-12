@@ -9,8 +9,9 @@
 import './bigcard.css';
 import { sound } from '../engine/sound.js';
 
-// a key named in a line of instruction: after "press" or "hold", or a lone capital that starts a sentence ("R plays it again")
-const KEYS = /(?:(^|[.!?:]\s+)(Space|[B-HJ-Z])(?=[:,]?\s+[a-z])|(\b[Pp]ress\s+|\b[Hh]old\s+)(Enter|Esc|Space|Shift|Tab|[A-Z]|[1-9])(?![A-Za-z]))/g;
+// a key named in a line of instruction: after "press" or "hold", a lone capital or a key's name that starts a sentence
+// ("R plays it again", "Enter for the next level"), or the four of "W A S D to move"
+const KEYS = /(?:(^|[.!?:]\s+)(Space|Enter|Esc|Shift|Tab|[B-HJ-Z])(?=[:,]?\s+[a-z])|(\b[Pp]ress\s+|\b[Hh]old\s+)(Enter|Esc|Space|Shift|Tab|[A-Z]|[1-9])(?![A-Za-z])|()\b([WASD])(?= [ASD]\b| to move\b))/g;
 export function keycaps(el, text) {
   text = text || '';
   if (el._caps === text) return;
@@ -20,7 +21,7 @@ export function keycaps(el, text) {
   KEYS.lastIndex = 0;
   const out = document.createDocumentFragment(); let at = 0, m;
   while ((m = KEYS.exec(text))) {
-    const lead = m[1] !== undefined ? m[1] : m[3], key = m[2] || m[4], k0 = m.index + lead.length;
+    const lead = m[1] ?? m[3] ?? '', key = m[2] || m[4] || m[6], k0 = m.index + lead.length;
     out.append(text.slice(at, k0));
     const k = document.createElement('kbd'); k.className = 'play-kbd'; k.textContent = key; out.append(k);
     at = k0 + key.length;
