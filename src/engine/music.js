@@ -1,8 +1,12 @@
-// The score (public/music, made from the credited tracks by tools/music/build.py): one loop for the menus, a suspense
-// underscore while a level is quiet, and a dark drone with no chords for everything that kills: the premonition
-// films, the chain while it runs, a death card. Each file is cut so its end runs into its start, so it loops.
+// The score (public/music, made from the credited tracks by tools/music/build.py). The menus have one loop. Every
+// place in the tower has its own dark sound, so no two floors feel alike: the skywalk, the studio, the gym, the car
+// park, the lift. The kitchen has two: a suspense underscore while it is quiet, and a darker one for everything that
+// kills there (the premonition film, the chain while it runs, a death card). No calm chords while anyone is dying.
+// Each file is cut so its end runs into its start, so it loops.
 // The level is Volume x Music from Settings (src/ui/menu.js sends 'bat:settings').
-const CUES = { menu: 121.8766, kitchen: 90.2846, dread: 175.7461 };   // seconds in one loop, from build.py
+const CUES = { menu: 121.8766, kitchen: 90.2846, kitchen_dread: 171.9308, skywalk: 175.7461, studio: 106.1741, gym: 129.2073, carpark: 99.9382, lift: 42.6698 };   // seconds in one loop, from build.py
+const DARK = { kitchen: 'kitchen_dread', menu: 'skywalk' };   // what a place turns into while something deadly is on screen; the rest are dark already
+const FLOORS = { 29: 'studio', 24: 'skywalk', 21: 'gym', 15: 'kitchen_dread', 3: 'carpark', lift: 'lift' };   // the tower hunt's floors (src/tower/floors.js)
 const DUCK = { pause: 0.35, intro: 0, death: 0.5 };        // how far each reason turns it down
 const FADE = 1.6;
 
@@ -45,15 +49,16 @@ async function start(name) {
   const src = ctx.createBufferSource(), g = ctx.createGain();
   src.buffer = buf; src.loop = true; src.loopStart = 0; src.loopEnd = Math.min(CUES[name] || buf.duration, buf.duration);
   g.gain.value = 0; src.connect(g).connect(duckGain);
-  const t = ctx.currentTime, quick = name === 'dread';   // dread arrives at once; everything else eases in
+  const t = ctx.currentTime, quick = dreads.size > 0;   // the dark cue arrives at once; everything else eases in
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + (quick ? 0.5 : FADE * 1.5));
   src.start(t);
   fadeOut(cur, quick ? 0.6 : FADE);
   cur = { name, src, g };
+  for (const k of Object.keys(buffers)) if (k !== name) delete buffers[k];   // a decoded track is 40 to 60 MB: keep only the one playing
 }
 // what should be heard now: the dark drone while anything deadly is on screen, otherwise the cue that was asked for
 function apply() {
-  want = dreads.size ? 'dread' : base;
+  want = dreads.size ? (DARK[base] || base || 'skywalk') : base;
   if (!ctx) return;
   if (!want) { if (cur) { fadeOut(cur, FADE); cur = null; } return; }
   load(want);
@@ -64,7 +69,9 @@ export const music = {
   // the cue for what is on screen now; it fades across from the last one
   play(name) { if (!CUES[name]) return; base = name; apply(); },
   stop() { base = null; dreads.clear(); apply(); },
-  // the dark drone takes over for a reason (film, chain, card) until every reason has let go
+  // the sound of one place in the tower: 29, 21, 15, 3 or 'lift'; null is silence (films, the end screen)
+  floor(id) { if (FLOORS[id]) this.play(FLOORS[id]); else this.stop(); },
+  // the place's dark cue takes over for a reason (film, chain, card) until every reason has let go
   dread(reason, on) { if (on) dreads.add(reason); else dreads.delete(reason); apply(); },
   // turn the music down for a reason (pause, intro) until the same reason lets it go
   duck(reason, on) {

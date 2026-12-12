@@ -8,7 +8,8 @@ import array, math, os, re, subprocess
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 SRC, OUT = os.path.join(ROOT, 'assets-src/music'), os.path.join(ROOT, 'public/music')
 SR, X = 44100, 5
-for name, lufs in (('menu', -19), ('kitchen', -18), ('dread', -17)):
+TRACKS = (('menu', -19), ('kitchen', -18), ('skywalk', -17), ('kitchen_dread', -17), ('studio', -17), ('gym', -17), ('carpark', -17), ('lift', -17))
+for name, lufs in TRACKS:
     # drop the silence at both ends first, so the loop point is in the music
     raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f'{SRC}/{name}.mp3', '-af',
                           'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse',
@@ -21,5 +22,5 @@ for name, lufs in (('menu', -19), ('kitchen', -18), ('dread', -17)):
     data = body.tobytes(); pipe = ['-f', 's16le', '-ac', '2', '-ar', str(SR), '-i', '-']
     meas = subprocess.run(['ffmpeg', '-hide_banner', *pipe, '-af', 'ebur128', '-f', 'null', '-'], input=data, capture_output=True).stderr.decode()
     now = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', meas)[-1])
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', *pipe, '-af', f'volume={lufs - now:.2f}dB', '-c:a', 'libmp3lame', '-b:a', '112k', f'{OUT}/{name}.mp3'], input=data, check=True)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', *pipe, '-af', f'volume={lufs - now:.2f}dB', '-c:a', 'libmp3lame', '-b:a', '96k', f'{OUT}/{name}.mp3'], input=data, check=True)
     print(name, round(len(body) / 2 / SR, 4), 's')
