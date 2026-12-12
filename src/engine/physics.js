@@ -6,19 +6,22 @@ import initJolt from 'jolt-physics/wasm-compat';
 let J = null;
 export const initPhysics = async () => { J ||= await initJolt(); };
 
-const STATIC = 0, MOVING = 1, PROBE = 2;   // object layers: the room, people, and rays that only see the room
+const STATIC = 0, MOVING = 1, PROBE = 2, DYNAMIC = 3;   // object layers: the room, people, rays that only see the room, loose things
 
 export class Physics {
-  constructor(data) {
+  // data: the room (size, colliders). walls: false leaves out the four walls, for a small world that only holds a few things.
+  constructor(data, { walls = true, skip = [] } = {}) {
     const settings = new J.JoltSettings();
-    const pairs = new J.ObjectLayerPairFilterTable(3);
+    const pairs = new J.ObjectLayerPairFilterTable(4);
     pairs.EnableCollision(STATIC, MOVING); pairs.EnableCollision(MOVING, MOVING); pairs.EnableCollision(PROBE, STATIC);
-    const bp = new J.BroadPhaseLayerInterfaceTable(3, 2);
+    pairs.EnableCollision(DYNAMIC, STATIC); pairs.EnableCollision(DYNAMIC, DYNAMIC); pairs.EnableCollision(DYNAMIC, MOVING);
+    const bp = new J.BroadPhaseLayerInterfaceTable(4, 2);
     const bpStatic = new J.BroadPhaseLayer(0), bpMoving = new J.BroadPhaseLayer(1);
     bp.MapObjectToBroadPhaseLayer(STATIC, bpStatic); bp.MapObjectToBroadPhaseLayer(MOVING, bpMoving); bp.MapObjectToBroadPhaseLayer(PROBE, bpMoving);
+    bp.MapObjectToBroadPhaseLayer(DYNAMIC, bpMoving);
     settings.mObjectLayerPairFilter = pairs;
     settings.mBroadPhaseLayerInterface = bp;
-    settings.mObjectVsBroadPhaseLayerFilter = new J.ObjectVsBroadPhaseLayerFilterTable(bp, 2, pairs, 3);
+    settings.mObjectVsBroadPhaseLayerFilter = new J.ObjectVsBroadPhaseLayerFilterTable(bp, 2, pairs, 4);
     this.jolt = new J.JoltInterface(settings);
     J.destroy(settings);
     this.system = this.jolt.GetPhysicsSystem();
@@ -37,24 +40,32 @@ export class Physics {
     this.ray_ = new J.RRayCast(); this.raySettings = new J.RayCastSettings(); this.rayHit = new J.CastRayClosestHitCollisionCollector();
     this.versus = new J.CharacterVsCharacterCollisionSimple();
     this.identity = new J.Quat(0, 0, 0, 1);
+    this.q = new J.Quat(0, 0, 0, 1); this.w = new J.Vec3(0, 0, 0);
 
     const [W, H, D] = data.size;
-    const fixed = (hx, hy, hz, x, y, z, rotY = 0) => {
+    const fixed = (hx, hy, hz, x, y, z, rotY = 0, friction = 0.6) => {
       const shape = new J.BoxShape(new J.Vec3(hx, hy, hz), Math.min(0.02, Math.min(hx, hy, hz) * 0.4), null);
       const q = new J.Quat(0, Math.sin(rotY / 2), 0, Math.cos(rotY / 2));
       const cs = new J.BodyCreationSettings(shape, new J.RVec3(x, y, z), q, J.EMotionType_Static, STATIC);
+      cs.mFriction = friction; cs.mRestitution = 0.2;
       const body = this.bodies.CreateBody(cs);
       this.bodies.AddBody(body.GetID(), J.EActivation_DontActivate);
       J.destroy(cs);
       return body;
     };
     const t = 0.5;
+    this.fixed = fixed;
     fixed(W, t, D, 0, -t, 0);                              // floor
-    fixed(W / 2 + t, H, t, 0, H / 2, -D / 2 - t);          // north wall
-    fixed(W / 2 + t, H, t, 0, H / 2, D / 2 + t);           // south wall
-    fixed(t, H, D / 2 + t, W / 2 + t, H / 2, 0);           // east wall
-    fixed(t, H, D / 2 + t, -W / 2 - t, H / 2, 0);          // west wall
-    this.solids = data.colliders.map((c) => fixed(c.half[0], c.half[1], c.half[2], c.pos[0], c.pos[1], c.pos[2], c.rotY));
+    if (walls) {
+      fixed(W / 2 + t, H, t, 0, H / 2, -D / 2 - t);          // north wall
+      fixed(W / 2 + t, H, t, 0, H / 2, D / 2 + t);           // south wall
+      fixed(t, H, D / 2 + t, W / 2 + t, H / 2, 0);           // east wall
+      fixed(t, H, D / 2 + t, -W / 2 - t, H / 2, 0);          // west wall
+    }
+    // the worktops are oiled stone and steel: things slide on them
+    this.solids = data.colliders.filter((c) => !skip.includes(c.name))
+      .map((c) => fixed(c.half[0], c.half[1], c.half[2], c.pos[0], c.pos[1], c.pos[2], c.rotY, /island|table/.test(c.name) ? 0.25 : 0.6));
+    this.loose = [];
     this.characters = [];
     this.system.OptimizeBroadPhase();
   }
@@ -100,6 +111,53 @@ export class Physics {
   step(dt) {
     this.jolt.Step(dt, 1);
   }
+
+  // A loose rigid thing: a box of half size [hx, hy, hz] at pos [x, y, z] turned by quat [x, y, z, w].
+  // kind: 'dynamic' (falls, slides, is pushed by people), 'kinematic' (held where it is put until let go).
+  addBody(half, pos, quat, { mass = 1, friction = 0.5, restitution = 0.25, kind = 'dynamic', damping = 0.05, spin = 0.08 } = {}) {
+    const r = Math.min(0.01, Math.min(...half) * 0.3);
+    const shape = new J.BoxShape(new J.Vec3(half[0], half[1], half[2]), r, null);
+    this.q.Set(quat[0], quat[1], quat[2], quat[3]);
+    const cs = new J.BodyCreationSettings(shape, new J.RVec3(pos[0], pos[1], pos[2]), this.q,
+      kind === 'kinematic' ? J.EMotionType_Kinematic : J.EMotionType_Dynamic, DYNAMIC);
+    cs.mOverrideMassProperties = J.EOverrideMassProperties_CalculateInertia;
+    cs.mMassPropertiesOverride.mMass = mass;
+    cs.mFriction = friction; cs.mRestitution = restitution; cs.mLinearDamping = damping; cs.mAngularDamping = spin;
+    cs.mMotionQuality = J.EMotionQuality_LinearCast;   // small fast things must not pass through the worktop
+    const body = this.bodies.CreateBody(cs);
+    J.destroy(cs);
+    const id = body.GetID();
+    this.bodies.AddBody(id, J.EActivation_Activate);
+    const b = { id, body, half, mass };
+    this.loose.push(b);
+    return b;
+  }
+
+  // read a body's centre and turn into THREE vectors
+  pose(b, pos, quat) {
+    const p = this.bodies.GetPosition(b.id), q = this.bodies.GetRotation(b.id);
+    pos.set(p.GetX(), p.GetY(), p.GetZ()); quat.set(q.GetX(), q.GetY(), q.GetZ(), q.GetW());
+  }
+
+  put(b, pos, quat) {
+    this.rv.Set(pos.x, pos.y, pos.z); this.q.Set(quat.x, quat.y, quat.z, quat.w);
+    this.bodies.SetPositionAndRotation(b.id, this.rv, this.q, J.EActivation_Activate);
+    this.v.Set(0, 0, 0); this.w.Set(0, 0, 0);
+    this.bodies.SetLinearAndAngularVelocity(b.id, this.v, this.w);
+  }
+
+  // let a held thing go, with a velocity [x, y, z] and a spin [x, y, z] in radians a second
+  release(b, vel = [0, 0, 0], spin = [0, 0, 0]) {
+    this.bodies.SetMotionType(b.id, J.EMotionType_Dynamic, J.EActivation_Activate);
+    this.v.Set(vel[0], vel[1], vel[2]); this.w.Set(spin[0], spin[1], spin[2]);
+    this.bodies.SetLinearAndAngularVelocity(b.id, this.v, this.w);
+  }
+
+  hold(b) { this.bodies.SetMotionType(b.id, J.EMotionType_Kinematic, J.EActivation_Activate); }
+
+  speed(b) { const v = this.bodies.GetLinearVelocity(b.id); return Math.hypot(v.GetX(), v.GetY(), v.GetZ()); }
+
+  free() { J.destroy(this.jolt); }
 
   // Distance to the first solid thing along a ray, or null. Used to keep the camera out of walls. People are not seen.
   ray(origin, dir, max) {

@@ -4,9 +4,11 @@ import { loadPerson } from '../engine/people.js';
 import { makeHud } from './hud.js';
 import { sound } from '../engine/sound.js';
 import { initNav, makeNav } from '../engine/nav.js';
+import { makeChainPhysics } from './kitchen1-physics.js';
 
 // Mission 1, the cafe kitchen. Spec: docs/specs/mission-1-kitchen.md.
-// The chain is scripted: every pose is a function of the chain clock, so it is the same on every run and can run backwards.
+// The chain is real physics (kitchen1-physics.js), simulated from its first frame for each set of cuts, so every pose
+// is still a function of the chain clock: the same on every run, and it can run backwards.
 export const T = {
   card: 2.5, read: 40, strip: 1.2, toaster: 1.35, skillet: 2.3, lever: 3.6, surge: 1.5, breaker: 3.7, peg: 4.8, freeze: 5.35,
   leverOpen: 2.9, breakerOpen: 3.0, together: 1.0, cutHold: 0.6, partnerDelay: 0.2, reach: 0.9, facing: Math.PI / 3,
@@ -98,6 +100,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const trayTo = skilletFrom.clone().addScaledVector(trayFrom.clone().sub(skilletFrom).setY(0).normalize(), 0.25).setY(isl.top + 0.03);
   const leverSwing = room.data.lever_swing || ['z', 0.85], breakerSwing = room.data.breaker_swing || ['x', -1.9], fall = room.data.fall || [0.32, 0, 0];
   const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+  const chain = makeChainPhysics({ room, T, P, parts, rackPivot, fall, leverSwing, breakerSwing, skilletTo, trayTo });
   const turn = (o, axis, angle) => { const r = rest.get(o); o.quaternion.setFromAxisAngle(AX[axis], angle).multiply(r.q); };
 
   // Every moving thing, posed for chain time t. cut: which knots have been cut, and when.
@@ -112,17 +115,10 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     // spark at the strip, and the lights dip
     const dip = t > T.strip && t < T.strip + 0.3 ? 0.35 + 0.65 * Math.abs(Math.sin((t - T.strip) * 40)) : 1;
     flash.position.copy(stripAt); flash.intensity = t > T.strip && t < T.strip + 0.18 ? 14 * (1 - span(t, T.strip, T.strip + 0.18)) : 0;
-    // tray off the toaster
-    const kt = span(t, T.toaster, T.skillet);
-    parts.tray.position.lerpVectors(trayFrom, trayTo, kt); parts.tray.position.y += Math.sin(kt * Math.PI) * 0.3;
-    turn(parts.tray, 'z', -kt * 2.6);
-    // skillet slides to the lever
-    const ks = span(t, T.skillet, T.lever);
-    P.skillet.position.lerpVectors(skilletFrom, skilletTo, ks * ks); P.skillet.rotation.y = rest.get(P.skillet) ? 0 : 0;
-    P.skillet.quaternion.copy(rest.get(P.skillet).q); P.skillet.rotateY(ks * 1.1);
+    // tray, skillet, peg, rack and pans: Jolt rigid bodies and sprung hinges
+    const ph = chain.pose(t, cut);
     // lever and steam
-    const kl = leverCut ? 0 : ease(span(t, T.lever, T.lever + 0.12));
-    turn(parts.lever, leverSwing[0], kl * leverSwing[1]);
+    turn(parts.lever, leverSwing[0], ph.lever);
     const steaming = !leverCut && t > T.lever;
     const sa = steam.geometry.attributes.position;
     steam.material.opacity = steaming ? 0.16 * span(t, T.lever, T.lever + 0.3) : 0;
@@ -144,17 +140,12 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     }
     sp.needsUpdate = true;
     // breaker handle: thrown by the lead, or slammed by the surge
-    const kh = breakerCut ? ease(span(t, cut.breaker, cut.breaker + 0.15)) : 0;
-    turn(parts.breaker_handle, breakerSwing[0], kh * breakerSwing[1]);
+    turn(parts.breaker_handle, breakerSwing[0], ph.breaker);
     // the fan surges, the beam shakes, the peg goes, the rack comes down
     const shaking = !breakerCut && t > T.breaker && t < T.freeze ? 1 : 0;
-    const kp = falls ? ease(span(t, T.peg, T.peg + 0.12)) : 0;
-    reset(parts.peg); parts.peg.position.x += kp * 0.2 + (shaking ? Math.sin(t * 90) * 0.004 : 0); parts.peg.position.y -= kp * kp * 0.5;
-    const tf = Math.max(0, t - (T.peg + 0.24)), drop = falls ? Math.min(0.5 * 9.81 * tf * tf, 0.5) : 0;   // frozen in the air, well above anyone
-    reset(rackPivot); rackPivot.position.y -= drop;
-    const tip = falls ? Math.min(tf / 0.32, 1) : 0, shiver = shaking && !reduced.matches ? Math.sin(t * 70) * 0.012 : 0;
-    rackPivot.rotation.set(fall[0] * tip + (fall[0] ? 0 : shiver), fall[1] * tip, fall[2] * tip + (fall[0] ? shiver : 0));
-    if (!falls && t > T.lever) rackPivot.rotation[fall[0] ? 'z' : 'x'] = Math.sin(t * 6) * 0.01 * Math.max(0, 1 - (t - T.lever));
+    // the beam hums while the surge runs: a fine shiver over whatever the physics did
+    if (shaking && !reduced.matches) { parts.peg.position.x += Math.sin(t * 90) * 0.004; if (!(falls && t > T.peg + 0.24)) rackPivot.rotateOnAxis(fall[0] ? AX.z : AX.x, Math.sin(t * 70) * 0.012); }
+    if (!falls && t > T.lever) rackPivot.rotateOnAxis(fall[0] ? AX.z : AX.x, Math.sin(t * 6) * 0.01 * Math.max(0, 1 - (t - T.lever)));
     key.intensity = keyPower * dip * (shaking ? 0.8 + 0.2 * Math.sin(t * 50) : 1);
     return { falls, shake: shaking };
   }
@@ -402,7 +393,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   }
 
   const mission = {
-    st, T, knots, hud, pose, player, partner, grace, send,
+    st, T, knots, hud, pose, player, partner, grace, send, chain,
     start() {
       // the lead picked on the home screen plays; the other one is the partner
       let lead = player.id;
