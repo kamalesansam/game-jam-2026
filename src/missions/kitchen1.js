@@ -533,7 +533,9 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     }
     if (st.phase === 'saved') {
       st.t += dt * (beat.step(dt) - 1);   // the save moment runs the room slow, then lets it back up to speed
-      if (!beat.active) stepGrace(dt, true);   // while it plays she stands and looks at what missed her
+      // while it plays she stands and looks at what missed her; then she is back on her round, and waits for anyone in
+      // her way as she does before the chain (walked on regardless, she pushed a lead standing at the lever round the island)
+      if (!beat.active) stepGrace(dt, false);
       if (!together()) stepPartner(dt);
       if (st.fix.off) pose(T.strip - 0.001, { lever: null, breaker: null }); else pose((st.graceSaved ? T.peg + 0.4 : T.peg) + st.t, st.cut);
       saves.hold(); if (leads() && !beat.active && st.t >= st.doneAt) enter('done'); return;
@@ -551,7 +553,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       return;
     }
     if (st.phase === 'lost') { player.locked = true; if (input.hit('KeyR')) { st.tries = 2; st.arrows = false; player.locked = false; enter('card'); } return; }
-    if (st.phase === 'done') { stepGrace(dt, true); if (!together()) stepPartner(dt); }
+    if (st.phase === 'done') { stepGrace(dt, false); if (!together()) stepPartner(dt); }
   }
   st.partnerAt = null; st.rewind = false;
 
