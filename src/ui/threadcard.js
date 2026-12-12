@@ -3,7 +3,7 @@
 // warm dots, one red thread is drawn across them and pulls tight. Then the moment the card is for: the thread snaps
 // and the word SAVED slams in on the line where it ran, letter by letter, white-hot, with a ring of light, a kick of
 // the whole frame, embers, and a glint that runs across it. The two ends of the thread spring back to sit either
-// side of the word. Under it, one plain line ("You saved Grace") and the time.
+// side of the word. Under it, one plain line ("You saved Grace") and nothing else: no clock, no numbers.
 // (Nobody is ever lost for good: a death rolls the night back. So the card says what the player did, not who lived.)
 // Spec: docs/superpowers/specs/2026-12-12-ending-and-save-moments-design.md (part 1). Drawn on 1280 x 720, scaled to cover.
 import { sound } from '../engine/sound.js';
@@ -19,7 +19,7 @@ const back = (k) => { const c = 2.2, x = k - 1; return 1 + (c + 1) * x * x * x +
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 // when things happen, in seconds from show()
-const T = { lift: 0.35, asm: 0.85, threadAt: 0.5, thread: 0.5, snap: 1.5, each: 0.075, stamp: 0.42, line: 2.3, time: 2.55, glint: 2.6, glintLen: 0.55, hold: 4.7, out: 0.5 };
+const T = { lift: 0.35, asm: 0.85, threadAt: 0.5, thread: 0.5, snap: 1.5, each: 0.075, stamp: 0.42, line: 2.3, glint: 2.6, glintLen: 0.55, hold: 4.7, out: 0.5 };
 const END = T.hold + T.out;
 // the portrait sits above; the thread runs under it, and the word lands on the thread's line
 const PS = 400, PX = 640 - PS / 2, PY = 30;
@@ -219,15 +219,13 @@ export function makeThreadCard() {
     ctx.globalCompositeOperation = 'source-over';
   }
   function words(t, fade) {
-    const { time, line } = cur, y0 = WORD.y + WORD.size * 0.35 + 62;
+    const { line } = cur, y0 = WORD.y + WORD.size * 0.35 + 62;
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     const lu = sstep(T.line, T.line + 0.45, t) * fade;
     if (line && lu > 0) {   // the plain line: "You saved Grace"
       ctx.globalAlpha = lu; ctx.fillStyle = '#fbf4e8'; ctx.font = `600 35px ${F}`; ctx.letterSpacing = `${(1 + 5 * (1 - lu)).toFixed(1)}px`;
       ctx.fillText(line, 640, y0 + 10 * (1 - lu)); ctx.letterSpacing = '0px';
     }
-    const tu = sstep(T.time, T.time + 0.45, t) * fade;
-    if (time && tu > 0) { ctx.globalAlpha = tu; ctx.fillStyle = '#ffc98a'; ctx.font = `600 15px ${F}`; ctx.letterSpacing = '6px'; ctx.fillText(time, 643, y0 + 38 + 6 * (1 - tu)); ctx.letterSpacing = '0px'; }
     ctx.globalAlpha = 1; ctx.textAlign = 'left';
   }
   function draw(t) {
@@ -249,7 +247,7 @@ export function makeThreadCard() {
     snapAt: T.snap,
     // id: whose portrait (public/portraits/<id>.webp); line: the plain line under the word ("You saved Grace");
     // word: the word itself. The card runs on its own clock: tick(dt) while it shows.
-    show({ id = null, name = '', time = '', line = '', word: text = 'SAVED', reduced = false, seed = 11 } = {}) {
+    show({ id = null, name = '', line = '', word: text = 'SAVED', reduced = false, seed = 11 } = {}) {
       typeface(); document.body.classList.add('threadcard-on');
       const R = rng(seed + 3), sparks = [], embers = [];
       for (let i = 0; i < 26; i++) { const a = -Math.PI * (0.08 + 0.84 * R()), v = 220 + R() * 520; sparks.push({ vx: Math.cos(a) * v, vy: Math.sin(a) * v, a: 0.5 + 0.5 * R() }); }
@@ -260,7 +258,7 @@ export function makeThreadCard() {
       for (let i = 0; i < ws.length; i++) { letters.push({ ch: text[i], cx: x + ws[i] / 2 }); x += ws[i] + WORD.gap; }
       const x0 = 640 - total / 2, x1 = 640 + total / 2;
       for (let i = 0; i < 70; i++) embers.push({ x: x0 - 30 + R() * (total + 60), y: WORD.y + (R() - 0.5) * WORD.size * 0.6, vy: 26 + R() * 60, vx: (R() - 0.5) * 16, sw: 1 + R() * 2, ph: R() * 6.28, life: 1.4 + R() * 1.6, t0: R() * 1.6, r: 1 + R() * 1.6, a: 0.35 + 0.6 * R() });
-      cur = { who: buildDots(portrait(id), seed), name, time, line, reduced, sparks, embers, word: { text, letters, x0, x1 }, t: reduced ? T.glint + T.glintLen + 0.1 : 0, snapped: reduced };
+      cur = { who: buildDots(portrait(id), seed), name, line, reduced, sparks, embers, word: { text, letters, x0, x1 }, t: reduced ? T.glint + T.glintLen + 0.1 : 0, snapped: reduced };
       cv.setAttribute('aria-label', `Saved. ${line || name}`);
       cv.hidden = false; draw(cur.t);
       return END;

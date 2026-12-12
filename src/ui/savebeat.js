@@ -74,7 +74,7 @@ export function makeSaveBeat({ play, camera }) {
       if (!c.carded) {
         c.carded = true;
         if (c.actor) window.dispatchEvent(new CustomEvent('bat:react', { detail: { actor: c.actor, expression: 'calm', secs: 2.5 } }));
-        card.show({ id: c.id, name: c.name, time: c.time, line: c.line, reduced: reduced.matches, seed: c.id.length * 13 + 5 });
+        card.show({ id: c.id, name: c.name, line: c.line, reduced: reduced.matches, seed: c.id.length * 13 + 5 });
       }
       if (!card.tick(dt)) finish();
       return 1;
