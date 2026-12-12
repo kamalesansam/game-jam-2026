@@ -126,8 +126,21 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     ];
     const now = { hip: 0, look: 0, tilt: 0, down: 0 }, goal = { ...POSES[0] };
     let next = 4, t = Math.random() * 10;
-    const q = new THREE.Quaternion(), e = new THREE.Euler();
-    const turn = (b, x, y, z) => { if (!b) return; e.set(x, y, z); q.setFromEuler(e); b.quaternion.multiply(q); };
+    // The turns below are written for the body: x nods forward, y turns to the left, z tips sideways. A bone's own axes
+    // are another matter (these Biped bones run along their x, with y forward and z to the left), so each bone gets the
+    // turn carried into its own axes, read off the rig as it stands at rest. Without that a look to one side came out
+    // as the head tipped over onto the shoulder.
+    model.updateWorldMatrix(true, true);
+    const body = model.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const toBone = new Map();
+    for (const b of Object.values(parts)) if (b) toBone.set(b, body.clone().multiply(b.getWorldQuaternion(new THREE.Quaternion())).invert());
+    const q = new THREE.Quaternion(), qi = new THREE.Quaternion(), e = new THREE.Euler();
+    const turn = (b, x, y, z) => {
+      if (!b) return;
+      const f = toBone.get(b);
+      e.set(x, y, z); q.setFromEuler(e); qi.copy(f).invert();
+      b.quaternion.multiply(q.premultiply(f).multiply(qi));
+    };
 
     return {
       root,
