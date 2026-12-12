@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Physics } from '../engine/physics.js';
+import { boxOf } from '../engine/loose.js';
 
 // The kitchen chain as real physics. The tray, the skillet, the peg and the pot rack are Jolt rigid bodies with mass,
 // friction and bounce; the steam lever and the breaker handle are sprung hinges that overshoot and settle; the copper
@@ -7,17 +8,6 @@ import { Physics } from '../engine/physics.js';
 // of cuts and kept: any moment of it can be shown again, forwards or backwards (the rewind after a miss).
 const STEP = 1 / 60;
 const G = 9.81;
-
-// half size and centre offset of an object, measured in its own axes
-function boxOf(o) {
-  const q = o.quaternion.clone();
-  o.quaternion.identity(); o.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(o, true);
-  o.quaternion.copy(q); o.updateMatrixWorld(true);
-  const wp = o.getWorldPosition(new THREE.Vector3());
-  const c = box.getCenter(new THREE.Vector3()).sub(wp), h = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-  return { half: [Math.max(h.x, 0.012), Math.max(h.y, 0.012), Math.max(h.z, 0.012)], offset: c };
-}
 
 // a hinge with a spring and a hard stop: thrown, it swings past, bounces off its stop and settles
 function hinge(k = 520, c = 11, bounce = 0.35) {

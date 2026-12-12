@@ -5,6 +5,7 @@ import { FollowCamera } from './engine/follow.js';
 import { Actor } from './engine/actor.js';
 import { loadPerson } from './engine/people.js';
 import { initOzz } from './engine/ozz.js';
+import { makeLoose } from './engine/loose.js';
 
 const STEP = 1 / 60;   // the world advances in fixed steps, so a chain takes the same time on every machine
 
@@ -12,7 +13,10 @@ const STEP = 1 / 60;   // the world advances in fixed steps, so a chain takes th
 export async function makePlay({ canvas, camera, room, scene }) {
   await initPhysics();
   await initOzz();   // ozz-animation blends the clips when its build is present
-  const physics = new Physics(room.data);
+  // light things on the floor are rigid bodies a person shoves aside, not walls
+  const PUSH = { crate: { mass: 1.5 }, carton: { mass: 4 }, stool: { mass: 4.5, friction: 0.5 }, trash: { mass: 7 } };
+  const physics = new Physics(room.data, { skip: Object.keys(PUSH) });
+  const loose = makeLoose(physics, Object.fromEntries(Object.entries(PUSH).map(([k, v]) => [k, { ...v, o: room.props && room.props[k] }])));
   const input = new Input(canvas);
   const follow = new FollowCamera(camera, physics);
   const s = room.data.spots;
@@ -43,7 +47,7 @@ export async function makePlay({ canvas, camera, room, scene }) {
   let acc = 0;
   let script = null;   // { x, z, until }: a scripted push, for automated tests
   const play = {
-    physics, input, follow, player, actors, active: false, frozen: false, cinema: null, time: 0,
+    physics, input, follow, player, actors, loose, active: false, frozen: false, cinema: null, time: 0,
     hooks: [],           // called once per fixed step with (dt): the mission plugs in here
     start() { this.active = true; input.enabled = true; input.release(); camera.fov = 55; camera.updateProjectionMatrix(); },
     stop() { this.active = false; input.enabled = false; input.release(); input.unlock(); },
@@ -63,6 +67,7 @@ export async function makePlay({ canvas, camera, room, scene }) {
         player.walk(a.any && !player.locked ? dx : 0, a.any && !player.locked ? dz : 0, STEP);
         for (const h of this.hooks) h(STEP);
         physics.step(STEP);
+        loose.step();
         for (const actor of actors) actor.update(STEP);
         input.endFrame();
       }
