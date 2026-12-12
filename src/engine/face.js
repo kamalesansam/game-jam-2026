@@ -27,11 +27,35 @@ const gauss = (d2, r) => Math.exp(-d2 / (r * r));
 
 function bone(root, n) { return root.getObjectByName('Bip01_' + n) || root.getObjectByName('Bip01 ' + n); }
 
+// The skin's own record of where every bone was when the skin was bound: a person's rest pose in their own space,
+// whatever they are doing and wherever they stand when the face is built.
+function restPose(root) {
+  let skin = null;
+  const head = bone(root, 'Head');
+  root.traverse((o) => { if (!skin && o.isSkinnedMesh && head && o.skeleton.bones.includes(head)) skin = o; });
+  if (!skin) return null;
+  const bones = skin.skeleton.bones, invs = skin.skeleton.boneInverses;
+  const headInv = invs[bones.indexOf(head)], headBind = new THREE.Matrix4().copy(headInv).invert();
+  const m = new THREE.Matrix4();
+  root.updateMatrixWorld(true);
+  const headNow = new THREE.Matrix4().copy(head.matrixWorld).invert();
+  return {
+    head, headInv, headBind,
+    at(name) {
+      const b = bone(root, name); if (!b) return null;
+      const i = bones.indexOf(b);
+      if (i >= 0) return new THREE.Vector3().setFromMatrixPosition(m.copy(invs[i]).invert());
+      // not one of the skin's joints: it rides the head, so carry it from where the head is now to where it was
+      return V(b).applyMatrix4(headNow).applyMatrix4(headBind);
+    },
+  };
+}
+
 // where the features are, in the character's own space at rest, from its face bones (and an override per character)
 export function landmarks(root, fix = {}) {
-  root.updateMatrixWorld(true);
-  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
-  const at = (n) => { const b = bone(root, n); return b ? V(b).applyMatrix4(inv) : null; };
+  const rest = restPose(root);
+  if (!rest) return null;
+  const at = (n) => rest.at(n);
   const L = { eyeL: at('LEye'), eyeR: at('REye'), up: at('MUpperLip'), low: at('MBottomLip'), cL: at('LMouthCorner'), cR: at('RMouthCorner'),
     bInL: at('LInnerEyebrow'), bInR: at('RInnerEyebrow'), bOutL: at('LOuterEyebrow'), bOutR: at('ROuterEyebrow'), jaw: at('MJaw') };
   if (!L.eyeL || !L.eyeR || !L.up) return null;
@@ -47,7 +71,7 @@ export function landmarks(root, fix = {}) {
   if (!L.bInL) { const by = eyeY + s * 0.26; L.bInL = new THREE.Vector3(s * 0.4, by, L.eyeL.z + s * 0.45); L.bInR = new THREE.Vector3(-s * 0.4, by, L.eyeL.z + s * 0.45); L.bOutL = new THREE.Vector3(s * 0.85, by - 0.002, L.eyeL.z + s * 0.25); L.bOutR = new THREE.Vector3(-s * 0.85, by - 0.002, L.eyeL.z + s * 0.25); }
   // the jaw's hinge: below and in front of the ears, a little under the eyes
   const hinge = new THREE.Vector3(mouth.x, eyeY - s * (fix.hingeDrop ?? 0.62), mouth.z - s * (fix.hingeBack ?? 1.65));
-  return { ...L, s, mouth, eyeY, hinge, seamY, chinY: mouth.y - s * (fix.chin ?? 0.75) };
+  return { ...L, s, mouth, eyeY, hinge, seamY, chinY: mouth.y - s * (fix.chin ?? 0.75), rest };
 }
 
 // the six shapes for one vertex at p (character space, at rest); writes deltas into out[shape] (Vector3s)
@@ -140,6 +164,8 @@ const EYEBALL = /eye(?!lash|brow)|cornea|iris/i;
 
 // give a loaded character root its face shapes; returns the face controller (or null when it has no face bones)
 export function addFace(root, fix = {}) {
+  const hb = bone(root, 'Head');
+  if (hb && hb.userData.face) return hb.userData.face;   // once per head: a second call hands back the same face
   if (typeof fix === 'string') fix = FIX[fix] || {};
   const L = landmarks(root, fix);
   if (!L) return null;
@@ -149,10 +175,10 @@ export function addFace(root, fix = {}) {
   const toRoot = new THREE.Matrix4(), inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), lin = new THREE.Matrix3();
   root.traverse((o) => {
     if (!o.isMesh || !o.geometry?.attributes?.position) return;
-    if (HAIR.test(o.name) || HAIR.test(o.material?.name || '')) return;
+    if (o.name === 'face_mouth' || HAIR.test(o.name) || HAIR.test(o.material?.name || '')) return;
     const isEye = EYEBALL.test(o.name) || EYEBALL.test(o.material?.name || '');
     // the rest pose of the skin, in the character's space
-    toRoot.copy(inv).multiply(o.isSkinnedMesh ? o.bindMatrix : o.matrixWorld);
+    if (o.isSkinnedMesh) toRoot.copy(o.bindMatrix); else toRoot.copy(inv).multiply(o.matrixWorld);
     const back = toRoot.clone().invert(); lin.setFromMatrix4(back);
     const g = o.geometry = o.geometry.clone();
     const pos = g.attributes.position, n = pos.count, nor = g.attributes.normal;
@@ -208,23 +234,21 @@ export function addFace(root, fix = {}) {
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     cavity = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: true, toneMapped: false }));
     cavity.name = 'face_mouth'; cavity.visible = false; cavity.renderOrder = -1;
-    // place it in the head bone's space, at the mouth at rest
-    root.updateMatrixWorld(true);
-    const at = L.mouth.clone().applyMatrix4(root.matrixWorld);
-    headBone.worldToLocal(at);
-    headBone.add(cavity); cavity.position.copy(at);
-    // face it forward (the character's +z at rest)
-    const q = new THREE.Quaternion(); headBone.getWorldQuaternion(q); const rq = new THREE.Quaternion(); root.getWorldQuaternion(rq);
-    cavity.quaternion.copy(q.invert().multiply(rq));
+    // place it in the head bone's space, at the mouth at rest, facing forward (the character's +z at rest)
+    headBone.add(cavity);
+    cavity.position.copy(L.mouth).applyMatrix4(L.rest.headInv);
+    L.rest.headInv.decompose(new THREE.Vector3(), cavity.quaternion, new THREE.Vector3());
     cavity.userData.rest = cavity.position.clone();
   }
   // how far the lower lip drops at full jawOpen (from the sculpt), to size the opening
   const drop = (() => { const p0 = (L.low || L.mouth).clone(); const y = p0.y - L.hinge.y, z = p0.z - L.hinge.z, a = THREE.MathUtils.degToRad(12); return Math.abs((y * Math.cos(a) - z * Math.sin(a)) - y); })();
   const now = Object.fromEntries(SHAPES.map((k) => [k, 0])), want = { ...now };
   let rate = 8, jitter = 0, t = 0;
-  const tmpS = new THREE.Vector3(), tmpS2 = new THREE.Vector3(), downV = new THREE.Vector3();
+  const downV = new THREE.Vector3();
   const face = {
     meshes, landmarks: L, get cavity() { return cavity; },
+    // true once the face is back at rest and nothing is asked of it
+    get resting() { return SHAPES.every((k) => want[k] === 0 && Math.abs(now[k]) < 0.003); },
     // ease toward an expression (a name or a mix), at 'speed' (1 / seconds, roughly), with a tremble in fear
     set(expr, amount = 1, seconds = 0.15) {
       const e = typeof expr === 'string' ? EXPRESSIONS[expr] || {} : expr;
@@ -250,12 +274,13 @@ export function addFace(root, fix = {}) {
         cavity.visible = j > 0.02;
         const hRest = drop * j, wRest = L.s * (0.58 + 0.2 * st) * Math.min(1, 0.4 + j * 2);
         // the oval sits in the head bone's space, which is in metres scaled by the skeleton: undo that scale
-        const k = 1 / headBone.getWorldScale(tmpS).x * root.getWorldScale(tmpS2).x;
+        const k = L.rest.headInv.getMaxScaleOnAxis();
         cavity.scale.set(wRest * k, (hRest * 1.15 + L.s * 0.08) * k, 1);
         cavity.position.copy(cavity.userData.rest);
         cavity.position.add(downV.set(0, -(hRest / 2) - L.s * 0.02, -L.s * 0.45).applyQuaternion(cavity.quaternion).multiplyScalar(k));
       }
     },
   };
+  if (hb) hb.userData.face = face;
   return face;
 }

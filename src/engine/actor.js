@@ -3,6 +3,7 @@ import { makeRig } from './ozz.js';
 import { HairSway } from './hairsway.js';
 import { makeFeet } from './feet.js';
 import { makeRagdoll } from './ragdoll.js';
+import './react.js';   // faces and voices: listens for 'bat:react' on every page that has people
 
 // A person in the room: a physics character for where they can go, a rigged model and clips for how they look.
 // Movement is made to look natural the way games usually do it:
