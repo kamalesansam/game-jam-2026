@@ -15,23 +15,31 @@
     3. The gym, through the ring of a barbell collar.
     4. The penthouse, through the terrace door, under the clock at 11:11.
     5. Sam and Tanu, standing, as tall as the screen. It rests here, then rewinds through all
-       five in under a second, drawn into streaks, to the name again.
+       five in under a second, drawn into streaks, and comes out through the game's mark.
 
   The worlds are set out in tools/intro/stage.py, which writes worlds.js. Pictures:
   public/intro, made by tools/intro/build.py. Colours: intro.css. Every option: the top of
   intro.js.
 */
 import { worlds } from './worlds.js';
+import { title, mark } from './title.js';
 
 const plan = {
-  // the title's typeface is --title-font in src/ui/menu.css: tall, narrow capitals in a light stroke, a little apart
-  wordmark: { text: 'BY A THREAD', family: '"Big Shoulders Display", "Barlow", sans-serif', weight: 300, tracking: 0.05 },
+  // The name is drawn lettering, not a typeface: tools/intro/title.py makes its pieces (the letters, the
+  // needle through the T, the thread round it) and the engine traces, lights and opens each one.
+  wordmark: { text: 'By a Thread', paths: title.paths, viewBox: title.viewBox },
+  through: title.through,
   label: 'By a Thread',
   worlds,
-  // the way out: a fast pull back, the picture drawn out into streaks round its middle, to the name again
-  card: { text: 'BY A THREAD' },
-  // quick to the first world, then one steady flight through all five, a rest on the last, and a fast rewind
-  time: { each: 0.8, apart: 0.07, light: 0.5, fill: 0.4, hold: 0.25, open: 0.6, world: 1.4, rest: 1.6, rush: 0.9, card: 0.8 },
+  // The way out is through the game's mark, not the name again: the view pulls back out of one of its four
+  // strokes, the picture drawn out into streaks round its middle, and the mark closes and lights.
+  card: { text: 'By a Thread', paths: mark.paths, viewBox: mark.viewBox, through: mark.through },
+  // the name stands nearly as wide as the screen, so that its letters are windows worth looking through
+  fit: { wide: 0.92, tall: 0.9, high: 0.52 },
+  // The name is drawn slowly and lit; its letters open and are held as windows while the view sets off, slow
+  // and even; then one steady flight, a world every 1.6 s as in the intro it follows, a rest on the last, and
+  // a fast rewind.
+  time: { each: 2.0, apart: 0.1, light: 0.9, fill: 0.7, hold: 0.4, open: 1.0, dive: 2.6, world: 1.575, rest: 1.6, rush: 0.9, card: 1.1 },
 };
 
 const root = document.documentElement;

@@ -42,7 +42,7 @@ export const defaults = {
     tracking: 0, // in em
     leading: 1, // line pitch in em, for a wordmark on two lines
     split: 'auto', // 'letters', 'words' or 'none': the pieces that are traced one after another
-    paths: null, // instead of text: SVG path data, one string for each piece of a logo
+    paths: null, // instead of text: SVG path data, one string for each piece of a logo, or { d, rule, fill }
     viewBox: null, // [x, y, width, height] those paths are drawn in
   },
   line: null, // a short line under the wordmark: { text, family, weight, size }
@@ -56,7 +56,7 @@ export const defaults = {
     glow: undefined, // the light round the outline and behind the letters. From --intro-glow. null for none
   },
   worlds: [], // pictures to fly through, nearest first
-  card: null, // after the worlds, come back out through a second title: { text, line, family, weight }
+  card: null, // after the worlds, come back out through a second title: { text, line, family, weight }, or a logo: { text, paths, viewBox, through }
   exit: 'auto', // 'through' (onto the page), 'lift' or 'fade'. 'auto' picks by whether there are worlds
   time: {
     settle: 0.3, // dark, before the first line
@@ -376,7 +376,8 @@ function buildMark(spec) {
     for (const entry of spec.paths) {
       const path = new Path2D();
       path.addPath(new Path2D(typeof entry === 'string' ? entry : entry.d), move);
-      glyphs.push({ path, rule: (typeof entry === 'object' && entry.rule) || 'nonzero', ink: null });
+      // A piece may keep a colour of its own when it fills (a mark with one coloured part): { d, fill }.
+      glyphs.push({ path, rule: (typeof entry === 'object' && entry.rule) || 'nonzero', fill: (typeof entry === 'object' && entry.fill) || null, ink: null });
     }
     box = { x: (-a * vw) / 2, y: -REF / 2, w: a * vw, h: REF };
     return { glyphs, box, font: null };
@@ -908,15 +909,21 @@ function createPlayer(sheet, canvas, plan, on) {
     // sheet is seen 1 / (what is left of that unit) times its size: gently for most of the way,
     // and rushing past at the end, as anything does that one flies through.
     const gather = Math.min(0.5, T.dive * 0.34);
-    const speed = 1 / (T.dive - gather / 2);
+    const slow = 1 / (T.dive - gather / 2); // the speed it comes up to the sheet at
+    // The worlds must stand more than a unit apart, or the view would come to rest in front of
+    // the last but one. So after a long, slow approach to the letters it picks up, once through
+    // them, to the speed that keeps the worlds `T.world` apart in time and that far in space.
+    const speed = worlds.length ? Math.max(slow, 1.08 / T.world) : slow;
+    const shift = speed > slow ? 0.6 : 0; // how long it takes to pick up, from the sheet on
+    const lag = (speed - slow) * shift * 0.5; // the ground lost while picking up
     const gap = speed * T.world;
     worlds.forEach((world, i) => {
-      world.z = gap * (i + 1);
+      world.z = gap * (i + 1) - lag;
     });
     const land = worlds.length ? worlds[worlds.length - 1].z : 0;
     const brake = 0.8;
-    const tCruise = gather / 2 + (land - (speed * brake) / 2) / speed; // when it starts to slow
-    flight = { gather, speed, land, brake, tCruise, tStop: tCruise + brake };
+    const tCruise = T.dive + (land - 1 + lag - (speed * brake) / 2) / speed; // when it starts to slow
+    flight = { gather, slow, speed, shift, lag, land, brake, tCruise, tStop: tCruise + brake };
 
     if (!worlds.length) b.exit = b.over = b.end = b.dive + T.dive;
     else {
@@ -934,10 +941,13 @@ function createPlayer(sheet, canvas, plan, on) {
 
   /** Where the eye is, `s` seconds after setting off. The sheet is at 0 and the eye starts at -1. */
   function eye(s) {
-    const { gather, speed, land, brake, tCruise, tStop } = flight;
+    const { gather, slow, speed, shift, lag, land, brake, tCruise, tStop } = flight;
     if (s <= 0) return -1;
-    if (s < gather) return -1 + (speed * s * s) / (2 * gather);
-    if (!worlds.length || s < tCruise) return -1 + speed * (s - gather / 2);
+    if (s < gather) return -1 + (slow * s * s) / (2 * gather);
+    if (s < T.dive) return -1 + slow * (s - gather / 2);
+    const u = s - T.dive; // since it passed through the sheet
+    if (u < shift) return slow * u + ((speed - slow) * u * u) / (2 * shift);
+    if (!worlds.length || s < tCruise) return speed * u - lag;
     if (s < tStop) return land - 1 - (speed * (tStop - s) ** 2) / (2 * brake);
     // At rest it still creeps forward, so the picture is never quite still.
     return land - 1 + 0.012 * (s - tStop);
@@ -1037,8 +1047,11 @@ function createPlayer(sheet, canvas, plan, on) {
     // The letters, filled.
     if (look.filled > 0 && look.open < 1) {
       x.globalAlpha = look.filled;
-      x.fillStyle = fillStyle(x, mark);
-      for (const g of seen) fillGlyph(x, g);
+      const fill = fillStyle(x, mark);
+      for (const g of seen) {
+        x.fillStyle = g.fill || fill;
+        fillGlyph(x, g);
+      }
       x.globalAlpha = 1;
     }
 
