@@ -16,7 +16,7 @@
     "file": "tanu.glb",
     "height": 1.73,
     "clips": "tanu.glb",
-    "note": "Tanu (12 Dec night): Microsoft Rocketbox Female_Adult_08 (MIT), exported with its own female idle, walk and run clips by tools/blender/export_character.py, textures at 1024 (tools/avatar/shrink_textures.mjs), hair alpha-tested (tools/avatar/rocketbox_hair_mask.mjs). Red hair highlights painted on her hair textures by tools/avatar/tanu_baddie.mjs (baddie.py); her face and skin are the model's own (the make-up pass was removed). Clips inside the GLB: idle, walk, jog, reach.",
+    "note": "Tanu (12 Dec night): Microsoft Rocketbox Female_Adult_08 (MIT), exported by tools/blender/export_character.py with the female idle and walk clips and, for the jog, the library's m_run_slow_01 (JOG_CLIP=m_run_slow_01). The female run f_run_slow_01 was read by measureGait in src/engine/actor.js as a 0.4 m stride, which capped her at 0.6 m/s, slower than her walk; with this clip she runs at about 3.0 m/s, like Sam, with her steps matched to the ground. Textures at 1024 (tools/avatar/shrink_textures.mjs), hair alpha-tested (tools/avatar/rocketbox_hair_mask.mjs). Red hair highlights painted on her hair textures by tools/avatar/tanu_baddie.mjs (baddie.py); her face and skin are the model's own (the make-up pass was removed). Clips inside the GLB: idle, walk, jog, reach.",
     "natural": true
   },
   "grace": {

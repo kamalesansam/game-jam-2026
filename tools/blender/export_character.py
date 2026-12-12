@@ -5,6 +5,8 @@ Run:
 
 Writes public/characters/<id>.glb (mesh + skeleton + clips) following the contract in src/engine/actor.js:
 Y up, facing +Z, feet at the origin, metres, textures at their source size, clips in place.
+Set JOG_CLIP=<clip name> to use another run clip for the jog (Tanu uses m_run_slow_01: the game could not read the
+steps of f_run_slow_01, so it held her to 0.6 m/s).
 Rocketbox avatars and animations: Microsoft Rocketbox, MIT licence.
 """
 import bpy, sys, os, math
@@ -145,7 +147,7 @@ def import_clip(fname, clip):
 clips = {
     "idle": import_clip(f"{SEX}_idle_neutral_01", "idle"),
     "walk": import_clip(f"{SEX}_walk_neutral_01", "walk"),
-    "jog": import_clip(f"{SEX}_run_slow_01", "jog"),
+    "jog": import_clip(os.environ.get("JOG_CLIP") or f"{SEX}_run_slow_01", "jog"),   # Tanu: JOG_CLIP=m_run_slow_01
 }
 
 # reach: from the idle's first frame, lift the right arm forward to chest height and back (0.6 s)
