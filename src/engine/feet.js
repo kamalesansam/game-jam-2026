@@ -10,6 +10,12 @@ import * as THREE from 'three';
 // full depth would make it twitch. (Raising the whole body instead was tried: it floats the other foot, or, held to
 // what the other foot allows, makes the body jump up to 3 cm in a frame as that foot leaves the floor.)
 //
+// A foot can also be dragged along the floor: just after a toe leaves the ground, some clips keep it down while it swings
+// forward (slow strolls, and every step shortened by the blend with the idle), so the toe scrapes the floor. A sole point
+// on the floor that moves forward against the body is a swinging foot, as a planted foot only ever moves back against
+// it: that foot is lifted the same way, to a height that rises with how fast the point goes, up to CLEAR over the floor.
+// It eases in and out with that speed, and a planted foot, sliding or not, is never lifted.
+//
 // The sole is a set of points on the underside of each shoe, each held by the foot and the toe bones. A model can carry
 // them (userData.soles, from tools/glb/add_soles.py); otherwise they are found here, as the lowest vertices that the
 // foot and toe bones move in the rest pose.
@@ -21,11 +27,14 @@ const MIN_DEPTH = 0.002;   // metres a sole may sit under the floor: the leg is 
 const MAX_LIFT = 0.12;     // the most a foot is raised: past this the pose itself is wrong, and is left alone
 const STRAIGHT = 0.09;     // radians short of a straight knee: nearer than this, the clip's knee plane is not trusted
 const MAX_POINTS = 48;     // sole points kept per foot when they come from the mesh
+const CLEAR = 0.01;        // metres a swinging foot is lifted clear of the floor, at most
+const SWING = [0.15, 0.6]; // forward speed against the body, metres a second, over which that lift comes in
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _f = new THREE.Vector3();
 const _hip = new THREE.Vector3(), _knee = new THREE.Vector3(), _ankle = new THREE.Vector3(), _goal = new THREE.Vector3();
 const _n = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qf = new THREE.Quaternion(), _t = new THREE.Quaternion();
+const _o = new THREE.Vector3();
 
 function findLegs(model) {
   const bones = []; model.traverse((o) => { if (o.isBone) bones.push(o); });
@@ -168,21 +177,49 @@ export function makeFeet(model, clips) {
   else if (!solesFromMesh(model, legs)) return null;
   if (!legs.L.pts.length || !legs.R.pts.length || !animated(Object.values(clips).filter(Boolean), legs)) return null;
   const current = () => { for (const s of ['L', 'R']) legs[s].foot.updateWorldMatrix(true, true); };
+  for (const s of ['L', 'R']) legs[s].was = new Float64Array(legs[s].pts.length * 2);   // each sole point's x, z as last posed
+  const last = new THREE.Vector3();   // where the root was last time
+  let seen = false;
   return {
     legs,
     depth: { L: 0, R: 0 },   // how far under the floor each sole was before the fix, last frame (for checks)
     // the lowest point of either sole, world height, in the pose the bones hold now
     lowest() { current(); return Math.min(soleY(legs.L), soleY(legs.R)); },
-    // after the pose: put any foot that is under the floor at height `floor` back on it. `root` faces +z.
-    fix(root, floor) {
+    // after the pose: put any foot that is under the floor at height `floor` back on it, and lift one the pose drags
+    // along the floor clear of it. `root` faces +z. `dt`, the seconds since the last call, is needed for the lift.
+    fix(root, floor, dt = 0) {
       current();
       _f.setFromMatrixColumn(root.matrixWorld, 2); _f.y = 0;
       if (_f.lengthSq() < 1e-8) _f.set(0, 0, 1);
       _f.normalize();
+      // the body's own speed over the floor, from where the root was last time (not across a jump or a long pause)
+      _o.setFromMatrixPosition(root.matrixWorld);
+      const go = seen && dt > 0 && dt < 0.1 && _o.distanceToSquared(last) < 0.25;
+      const bx = go ? (_o.x - last.x) / dt : 0, bz = go ? (_o.z - last.z) / dt : 0;
+      last.copy(_o); seen = true;
       for (const side of ['L', 'R']) {
-        const l = legs[side], d = floor - soleY(l);
+        const l = legs[side], F = l.foot.matrixWorld, T = (l.toe || l.foot).matrixWorld, was = l.was;
+        let low = Infinity, up = 0;
+        for (let i = 0; i < l.pts.length; i++) {
+          const [w, fx, fy, fz, tx, ty, tz] = l.pts[i];
+          _a.set(fx, fy, fz).applyMatrix4(F); _b.set(tx, ty, tz).applyMatrix4(T);
+          const x = w * _a.x + (1 - w) * _b.x, y = w * _a.y + (1 - w) * _b.y, z = w * _a.z + (1 - w) * _b.z;
+          if (y < low) low = y;
+          // on the floor and going forward against the body: lifted to a height that eases from MIN_DEPTH under the
+          // floor (where the rule below leaves a sole) to CLEAR over it as that speed rises
+          if (go && y - floor < CLEAR) {
+            const ahead = ((x - was[2 * i]) / dt - bx) * _f.x + ((z - was[2 * i + 1]) / dt - bz) * _f.z;
+            if (ahead > SWING[0]) {
+              const k = Math.min(1, (ahead - SWING[0]) / (SWING[1] - SWING[0]));
+              up = Math.max(up, floor - MIN_DEPTH + (CLEAR + MIN_DEPTH) * k * k * (3 - 2 * k) - y);
+            }
+          }
+          was[2 * i] = x; was[2 * i + 1] = z;
+        }
+        const d = floor - low;
         this.depth[side] = d;
-        if (d > MIN_DEPTH && d < MAX_LIFT) raise(l, d - MIN_DEPTH, _f);
+        if (d > MIN_DEPTH) up = Math.max(up, d - MIN_DEPTH);
+        if (up > 0 && d < MAX_LIFT) raise(l, up, _f);
       }
     },
   };

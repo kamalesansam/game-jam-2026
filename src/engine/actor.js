@@ -294,7 +294,7 @@ export class Actor {
       const stand = w.idle * base + (overName ? w.over : 0), walk = (L.sameGait ? w.walk + w.jog : w.walk) * base, jog = L.sameGait ? 0 : w.jog * base;
       const amb = w.stroll * base;
       L.model.position.y = -(L.floor.idle * stand + L.floor.stroll * amb + L.floor.walk * walk + L.floor.jog * jog) / Math.max(stand + amb + walk + jog, 1e-6);
-      L.feet.fix(this.root, this.pos.y);
+      L.feet.fix(this.root, this.pos.y, dt);
     }
     // hair that swings (Tanu): after the pose, so it follows the head
     L.sway ||= new HairSway(L.model);
