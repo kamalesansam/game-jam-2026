@@ -80,7 +80,7 @@ export async function makeLift({ renderer, canvas, camera, portal, sound, person
   const v = new THREE.Vector3(), fwd = new THREE.Vector3();
   const car = {
     id: 'lift', cfg: { plate: 'Lift', things: [] }, scene, room, tick, exposure, play, partner, who: null, mission: null, gate, half,
-    look: { bloom: 0.16, bloomRadius: 0.35, bloomThreshold: 1.6 },   // the ceiling panel glows, it does not flare
+    look: {},   // the ceiling panel glows, it does not flare (the bloom is the same everywhere: src/engine/post.js BLOOM)
     get at() { return st.at; },
     get doors() { return st.k; },                       // 0 shut, 1 open
     get open() { return st.want === 1; },

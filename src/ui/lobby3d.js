@@ -79,7 +79,7 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     ];
     for (const s of shadows) { s.group.position.set(LEAD.x, 0, LEAD.z); scene.add(s.group); }
     // the lobby is a still frame people read text over: far less glow than the level, so lamps stay crisp lines, not haze
-    post = makePost(renderer, scene, camera, { ...(room.look.post || {}), bloom: 0.06, bloomRadius: 0.25, bloomThreshold: 1.4 });
+    post = makePost(renderer, scene, camera, room.look.post || {});
     resize();
   }
 
