@@ -1,7 +1,8 @@
 // Mission 1 edge cases, run inside the game page: eval(await (await fetch('/tests/mission1-edge-cases.js')).text())
 // Drives the game's fixed-step clock directly, so results do not depend on the frame rate. Numbers match docs/specs/mission-1-kitchen.md.
 (()=>{const SZ=window.__game.kitchen.data.size, HX=SZ[0]/2, HZ=SZ[2]/2; const g=window.__game, m=g.mission, s=g.kitchen.data.spots, st=m.st, pl=g.play, inp=pl.input, T=m.T; const R=[]; const ok=(n,name,pass,info='')=>R.push(`${n}|${name}|${pass?'PASS':'FAIL'}|${info}`);
-if(!pl.active) g.walk();
+// a premonition film would hold the level until it ends, so the checks open the level without it
+if(g.cinema&&g.cinema.active) g.cinema.skip(); if(!pl.active) g.walk({film:false}); if(!pl.active) throw new Error('the kitchen level did not start');
 const run=(sec)=>{for(let i=0;i<Math.round(sec*60);i++){ if(st.paused) m.pause(false); pl.update(1/60);} }; const face=(a,stand,k)=>a.teleport(stand[0],stand[2],Math.atan2(k.x-stand[0],k.z-stand[2]));
 const toRead=()=>{m.start(); run(5.1); inp.keys.clear();}; const placeBoth=()=>{face(m.player,s.lever_stand,m.knots.lever.at); face(m.partner,s.breaker_stand,m.knots.breaker.at);};
 const toLive=(t)=>{toRead(); placeBoth(); st.t=39.99; run(0.05); run(Math.max(0,t-st.t));}; const E=()=>{inp.pressed.add('KeyE'); pl.update(1/60);}; const key=(c)=>{inp.pressed.add(c); pl.update(1/60);};

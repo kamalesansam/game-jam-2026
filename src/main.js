@@ -79,11 +79,13 @@ if (filmFiles['./cinema/cinema.js'] && filmFiles['./cinema/premo-kitchen.js']) {
   cinema = makeCinema({ camera, canvas });
   film = () => kitchenPremonition({ mission, renderer });
 }
-async function walk() {
+// walk({ film: false }) opens the level without the film, as ?nofilm does: the edge checks use it, because with no film
+// to wait for, the level is running by the time walk() returns.
+async function walk(opts = {}) {
   controls.enabled = false;
   play.input.lock();   // inside the click that started the level, so the mouse is captured for after the film
   hudView.textContent = ''; document.getElementById('hud-title').hidden = true;
-  if (cinema && film && !new URLSearchParams(location.search).has('nofilm')) {
+  if (cinema && film && opts.film !== false && !new URLSearchParams(location.search).has('nofilm')) {
     // the film plays on the live room: Grace at her mat, the leads out of shot
     mission.grace.root.visible = true; mission.player.root.visible = false; mission.partner.root.visible = false;
     mission.grace.teleport(kitchen.data.spots.mat[0], kitchen.data.spots.mat[2]);
@@ -157,6 +159,6 @@ renderer.setAnimationLoop(() => {
   }
 });
 
-window.__game = { scene, renderer, camera, controls, kitchen, post, show, play, walk, mission };
+window.__game = { scene, renderer, camera, controls, kitchen, post, show, play, walk, mission, cinema };
 loadStep(loadTotal, 'Ready');
 canvas.addEventListener('click', () => { if (!play.active) return; if (mission.st.paused) mission.pause(false); play.input.lock(); });
