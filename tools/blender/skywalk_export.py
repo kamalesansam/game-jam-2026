@@ -318,7 +318,7 @@ if ONLY in ('all', 'bake', 'json'):
              + [dict(name='door_warm', type='POINT', pos=g((door_x - 0.6, 0, 2.4)), dir=[0, -1, 0], color=[1.0, 0.55, 0.25], watts=70.0)],
         sky='sky.jpg',
         look=dict(exposure=1.0, env=0.7, fog=dict(color=[0.025, 0.035, 0.05], density=0.02),
-                  post=dict(bloom=0.55, bloomRadius=0.6, bloomThreshold=0.85, black=0.0, vignette=0.5, saturation=1.0, cool=0.8)),
+                  post=dict(black=0.0, vignette=0.5, saturation=1.0, cool=0.8)),
     )
     with open(os.path.join(OUT, 'room.json'), 'w') as f:
         json.dump(data, f, indent=1)

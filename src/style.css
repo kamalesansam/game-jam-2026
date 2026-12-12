@@ -86,3 +86,19 @@ html.stats #hud { display: flex; }
 #m-choice li { position: relative; display: flex; align-items: center; gap: calc(var(--pu) * 12); min-height: calc(var(--pu) * 44); padding: calc(var(--pu) * 6) calc(var(--pu) * 14); box-sizing: border-box;
   background: var(--play-row); font-size: var(--play-t-row); }
 #m-choice li::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); opacity: 0.85; }
+
+/* the controls, taught one at a time at the start of level 1 (src/ui/controls-intro.js): bottom left like the key line,
+   a dark strip with the red bar, the step count and name as a small uppercase head, then the keys and one sentence */
+#m-controls { position: absolute; left: var(--s4); bottom: var(--s4); width: min(calc(var(--pu) * 420), calc(100vw - 2 * var(--s4)));
+  padding: calc(var(--pu) * 9) calc(var(--pu) * 14) calc(var(--pu) * 11) calc(var(--pu) * 14); box-sizing: border-box;
+  border-left: 3px solid var(--accent); background: var(--play-strip); color: var(--page); font-family: var(--play-font);
+  animation: m-controls-in 260ms cubic-bezier(0.2, 0, 0, 1); }
+#m-controls .k-head { display: flex; gap: calc(var(--pu) * 8); margin: 0 0 calc(var(--pu) * 7); font-size: var(--play-t-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--play-dim); }
+#m-controls .k-name { color: var(--page); }
+#m-controls .k-row { display: flex; align-items: center; gap: calc(var(--pu) * 12); margin: 0; font-size: var(--play-t-row); font-weight: 400; line-height: 1.35; }
+#m-controls .k-keys { display: flex; gap: calc(var(--pu) * 4); flex: none; }
+#m-controls .k-keys .play-kbd[data-wide] { padding: 0 calc(var(--pu) * 7); }
+#m-controls[data-done="true"] { border-left-color: color-mix(in srgb, var(--page) 70%, transparent); }
+#m-controls[data-done="true"] .k-name::after { content: ' \2713'; color: var(--page); }
+@keyframes m-controls-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #m-controls { animation: none; } }
