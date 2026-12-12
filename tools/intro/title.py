@@ -11,11 +11,11 @@ the Black and Bold weights saved as Cinzel_900.ttf and Cinzel_700.ttf). Everythi
 them is drawn here: they are narrowed, their corners drawn out into thorns, and set as a
 drawn name.
 
-  title_a   the one in the opening. One line. The first and last letters stand larger and
-            each sends a blade down and away; a needle runs through the T with a four-pointed
-            star above and below; a thread rings the name, seen at its two ends.
-  title_b   a second drawing, kept for comparison: BY A small over THREAD, lighter letters
-            with a barb on each upright, and one long stroke from the D round under the name.
+  title_b   the one in the opening (the owner's choice): BY A small over THREAD, letters with
+            a barb on each upright, and one long stroke from the D round under the name.
+  title_a   the other drawing, kept for comparison. One line. The first and last letters
+            stand larger and each sends a blade down and away; a needle runs through the T
+            with a four-pointed star above and below; a thread rings the name.
   mark      the mark from src/ui/emblem.js (four strokes as 11:11, a thread woven through).
 """
 import json, math, os, sys
@@ -130,7 +130,7 @@ def title_b():
         if ch in 'BRED':
             st = st[:1]
         # hairlines up and down, short thorns along the line
-        g = thorn(g, length=lambda p, d, ang: s * (44 + 110 * abs(d[1]) ** 2), base=44 * s, sharp=85, bend=0.2)
+        g = thorn(g, length=lambda p, d, ang: s * (40 + 120 * max(0.0, (abs(d[1]) - 0.8) / 0.2) ** 2), base=44 * s, sharp=85, bend=0.2)
         for l, r in st:
             g = unary_union([g, barb(l, r, CAP * s * 0.36, s)])
         return place(g, dx=x, dy=base), adv * cond * s
@@ -147,7 +147,7 @@ def title_b():
             x += w + track
         return out, x - track
 
-    main, xe = row('THREAD', 1.0, 62, first=(1.34, -70))
+    main, xe = row('THREAD', 1.0, 74, first=(1.34, -70))
     tw = main[0][3]
     small, sw = row('BY A', 0.5, 70)
     mid = (tw + 60 + xe) / 2
@@ -166,7 +166,7 @@ def title_b():
     letters = [g for _, g, _x, _w in main]
     letters[0] = unary_union([letters[0], hook, foot, spike])
     letters[-1] = unary_union([letters[-1], swash])
-    return small + [rules] + letters + [unary_union([under, swash2])]
+    return small + [rules] + letters + [unary_union([under, swash2])], ['B', 'Y', 'A', 'rules', 'T', 'H', 'R', 'E', 'A', 'D', 'under']
 
 
 # ---------------------------------------------------------------------------------------------
@@ -192,16 +192,17 @@ def mark():
 # ---------------------------------------------------------------------------------------------
 
 def export():
-    pieces, names, tx = title_a()
+    # the drawing the owner chose (12 Dec): the second, BY A over THREAD
+    pieces, names = title_b()
     minx, miny, maxx, maxy = unary_union(pieces).bounds
     pad = 30
-    half = max(tx - minx, maxx - tx) + pad  # the needle stands in the middle of the picture
-    box_a = [0, 0, round(half * 2), round(maxy - miny + pad * 2)]
-    paths_a = [svg_path(place(p.simplify(0.8), dx=-(tx - half)), flip_h=maxy + pad) for p in pieces]
+    box_t = [0, 0, round(maxx - minx + pad * 2), round(maxy - miny + pad * 2)]
+    paths_t = [svg_path(place(p.simplify(0.8), dx=pad - minx), flip_h=maxy + pad) for p in pieces]
+    through = len(names) - 1 - names[::-1].index('E')  # the E of THREAD: nearest the middle, and its opening is a plain upright box
 
     m, mnames = mark()
     # the mark stands at about a fifth of the screen's height: its picture is given that much room round it
-    side = 1180
+    side = 1360
     box_m = [round(330 - side / 2), round(320 - side / 2), side, side]
     paths_m = [svg_path(p.simplify(0.3), prec=1) for p in m]
 
@@ -209,24 +210,25 @@ def export():
     with open(out, 'w') as f:
         f.write('// Written by tools/intro/title.py. Do not edit by hand: change the drawing there and run it again.\n')
         f.write('// The title as drawn lettering, and the game\'s mark, each as the pieces the opening traces and opens.\n\n')
-        f.write('export const title = {\n  viewBox: %s,\n  // %s\n  paths: [\n' % (json.dumps(box_a), ', '.join(names)))
-        for d in paths_a:
+        f.write('export const title = {\n  viewBox: %s,\n  // %s\n  paths: [\n' % (json.dumps(box_t), ', '.join(names)))
+        for d in paths_t:
             f.write("    '%s',\n" % d)
-        f.write('  ],\n  through: %d, // the H\n};\n\n' % names.index('H'))
+        f.write('  ],\n  through: %d, // the E of THREAD\n};\n\n' % through)
         f.write('export const mark = {\n  viewBox: %s,\n  // %s\n  paths: [\n' % (json.dumps(box_m), ', '.join(mnames)))
         for d, n in zip(paths_m, mnames):
-            f.write("    { d: '%s'%s },\n" % (d, ", fill: '#d8392b'" if n == 'thread' else ''))
+            # the sheet is red, so the thread is drawn in the page's cream, not the accent red it has on the menu
+            f.write("    { d: '%s'%s },\n" % (d, ", fill: '#ece7dd'" if n == 'thread' else ''))
         f.write('  ],\n  through: %d, // the third stroke\n};\n' % mnames.index('bar-3'))
-    print('wrote', out, os.path.getsize(out), 'bytes;', len(paths_a), 'title pieces,', len(paths_m), 'mark pieces; title box', box_a)
+    print('wrote', out, os.path.getsize(out), 'bytes;', len(paths_t), 'title pieces,', len(paths_m), 'mark pieces; title box', box_t)
 
     if len(sys.argv) > 2:
         folder = sys.argv[2]
         os.makedirs(folder, exist_ok=True)
-        for name, shapes, size in (('title-a', pieces, (2400, 760)), ('title-b', title_b(), (2000, 1100))):
+        for name, shapes, size in (('title-a', title_a()[0], (2400, 760)), ('title-b', pieces, (2000, 1100))):
             x0, y0, x1, y1 = unary_union(shapes).bounds
             mx, my = (x1 - x0) * 0.07, (y1 - y0) * 0.16
             draw(shapes, size, (x0 - mx, y0 - my, x1 + mx, y1 + my), fg='#ffffff', bg='#000000').save(os.path.join(folder, name + '.png'))
-            draw(shapes, size, (x0 - mx, y0 - my, x1 + mx, y1 + my), fg='#000000', bg='#ffffff').save(os.path.join(folder, name + '-on-white.png'))
+            draw(shapes, size, (x0 - mx, y0 - my, x1 + mx, y1 + my), fg='#000000', bg='#af0102').save(os.path.join(folder, name + '-on-red.png'))
         print('stills in', folder)
 
 

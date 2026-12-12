@@ -25,8 +25,9 @@ import { worlds } from './worlds.js';
 import { title, mark } from './title.js';
 
 const plan = {
-  // The name is drawn lettering, not a typeface: tools/intro/title.py makes its pieces (the letters, the
-  // needle through the T, the thread round it) and the engine traces, lights and opens each one.
+  // The name is drawn lettering, not a typeface: tools/intro/title.py makes its pieces (BY A, the letters of
+  // THREAD, the rules and the long stroke under them) and the engine traces, fills and opens each one. It is
+  // black on a red sheet (intro.css), as in the picture the owner gave for it.
   wordmark: { text: 'By a Thread', paths: title.paths, viewBox: title.viewBox },
   through: title.through,
   label: 'By a Thread',
@@ -34,8 +35,8 @@ const plan = {
   // The way out is through the game's mark, not the name again: the view pulls back out of one of its four
   // strokes, the picture drawn out into streaks round its middle, and the mark closes and lights.
   card: { text: 'By a Thread', paths: mark.paths, viewBox: mark.viewBox, through: mark.through },
-  // the name stands nearly as wide as the screen, so that its letters are windows worth looking through
-  fit: { wide: 0.92, tall: 0.9, high: 0.52 },
+  // the name stands large, so that its letters are windows worth looking through
+  fit: { wide: 0.92, tall: 0.9, high: 0.62 },
   // The name is drawn slowly and lit; its letters open and are held as windows while the view sets off, slow
   // and even; then one steady flight, a world every 1.6 s as in the intro it follows, a rest on the last, and
   // a fast rewind.

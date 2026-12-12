@@ -18,9 +18,10 @@
 */
 
 :root {
-  --intro-ground: #14151a; /* the sheet: --dark in src/style.css */
-  --intro-ink: #ece7dd; /* the outline and the letters: --page in src/style.css */
-  --intro-glow: #4b4a47; /* the light round them: --page at about a third of its strength, so the name glows faintly and does not bloom */
+  /* The title sheet is the owner's reference picture: black lettering on a deep red ground (12 Dec). */
+  --intro-ground: #af0102; /* the sheet: the red of that picture */
+  --intro-ink: #000000; /* the outline and the letters: black */
+  --intro-glow: none; /* black letters give no light */
   /* If the script never arrives, the cover lifts by itself after this long. */
   --intro-wait: 4s;
 }
