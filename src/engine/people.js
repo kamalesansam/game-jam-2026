@@ -1,14 +1,35 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { loadGLB } from './assets.js';
+import { loadGLBCounted } from './assets.js';
 
 // People come from public/characters: characters.json lists each person's file, height and where the clips live.
 let list = null;
 const files = new Map();
-const file = (name) => { if (!files.has(name)) files.set(name, loadGLB(`/characters/${name}`)); return files.get(name); };
+// bytes in and bytes expected over every person file asked for so far, for the loading screens ('bat:bytes')
+const bytes = new Map();
+function counted(name) {
+  return (got, total) => {
+    bytes.set(name, [got, total]);
+    let g = 0, t = 0; for (const [a, b] of bytes.values()) { g += a; t += Math.max(a, b); }
+    window.dispatchEvent(new CustomEvent('bat:bytes', { detail: { got: g, total: t } }));
+  };
+}
+const file = (name) => { if (!files.has(name)) files.set(name, loadGLBCounted(`/characters/${name}`, counted(name))); return files.get(name); };
+const cast = async () => (list ||= await (await fetch('/characters/characters.json')).json());
+
+// Start fetching everyone a level needs, all at once, before the level asks for them one by one.
+// Only these files are fetched: a level page never pulls people it does not use.
+export async function preloadPeople(ids) {
+  await cast();
+  for (const id of ids) {
+    const e = list[id]; if (!e) continue;
+    file(e.file).catch(() => {});
+    if (e.clips && e.clips !== e.file) file(e.clips).catch(() => {});
+  }
+}
 
 export async function loadPerson(id, tint = null) {
-  list ||= await (await fetch('/characters/characters.json')).json();
+  await cast();
   if (!list[id]) id = list.sam ? 'sam' : 'temp';
   const entry = list[id];
   const gltf = await file(entry.file);
