@@ -24,7 +24,7 @@ const TEXT = {
   stepSend: 'Look at the breaker box by the door and press Q. Your partner will go to it.',
   stepWalk: (where) => `Now walk to the ${where} and face it.`,
   stepWait: 'Stay here. When the ring pulses, press E.', stepNow: 'Press E when the ring pulses.', stepCut: 'Cut. Hold still.',
-  saved: 'Grace never looked up.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
+  saved: 'Grace never looked up.', dead: 'The drop fell on a dead strip.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
   nobody: 'Nobody was at the knots.', again: 'Press R to try again.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
   fixed: { strip: ['Grace never knew.', 'The drop landed on a dead strip. Nothing sparked.'], jug: ['Grace never knew.', 'The drop landed in a steel jug. Nothing sparked.'] },
   graceAway: ['The rack came down on an empty mat.', 'Grace was at the front door.'],
@@ -50,7 +50,10 @@ function softDot() {
   return new THREE.CanvasTexture(c);
 }
 
-export async function makeKitchenMission({ room, play, scene, camera, renderer, cameras }) {
+// tower: the kitchen as floor 15 of the tower hunt (src/tower-main.js). The round's own clock says when the bead lets
+// go (tower.left(): seconds until then), nothing on screen names a knot or tells the player what to do, a miss is the
+// tower's to handle (it plays the chain as a film and starts the round again), and the strip can be made safe first.
+export async function makeKitchenMission({ room, play, scene, camera, renderer, cameras, tower = null }) {
   const s = room.data.spots, isl = room.data.island;
   const hud = makeHud(camera);
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
@@ -319,7 +322,9 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   }
   let graceU = 0, graceWant = 0;
   function stepGrace(dt, live) {
-    graceWant += dt;
+    // in the tower her round keeps the round's time, so she is twelve seconds in when the bead lets go, however long
+    // the leads were on other floors
+    if (tower && !live && st.phase === 'read') graceWant = 12 - tower.left(); else graceWant += dt;
     if (saves.stepGrace(dt)) return;   // sent to the front door
     gracePos(graceU + 0.25, tmp);
     const blocked = !live && [player, partner].some((a) => Math.hypot(a.pos.x - tmp.x, a.pos.z - tmp.z) < 0.62 && Math.hypot(a.pos.x - grace.pos.x, a.pos.z - grace.pos.z) < 0.9);
@@ -343,12 +348,27 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const prompts = makePrompts(camera);
   prompts.set([...saves.saves, { id: 'grace', name: 'Grace', action: 'Talk', reach: 1.6, at: () => tmp2.set(grace.pos.x, grace.height + 0.15, grace.pos.z),
     when: () => st.phase === 'read' && !story.open && !saves.graceAway, use: () => {} }]);
+  // Where the room's loose things are rigid bodies (kitchen physics: play.loose), the jug is one, and each step puts
+  // it back where its body is. So its body goes where a save puts the jug: out of the way while it is carried,
+  // under the drip once it is set down, and back to rest, free again, when the night starts over.
+  const jugIt = play.loose && play.loose.items.find((it) => it.name === 'metal_jug' && it.view === it.o);
+  const parked = new THREE.Vector3();
+  function jugFollows() {
+    if (!jugIt) return;
+    const S = saves.S, ph = play.physics;
+    if (S.carrying || S.jug) {
+      if (!jugIt.kept) { jugIt.kept = true; ph.hold(jugIt.body); }
+      if (S.jug) { saves.hold(); ph.put(jugIt.body, P.metal_jug.position, P.metal_jug.quaternion); }
+      else ph.put(jugIt.body, parked.copy(jugIt.rest.p).setY(-20), jugIt.rest.q);
+    } else if (jugIt.kept) { jugIt.kept = false; ph.release(jugIt.body); ph.put(jugIt.body, jugIt.rest.p, jugIt.rest.q); ph.sleep(jugIt.body); }
+  }
   const exposure = renderer.toneMappingExposure;
   const say = (e) => { st.log.push([+(st.t.toFixed(3)), st.phase, e]); };
 
   function resetWorld() {
     saves.reset(); st.fixed = {}; st.graceSaved = false;
     st.cut = { lever: null, breaker: null }; st.burned = {}; st.late = null; st.near = false; st.result = null; st.slipped = false; st.held = null;
+    st.fix = { off: false, how: '' };
     pose(0, st.cut); room.beadBusy = false; P.bead.visible = true; P.bead.position.fromArray(room.data.bead);
     if (play.loose) play.loose.reset();   // the crate and stool you knocked over stand where they were
     for (const a of [player, partner, grace]) { a.busy = false; a.locked = false; }
@@ -377,11 +397,12 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       else if (st.graceSaved) hud.result(...TEXT.graceAway);
       else { const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); hud.result(TEXT.saved, st.fixed.lever ? 'The skillet was out of the way, and the breaker was cut in time.' : `Cut with ${spare.toFixed(2)} s to spare.`); }
     }
-    if (phase === 'miss') { sound.play('freeze'); hud.result(st.result, TEXT.again);  }
+    if (phase === 'miss') { sound.play('freeze'); if (!tower) hud.result(st.result, TEXT.again); }   // the tower says nothing here: it shows what happened
     if (phase === 'lost') sound.play('freeze');
     if (phase === 'lost') hud.result(TEXT.lost, TEXT.lostSmall, true);
-    if (phase === 'done') { hud.result(null); hud.tip(TEXT.next, 6); }
+    if (phase === 'done') { hud.result(null); if (!tower) hud.tip(TEXT.next, 6); }
     story.enter(phase === 'saved' && st.graceSaved ? 'savedLoud' : phase);
+    if (tower && phase === 'live') story.talk.stop();   // nobody was sent anywhere: the clock ran out, so nobody says "Go!"
   }
 
   function tryCut(actor, id, t) {
@@ -432,12 +453,16 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     }
     if (st.phase === 'read') {
       stepGrace(dt, false); if (!together()) stepPartner(dt);
-      hud.clock((T.read - st.t).toFixed(1));
-      if (leads() && hit('KeyR')) { enter('read'); return; }
+      if (tower) st.t = T.read - tower.left();   // the round's clock, not the level's forty seconds
+      else hud.clock((T.read - st.t).toFixed(1));
+      if (leads() && !tower && hit('KeyR')) { enter('read'); return; }
       if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR');
       if (input.hit('KeyQ') && !together()) command();
-      st.prompt = story.open ? null : prompts.update(player.pos);
-      if (!story.step(input, st.phase) && input.hit('KeyE') && !player.locked && st.prompt) useSave(st.prompt);
+      const idle = !!tower && tower.held();   // the tower has a panel open, or the leads are not on this floor: E is not for the room
+      st.prompt = story.open || idle ? null : prompts.update(player.pos);
+      // E does what the prompt on screen says: it talks to Grace only when the prompt is hers (or the talk is open)
+      const hers = story.open || (st.prompt && st.prompt.id === 'grace');
+      if (!idle && !(hers && story.step(input, st.phase)) && input.hit('KeyE') && !player.locked && st.prompt) useSave(st.prompt);
       if (leads() && st.t >= T.read) enter('live');
       return;
     }
@@ -489,6 +514,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     }
     if (st.phase === 'miss') {
       player.locked = true;
+      if (tower) return;   // the tower shows what happened and starts the round again
       if (st.rewind) {   // the room runs backwards
         if (!st.rewound) { st.rewound = true; hud.result(null); if (!leads()) sound.play('rewind'); }
         st.rewindT -= dt * (T.freeze / (reduced.matches ? 0.001 : 0.5));
@@ -547,13 +573,13 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     hud.tick(dt, tmp);
     story.frame(dt, st.phase, st.paused);
     const read = st.phase === 'read', live = st.phase === 'live';
-    saves.frame(dt);
-    st.prompt = read && !story.open ? prompts.update(player.pos) : (prompts.hide(), null);
-    const g = read || live ? (st.fix.off ? { text: TEXT.rootTip, mine: null } : guide(live)) : null;
+    saves.frame(dt); jugFollows();
+    st.prompt = read && !story.open && !(tower && tower.held()) ? prompts.update(player.pos) : (prompts.hide(), null);
+    const g = !tower && (read || live) ? (st.fix.off ? { text: TEXT.rootTip, mine: null } : guide(live)) : null;   // the tower tells the lead nothing
     if (g && g.text !== st.said) { st.said = g.text; hud.tip(g.text, 1e9); sound.play('send'); }
     for (const id of Object.keys(knots)) {
       const k = knots[id], open = live && st.t >= k.open && st.t <= k.close && st.cut[id] === null && !st.burned[id];
-      if (read || live) hud.label(id, k.name, k.at.toArray(), 'knot'); else hud.unlabel(id);
+      if (!tower && (read || live)) hud.label(id, k.name, k.at.toArray(), 'knot'); else hud.unlabel(id);
       k.ring.visible = !!g && (g.mine === id || g.mine === 'both' || open);
       k.ring.scale.setScalar(open ? 0.75 + 0.1 * Math.sin(time * 30) : 1);
     }
@@ -565,6 +591,16 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     st, T, knots, hud, pose, player, partner, grace, send, chain, story, prompts, kitchenSaves: saves, get coop() { return coop; },
     // the saves before the drop, for the tower's round: [{ id, name, action, key, reach, at(), when(), use() }]
     get saves() { return saves.saves; },
+    // make the strip safe before the bead falls (the tower's first way to save Grace): how says what was done
+    fix(how) { if (st.phase !== 'read' || st.fix.off) return false; st.fix = { off: true, how }; say('fix ' + how); return true; },
+    unfix() { st.fix = { off: false }; },
+    // the leads step out of the lift again (the tower: they left this floor and came back). Grace and the room stay as they are.
+    arrive() {
+      player.teleport(s.start_a[0], s.start_a[2], Math.PI); partner.teleport(s.start_b[0], s.start_b[2], Math.PI);
+      errand.path = []; errand.knot = null; marker.visible = false; player.locked = false;
+      if (tower && st.phase === 'read' && !saves.graceAway) { graceU = graceWant = 12 - tower.left(); gracePos(graceU, tmp); grace.teleport(tmp.x, tmp.z); }   // where her round has taken her meanwhile
+      play.follow.yaw = Math.atan2(isl.x - s.start_a[0], isl.z - s.start_a[2]); play.follow.pitch = -0.08;
+    },
     start() {
       // the lead picked on the home screen plays; the other one is the partner
       let lead = player.id;

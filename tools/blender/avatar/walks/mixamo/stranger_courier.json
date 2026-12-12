@@ -2,22 +2,28 @@
  "character": "public/characters/stranger_courier.glb",
  "clips": {
   "walk": {
-   "src": "assets-src/mixamo/m_walk_hurried.fbx",
+   "src": "assets-src/mixamo/standard_walk.fbx",
    "style": {
-    "lean": 2
+    "upright": 0.8,
+    "trunk": 5
    }
   },
   "stroll": {
    "src": "assets-src/mixamo/m_walk_standard.fbx",
    "style": {
     "pace": 0.85,
-    "lean": 2
+    "upright": 0.8,
+    "trunk": 4,
+    "stride": 0.92,
+    "bob": 0.6
    }
   },
   "jog": {
    "src": "assets-src/mixamo/slow_run.fbx",
    "style": {
-    "lean": 2
+    "upright": 0.3,
+    "knee_floor": 20,
+    "trunk": 10
    }
   },
   "idle": {

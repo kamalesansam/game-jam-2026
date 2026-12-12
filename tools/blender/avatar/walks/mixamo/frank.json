@@ -4,11 +4,12 @@
   "walk": {
    "src": "assets-src/mixamo/standard_walk.fbx",
    "style": {
-    "lean": -2,
     "arm_out": 5,
     "cadence": 0.95,
-    "bob": 1.1,
-    "arm_swing": 0.85
+    "bob": 0.8,
+    "arm_swing": 0.85,
+    "upright": 0.8,
+    "trunk": 1
    }
   },
   "stroll": {
@@ -16,12 +17,19 @@
    "style": {
     "pace": 0.85,
     "arm_out": 5,
-    "lean": -2
+    "upright": 0.8,
+    "trunk": 0,
+    "stride": 0.92,
+    "bob": 0.6
    }
   },
   "jog": {
    "src": "assets-src/mixamo/m_run_weighted.fbx",
-   "style": {}
+   "style": {
+    "upright": 0.3,
+    "knee_floor": 20,
+    "trunk": 10
+   }
   },
   "idle": {
    "self": "idle",

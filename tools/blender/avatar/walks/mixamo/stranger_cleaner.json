@@ -2,27 +2,33 @@
  "character": "public/characters/stranger_cleaner.glb",
  "clips": {
   "walk": {
-   "src": "assets-src/mixamo/f_walk_normal.fbx",
+   "src": "assets-src/mixamo/f_walk.fbx",
    "style": {
-    "lean": 4,
     "head": 6,
-    "arm_swing": 0.75
+    "arm_swing": 0.75,
+    "upright": 0.8,
+    "trunk": 7,
+    "bob": 0.6
    }
   },
   "stroll": {
    "src": "assets-src/mixamo/f_walk_normal.fbx",
    "style": {
-    "stride": 0.82,
+    "stride": 0.74,
     "pace": 0.85,
-    "lean": 4,
     "head": 6,
-    "arm_swing": 0.7
+    "arm_swing": 0.7,
+    "upright": 0.8,
+    "trunk": 6,
+    "bob": 0.6
    }
   },
   "jog": {
    "src": "assets-src/mixamo/m_run_weighted.fbx",
    "style": {
-    "lean": 2
+    "upright": 0.3,
+    "knee_floor": 20,
+    "trunk": 10
    }
   },
   "idle": {
