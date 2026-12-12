@@ -754,8 +754,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     st.timeScale += Math.sign(want - st.timeScale) * Math.min(Math.abs(want - st.timeScale), (dt / RAMP) * Math.abs(1 - SLOW));
   }
 
+  // how long the phase has been running, in steps of the world: the 45 s clock cannot say, it holds while the keys are taught
+  let agePhase = null, age = 0;
   function step(dt) {
     if (st.phase === 'off' || st.paused) return;
+    if (st.phase !== agePhase) { agePhase = st.phase; age = 0; } else age += dt;
     const input = play.input;
     if (st.phase === 'premo') return stepPremo(dt, input);
     if (st.phase === 'title') {
@@ -781,7 +784,10 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       if (leads() && hit('KeyR')) { enter('before'); return; }
       if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR');
       if (input.hit('KeyQ') && !together()) command();
-      if (leads() && (st.before <= 0 || hit('Enter'))) enter('live');
+      // Enter starts the night early, but not in the first second and a half: an Enter mashed to skip the opening
+      // and the title card would otherwise run straight through the time you have to get people off the glass
+      const early = leads() && hit('Enter') && age > 1.5;
+      if (leads() && (st.before <= 0 || early)) enter('live');
       else if (!leads() && input.hit('Enter')) coop.room.send('key', 'Enter');
       return;
     }
