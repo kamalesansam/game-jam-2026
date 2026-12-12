@@ -40,4 +40,18 @@ toRead(); m.player.teleport(HX-0.7,-HZ+0.6,0); pl.turn(Math.PI*0.25,0.0); run(0.
 pl.follow.look(0,-99999); const up=pl.follow.pitch; pl.follow.look(0,99999); ok(22,'look is clamped',up<=0.91&&pl.follow.pitch>=-1.11,`${up.toFixed(2)} to ${pl.follow.pitch.toFixed(2)} rad`);
 toRead(); m.pause(true); const tp=st.t; for(let i=0;i<120;i++) pl.update(1/60); ok(25,'paused: the clock does not move',st.t===tp&&st.paused); m.pause(false);
 toRead(); window.dispatchEvent(new Event('blur')); ok(24,'window loses focus: game pauses',st.paused===true); m.pause(false);
+
+// the saves before the drop falls (kitchen-saves.js)
+{ const K=m.kitchenSaves, sv=(id)=>K.saves.find(x=>x.id===id), go=(id)=>{const it=sv(id); const a=it.at(); m.player.teleport(a.x+0.6,a.z+0.6,Math.atan2(-0.6,-0.6)); };
+  const toLiveKeep=(t)=>{placeBoth(); st.t=39.99; run(0.05); run(Math.max(0,t-st.t));};
+  toRead(); go('strip'); run(0.1); const el=document.getElementById('m-prompt'); ok(40,'walking up to the power strip shows its prompt',!el.hidden&&/Power strip/.test(el.textContent)&&/Switch off/.test(el.textContent),el.textContent);
+  E(); ok(41,'E switches the strip off: the chain is stopped',st.fix.off&&st.fix.how==='strip');
+  toLiveKeep(0.1); run(3.5); ok(42,'strip off: the drop lands and nothing follows',st.phase==='saved'||st.phase==='done',st.phase);
+  toRead(); go('jug'); run(0.1); E(); ok(43,'E picks up the jug',K.S.carrying); go('jug_set'); run(0.1); E(); ok(44,'E under the drip sets it down: the chain is stopped',K.S.jug&&st.fix.off&&st.fix.how==='jug');
+  toLiveKeep(0.1); run(3.5); ok(45,'jug under the drip: saved',st.phase==='saved'||st.phase==='done',st.phase);
+  toRead(); go('skillet'); run(0.1); E(); run(1); ok(46,'E pushes the skillet back',K.S.skillet&&!st.fix.off);
+  toLiveKeep(T.breakerOpen+0.05); face(m.player,s.breaker_stand,m.knots.breaker.at); E(); run(3); ok(47,'skillet back + breaker cut alone saves Grace',st.phase==='saved'||st.phase==='done',`${st.phase} ${st.result||''}`);
+  toRead(); K.sendGrace(); run(20); const gd=Math.hypot(m.grace.pos.x-s.mat[0],m.grace.pos.z-s.mat[2]); ok(48,'the right words send Grace off the mat to the front door',gd>2,`${gd.toFixed(2)} m`);
+  toLiveKeep(0.1); run(6); ok(49,'Grace at the door: the rack falls on an empty mat, saved',st.graceSaved&&(st.phase==='saved'||st.phase==='done'),st.phase);
+  toRead(); ok(50,'a new try puts everything back',!st.fix.off&&!K.S.skillet&&!K.S.grace&&!K.S.jug); }
 m.start(); window.__edge = R; return R.length + ' cases, ' + R.filter(r => r.includes('|FAIL|')).length + ' failed';})()

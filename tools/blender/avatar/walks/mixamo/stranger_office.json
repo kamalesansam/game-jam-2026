@@ -15,13 +15,15 @@
     "hold_R": 0.85,
     "hold_frame": "hand",
     "grip_R": 0.8,
-    "arm_out_R": 6
+    "arm_out_R": 6,
+    "upright": 0.8,
+    "trunk": 3
    }
   },
   "stroll": {
    "src": "assets-src/mixamo/f_walk_normal.fbx",
    "style": {
-    "stride": 0.82,
+    "stride": 0.74,
     "pace": 0.85,
     "arm_swing_R": 0.3,
     "elbow_swing_R": 0.5,
@@ -29,7 +31,10 @@
     "arm_out_R": 9,
     "hold_R": 0.85,
     "hold_frame": "hand",
-    "grip_R": 0.8
+    "grip_R": 0.8,
+    "upright": 0.8,
+    "trunk": 2,
+    "bob": 0.6
    }
   },
   "jog": {
@@ -42,7 +47,10 @@
     "elbow_swing_R": 0.3,
     "elbow_R": -50,
     "arm_out_R": 12,
-    "arm_fwd_R": 12
+    "arm_fwd_R": 12,
+    "upright": 0.3,
+    "knee_floor": 20,
+    "trunk": 10
    }
   },
   "idle": {

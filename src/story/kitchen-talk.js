@@ -3,7 +3,8 @@ import { makeTalk } from './talk.js';
 // What people say in the kitchen (level 2), and talking to Grace. The lines and voices are teammate t4nu's (branch
 // tx4nu-voice, src/missions/kitchen1.js); t4nu's mini missions there (sugar cubes, carrying, coins, talking Grace off her
 // mat) are not part of this game. Talking to Grace is for listening: what she mutters while she closes up points at the
-// chain, and nothing you say to her moves her. You can talk to her while you plan (the 40 seconds before the chain).
+// chain. One answer moves her: a real reason to go and check the front door (GRACE.good), which takes her off the
+// mat before the rack comes down (kitchen-saves.js). You can talk to her while you plan (the 40 seconds before the chain).
 const LINES = {
   go: (p, q) => [[q, 'Go!']],
   saved: (p, q, g) => [[g, 'Huh. Quiet night for once.'], [p, 'Close one.'], [q, 'Next time, we catch it sooner.'], [p, 'One drop. Something that small started all of it.']],
@@ -16,11 +17,12 @@ const GRACE = {
     ['Nothing. Sorry, carry on.', 'Then stop hovering, I am nearly done.'],
     ['Can you make us a coffee before you go?', 'Machine is off for the night, sorry.'],
     ['We saw the future. You are in danger.', 'You two have been watching too many films.']],
+  good: ['Grace, the front door is banging open in the wind. Could you check it before the rain gets in?', 'Oh, not again. Thanks, love, I will go and shut it.'],
 };
 const NEAR = 1.6, AWAY = 2.4, FACING = Math.PI / 3;
 const KEYS = ['Digit1', 'Digit2', 'Digit3'];
 
-export function makeKitchenTalk({ camera, hud, player, partner, grace }) {
+export function makeKitchenTalk({ camera, hud, player, partner, grace, onGood = () => {} }) {
   const talk = makeTalk(camera);
   talk.show(false);
   const box = document.createElement('div'); box.id = 'choice'; box.hidden = true;
@@ -38,7 +40,8 @@ export function makeKitchenTalk({ camera, hud, player, partner, grace }) {
   function open() {
     const line = GRACE.open[st.n % GRACE.open.length]; st.n += 1;
     // three of the four answers, in a new order each time
-    const options = GRACE.answers.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+    // two of the wrong answers and the one that moves her, in a new order each time
+    const options = [...GRACE.answers.slice().sort(() => Math.random() - 0.5).slice(0, 2), GRACE.good].sort(() => Math.random() - 0.5);
     st.chat = { options };
     talk.say([[grace, line, { secs: 30 }]], { interrupt: true });
     box.replaceChildren(...options.map(([text], i) => {
@@ -55,6 +58,7 @@ export function makeKitchenTalk({ camera, hud, player, partner, grace }) {
     if (!o) return;
     close(false);
     talk.say([[player, o[0]], [grace, o[1]]], { interrupt: true });
+    if (o === GRACE.good) onGood();
   }
 
   return {
@@ -86,8 +90,8 @@ export function makeKitchenTalk({ camera, hud, player, partner, grace }) {
       if (!paused) talk.tick(dt);
       if (phase === 'read' && !paused && !st.chat && !talk.busy && near()) {
         head[0] = grace.pos.x; head[1] = grace.height + 0.12; head[2] = grace.pos.z;
-        hud.label('grace', 'E  Talk to Grace', head, 'knot');
-      } else hud.unlabel('grace');
+      }   // the prompt over her is the level's (src/ui/prompt.js)
+      hud.unlabel('grace');
     },
   };
 }

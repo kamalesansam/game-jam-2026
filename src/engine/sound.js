@@ -9,13 +9,27 @@ const FILES = { glass_crack: 'freeze', bolt_shear: 'bang', arc_1: 'spark', arc_2
   metal_tear: 'slide', groan: 'slide', collapse: 'bang', tray_crash: 'tray', scrape: 'slide', pipe_burst: 'steam', peg_snap: 'peg' };
 const GAIN = { collapse: 1.0, bolt_shear: 0.9, brace_hit: 0.9, rib_hit: 0.9, pipe_burst: 0.7, tray_crash: 0.7, metal_tear: 0.7, groan: 0.7, glass_crack: 0.6, strip_land: 0.6, arc_1: 0.5, arc_2: 0.5, scrape: 0.45, peg_snap: 0.6 };
 const samples = {};
+const hushes = new Set();   // why the rain is silent, if it is: the destruction has the room to itself
+let rainBuf = null, rainSrc = null;
 function loadSamples() {
+  // the rain is a recording too (45 s of gentle rain on a window, looped): mild, and slow to come and go
+  if (rainBuf === null) {
+    rainBuf = false;
+    fetch('/sfx/rain.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)))
+      .then((buf) => { rainBuf = buf; startRain(); }).catch(() => { /* no rain */ });
+  }
   for (const name of Object.keys(FILES)) {
     if (name in samples) continue;
     samples[name] = null;
     fetch(`/sfx/${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)))
       .then((buf) => { samples[name] = buf; }).catch(() => { /* the built sound stands in */ });
   }
+}
+function startRain() {
+  const b = beds.rain;
+  if (!b || !rainBuf || rainSrc) return;
+  rainSrc = ctx.createBufferSource(); rainSrc.buffer = rainBuf; rainSrc.loop = true; rainSrc.loopStart = 0; rainSrc.loopEnd = Math.min(45, rainBuf.duration);
+  rainSrc.connect(b.gate); rainSrc.start(0, Math.random() * 40);
 }
 function sample(name) {
   const src = ctx.createBufferSource(), g = ctx.createGain();
@@ -77,6 +91,21 @@ const SOUNDS = {
   send: () => tone({ freq: 660, release: 0.08, peak: 0.08 }),
 };
 
+// A knock, by what was hit and how hard (k, 0 to 1). Each is made fresh and a little different, so a pan that bounces
+// three times does not ring the same note three times.
+const HIT = {
+  metal: (k, r) => { const f = 280 + r * 520; ring([f, f * 2.76, f * 5.4], 0.2 + k * 0.6, 0.13 * k); noise({ freq: 3200, hold: 0.004, release: 0.03, peak: 0.16 * k }); },
+  wood: (k, r) => { noise({ freq: 600 + r * 350, q: 3, hold: 0.008, release: 0.06, peak: 0.4 * k }); tone({ freq: 170 + r * 70, to: 110, release: 0.07, peak: 0.25 * k }); },
+  glass: (k, r) => { ring([2300 + r * 700, 3900 + r * 900, 6100 + r * 600], 0.1 + k * 0.2, 0.07 * k); noise({ type: 'highpass', freq: 5000, hold: 0.003, release: 0.03, peak: 0.1 * k }); },
+  ceramic: (k, r) => { ring([1400 + r * 450, 2650 + r * 500], 0.08 + k * 0.12, 0.09 * k); noise({ freq: 2500, hold: 0.004, release: 0.04, peak: 0.22 * k }); },
+  plastic: (k, r) => { noise({ freq: 1000 + r * 300, q: 1.4, hold: 0.01, release: 0.05, peak: 0.3 * k }); tone({ freq: 320, to: 200, release: 0.05, peak: 0.14 * k }); },
+  card: (k) => noise({ type: 'lowpass', freq: 480, hold: 0.02, release: 0.09, peak: 0.45 * k }),
+};
+SOUNDS.shatter = () => {
+  noise({ type: 'highpass', freq: 3600, attack: 0.002, hold: 0.04, release: 0.38, peak: 0.45 });
+  for (let i = 0; i < 9; i++) tone({ freq: 2400 + Math.random() * 4600, release: 0.05 + Math.random() * 0.1, peak: 0.05, at: Math.random() * 0.45 });
+};
+
 export const sound = {
   // call from a key press or click: browsers only start audio after one
   unlock() { const c = ensure(); if (c && c.state === 'suspended') c.resume(); },
@@ -86,18 +115,18 @@ export const sound = {
     const built = SOUNDS[name] || SOUNDS[FILES[name]];
     if (built) built();
   },
+  hit(kind, k) { if (!ctx || ctx.state !== 'running' || !HIT[kind] || k < 0.02) return; HIT[kind](Math.min(1, k), Math.random()); },
   // a steady layer that fades in and out: rain on the glass, the room's hum, the thread
   bed(name, on) {
     if (!ctx) return;
     if (!beds[name]) {
       const g = ctx.createGain(); g.gain.value = 0; g.connect(master);
       if (name === 'rain') {
-        for (const [type, freq, q, lvl] of [['bandpass', 1400, 0.4, 0.5], ['highpass', 5200, 0.5, 0.22], ['lowpass', 260, 0.7, 0.5]]) {
-          const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), gg = ctx.createGain();
-          src.buffer = noiseBuf; src.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; gg.gain.value = lvl;
-          src.connect(f).connect(gg).connect(g); src.start(0, Math.random());
-        }
-        beds[name] = { g, level: 0.11 };
+        // heard from inside, behind glass: the top is rolled off so it sits at the back, and it is only just there
+        const gate = ctx.createGain(), far = ctx.createBiquadFilter(); gate.gain.value = hushes.size ? 0 : 1;
+        far.type = 'lowpass'; far.frequency.value = 2800; far.Q.value = 0.5; gate.connect(far).connect(g);
+        beds[name] = { g, gate, level: 0.17, rise: 3.0, fall: 1.2 };
+        startRain();
       } else if (name === 'hum') {
         for (const [freq, lvl] of [[50, 0.5], [100, 0.22], [150, 0.06]]) { const o = ctx.createOscillator(), gg = ctx.createGain(); o.frequency.value = freq; gg.gain.value = lvl; o.connect(gg).connect(g); o.start(); }
         beds[name] = { g, level: 0.05 };
@@ -108,7 +137,13 @@ export const sound = {
     }
     const b = beds[name];
     if (b.on === on) return;
-    b.on = on; b.g.gain.cancelScheduledValues(now()); b.g.gain.setTargetAtTime(on ? b.level : 0, now(), on ? 0.4 : 0.15);
+    b.on = on; b.g.gain.cancelScheduledValues(now()); b.g.gain.setTargetAtTime(on ? b.level : 0, now(), on ? (b.rise || 0.4) : (b.fall || 0.15));
+  },
+  // the rain stops for a reason (the chain running, a premonition, a death card) and comes back, slowly, when every reason has gone
+  hush(reason, on) {
+    if (on) hushes.add(reason); else hushes.delete(reason);
+    const b = beds.rain; if (!b) return;
+    b.gate.gain.cancelScheduledValues(now()); b.gate.gain.setTargetAtTime(hushes.size ? 0 : 1, now(), hushes.size ? 0.35 : 2.0);
   },
   quiet() { for (const n of Object.keys(beds)) this.bed(n, false); },
   volume(v) { level = v; if (master) master.gain.value = v; },
@@ -116,4 +151,6 @@ export const sound = {
 
 // The audio is built on the first click, tap or key press anywhere on the page (browsers only start audio after one),
 // so in the menus. Building it takes 0.1 to 0.3 s on a Mac, and it used to land on the frame the level started.
+// src/engine/music.js says when something deadly is on screen (its dark cue is playing): the rain stops for it
+if (typeof window !== 'undefined') window.addEventListener('bat:deadly', (e) => sound.hush('deadly', !!e.detail?.on));
 if (typeof window !== 'undefined') for (const type of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(type, () => sound.unlock(), { capture: true, once: true, passive: true });

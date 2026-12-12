@@ -14,6 +14,7 @@ export default defineConfig({
         room: resolve(import.meta.dirname, 'room.html'),
         premo: resolve(import.meta.dirname, 'premo.html'),
         premoRoom: resolve(import.meta.dirname, 'premo-room.html'),
+        tower: resolve(import.meta.dirname, 'tower.html'),
       },
     },
   },
