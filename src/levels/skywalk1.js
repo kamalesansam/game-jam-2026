@@ -82,8 +82,35 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   span.updateMatrixWorld(true);
   const spanRestInv = span.matrixWorld.clone().invert();
   renderer.localClippingEnabled = true;
-  // the crack catches the light the way broken glass does: pale and silvery (Sam ruled out red guide lines)
-  for (const n of ['sw_crack', 'sw_crack_edge']) parts[n]?.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.clippingPlanes = [crackPlane, crackBack]; m.material.color?.set(0xe4ecef); m.material.emissive?.set(0x9aa6ab); m.material.emissiveIntensity = 0.12; m.material.roughness = 0.15; m.material.metalness = 0.3; } });
+  // The crack, as broken glass looks (Sam ruled out red guide lines). sw_crack is the fracture face, a sheet standing on
+  // edge inside the top ply; sw_crack_edge is the hairline where it meets the surface, with the chips at its start.
+  // A fracture face is clear: it shows only where its ridges catch the light, most where the face is seen at a glancing
+  // angle, and least a ply's depth down. So the face is a mirror whose opacity comes from a ridge pattern along it, the
+  // angle it is seen at and its depth; the hairline is a fine pale line.
+  const crackFace = (m) => {
+    const geo = m.geometry; geo.computeBoundingBox();
+    const top = geo.boundingBox.max.y, deep = Math.max(1e-6, top - geo.boundingBox.min.y), k = m.getWorldScale(new THREE.Vector3()).x;
+    const f = (x) => x.toFixed(6);
+    const mat = new THREE.MeshStandardMaterial({ name: 'crack_face', color: 0xffffff, metalness: 1, roughness: 0.07, envMapIntensity: 1.5, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCrack;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrack = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vCrack;
+        float crackHash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+        float crackNoise(float x) { float i = floor(x), u = fract(x); return mix(crackHash(i), crackHash(i + 1.0), u * u * (3.0 - 2.0 * u)); }`)
+        .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        // metres along the face: ridges (hackle) every few millimetres, in runs a few centimetres long
+        float along = (vCrack.x + vCrack.z) * ${f(k)};
+        float ridge = smoothstep(0.5, 0.92, crackNoise(along * 260.0)) * (0.3 + 0.7 * crackNoise(along * 23.0 + 5.0));
+        float depth = clamp((${f(top)} - vCrack.y) / ${f(deep)}, 0.0, 1.0);
+        float faceOn = abs(dot(normalize(vViewPosition), normal));
+        gl_FragColor.a *= (0.04 + 0.75 * ridge) * (1.0 - 0.8 * depth) * (0.3 + 0.7 * (1.0 - faceOn));`);
+    };
+    return mat;
+  };
+  parts.sw_crack?.traverse((m) => { if (m.isMesh) m.material = crackFace(m); });
+  parts.sw_crack_edge?.traverse((m) => { if (m.isMesh) m.material = new THREE.MeshStandardMaterial({ name: 'crack_line', color: 0xeef3f5, roughness: 0.35, metalness: 0, transparent: true, opacity: 0.6, depthWrite: false, emissive: 0x9aa6ab, emissiveIntensity: 0.05 }); });
+  for (const n of ['sw_crack', 'sw_crack_edge']) parts[n]?.traverse((m) => { if (m.isMesh) m.material.clippingPlanes = [crackPlane, crackBack]; });
 
   // the pebble comes in on the courier's shoe, pops out on the threshold plate and skitters into the glass joint by the
   // bolt cover (CHIP), where the gust's pane edge closes on it and chips the glass. The crack runs from that chip.
