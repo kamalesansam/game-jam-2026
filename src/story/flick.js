@@ -151,7 +151,11 @@ export function makeFlick({ play, scene, camera, root = document.body }) {
     const r = o.length() * run.orbit.zoom * k, yaw = Math.atan2(o.x, o.z) + run.orbit.yaw, pitch = Math.max(0.05, Math.min(1.35, Math.asin(o.y / o.length()) + run.orbit.pitch));
     return { pos: [look.x + r * Math.cos(pitch) * Math.sin(yaw), look.y + r * Math.sin(pitch), look.z + r * Math.cos(pitch) * Math.cos(yaw)], look: look.toArray() };
   }
-  window.addEventListener('wheel', (e) => { if (run) run.orbit.zoom = Math.max(0.45, Math.min(1.8, run.orbit.zoom * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: true });
+  const onWheel = (e) => { if (run) run.orbit.zoom = Math.max(0.45, Math.min(1.8, run.orbit.zoom * (e.deltaY > 0 ? 1.1 : 0.9))); };
+  window.addEventListener('wheel', onWheel, { passive: true });
+  // the 'try again' pause between shots: kept so a cancel or a new night can stop it before it resets the pieces
+  let retry = null;
+  const stopRetry = () => { if (retry) { clearTimeout(retry); retry = null; } };
   function say(bigText, comboText = '') {
     big.textContent = bigText; big.classList.remove('pop'); void big.offsetWidth; if (bigText) big.classList.add('pop');
     if (comboText !== null) combo.textContent = comboText;
@@ -160,7 +164,7 @@ export function makeFlick({ play, scene, camera, root = document.body }) {
   const api = {
     get active() { return !!run; },
     // reset a setup's pieces to standing (a new night)
-    reset(setup) { const b = built.get(setup); if (b) resetPieces(b); },
+    reset(setup) { stopRetry(); const b = built.get(setup); if (b) resetPieces(b); },
     build(setup) { return build(setup); },
     // show or hide a line (a hidden line is parked under the floor, out of everything's way; reset() stands it up again)
     show(setup, on) {
@@ -255,11 +259,11 @@ export function makeFlick({ play, scene, camera, root = document.body }) {
         if (setup.goal(state(b))) return api.finish(true);
         if (run.shots <= 0) return api.finish(false);
         say(run.hits ? 'So close' : 'Missed', `Chain ×${run.hits}. Try again.`); combo.style.fontSize = '';
-        run.phase = 'wait'; setTimeout(() => { if (!run) return; resetPieces(b); run.phase = 'aim'; run.hits = 0; run.landed = false; run.camLook.fromArray(setup.cam.look); play.cinema = view(run.camLook); say('', 'Pull back and let go.'); }, 1400);
+        const mine = run; run.phase = 'wait'; stopRetry(); retry = setTimeout(() => { retry = null; if (run !== mine) return; resetPieces(b); run.phase = 'aim'; run.hits = 0; run.landed = false; run.camLook.fromArray(setup.cam.look); play.cinema = view(run.camLook); say('', 'Pull back and let go.'); }, 1400);
       }
     },
     finish(won) {
-      const r = run; if (!r) return;
+      stopRetry(); const r = run; if (!r) return;
       run = null; play.onLook = null; play.timeScale = 1; aimDots.visible = false; trail.visible = false;
       say(won ? 'BIG IMPACT' : 'Out of sugar', won ? `One sugar cube. Chain ×${r.hits}.` : 'Come back and try again.');
       setTimeout(() => { if (!run) { ui.hidden = true; combo.style.fontSize = ''; } }, 2200);
@@ -268,7 +272,9 @@ export function makeFlick({ play, scene, camera, root = document.body }) {
     // for tests: flick now with this aim
     fire(aim = {}) { if (run && run.phase === 'aim') { Object.assign(run.aim, aim); run.fireNow = true; } },
     // leave without finishing (a new night, the level stopping)
-    cancel() { if (run) { const r = run; run = null; play.onLook = null; play.timeScale = 1; aimDots.visible = false; trail.visible = false; ui.hidden = true; r.resolve({ won: false, hits: 0, cancelled: true }); } },
+    cancel() { stopRetry(); if (run) { const r = run; run = null; play.onLook = null; play.timeScale = 1; aimDots.visible = false; trail.visible = false; ui.hidden = true; r.resolve({ won: false, hits: 0, cancelled: true }); } },
+    // the level is going away for good: stop listening to the wheel
+    dispose() { api.cancel(); window.removeEventListener('wheel', onWheel); },
   };
   return api;
 }

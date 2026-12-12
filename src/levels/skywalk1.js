@@ -356,7 +356,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // ------------------------------------------------------------ phases
   function resetWorld() {
     st.dead = {}; st.doom = null; st.hold = null; st.jammed = false; st.doorK = 0; st.through = {}; st.said = null; st.sent = false;
-    errand.to = null; errand.hold = false; errand.through = false; st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
+    errand.to = null; errand.hold = false; errand.through = false; failure.cancel(); st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
     for (const k of Object.keys(fallen)) fallen[k] = null;
     pose(-0.6);
     for (const a of [player, partner, ...crowd]) { a.busy = false; a.locked = false; a.root.quaternion.identity(); }
@@ -423,7 +423,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       }
       k.real += dt;
       if (reduced.matches || k.real > RAMP + HOLD) {
-        kill(k.a, k.how, st.t, false); sound.play('freeze');
+        kill(k.a, k.how, st.t, false);   // the failure screen that follows plays the freeze sound
         k.card = true; st.timeScale = 0;
         card.show({ portrait: portrait(k.a), name: k.a.id === 'tanu' ? 'Tanu' : 'Sam', line: TEXT.dead[k.how] || '', len: 'level', reduced: reduced.matches, seed: k.a.id.length * 13 + 5 });
       } else st.timeScale = 1 + (SLOW - 1) * ease(clamp01(k.real / RAMP));
@@ -602,7 +602,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
 
   function frame(dt, time) {
-    realTime(dt);
+    if (!st.paused) realTime(dt);   // the slow motion, the cards and the white-out all wait while the game is paused
     if (st.shot !== st.lastShot) { st.lastShot = st.shot; st.shotReal = 0; } else if (st.phase === 'premo' && !st.cardOn && !st.slowing && !st.paused) st.shotReal += dt;
     hud.tick(dt, tmp);
     weigh.frame(dt, time);

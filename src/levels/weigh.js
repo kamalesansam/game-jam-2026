@@ -155,7 +155,7 @@ export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, pla
       if (st.on && !st.end) {
         hud.clock(`${Math.max(0, TIME - st.t).toFixed(1)}`);
         for (const s of strangers) { const o = SPOTS[s.a.id]; hud.label('w-' + s.a.id, `${o.name}  ${o.kg} kg`, [s.a.pos.x, 2.0, s.a.pos.z], ''); }
-      } else { hud.unlabel('pebble'); for (const s of strangers) hud.unlabel('w-' + s.a.id); }
+      } else for (const s of strangers) hud.unlabel('w-' + s.a.id);
       // sparks when it is over the limit
       sparks.visible = st.on;
       const rate = st.on && !st.end && l >= 100 ? (l - 100) * 0.6 : 0;
@@ -168,7 +168,7 @@ export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, pla
       sparks.geometry.attributes.position.needsUpdate = true;
     },
     stop(keepMap = false) {
-      st.on = false; st.follow = null; ui.hidden = true; hud.unlabel('pebble'); for (const s of strangers) hud.unlabel('w-' + s.a.id);
+      st.on = false; st.follow = null; ui.hidden = true; for (const s of strangers) hud.unlabel('w-' + s.a.id);
       if (!keepMap) map.visible = false;
       sparks.visible = false;
     },

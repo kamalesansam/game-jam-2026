@@ -129,7 +129,10 @@ window.addEventListener('keydown', (e) => {
 });
 show(new URLSearchParams(location.search).get('view') || 'hero');
 
-canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); mission.hud.show(true); mission.hud.result('The picture was lost.', 'Press R to reload.'); window.addEventListener('keydown', (k) => { if (k.key === 'r' || k.key === 'R') location.reload(); }); });
+// a lost picture: R reloads the page. One listener, added once, that only acts after a loss
+let contextLost = false;
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); contextLost = true; mission.hud.show(true); mission.hud.result('The picture was lost.', 'Press R to reload.'); });
+window.addEventListener('keydown', (k) => { if (contextLost && (k.key === 'r' || k.key === 'R')) location.reload(); });
 const small = () => { const on = window.innerWidth < 900; document.getElementById('small').hidden = !on; if (on && play.active) mission.pause(true); };
 window.addEventListener('resize', small); small();
 // settings from the menu (src/ui/menu.js): volume, mouse speed, quality, reduced motion and the menu typeface

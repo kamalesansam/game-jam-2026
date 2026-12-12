@@ -1,5 +1,5 @@
 // The failure beat. The death happens off screen; the player sees how it started.
-//   show({title, cause, steps: [{text}], sound?, onStep?})  returns a promise
+//   show({title, cause, steps: [{text}], sound?, onStep?})  returns a promise; failure.cancel() ends it early
 // It fades to black and plays the sound. For each step it calls onStep(i) (cut the camera there), then shows
 // steps[i].text over the picture for a few seconds. It ends with "What you missed" and the cause.
 // Space, Enter or Escape shortens the waits. The screen is clear again when the promise resolves.
@@ -20,7 +20,6 @@ const CSS = `
 let els = null;
 let skip = false;
 
-const wait = (ms) => new Promise((r) => setTimeout(r, skip ? Math.min(ms, 350) : ms));
 
 function dom() {
   if (els) return els;
@@ -35,10 +34,19 @@ function dom() {
   return els;
 }
 
+// One screen at a time. cancel() ends the one showing at once (a restart mid-death): its promise resolves straight
+// away with { cancelled: true }, and the screen is clear. Callers that ignore the result keep working.
+let gen = 0;
+let wake = null;   // ends the wait in progress early, on cancel
+
 export const failure = {
+  get open() { return !!wake; },
   async show({ title = '', cause = '', steps = [], sound: snd = null, onStep = null } = {}) {
     const d = dom();
+    const my = ++gen;
+    const alive = () => my === gen;
     skip = false;
+    const pause = (ms) => new Promise((r) => { const id = setTimeout(r, skip ? Math.min(ms, 350) : ms); wake = () => { clearTimeout(id); r(); }; });
     const onKey = (e) => { if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') skip = true; };
     window.addEventListener('keydown', onKey, true);
     try {
@@ -46,16 +54,20 @@ export const failure = {
       d.step.textContent = '';
       d.cause.hidden = true;
       d.fade.classList.add('dark');
-      await wait(900);
+      await pause(900);
+      if (!alive()) return { cancelled: true };
       if (snd) sound.play(snd);
       for (let i = 0; i < steps.length; i++) {
         if (onStep) await onStep(i);
+        if (!alive()) return { cancelled: true };
         d.step.textContent = steps[i].text || '';
         d.fade.classList.remove('dark');
         d.box.classList.add('on');
-        await wait(3200);
+        await pause(3200);
         d.box.classList.remove('on');
-        await wait(400);
+        if (!alive()) return { cancelled: true };
+        await pause(400);
+        if (!alive()) return { cancelled: true };
       }
       if (cause) {
         d.step.textContent = '';
@@ -63,14 +75,22 @@ export const failure = {
         d.cause.hidden = false;
         d.fade.classList.remove('dark');
         d.box.classList.add('on');
-        await wait(5200);
+        await pause(5200);
         d.box.classList.remove('on');
-        await wait(400);
+        if (!alive()) return { cancelled: true };
+        await pause(400);
       }
+      return { cancelled: !alive() };
     } finally {
       window.removeEventListener('keydown', onKey, true);
-      d.box.classList.remove('on');
-      d.fade.classList.remove('dark');
+      if (alive()) { wake = null; d.box.classList.remove('on'); d.fade.classList.remove('dark'); }
     }
+  },
+  // end the screen now, if one is showing
+  cancel() {
+    if (!wake) return;
+    gen += 1;
+    const w = wake; wake = null; w();
+    if (els) { els.box.classList.remove('on'); els.fade.classList.remove('dark'); }
   },
 };

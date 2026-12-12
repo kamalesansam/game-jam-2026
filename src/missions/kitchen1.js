@@ -15,7 +15,7 @@ import '../story/story.css';
 // The chain is real physics (kitchen1-physics.js), simulated from its first frame for each set of cuts, so every pose
 // is still a function of the chain clock: the same on every run, and it can run backwards.
 export const T = {
-  card: 2.5, read: 120, strip: 1.2, toaster: 1.35, skillet: 2.3, lever: 3.6, surge: 1.5, breaker: 3.7, peg: 4.8, freeze: 5.35,
+  card: 2.5, read: 60, strip: 1.2, toaster: 1.35, skillet: 2.3, lever: 3.6, surge: 1.5, breaker: 3.7, peg: 4.8, freeze: 5.35,
   leverOpen: 2.9, breakerOpen: 3.0, together: 1.0, cutHold: 0.6, partnerDelay: 0.2, reach: 0.9, facing: Math.PI / 3,
 };
 const TEXT = {
@@ -212,10 +212,9 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const CUES = [[0.02, 'drop'], [T.strip, 'spark'], [T.toaster, 'toaster'], [T.skillet - 0.12, 'pans'], [T.skillet, 'slide'], [T.surge, 'surge']];
   function cues(t0, t1, cut) {
     if (cut.root) { if (t0 < T.strip && t1 >= T.strip) sound.play('drop'); return; }   // plink, into the jug
-    for (const [at, name] of CUES) if (t0 < at && t1 >= at) sound.play(name);
+    for (const [at, name] of CUES) if (t0 < at && t1 >= at && !(cut.skilletAt && (name === 'pans' || name === 'slide'))) sound.play(name);   // a skillet already moved off its line makes no noise
     const leverCut = cut.lever !== null, breakerCut = cut.breaker !== null;
     if (t0 < T.lever && t1 >= T.lever) { sound.play(leverCut ? 'locked' : 'bang'); if (!leverCut) sound.play('steam'); }
-    if (t0 < T.breaker && t1 >= T.breaker && !breakerCut) sound.play('surge');
     if (t0 < T.peg && t1 >= T.peg && !(leverCut && breakerCut)) sound.play('peg');
     if (t0 < T.peg + 0.5 && t1 >= T.peg + 0.5 && !(leverCut && breakerCut)) sound.play('crash');   // the rack and its pans land
   }
@@ -342,8 +341,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   }
 
   // ------------------------------------------------------------ state
-  const st = { phase: 'off', t: 0, tries: 2, cut: { lever: null, breaker: null }, burned: {}, late: null, near: false, said: null,
-    paused: false, arrows: false, result: null, log: [], fixed: {}, paid: {}, mini: null, root: false, carry: null, flick: null, skilletAnim: null, chat: null, graceSaved: false, ideaDone: false, gracePath: [], talkI: 0, intro: false, savedPaid: false };
+  const st = { phase: 'off', t: 0, cut: { lever: null, breaker: null }, burned: {}, late: null, near: false, said: null,
+    paused: false, result: null, log: [], fixed: {}, paid: {}, mini: null, root: false, carry: null, flick: null, skilletAnim: null, chat: null, graceSaved: false, ideaDone: false, gracePath: [], talkI: 0, intro: false, savedPaid: false };
   const talk = makeTalk(camera);
   talk.show(false);
   // the list of small beginnings, top right, under the coins
@@ -366,6 +365,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   function resetWorld() {
     st.cut = { lever: null, breaker: null }; st.burned = {}; st.late = null; st.near = false; st.result = null; st.slipped = false; st.held = null;
+    st.partnerAt = null; st.rewind = false; if (st.failing) { st.failing = null; failure.cancel(); }
     st.fixed = {}; st.root = false; st.carry = null; st.graceSaved = false; st.gracePath = []; closeChat(); reset(P.metal_jug); drawPanel();
     flick.cancel(); st.flick = null; st.skilletAnim = null; for (const c of Object.values(carry)) { flick.reset(c.setup); flick.show(c.setup, true); }
     pose(0, st.cut); room.beadBusy = false; P.bead.visible = true; P.bead.position.fromArray(room.data.bead);
@@ -406,11 +406,11 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       talk.say((st.root ? SAY.savedRoot : st.graceSaved ? SAY.savedGrace : SAY.saved)(player, partner, grace), { interrupt: true });
     }
     if (phase === 'miss') {
-      sound.play('freeze'); talk.say(SAY.miss(player, partner), { interrupt: true }); play.frozen = true;
-      kitchenFailure(st).then(() => { if (st.phase === 'miss') { play.frozen = false; hud.result(st.result || TEXT.lost, TEXT.lostSmall); } });
+      // the failure screen plays the freeze sound; the room stays frozen until that screen has closed, paused or not
+      talk.say(SAY.miss(player, partner), { interrupt: true }); play.frozen = true;
+      const f = st.failing = {};
+      kitchenFailure(st).then(() => { if (st.failing !== f) return; st.failing = null; if (st.phase === 'miss') { play.frozen = st.paused; hud.result(st.result || TEXT.lost, TEXT.lostSmall); } });
     }
-    if (phase === 'lost') sound.play('freeze');
-    if (phase === 'lost') hud.result(TEXT.lost, TEXT.lostSmall, true);
     if (phase === 'done') { hud.result(null); hud.tip(TEXT.next, 6); }
   }
 
@@ -500,7 +500,6 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       } else if (input.hit('KeyR')) { st.rewind = true; st.rewindT = T.freeze; hud.result(null); sound.play('rewind'); }
       return;
     }
-    if (st.phase === 'lost') { player.locked = true; if (input.hit('KeyR')) { st.tries = 2; st.arrows = false; player.locked = false; enter('card'); } return; }
     if (st.phase === 'done') { stepGrace(dt, true); stepPartner(dt); }
   }
   st.partnerAt = null; st.rewind = false;
@@ -541,7 +540,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     st.chat = { options };
     talk.say([[grace, open, { secs: 30 }]], { interrupt: true });
     chatBox.replaceChildren(...options.map(([line], i) => { const p = document.createElement('p'); const k = document.createElement('kbd'); k.textContent = String(i + 1); p.append(k, line); return p; }));
-    chatBox.hidden = false; player.locked = true; sound.play('send');
+    chatBox.hidden = false; player.locked = true;
   }
   function closeChat() { if (!st.chat) return; st.chat = null; chatBox.hidden = true; player.locked = false; }
   function answer(i) {
@@ -606,7 +605,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       P.skillet.position.lerpVectors(skilletFrom, skilletOff, k); P.skillet.quaternion.copy(rest.get(P.skillet).q); P.skillet.rotateY(k * 2.4);
     }
     const g = read || live ? guide(live) : null;
-    if (g && g.text !== st.said) { st.said = g.text; hud.tip(g.text, 1e9); sound.play('send'); }
+    if (g && g.text !== st.said) { st.said = g.text; hud.tip(g.text, 1e9); if (g.text) sound.play('send'); }
     for (const id of Object.keys(knots)) {
       const k = knots[id], open = live && st.t >= k.open && st.t <= k.close && st.cut[id] === null && !st.burned[id];
       k.ring.visible = !!g && (g.mine === id || open);
@@ -623,12 +622,12 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       let lead = player.id;
       try { lead = JSON.parse(localStorage.getItem('bat.lead') || 'null') || lead; } catch { /* keep */ }
       if (lead !== player.id && lead === partner.id) player.swapLook(partner);
-      for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true);
+      for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('hum', true); st.paused = false; play.frozen = false; hud.show(true);
       st.intro = false; talk.show(true); coins.show(true); if (P.board) P.board.visible = false; enter('card'); },
     stop() { for (const k of Object.values(knots)) k.ring.visible = false; flick.cancel(); for (const c of Object.values(carry)) flick.show(c.setup, false); if (P.board) P.board.visible = true; closeChat(); marker.visible = false; hud.clearLabels();
       talk.show(false); coins.show(false); panel.hidden = true; for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
-    pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
-    restart() { st.paused = false; play.frozen = false; this.start(); },
+    pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on || !!st.failing; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
+    restart() { st.paused = false; if (st.failing) { st.failing = null; failure.cancel(); } play.frozen = false; this.start(); },
     step, frame,
     // for tests: jump the clock
     skipTo(phase, t = 0) { enter(phase); st.t = t; },

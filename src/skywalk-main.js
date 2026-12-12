@@ -84,12 +84,16 @@ async function begin() {
 const playing = () => level.st.phase === 'live' || level.st.phase === 'weigh';
 play.input.onLockLost = () => { if (play.active && playing()) level.pause(true); };
 window.addEventListener('blur', () => { if (play.active && playing()) level.pause(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && play.active && playing()) level.pause(true); });
 const names = Object.keys(room.cameras);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !play.active) return begin();
   if (play.active) {
     if (e.code === 'Space' && level.st.phase === 'premo') { level.skip(); return; }   // Space only: the Enter that closed the chapter card must not skip the vision
-    if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && playing()) { const on = !level.st.paused; level.pause(on); if (!on) play.input.lock(); }
+    if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && (playing() || level.st.paused)) { const on = !level.st.paused; level.pause(on); if (!on) play.input.lock(); }
+    // Esc everywhere else: it skips the opening, and on the title, held, won and done screens it goes back to the home menu
+    else if (e.key === 'Escape' && level.st.phase === 'premo') level.skip();
+    else if (e.key === 'Escape' && ['title', 'held', 'won', 'done'].includes(level.st.phase)) location.assign('/');
     else if (level.st.paused && (e.key === 'r' || e.key === 'R')) { level.restart(); play.input.lock(); }
     // after the escape: on to level 2 (the menu opens the kitchen straight away), or back to the menu
     else if (level.st.phase === 'done' && e.key === 'Enter') location.assign('/?level=2');
