@@ -75,6 +75,9 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   for (const load of Object.values(import.meta.glob('../engine/react.js'))) load().then((m) => { react = m.react || react; if (m.readyFace) for (const a of [player, partner, who]) if (a) try { m.readyFace(a); } catch { /* no face */ } }).catch(() => {});
   // what the leads say to each other after a vision (src/story/banter.js, when it is in the build)
   for (const load of Object.values(import.meta.glob('../story/banter.js'))) load().then((m) => { afterVision = m.afterVision || null; }).catch(() => {});
+  // what this person remembers of the leads from earlier in the night (src/story/memory.js, when it is in the build)
+  let recall = null, met = false;
+  for (const load of Object.values(import.meta.glob('../story/memory.js'))) load().then((m) => { recall = m.recall || null; }).catch(() => {});
 
   // ------------------------------------------------------------ the chain
   const kit = { room, bursts, scene, camera, reduced, prop, part, sound: { play: (n) => sound.play(SND[n] || n) } };
@@ -198,7 +201,12 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   }
   // ---- talking to them: one line from them, three answers, one that moves them (lines: the level file, t4nu's voices)
   function openTalk() {
-    const K = cfg.talk, line = turn(K.open[st.asked++ % K.open.length]);
+    const K = cfg.talk;
+    // the first hello of the night is what they remember of the leads, if they met before; after that, their usual lines
+    let line = null;
+    if (!met && recall) { try { const r = recall(W.id); line = typeof r === 'string' ? r : (r && r.text) || null; } catch { line = null; } }
+    met = true;
+    if (!line) line = turn(K.open[st.asked++ % K.open.length]);
     const wrong = K.bad.slice().sort(() => Math.random() - 0.5).slice(0, 2).map(([text, reply]) => ({ text: turn(text), reply: turn(reply) }));
     const options = [...wrong, { text: turn(K.good[0]), reply: turn(K.good[1]), good: true }].sort(() => Math.random() - 0.5);
     talk.say([[who, line, { secs: 30 }]], { interrupt: true });   // the voice; the words are in the answers' panel while it is open
