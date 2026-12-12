@@ -237,13 +237,23 @@ export default {
       aim(lower, end, s.clone().addScaledVector(dir, dist));
     }
     let bones = null;
+    // the grip: the wrist 11 cm under the bar, the hand turned palm-to-feet, the fingers curled round the bar
+    const GC = { axis: "z", sign: 1, twist: Math.PI, curl: 1, off: 0.11 };
+    const AX = { x: V([1, 0, 0]), y: V([0, 1, 0]), z: V([0, 0, 1]) };
+    function gripHand(b, side, grip, down) {
+      const f = b.fingers; if (!f[2][0]) return;
+      aim(b.hand, f[2][0], grip.clone().addScaledVector(down, -0.05));   // fingers point up, past the bar
+      if (GC.twist) { b.hand.rotateOnAxis(AX.x, GC.twist * side); b.hand.updateMatrixWorld(true); }
+      const amt = [[0.35, 0.5, 0.4], [1.0, 1.3, 0.9], [1.0, 1.3, 0.9], [1.0, 1.3, 0.9], [1.0, 1.3, 0.9]];
+      f.forEach((ch, i) => ch.forEach((bone, j) => { if (bone) { bone.rotateOnAxis(AX[GC.axis], GC.sign * GC.curl * amt[i][j]); bone.updateMatrixWorld(true); } }));
+    }
     const lieAt = { y: B.pad + 0.12, z: B.z + 1.32 };
     function layJoel(who) {
       const m = who.look && who.look.model; if (!m) return;
       if (!bones || bones.model !== m) {
         const g = (n) => m.getObjectByName(`Bip01_${n}`) || m.getObjectByName(`Bip01 ${n.replace(/_/g, ' ')}`);
         bones = { model: m, head: g('Head') };
-        for (const s of ['L', 'R']) bones[s] = { upper: g(`${s}_UpperArm`), fore: g(`${s}_Forearm`), hand: g(`${s}_Hand`), thigh: g(`${s}_Thigh`), calf: g(`${s}_Calf`), foot: g(`${s}_Foot`) };
+        for (const s of ['L', 'R']) bones[s] = { upper: g(`${s}_UpperArm`), fore: g(`${s}_Forearm`), hand: g(`${s}_Hand`), thigh: g(`${s}_Thigh`), calf: g(`${s}_Calf`), foot: g(`${s}_Foot`), fingers: [0, 1, 2, 3, 4].map((i) => [g(`${s}_Finger${i}`), g(`${s}_Finger${i}1`), g(`${s}_Finger${i}2`)]) };
         bones.ok = !!(bones.L.upper && bones.L.hand && bones.R.thigh && bones.R.foot);
       }
       const r = who.root;
@@ -254,7 +264,10 @@ export default {
         const b = bones[s];
         // hands on the bar a shoulder-and-a-half apart; elbows out and down
         const grip = W().set(side * (0.42 - 0.18 * S.grab), 0.03 * S.grab, 0).applyMatrix4(bar.matrixWorld);
-        ik(b.upper, b.fore, b.hand, grip, W().set(side * 0.7, -0.7, 0.1));
+        // the wrist sits just under the bar, so the bar lies across his palm and the fingers wrap over it
+        const down = W().set(0, -1, 0).transformDirection(bar.matrixWorld);
+        ik(b.upper, b.fore, b.hand, grip.clone().addScaledVector(down, GC.off), W().set(side * 0.7, -0.7, 0.1));
+        gripHand(b, side, grip, down);
         // feet planted on the floor either side of the bench, knees up
         ik(b.thigh, b.calf, b.foot, W().set(B.x + side * 0.3, 0.09, B.z + 0.95), W().set(side * 0.2, 1, 0.4));
       }
@@ -289,7 +302,7 @@ export default {
       [T.rep0 + 0.1, () => kit.sound.play('tray', 0.25)],
       [T.phone, (cut) => { if (!cut.a) kit.sound.play('switch', 0.5); }],
       [T.slide, (cut) => { if (!cut.root && !cut.a && !cut.away) kit.sound.play('slide'); }],
-      [T.off + 0.3, (cut) => { if (!cut.root && !cut.a && !cut.away) { kit.sound.play('crash'); kit.bursts.dust(at([B.x - 1.2, 0.05, B.z]), 90, 1.4); } }],
+      [T.off + 0.35, (cut) => { if (!cut.root && !cut.a && !cut.away) { kit.sound.play('crash'); kit.bursts.dust(at([B.x - 1.2, 0.05, B.z]), 90, 1.4); } }],
       [T.drop, (cut) => {
         if (cut.root || cut.a || cut.away) return;
         if (cut.b) { kit.sound.play('locked'); kit.sound.play('bang'); kit.bursts.sparks(at([B.x - B.pinX, pinTop(skillPin.h), B.z]), 70, 2.4); kit.bursts.sparks(at([B.x + B.pinX, pinTop(skillPin.h), B.z]), 70, 2.4); return; }

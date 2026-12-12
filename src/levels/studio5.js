@@ -73,7 +73,7 @@ export default {
     for (const n of names) if (P[n]) rest[n] = { p: P[n].position.clone(), q: P[n].quaternion.clone() };
     const reset = (n) => { const o = P[n], r = rest[n]; if (o && r) { o.position.copy(r.p); o.quaternion.copy(r.q); } return o; };
     const tilt = (o, axis, a) => { if (o) o.rotateOnWorldAxis(axis, a); };
-    const T = { coaster: 0, panel: 1.1, blinds: 1.2, tap: 1.6, bucket: 2.0, cord: 3.4, sensor: 3.9, vent: 4.0, hoist: 4.2, freeze: 4.8 };
+    const T = { coaster: 0, panel: 1.1, blinds: 1.2, tap: 1.6, bucket: 2.0, cord: 3.4, sensor: 3.9, vent: 4.0, hoist: 4.2, freeze: 5.2 }   // the hook falls 4.6 m: about 1 s;
     // the smart floor panel by the bar: it glows when the coaster lands on it and the night scene runs
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshStandardMaterial({ color: 0x15171b, emissive: new THREE.Color(0.2, 0.6, 1.0), emissiveIntensity: 0.05, roughness: 0.3 }));
     panel.rotation.x = -Math.PI / 2; panel.position.set(-2.3, 0.004, 0.3); room.group.add(panel);
@@ -113,7 +113,7 @@ export default {
       [T.cord, (cut) => { if (!cut.root && !cut.a) kit.sound.play('locked'); }],
       [T.vent, (cut) => { if (!falls(cut)) return; kit.sound.play('bang'); kit.sound.play('surge'); kit.bursts.water(at([0.2, 5.6, -0.9]), 220, 2.2); }],
       [T.hoist, (cut) => { if (falls(cut)) { kit.sound.play('peg'); kit.bursts.sparks(at([0.4, 5.8, -0.75]), 70, 2.0); } }],
-      [T.freeze - 0.08, (cut) => { if (falls(cut)) { kit.sound.play('crash'); kit.bursts.impact(at([0.4, 0.5, -0.6]), 1.3); } }],
+      [T.freeze, (cut) => { if (falls(cut)) { kit.sound.play('crash'); kit.bursts.impact(at([0.4, 0.5, -0.6]), 1.3); } }],
     ];
     const film = [
       { dur: 1.2, lens: 28, chain: [-0.3, 0], cam: { pos: [-1.2, 1.7, 3.0], look: [0.4, 1.4, -1.2] }, to: { pos: [-1.0, 1.7, 2.8], look: [0.4, 1.4, -1.2] }, sounds: ['bang'], caption: 'A vision. 11:20 PM, the studio on the top floor.' },

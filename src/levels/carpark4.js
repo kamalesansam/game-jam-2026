@@ -103,7 +103,7 @@ export default {
       const pivot = new THREE.Group(); pivot.position.copy(hinge); pivot.add(mesh); room.group.add(pivot);
       return pivot;
     })();
-    const T = { flask: 0, trolley: 2.4, valve: 3.6, chock: 5.0, van: 5.2, barrier: 5.6, arm: 5.8, hanger: 7.6, sign: 7.8, freeze: 8.3 };
+    const T = { flask: 0, trolley: 2.4, valve: 3.6, chock: 5.0, van: 5.2, barrier: 5.6, arm: 5.8, hanger: 7.6, sign: 7.8, freeze: 8.45 }   // the sign falls 2.1 m: 0.65 s;
     // the flask (Joel's, from the level before), the test valve on the first column, and the sheet of water
     const flask = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.28, 20), new THREE.MeshStandardMaterial({ color: 0xc8ccd2, metalness: 0.6, roughness: 0.25 }));
     flask.castShadow = true; room.group.add(flask);
@@ -159,7 +159,7 @@ export default {
       [T.arm, (cut) => { if (!cut.root && !cut.b) { kit.sound.play('bang'); kit.bursts.water(at([7.6, 2.6, 0.2]), 120, 2.4); } }],
       [T.hanger, (cut) => { if (!cut.root && !cut.a) { kit.sound.play('crash'); kit.bursts.sparks(at([4.3, 2.6, 0]), 80, 2.6); } }],
       [T.sign, (cut) => { if (falls(cut)) { kit.sound.play('peg'); kit.bursts.water(at([8.6, 2.6, 0.2]), 200, 2.8); } }],
-      [T.freeze - 0.1, (cut) => { if (falls(cut)) { kit.sound.play('crash'); kit.bursts.impact(at([9.2, 0.4, 0.7]), 1.3); } }],
+      [T.freeze, (cut) => { if (falls(cut)) { kit.sound.play('crash'); kit.bursts.impact(at([9.2, 0.4, 0.7]), 1.3); } }],
     ];
     const film = [
       { dur: 1.2, lens: 24, chain: [-0.3, 0.0], cam: { pos: [6.0, 1.7, -2.4], look: [-6.0, 1.0, 1.0] }, shake: 0.02, sounds: ['bang'], caption: 'A vision. 11:18 PM, the car park in the basement.' },
