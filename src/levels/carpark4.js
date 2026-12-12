@@ -19,8 +19,9 @@ export default {
   id: 4, room: 'carpark', place: 'the car park', person: 'frank', name: 'Frank', clip: 'reach',
   at: [9.2, 0.8], face: [9.0, 4.2], away: [3.0, 3.4],
   start: { a: [-0.8, 3.2], b: [-1.6, 3.5], look: [-0.2, -1.0] },
-  light: { fill: 3.2, reach: 7, ambient: 0.6 },
-  look: { exposure: 1.1, fog: 0.6 },   // the car park is lit by bare tubes: less lift than the dark gym
+  light: { fill: 5.5, reach: 8, ambient: 1.3 },   // enough light riding with the camera that the lead is not a black shape
+  look: { exposure: 1.35, fog: 0.6, bake: { walls: 1.25, columns: 1.25, dark: 1.25, ceiling: 1.25 } },   // lit by bare tubes, lifted so the far bays show
+  slimKeep: ['van', 'booth', 'barrier'],   // the things the chain touches keep their true size
   cardCam: { pos: [6.0, 1.7, -2.4], look: [-6.0, 1.0, 1.0] },
   card: ['11:18 PM. The car park, basement.', 'Frank is writing up his log in the booth. Water drips somewhere in the dark.'],
   cardLine: 'Level 4, 11:18 PM',

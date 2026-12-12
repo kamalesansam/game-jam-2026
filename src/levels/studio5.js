@@ -20,7 +20,9 @@ export default {
   id: 5, room: 'studio', place: 'the studio', person: 'claire', name: 'Claire', clip: 'reach',
   at: [0.4, -0.15], face: [0.4, -0.75], away: [2.6, 2.3],
   start: { a: [2.2, 1.3], b: [2.9, 1.9], look: [0.4, -0.2] },   // out in the room, so the camera has space behind
-  light: { fill: 4.5, reach: 8, ambient: 1.0 },
+  light: { fill: 5.5, reach: 8, ambient: 1.4 },
+  look: { exposure: 1.5, bake: { walls: 1.8, dark: 1.8, marble: 1.8, floor: 1.5 } },   // the walls and floor were near black: lifted, the room shows its size
+  slimKeep: ['island'],   // the bar keeps its true size: the coaster and the tap sit on it
   cardCam: { pos: [-4.4, 1.55, 3.6], look: [0.6, 1.8, -1.6] },
   card: ['11:20 PM. The studio, top floor.', 'Claire is going over her notes at the low table. The storm leans on the glass.'],
   cardLine: 'Level 5, 11:20 PM',

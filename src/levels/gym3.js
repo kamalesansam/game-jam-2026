@@ -75,7 +75,10 @@ export default {
   id: 3, room: 'gym', place: 'the gym', person: 'joel', name: 'Joel', clip: 'idle',
   at: [B.x, B.z + 1.35], face: [B.x, B.z + 3], away: [-2.6, 3.4],
   start: { a: [2.6, 0.0], b: [3.2, -0.35], look: [B.x, B.z] },
-  light: { fill: 4.0, reach: 7, ambient: 0.9 },   // the gym is dark: a little more light rides with the camera
+  light: { fill: 6.0, reach: 8, ambient: 1.7 },   // the gym is dark: more light rides with the camera
+  // the bake left the walls and corners near black, so the room read as a small dark box: lifted, the whole gym shows
+  look: { exposure: 1.6, bake: { walls: 2.4, dark: 1.8 } },
+  slimKeep: ['bench_press', 'platform', 'barbell'],   // Joel's bench and the floor bar keep their true size
   cardCam: { pos: [1.6, 1.5, 0.6], look: [B.x, 0.7, B.z] },
   card: ['11:16 PM. The gym, ninth floor.', 'Joel is benching alone. Earbuds in, no spotter.'],
   cardLine: 'Level 3, 11:16 PM',

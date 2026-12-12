@@ -48,6 +48,16 @@ renderer.shadowMap.needsUpdate = true;
 // where the leads stand at the start: the level says, so a room without spots still works
 room.data.spots = { ...(room.data.spots || {}), start_a: [cfg.start.a[0], 0, cfg.start.a[1]], start_b: [cfg.start.b[0], 0, cfg.start.b[1]] };
 if (cfg.colliders) room.data.colliders.push(...cfg.colliders);
+// Room to move: every piece of furniture is a box that stops a person, and the boxes were as wide as the furniture's
+// widest part. Each is drawn in a little on the floor (never the walls or the floor itself), so the lanes between
+// things are wider and a person can brush past a corner instead of stopping dead on it.
+{
+  const slim = cfg.slim ?? 0.14, keep = new Set(cfg.slimKeep || []);
+  for (const c of room.data.colliders) {
+    if (!c.half || keep.has(c.name)) continue;
+    for (const i of [0, 2]) c.half[i] = Math.max(c.half[i] * 0.6, c.half[i] - slim);
+  }
+}
 
 const post = makePost(renderer, scene, camera, cfg.post || {});
 const cinema = makeCinema({ camera, canvas });
@@ -72,8 +82,29 @@ if (lit.ambient) scene.add(new THREE.HemisphereLight(0xc8d4ff, 0x2a2622, lit.amb
 // the level's grade over the room's, a key and rim on whoever the camera looks at, and contact shadows under feet
 const look = cfg.look || {};
 applyLook({ renderer, scene, post, room }, look);
+// the baked walls, floor and dark corners can be lifted per level (look.bake), so the whole room can be seen
+for (const [kind, k] of Object.entries(look.bake || {})) {
+  const m = room.shellParts && room.shellParts[kind];
+  if (!m || k === 1) continue;
+  if (m.material.isMeshBasicMaterial) m.material.color.multiplyScalar(k); else m.material.emissiveIntensity *= k;
+}
 const shade = contactShadows(play.actors, scene, { floorY: look.floorY ?? 0.04, strength: look.contact ?? 1 });
 const crew = faceLight({ scene, camera, actors: play.actors, ...(look.lights || {}) });
+
+// The follow camera never leaves the room. Its own check stops it at walls and furniture, but a room has no
+// ceiling for it to stop at (looking down lifted it out through the roof), and a lead pressed against a wall
+// put its shoulder point outside. After it has moved, the camera is drawn back along its own line into the room.
+const [RW, RH, RD] = room.data.size;
+const inRoom = { x: RW / 2 - 0.3, y0: 0.3, y1: RH - 0.3, z: RD / 2 - 0.3 }, pivotIn = new THREE.Vector3();
+const clampTo = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+function keepCameraIn() {
+  const p = play.follow.pivot, c = camera.position;
+  pivotIn.set(clampTo(p.x, -inRoom.x, inRoom.x), clampTo(p.y, inRoom.y0, inRoom.y1), clampTo(p.z, -inRoom.z, inRoom.z));
+  let k = 1;
+  const lim = (a, b, lo, hi) => { if (b > hi) k = Math.min(k, (hi - a) / (b - a)); else if (b < lo) k = Math.min(k, (lo - a) / (b - a)); };
+  lim(pivotIn.x, c.x, -inRoom.x, inRoom.x); lim(pivotIn.y, c.y, inRoom.y0, inRoom.y1); lim(pivotIn.z, c.z, -inRoom.z, inRoom.z);
+  if (k < 1 || pivotIn.x !== p.x || pivotIn.y !== p.y || pivotIn.z !== p.z) c.set(pivotIn.x + (c.x - pivotIn.x) * k, pivotIn.y + (c.y - pivotIn.y) * k, pivotIn.z + (c.z - pivotIn.z) * k);
+}
 
 // the waiting view, before Enter
 const wait = room.cameras.hero || Object.values(room.cameras)[0];
@@ -132,7 +163,7 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   fx.tick(t, camera);
   if (cinema.active) { cinema.tick(dt); for (const a of play.actors) a.update(dt); }
-  else if (play.active) play.update(dt);
+  else if (play.active) { play.update(dt); if (!play.cinema) keepCameraIn(); }
   level.frame(dt, t);
   fill.position.copy(camera.position).add(new THREE.Vector3(0, 0.25, 0));
   shade.update(); crew.update(dt);
@@ -153,6 +184,6 @@ renderer.setAnimationLoop(() => {
   }
 });
 
-window.__game = { scene, renderer, camera, room, post, play, level, mission: level, cinema, begin };
+window.__game = { scene, renderer, camera, room, post, play, level, mission: level, cinema, begin, keepCameraIn };
 loadStep(loadTotal, 'Ready');
 if (q.has('play')) begin(); else document.getElementById('press').hidden = false;
