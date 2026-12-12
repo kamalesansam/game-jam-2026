@@ -7,16 +7,15 @@
   },
   "sam": {
     "file": "sam.glb",
-    "height": 1.78,
+    "height": 1.77,
     "clips": "sam.glb",
-    "note": "Manuel Animated 001. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach."
+    "note": "t4nu's HAIRLINE Sam (the team's own model from the Sam character sheet: MakeHuman CC0 head and skin, curly hair, hoodie, headphones), built by t4nu with tools/avatar/hairline_leads.mjs (commit 5d9ca13) on the stand-in skeleton, then given our Mixamo walk, stroll and jog, soles, shares and relaxed idle and reach by the avatar thread's pipeline. Clips: idle, walk, stroll, jog, reach. About 165k triangles."
   },
   "tanu": {
     "file": "tanu.glb",
-    "height": 1.7,
+    "height": 1.72,
     "clips": "tanu.glb",
-    "hair": "Hair bones HairNN_0..3 under Bip01 Head; swing them with src/engine/hairsway.js",
-    "note": "Fab 'Modern Female: Cat Girl' by BOXTANK2025 (Personal licence), own face and skin, carried onto the stand-in skeleton; turtleneck from 'Women Turtleneck' (Juan Ledezma, CC BY); hair recoloured toward Sky's sheet. About 30k triangles. Clips: idle, walk, jog, reach."
+    "note": "t4nu's HAIRLINE Sky as Tanu (the team's own model from the Sky character sheet: long dark red hair, coat), built by t4nu with tools/avatar/hairline_leads.mjs (commit 5d9ca13) on the stand-in skeleton, then given our Mixamo walk, stroll and jog, soles, shares and relaxed idle and reach by the avatar thread's pipeline. No hair bones yet, so the hair does not swing. Clips: idle, walk, stroll, jog, reach. About 374k triangles."
   },
   "grace": {
     "file": "grace.glb",
