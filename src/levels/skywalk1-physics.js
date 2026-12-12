@@ -175,11 +175,11 @@ export function makeCollapse({ d, T, span, pieces, extra = {}, debrisParent, gla
     g.computeVertexNormals(); g.computeBoundingBox();
     return g;
   };
-  const shard = (size) => {
-    const s = new THREE.Shape(), a = rnd() * Math.PI * 2;
+  const shard = (size, r = rnd) => {
+    const s = new THREE.Shape(), a = r() * Math.PI * 2;
     s.moveTo(Math.cos(a) * size, Math.sin(a) * size);
-    s.lineTo(Math.cos(a + 2.1 + rnd() * 0.5) * size * (0.5 + rnd() * 0.5), Math.sin(a + 2.1 + rnd() * 0.5) * size * (0.5 + rnd() * 0.5));
-    s.lineTo(Math.cos(a + 4.0 + rnd() * 0.6) * size * (0.4 + rnd() * 0.4), Math.sin(a + 4.0 + rnd() * 0.6) * size * (0.4 + rnd() * 0.4));
+    s.lineTo(Math.cos(a + 2.1 + r() * 0.5) * size * (0.5 + r() * 0.5), Math.sin(a + 2.1 + r() * 0.5) * size * (0.5 + r() * 0.5));
+    s.lineTo(Math.cos(a + 4.0 + r() * 0.6) * size * (0.4 + r() * 0.4), Math.sin(a + 4.0 + r() * 0.6) * size * (0.4 + r() * 0.4));
     const g = new THREE.ExtrudeGeometry(s, { depth: 0.006, bevelEnabled: false }); g.center(); g.computeBoundingBox();
     return g;
   };
@@ -220,13 +220,14 @@ export function makeCollapse({ d, T, span, pieces, extra = {}, debrisParent, gla
   const bh = extra.boltHead;
   if (bh) loose(bh.mesh, null, bh.at.clone(), { mass: 0.16, friction: 0.4, restitution: 0.35, spin: 0.05, hull: bh.hull },
     { show: -Infinity, t: T.bolt, v: [0.85, 2.1, -0.45], w: [16, 28, -11] });
-  // glass at the crack's start spalls off in chips as the bolt goes: thin flakes, a few millimetres across
-  const flake = (size) => { const g = shard(size); g.scale(1, 1, 0.3); g.computeBoundingBox(); return g; };
-  const flakeMat = new THREE.MeshStandardMaterial({ color: 0xdfe8ea, roughness: 0.12, metalness: 0, transparent: true, opacity: 0.7, side: THREE.DoubleSide });
-  const CA = extra.crackAt, rf = seeded(31);   // their own random, so everything after them falls as it did before
+  // glass at the crack's start spalls off in chips as the bolt goes: thin flakes, a few millimetres across, in the same
+  // glass as the rest. They draw on their own random numbers, so everything made after them comes out as it did before.
+  const rf = seeded(31), flake = (size) => { const g = shard(size, rf); g.scale(1, 1, 0.3); g.computeBoundingBox(); return g; };
+  const CA = extra.crackAt, flakeGlass = glass.clone(); flakeGlass.name = 'glass_flake';
+  flakeGlass.roughness = 0.02; flakeGlass.envMapIntensity = 4;   // fresh fracture faces: they glint as they turn
   if (CA) for (let i = 0; i < 9; i++) {
     const a = rf() * Math.PI * 2, sp = 0.5 + rf() * 1.1;
-    loose(flake(0.004 + rf() * 0.008), flakeMat, new THREE.Vector3(CA[0] + 0.03 + rf() * 0.05, 0.006, CA[2] + (rf() - 0.5) * 0.05),
+    loose(flake(0.004 + rf() * 0.008), flakeGlass, new THREE.Vector3(CA[0] + 0.03 + rf() * 0.05, 0.006, CA[2] + (rf() - 0.5) * 0.05),
       { mass: 0.001, friction: 0.3, restitution: 0.3, spin: 0.1 },
       { t: T.bolt + rf() * 0.04, v: [Math.cos(a) * sp * 0.6 + 0.2, 0.7 + rf() * 1.0, Math.sin(a) * sp * 0.6], w: [rf() * 40 - 20, rf() * 40 - 20, rf() * 40 - 20] });
   }
