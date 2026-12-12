@@ -297,7 +297,13 @@ export default {
         bones = { model: m, head: g('Head') };
         for (const s of ['L', 'R']) bones[s] = { upper: g(`${s}_UpperArm`), fore: g(`${s}_Forearm`), hand: g(`${s}_Hand`), thigh: g(`${s}_Thigh`), calf: g(`${s}_Calf`), foot: g(`${s}_Foot`), fingers: [0, 1, 2, 3, 4].map((i) => [g(`${s}_Finger${i}`), g(`${s}_Finger${i}1`), g(`${s}_Finger${i}2`)]) };
         bones.ok = !!(bones.L.upper && bones.L.hand && bones.R.thigh && bones.R.foot);
+        // the limbs' starting rotations: every frame starts from these, so the grip never builds on last frame's
+        // (with no clip playing, the twist and curl below would otherwise pile up and the hands would turn)
+        bones.rest = [];
+        for (const s of ['L', 'R']) for (const bn of [bones[s].upper, bones[s].fore, bones[s].hand, bones[s].thigh, bones[s].calf, bones[s].foot, ...bones[s].fingers.flat()]) if (bn) bones.rest.push([bn, bn.quaternion.clone()]);
+        if (bones.head) bones.rest.push([bones.head, bones.head.quaternion.clone()]);
       }
+      for (const [bn, q0] of bones.rest) bn.quaternion.copy(q0);
       const r = who.root;
       r.position.set(B.x, lieAt.y, lieAt.z); r.rotation.order = 'YXZ'; r.rotation.set(-Math.PI / 2, 0, 0);
       r.updateMatrixWorld(true);

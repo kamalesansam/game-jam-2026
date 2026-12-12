@@ -16,8 +16,8 @@ const CHAPTERS = {
 };
 
 // Levels 3 to 5 on one page: /level.html?room=gym | carpark | studio.
-// ?play starts at once (the menu's Begin and the end of the level before use it). There is no vision before the
-// level any more: the night itself is shown only when the player fails (?vision brings the old opening back).
+// ?play starts at once (the menu's Begin and the end of the level before use it). The vision opens every level
+// (Space skips it), then play begins; nothing replays after a round. ?novision or ?nofilm leaves it out.
 // ?from=city: opened from the city block (city.html); the menu key and the end of the level go back there.
 const LEVELS = { gym: () => import('./levels/gym3.js'), carpark: () => import('./levels/carpark4.js'), studio: () => import('./levels/studio5.js') };
 const q = new URLSearchParams(location.search);
@@ -96,10 +96,11 @@ async function begin() {
   renderer.shadowMap.autoUpdate = true;
   play.input.lock();
   // Space or Escape on the chapter card skips the vision, the same as the other chapters
-  // the chapter card belongs to the vision (it offers to show it), so it only comes with ?vision; the level's own
-  // title card (the time and place) still opens the chapter
-  const card = q.has('vision') && !q.has('nofilm') ? await showChapter(CHAPTERS[name]) : null;
-  level.start({ film: q.has('vision') && !q.has('nofilm') && !(card && card.skip) });
+  // the chapter card belongs to the vision (it offers to show it); the level's own title card (the time and
+  // place) follows it
+  const vision = !q.has('novision') && !q.has('nofilm');
+  const card = vision ? await showChapter(CHAPTERS[name]) : null;
+  level.start({ film: vision && !(card && card.skip) });
 }
 play.input.onLockLost = () => { if (play.active && !level.st.skill) level.pause(true); };
 addEventListener('blur', () => { if (play.active) level.pause(true); });

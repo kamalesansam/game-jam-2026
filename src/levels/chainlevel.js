@@ -259,7 +259,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       sound.play('saved');
       const pay = !st.savedPaid, plus = pay ? ' +50 coins.' : '';
       const how = st.cut.root ? 'root' : (cfg.rule ? st.cut.a || st.cut.b : st.cut.a && st.cut.b) ? 'strands' : 'away';
-      // straight to the hand-off: you made it, and which level is next (the night you stopped has just played)
+      // straight to the hand-off: you made it, and which level is next
       hud.result('You made it.', `${cfg.text.saved[how][0]} ${cfg.next ? `Next: level ${cfg.id + 1}, ${cfg.nextName}.` : 'That was the last floor.'}${plus}`);
       if (pay) { st.savedPaid = true; coins.add(50, `${cfg.name} saved`); }
       st.saved = true; drawPanel();
@@ -316,19 +316,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     await cinema.play(pace(shots), { pose: (t) => poseAt(t, cut) });
     if (st.phase !== 'live') return;
     if (dies) { await lostTrace(cut); if (st.phase !== 'live') return; }
-    else if (chain.film && chain.film.length) {
-      // a win: the vision of the night nobody stopped, so the player sees what they saved (Space skips it)
-      // first a short card that names who was saved and from what (Space skips it), then the film of that night
-      hud.card(cfg.savedFrom || `You saved ${cfg.name}.`, 'This is the night you stopped.');
-      await new Promise((done) => { const k = (e) => { if (e.code === 'Space' || e.key === 'Enter') end(); }; const end = () => { removeEventListener('keydown', k); clearTimeout(id); done(); }; const id = setTimeout(end, 2800); addEventListener('keydown', k); });
-      hud.card(null);
-      if (st.phase !== 'live') return;
-      const film = chain.film.map((x, i) => (i === 0 ? { ...x, caption: `What you saved ${cfg.name} from. ${(x.caption || '').replace(/^A vision\.\s*/, '')}`.trim() } : x));
-      lastT = -1; bursts.clear(); sound.play('rewind');
-      await cinema.play(pace(film), { pose: (t) => poseAt(t, NONE) });
-      bursts.clear(); lastT = -1; chain.pose(Math.max(0, ...shots.map((x) => (x.chain ? x.chain[1] : 0))), cut);   // back to how the saved night ended
-      if (st.phase !== 'live') return;
-    }
+    // a win goes straight to the hand-off card: the vision was shown before the level, never again after it
     talk.show(true);
     enter(dies ? 'miss' : 'saved');
   }
@@ -341,7 +329,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       return { id: c.id, at, texts: c.texts };
     }));
   }
-  // after a miss: the chain read backwards, one camera cut per link, then what started it
+  // after a miss: a short card of what got through, read backwards (no replay of the night: the vision came before)
   async function lostTrace(cut) {
     const steps = chain.failure ? chain.failure(cut) : [];
     // what the player did stop goes first, so the trace reads: you saved this much, and this is what got through
@@ -353,7 +341,6 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       cause: cfg.lost ? cfg.lost.cause : '',
       steps: steps.map((x) => ({ text: x.text })),
       sound: 'freeze',
-      onStep(i) { const x = steps[i]; if (!x) return; bursts.clear(); poseAt(x.t, cut); play.cinema = { pos: x.cam.pos, look: x.cam.look }; },
     });
     play.cinema = null;
   }
