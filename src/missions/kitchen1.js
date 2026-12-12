@@ -10,6 +10,8 @@ import { makeKitchenTalk } from '../story/kitchen-talk.js';
 import { makeKitchenSaves } from './kitchen-saves.js';
 import { makePrompts } from '../ui/prompt.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
+import { makeSaveBeat } from '../ui/savebeat.js';
+import { mark } from '../ui/tally.js';
 
 // Mission 1, the cafe kitchen. Spec: docs/specs/mission-1-kitchen.md.
 // The chain is real physics (kitchen1-physics.js), simulated from its first frame for each set of cuts, so every pose
@@ -24,15 +26,14 @@ const TEXT = {
   stepSend: 'Look at the breaker box by the door and press Q. Your partner will go to it.',
   stepWalk: (where) => `Now walk to the ${where} and face it.`,
   stepWait: 'Stay here. When the ring pulses, press E.', stepNow: 'Press E when the ring pulses.', stepCut: 'Cut. Hold still.',
-  saved: 'Grace never looked up.', dead: 'The drop fell on a dead strip.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
+  dead: 'The drop fell on a dead strip.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
   nobody: 'Nobody was at the knots.', again: 'Press R to try again.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
-  fixed: { strip: ['Grace never knew.', 'The drop landed on a dead strip. Nothing sparked.'], jug: ['Grace never knew.', 'The drop landed in a steel jug. Nothing sparked.'] },
-  graceAway: ['The rack came down on an empty mat.', 'Grace was at the front door.'],
   rootTip: 'The drop has nowhere to go now. Wait for it.',
-  next: 'The thread has not stopped. Follow it. Press M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
+  next: 'The thread has not stopped. Press Enter to follow it. M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
   // two laptops
   wait: 'Waiting for your partner.', waitSmall: 'They are still loading the kitchen.', gone: 'Your partner dropped out.', goneSmall: 'Waiting for them to come back.',
   goneSolo: 'Waiting for them to come back. Press C to carry on alone.', theyPaused: 'Your partner paused. The night goes on.', coopPausedSmall: 'The night goes on without you. Click to carry on. Press M for the menu.',
+  notIn: 'They are not in yet. Press C to carry on alone.', wentSolo: 'Your partner carried on alone.', wentSoloSmall: 'Press C to play alone too.',
   coopSplit: 'Split up. One of you takes the steam lever on the coffee machine, the other the breaker box by the door.',
   coopGo: (theirs, mine) => `Your partner is at the ${theirs}. Walk to the ${mine} and face it.`,
   coopWait: 'Stay here. When the ring pulses, both of you press E.', coopNow: 'Press E now. Your partner has to cut within a second of you.',
@@ -56,6 +57,7 @@ function softDot() {
 export async function makeKitchenMission({ room, play, scene, camera, renderer, cameras, tower = null }) {
   const s = room.data.spots, isl = room.data.island;
   const hud = makeHud(camera);
+  const beat = makeSaveBeat({ play, camera });   // what the screen does when Grace is saved (src/ui/savebeat.js)
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
   const reduced = { get matches() { return media.matches || !!st.calm; } };
@@ -72,7 +74,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const grace = await mk('grace', s.mat);
   grace.ghost = true;
   // what people say, and talking to Grace while you plan (teammate t4nu's voices and lines: src/story)
-  const story = makeKitchenTalk({ camera, hud, player, partner, grace, onGood: () => (leads() ? saves.sendGrace() : coop.room.send('use', { id: 'grace' })) });
+  const story = makeKitchenTalk({ camera, hud, player, partner, grace, banter: !tower, seerIsMe: () => leads(), onGood: () => (leads() ? saves.sendGrace() : coop.room.send('use', { id: 'grace' })) });
 
   // ------------------------------------------------------------ two laptops (src/net/room.js)
   // The host runs the level: its phase, its clock, every cut. The guest walks its own lead, sends each press of E with
@@ -83,9 +85,11 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   if (link) {
     try {
       const room = await openRoom(link.code, link.role);
-      coop = { ...link, room, host: link.role === 'host', solo: false, remote: null, keys: new Set(), goneAt: 0, sentAt: 0 };
+      coop = { ...link, room, host: link.role === 'host', solo: false, remote: null, keys: new Set(), goneAt: 0, sentAt: 0, met: false };
       room.hello({ lead: player.id, level: 2 });
-      room.on('p', (m) => { coop.remote = m; if (!coop.host && m.s) applyHost(m.s); });
+      room.on('p', (m) => { coop.remote = m; if (!coop.host && m.s && coop.up) applyHost(m.s); });   // up: the level below is built (a host that loaded first is already sending)
+      // gone: what they last sent is not where they are when they come back. met: they have been in this room at all
+      room.onPartner((on) => { if (on) coop.met = true; else coop.remote = null; });
       room.on('key', (k) => coop.keys.add(k));
       room.on('cut', (m) => { if (coop.host && !coop.solo && st.phase === 'live') { partner.play('reach', { once: true }); tryCut(partner, m.id, Math.min(m.t, st.t)); } });
       room.on('reach', () => partner.play('reach', { once: true }));
@@ -94,16 +98,19 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
         if (!coop.host || coop.solo || st.phase !== 'read') return;
         if (m.id === 'grace') { saves.sendGrace(); return; }
         const it = saves.saves.find((x) => x.id === m.id);
-        if (it && (!it.when || it.when())) it.use(partner);
+        if (it && (!it.when || it.when(partner))) it.use(partner);
       });
-      window.addEventListener('keydown', (e) => { if ((e.key === 'c' || e.key === 'C') && coop && !coop.solo && coop.goneAt && performance.now() - coop.goneAt > 10000) goSolo(); });
+      window.addEventListener('keydown', (e) => { if ((e.key === 'c' || e.key === 'C') && coop && !coop.solo && coop.goneAt && (coop.room.partner?.solo || performance.now() - coop.goneAt > 10000)) goSolo(); });
     } catch (err) { console.warn('co-op room could not open, playing solo', err); }
   }
   const together = () => !!coop && !coop.solo;
   const leads = () => !together() || coop.host;   // this laptop decides what happens next
   // a key press here, or (on the host) the same key pressed on the guest's laptop
   const hit = (code) => play.input.hit(code) || (together() && coop.host && coop.keys.delete(code));
-  function goSolo() { coop.solo = true; coop.goneAt = 0; if (st.menu) { st.menu = false; play.input.enabled = true; st.paused = true; } errand.path = []; errand.knot = null; play.frozen = !!st.paused; hud.card(st.paused ? TEXT.paused : null, st.paused ? TEXT.pausedSmall : ''); say('solo'); }
+  function goSolo() { coop.solo = true; coop.goneAt = 0; if (st.menu) { st.menu = false; play.input.enabled = true; st.paused = true; } errand.path = []; errand.knot = null; play.frozen = !!st.paused; hud.card(st.paused ? TEXT.paused : null, st.paused ? TEXT.pausedSmall : ''); say('solo');
+    coop.room.hello({ solo: 1 });   // if they come back, their screen says so; it does not wait for a night that is no longer shared
+    if (st.phase === 'wait') { player.locked = false; enter('card'); }   // alone from the waiting screen: the level starts, it does not wait for nobody
+  }
   // the partner on the other laptop: walk to where they stand, as a person would, never slide through the room
   function driveRemote(dt) {
     const m = coop.remote;
@@ -139,14 +146,19 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   // the partner dropped out: both laptops wait. A pause is only the pauser's own (see pause)
   function coopHold() {
     if (!together() || st.phase === 'off') return;
-    const gone = !coop.room.here;
+    const left = !!coop.room.partner?.solo;   // they pressed C while this side was away: there is nobody to play with
+    const gone = !coop.room.here || left;
     if (gone && !coop.goneAt) coop.goneAt = performance.now();
     if (!gone) coop.goneAt = 0;
+    // back in the room (a reload) but their kitchen is still loading, or the film is on: the night waits, as at the start
+    const loading = !gone && st.phase !== 'wait' && (!coop.remote || coop.remote.ph === 'off');
     if (st.paused || st.menu) return;
-    if (gone) {
+    if (gone || loading) {
       play.frozen = true;
-      const late = performance.now() - coop.goneAt > 10000;
-      hud.card(TEXT.gone, late ? TEXT.goneSolo : TEXT.goneSmall);
+      const late = gone && performance.now() - coop.goneAt > 10000;
+      if (left) hud.card(TEXT.wentSolo, TEXT.wentSoloSmall);
+      else if (gone && coop.met) hud.card(TEXT.gone, late ? TEXT.goneSolo : TEXT.goneSmall);
+      else hud.card(TEXT.wait, late ? TEXT.notIn : TEXT.waitSmall);   // never seen in this room: still loading, not "dropped out"
       coop.holding = true;
     } else if (coop.holding) {
       coop.holding = false; play.frozen = false;
@@ -345,6 +357,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   // ------------------------------------------------------------ state
   const st = { phase: 'off', t: 0, tries: 2, cut: { lever: null, breaker: null }, burned: {}, late: null, near: false, said: null,
     paused: false, arrows: false, result: null, log: [], fix: { off: false }, fixed: {} };
+  if (coop) coop.up = true;
   // the saves you can make before the drop falls (kitchen-saves.js), each with a prompt over it (src/ui/prompt.js)
   const saves = makeKitchenSaves({ room, camera, hud, player, partner, grace, st, stripAt, route });
   const prompts = makePrompts(camera);
@@ -383,6 +396,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     play.follow.yaw = Math.atan2(isl.x - mine[0], isl.z - mine[2]); play.follow.pitch = -0.08;
   }
   function enter(phase) {
+    if (phase !== 'saved' && (beat.active || phase !== 'done')) beat.stop();   // (into 'done' the reward lifts away by itself)
     st.phase = phase; st.t = 0; say('enter'); st.said = null; hud.tip('', 0.01);
     music.dread('chain', phase === 'live' || phase === 'miss' || phase === 'lost');   // the chain is running, or it won
     if (phase === 'wait') { resetWorld(); place(); graceU = graceWant = 0; hud.card(TEXT.wait, TEXT.waitSmall); hud.clock(''); play.cinema = cameras.hero; }
@@ -394,10 +408,16 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (saves.skilletOut) { st.cut.lever = 0; st.fixed.lever = true; }   // nothing can knock the lever now
     }
     if (phase === 'saved') {
-      sound.play('saved');
-      if (st.fix.off) hud.result(...TEXT.fixed[st.fix.how] || TEXT.fixed.strip);
-      else if (st.graceSaved) hud.result(...TEXT.graceAway);
-      else { const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); hud.result(TEXT.saved, st.fixed.lever ? 'The skillet was out of the way, and the breaker was cut in time.' : `Cut with ${spare.toFixed(2)} s to spare.`); }
+      // the save moment: slow on what did not kill her, Grace turns, her thread card (SAVED), then the room is back
+      // with the reward over it: "YOU SAVED / GRACE" in light and the faces (owner, 13 Dec: no timings, no clock,
+      // just "You saved Grace", and make it a moment that thanks the player)
+      // what would have been: the strip the drop landed on, or the rack over the mat where she stands every night
+      const miss = st.fix.off ? { pos: [s.strip[0] - 0.75, s.strip[1] + 0.32, s.strip[2] + 0.8], look: [s.strip[0], s.strip[1] + 0.02, s.strip[2]] }
+        : { pos: [s.mat[0] + 1.5, 0.45, s.mat[2] - 0.9], look: [s.mat[0] - 0.1, st.graceSaved ? 0.5 : 2.3, s.mat[2] + 0.1] };
+      st.doneAt = Infinity;
+      for (const id of ['sam', 'tanu']) mark(id, '11:11 PM');   // the two of you got off the glass, or you would not be here
+      grace.busy = false;   // she stops what she is doing and turns to it
+      beat.run({ id: 'grace', actor: grace, name: 'Grace', time: '11:14 PM', line: 'You saved Grace', miss, turnTo: st.fix.off ? [s.strip[0], s.strip[2]] : st.graceSaved ? [s.mat[0], s.mat[2]] : [s.peg[0], s.peg[2]], done: () => { st.doneAt = st.t + beat.praise.secs; } });   // the reward ("YOU SAVED / GRACE", src/ui/praise.js) is the result line now
     }
     if (phase === 'miss') { sound.play('freeze'); if (!tower) hud.result(st.result, TEXT.again); }   // the tower says nothing here: it shows what happened
     if (phase === 'lost') sound.play('freeze');
@@ -464,13 +484,15 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       st.prompt = story.open || idle ? null : prompts.update(player.pos);
       // E does what the prompt on screen says: it talks to Grace only when the prompt is hers (or the talk is open)
       const hers = story.open || (st.prompt && st.prompt.id === 'grace');
+      // her prompt is up but you stand side-on to her: turn, so E opens the talk the prompt promised (it wants you facing her)
+      if (hers && !story.open && input.hit('KeyE')) player.face(grace.pos.x, grace.pos.z);
       if (!idle && !(hers && story.step(input, st.phase)) && input.hit('KeyE') && !player.locked && st.prompt) useSave(st.prompt);
       if (leads() && st.t >= T.read) enter('live');
       return;
     }
     if (st.phase === 'live' && st.fix.off) {   // the strip is off or the jug is under the pipe: the drop falls, and that is all
       const t = st.t, nothing = { lever: null, breaker: null };
-      stepGrace(dt, true); stepPartner(dt);
+      stepGrace(dt, true); if (!together()) stepPartner(dt);   // on two laptops the partner is the other player's to move
       if (t - dt < 0.02 && t >= 0.02) sound.play('drop');
       pose(Math.min(t, T.strip - 0.001), nothing); saves.hold();
       if (t >= T.strip || (st.fix.how === 'jug' && P.bead.position.y < saves.jugTop())) P.bead.visible = false;
@@ -510,9 +532,11 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       return;
     }
     if (st.phase === 'saved') {
-      stepGrace(dt, true); if (!together()) stepPartner(dt);
+      st.t += dt * (beat.step(dt) - 1);   // the save moment runs the room slow, then lets it back up to speed
+      if (!beat.active) stepGrace(dt, true);   // while it plays she stands and looks at what missed her
+      if (!together()) stepPartner(dt);
       if (st.fix.off) pose(T.strip - 0.001, { lever: null, breaker: null }); else pose((st.graceSaved ? T.peg + 0.4 : T.peg) + st.t, st.cut);
-      saves.hold(); if (leads() && st.t >= 3) enter('done'); return;
+      saves.hold(); if (leads() && !beat.active && st.t >= st.doneAt) enter('done'); return;
     }
     if (st.phase === 'miss') {
       player.locked = true;
@@ -533,6 +557,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   // E on a save: done here, or on two laptops asked of the host, which does it as this player's lead
   function useSave(it) {
+    if (it.id === 'grace') return;   // Grace only goes for the right words (the talk's onGood), never for a bare E
     if (leads()) it.use(player);
     else { coop.room.send('use', { id: it.id }); player.play('reach', { once: true }); }
   }
@@ -556,7 +581,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (coop.remote?.paused && coop.remote.ph !== 'off') return { text: TEXT.theyPaused, mine: null };
       const id = knotFor(player);
       if (id && live && st.cut[id] !== null) return { text: TEXT.stepCut, mine: id };
-      if (id) return { text: live ? TEXT.coopNow : TEXT.coopWait, mine: id };
+      // "press E now" only once the ring pulses: said from the first second of the night it had people cut three seconds early
+      if (id) return { text: live && st.t >= knots[id].open ? TEXT.coopNow : TEXT.coopWait, mine: id };
       const theirs = knotFor(partner);
       if (theirs) { const mine = theirs === 'lever' ? 'breaker' : 'lever'; return { text: TEXT.coopGo(knots[theirs].where, knots[mine].where), mine }; }
       return { text: TEXT.coopSplit, mine: 'both' };
@@ -590,6 +616,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   }
 
   const mission = {
+    beat,
     st, T, knots, hud, pose, player, partner, grace, send, chain, story, prompts, kitchenSaves: saves, get coop() { return coop; },
     // the saves before the drop, for the tower's round: [{ id, name, action, key, reach, at(), when(), use() }]
     get saves() { return saves.saves; },

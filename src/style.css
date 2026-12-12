@@ -19,7 +19,7 @@ html, body { margin: 0; height: 100%; background: var(--dark); overflow: hidden;
 
 /* ---- mission words. One face, two neutrals and the accent. */
 #mission [hidden], #mission[hidden], #hud [hidden] { display: none !important; }
-#mission { position: fixed; inset: 0; pointer-events: none; font-family: var(--font-ui); color: var(--page); }
+#mission { position: fixed; inset: 0; pointer-events: none; font-family: var(--play-font, var(--font-ui)); color: var(--page); }
 #mission p { margin: 0; }
 #m-clock { position: absolute; left: var(--s4); top: var(--s4); font-size: 28px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 #m-keys { position: absolute; left: var(--s4); bottom: var(--s4); max-width: 34rem; font-size: 14px; line-height: 1.4; opacity: 1; transition: opacity 400ms cubic-bezier(0.2, 0, 0, 1); }

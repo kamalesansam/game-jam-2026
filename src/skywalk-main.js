@@ -4,7 +4,9 @@ import { makePost } from './engine/post.js';
 import { buildSkywalk, lampLights, SKY_TURN } from './rooms/skywalk.js';
 import { makePlay } from './play.js';
 import { makeSkywalkLevel } from './levels/skywalk1.js';
+import { addLobby, makeWayOn } from './levels/skywalk-lobby.js';
 import { sound } from './engine/sound.js';
+import { makeQuality } from './engine/quality.js';
 import { preloadPeople, lightPeople } from './engine/people.js';
 import { levelBoot } from './ui/level-boot.js';
 
@@ -51,8 +53,9 @@ const post = makePost(renderer, scene, camera, room.look.post || {});
 const PEOPLE = { fill: 4.5, color: 0xc4d4ec, ends: { from: 4.3, to: 5.2, color: 0xffc898, fill: 4.5 } };
 lightPeople(PEOPLE);
 const lamp0 = Object.entries(room.lights).find(([n]) => n.startsWith('lamp_'))?.[1], lamp0Full = lamp0 ? lamp0.intensity : 1;
+let quality = null;   // the Picture setting and its automatic step down (src/engine/quality.js)
 function resize() {
-  const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio, 1.25);
+  const w = window.innerWidth, h = window.innerHeight, dpr = quality ? quality.dpr() : Math.min(window.devicePixelRatio, 1.25);
   renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); post.setSize(w, h, dpr);
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
@@ -67,6 +70,8 @@ function show(name) {
   hudView.textContent = `The skywalk, ${name} view. Keys 1 to 4 change the shot. Drag to look. Enter to play.`;
 }
 
+// floor 24's lift lobby behind the east door, and the tower's car behind its lift doors: the way on to the other floors
+await addLobby(room, renderer);
 // the walkway: the tube between the two doors. Three solids wait far below for the pieces that land on it.
 room.data.spots = { start_a: [4.0, 0, -0.35], start_b: [3.85, 0, 0.45] };
 room.data.colliders.push(
@@ -78,6 +83,7 @@ loadStep(loadTotal - 3, 'Waking the people');
 const play = await makePlay({ canvas, camera, room, scene });
 loadStep(loadTotal - 2, 'Setting the chain');
 const level = await makeSkywalkLevel({ room, play, scene, camera, renderer });
+const way = makeWayOn({ room, play, camera, level });
 loadStep(loadTotal - 1, 'Almost there');
 
 function begin() {
@@ -89,17 +95,25 @@ function begin() {
   hudView.textContent = ''; hudStats.hidden = !q.has('stats'); document.getElementById('hud-title').hidden = true;
   level.start();
 }
-play.input.onLockLost = () => { if (play.active && level.st.phase === 'live') level.pause(true, true); };
-window.addEventListener('blur', () => { if (play.active && level.st.phase === 'live') level.pause(true, true); });
+// the night can be paused while it is yours to play: the 45 s at the crack, the chain itself, and the walk to the lift
+const walking = () => level.st.phase === 'live' || level.st.phase === 'before' || level.st.phase === 'lobby';
+// the mouse let go: with the window still in front that was Esc, the player's own pause (on two laptops a pause that is
+// not their own is ignored); with the window left behind it is only a lost focus
+play.input.onLockLost = () => { if (play.active && walking()) level.pause(true, !document.hasFocus()); };
+window.addEventListener('blur', () => { if (play.active && walking()) level.pause(true, true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && play.active && walking()) level.pause(true, true); });
+// paused: the death card and its slow motion hold still under the pause card, instead of playing out behind it
+{ const frame = level.frame; level.frame = (dt, t) => frame(level.st.paused ? 0 : dt, t); }
 const names = Object.keys(room.cameras);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !play.active) return begin();
   if (play.active) {
-    if ((e.code === 'Space' || e.key === 'Enter') && level.st.phase === 'premo') { level.skip(); return; }
-    if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && level.st.phase === 'live') { const on = !(level.st.paused || level.st.menu); level.pause(on); if (!on) play.input.lock(); }
+    if ((e.code === 'Space' || e.key === 'Enter' || e.key === 'Escape') && level.st.phase === 'premo') { level.skip(); return; }
+    if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && walking()) { const on = !(level.st.paused || level.st.menu); level.pause(on); if (!on) play.input.lock(); }
     else if (level.st.paused && (e.key === 'r' || e.key === 'R')) { level.restart(); play.input.lock(); }
-    // after the escape: on to level 2 (the menu opens the kitchen straight away), or back to the menu
-    else if (level.st.phase === 'done' && e.key === 'Enter') level.next();
+    // after the escape: on foot through the lobby to the lift (the leads who went west go straight on to level 2), or back to the menu
+    // (while the thread card is up, Enter skips the card instead; walking on clears the reward and the tally: the level's enter() stops the beat)
+    else if (level.st.phase === 'done' && e.key === 'Enter') { if (!level.beat.active) { if (way.begin()) play.input.lock(); else level.next(); } }
     else if ((level.st.paused || level.st.menu || level.st.phase === 'done') && (e.key === 'm' || e.key === 'M')) location.assign('/');
     return;
   }
@@ -108,13 +122,21 @@ window.addEventListener('keydown', (e) => {
 canvas.addEventListener('click', () => { if (!play.active) return; if (level.st.paused || level.st.menu) level.pause(false); play.input.lock(); });
 const small = () => { const on = window.innerWidth < 900; document.getElementById('small').hidden = !on; if (on && play.active) level.pause(true); };
 window.addEventListener('resize', small); small();
+// the graphics card dropped the picture (a sleeping laptop, a driver reset): say so, as the kitchen does, instead of a black screen
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); document.exitPointerLock?.();
+  hudView.textContent = 'The picture was lost. Press R to reload.';
+  window.addEventListener('keydown', (k) => { if (k.key === 'r' || k.key === 'R') location.reload(); });
+});
 
 function applySettings(v) {
-  v = { master: 80, effects: 80, sensitivity: 50, reducedMotion: false, ...(v || {}) };
+  v = { master: 80, effects: 80, sensitivity: 50, quality: 'auto', reducedMotion: false, ...(v || {}) };
+  quality.use(v.quality);
   sound.volume((v.master / 100) * (v.effects / 100) * 0.9);
   play.follow.sens = 0.0008 + (v.sensitivity / 100) * 0.0032;
   level.st.calm = !!v.reducedMotion;
 }
+quality = makeQuality({ renderer, resize });
 window.addEventListener('bat:settings', (e) => applySettings(e.detail));
 try { applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null')); } catch { applySettings(null); }
 
@@ -130,6 +152,7 @@ renderer.setAnimationLoop(() => {
   if (lamp0) lightPeople({ ...PEOPLE, fill: PEOPLE.fill * (0.3 + 0.7 * Math.min(1, lamp0.intensity / lamp0Full)) });
   renderer.info.reset();
   post.render(t);
+  quality.frame(dt, play.active);   // a slow machine steps the picture down by itself
   warm += dt; if (warm < 1.5) return;
   frames += 1; acc += dt;
   if (acc >= 0.5) {
@@ -139,7 +162,7 @@ renderer.setAnimationLoop(() => {
   }
 });
 
-window.__game = { scene, renderer, camera, controls, room, post, show, play, level, begin, mission: level };
+window.__game = { scene, renderer, camera, controls, room, post, show, play, level, begin, mission: level, way };
 loadStep(loadTotal, 'Ready');
 if (q.has('view')) show(q.get('view') || 'hero'); else show('hero');
 // the waiting view says how to start; the menu's Begin skips it (?play)
