@@ -13,6 +13,9 @@ import { addRoomFx, roomLook } from './rooms/fx.js';
 import { makePlay } from './play.js';
 import { Actor } from './engine/actor.js';
 import { loadPerson } from './engine/people.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { loadGLB } from './engine/assets.js';
+import { keepBind } from './engine/natural.js';
 import { sound } from './engine/sound.js';
 import { contactShadows, applyLook as roomLookFor } from './levels/look.js';
 import { voiceKey } from './story/voice-key.js';
@@ -33,12 +36,12 @@ const PACE = 1.3;                 // metres a second, a calm walk
 // from: where they wait. via: their own way across (the four strangers walk over side by side). thanks: where they
 // stop to say it. out: the way round. spot: their place at the end.
 const CAST = [
-  { id: 'stranger_technician', name: 'Technician', from: [1.5, 2.3], via: [-0.1, 2.3], thanks: [-1.2, 1.2], out: [[-2.55, 0.85], [-3.6, 0.8]], spot: [-4.2, 1.4], hands: 'waveL' },
-  { id: 'stranger_office', name: 'Mira', from: [1.9, 2.75], via: [0.1, 2.65], thanks: [-1.25, 1.78], out: [[-2.55, 0.85], [-3.6, 0.8], [-4.25, 1.25]], spot: [-4.2, 2.05], hands: 'heart' },
-  { id: 'stranger_cleaner', name: 'Ruth', from: [1.5, 3.15], via: [0.1, 3.0], thanks: [-1.25, 2.36], out: [[-2.55, 3.3], [-3.6, 3.35]], spot: [-4.2, 2.7], hands: 'heart' },
-  { id: 'stranger_courier', name: 'Courier', from: [2.0, 3.55], via: [0.2, 3.35], thanks: [-1.2, 2.94], out: [[-2.55, 3.3], [-3.6, 3.4]], spot: [-4.2, 3.25], hands: 'wave' },
+  { id: 'stranger_technician', name: 'Technician', from: [1.5, 2.3], via: [-0.1, 2.3], thanks: [-1.2, 1.2], out: [[-2.55, 0.85], [-3.6, 0.8]], spot: [-4.2, 1.15], hands: 'waveL' },
+  { id: 'stranger_office', name: 'Mira', from: [1.9, 2.75], via: [0.1, 2.65], thanks: [-1.25, 1.78], out: [[-2.55, 0.85], [-3.6, 0.8], [-4.3, 1.35]], spot: [-4.2, 2.2], hands: 'heart' },
+  { id: 'stranger_cleaner', name: 'Ruth', from: [1.5, 3.15], via: [0.1, 3.0], thanks: [-1.25, 2.36], out: [[-2.55, 3.3], [-3.6, 3.35]], spot: [-4.2, 2.95], hands: 'heart' },
+  { id: 'stranger_courier', name: 'Courier', from: [2.0, 3.55], via: [0.2, 3.35], thanks: [-1.2, 2.94], out: [[-2.55, 3.3], [-3.6, 3.45]], spot: [-4.2, 3.7], hands: 'wave' },
   { id: 'grace', name: 'Grace', from: [2.9, 2.4], thanks: [-1.75, 1.95], out: [], spot: [-2.9, 0.6], hands: 'heart' },
-  { id: 'joel', name: 'Joel', from: [3.1, 3.1], thanks: [-2.1, 2.4], out: [[-2.55, 3.3]], spot: [-3.55, 3.3], hands: 'shake' },
+  { id: 'joel', name: 'Joel', from: [3.1, 3.1], thanks: [-2.1, 2.4], out: [[-2.55, 3.3]], spot: [-3.55, 3.75], hands: 'shake' },
   { id: 'frank', name: 'Frank', from: [3.8, 2.6], thanks: [-1.75, 1.95], out: [[-2.5, 1.15]], spot: [-3.45, 1.1], hands: 'cap' },
   { id: 'claire', name: 'Claire', from: [4.0, 3.3], thanks: [-1.75, 1.95], out: [], spot: [-2.9, 3.5], hands: 'bow' },
 ];
@@ -116,6 +119,28 @@ const state = { phase: 'card', t: 0, ready: false, cardT: 0 };   // card -> scen
 let total = 1 + CAST.length + 1, loaded = 0;
 const step = (label) => { loaded += 1; wait.textContent = state.ready ? '' : `${label} ${Math.min(loaded, total)} of ${total}`; };
 
+// The eight saved people come from light copies of their files (public/characters/ending: the same bodies and
+// clips, with the pictures on them made smaller ahead of time), so the page does not read and unpack two hundred
+// megabytes before the story can open. All eight load together, once the room is in (the room's own pictures come
+// first: on a full graphics card it is the room that must not fail). A copy that is missing falls back to the full file.
+const sheet = fetch('/characters/characters.json').then((r) => r.json());
+async function lightPerson(id) {
+  try {
+    const [list, gltf] = await Promise.all([sheet, loadGLB(`/characters/ending/${id}.glb`)]);
+    const entry = list[id] || {}, model = SkeletonUtils.clone(gltf.scene);
+    keepBind(model);
+    model.userData.natural = !!entry.natural;
+    model.traverse((m) => {
+      if (!m.isMesh) return;
+      m.castShadow = true; m.frustumCulled = false;
+      m.material = m.material.clone(); m.material.envMapIntensity = 0.5;
+    });
+    const clips = {};
+    for (const c of gltf.animations) clips[c.name] = c;
+    return { id, model, clips, height: entry.height || 1.75 };
+  } catch { return loadPerson(id); }
+}
+
 const room = await loadRoom('studio', renderer, () => {});
 roomLook(room, { renderer, scene });
 const fx = addRoomFx(room);
@@ -134,6 +159,7 @@ addEventListener('resize', resize); resize();
 const play = await makePlay({ canvas, camera, room, scene });
 roomLookFor({ renderer, scene, post, room }, {});
 step('Bringing everyone together:');
+const early = new Map(CAST.map((c) => [c.id, lightPerson(c.id)]));
 
 // ------------------------------------------------------------ the people
 // Ten people at once: the big skin textures are made smaller before they ever reach the graphics card.
@@ -168,6 +194,46 @@ const BONES = {
   etl: 'Bip01_LEyeBlinkTop', etr: 'Bip01_REyeBlinkTop', jaw: 'Bip01_MJaw',
 };
 const people = [], cast = {};
+// Sam's hands are one piece with his forearms: none of his skin follows the hand or finger bones (his arms are also
+// shorter than his skeleton's, so the hand bone sits at his fingertips). Turning a hand bone moves nothing, and the
+// palm goes wherever the forearm bone takes it. Where that is so, measure the hand from the skin itself, as it was
+// bound: which way the fingers run and where the thumb is, seen from the forearm bone. The forearm bone can then be
+// turned until the hand points and faces the way a gesture needs. Hands that follow their own bones give null.
+function oneHand(a, S) {
+  let body = null, most = 0, follows = 0;
+  const mine = new RegExp(`^Bip01_${S}_(Hand|Finger)`);
+  a.root.traverse((o) => {
+    if (!o.isSkinnedMesh || follows) return;
+    const bones = o.skeleton.bones, fore = bones.findIndex((x) => x.name === `Bip01_${S}_Forearm`);
+    if (fore < 0) return;
+    const set = new Set(); bones.forEach((x, i) => { if (mine.test(x.name)) set.add(i); });
+    const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight;
+    let n = 0;
+    for (let i = 0; i < si.count && !follows; i++) for (let k = 0; k < 4; k++) {
+      const w = sw.getComponent(i, k), b = si.getComponent(i, k);
+      if (w > 0.3 && set.has(b)) { follows = 1; break; }
+      if (w > 0.5 && b === fore) n++;
+    }
+    if (n > most) { most = n; body = { o, fore }; }
+  });
+  if (follows || !body || most < 50) return null;
+  // the skin on the forearm bone, seen from that bone (its origin is the elbow): the far end of it is the hand
+  const { o, fore } = body, inv = o.skeleton.boneInverses[fore];
+  const pos = o.geometry.attributes.position, si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight;
+  const pts = []; let far = 0;
+  for (let i = 0; i < pos.count; i++) for (let k = 0; k < 4; k++) if (sw.getComponent(i, k) > 0.5 && si.getComponent(i, k) === fore) {
+    const v = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix).applyMatrix4(inv);
+    pts.push(v); far = Math.max(far, v.length()); break;
+  }
+  const mean = (lo, hi) => { const c = new THREE.Vector3(); let n = 0; for (const v of pts) { const d = v.length() / far; if (d >= lo && d <= hi) { c.add(v); n++; } } return n ? c.divideScalar(n) : null; };
+  const tip = mean(0.93, 1), wrist = mean(0.55, 0.7);
+  if (!tip || !wrist) return null;
+  const fingers = tip.sub(wrist).normalize();
+  // bound with the arms hanging and the thumbs to the front (the model faces +z)
+  const across = new THREE.Vector3(0, 0, 1).transformDirection(inv);
+  across.addScaledVector(fingers, -across.dot(fingers)).normalize();
+  return { fingers, across };
+}
 function person(a, lead) {
   const b = {}, byName = {};
   a.root.traverse((o) => { if (o.isBone) byName[o.name] = o; });
@@ -177,11 +243,15 @@ function person(a, lead) {
   for (const k of ['mcl', 'mcr', 'ckl', 'ckr', 'lul', 'lur', 'ebl', 'ebr', 'etl', 'etr']) if (b[k]) rest[k] = b[k].position.clone();
   if (a.look) a.look.ph.idle = Math.random();   // nobody breathes in step
   const p = { a, b, rest, lead, id: a.id, yaw: 0, pitch: 0, smile: 0, blink: 2 + Math.random() * 3, ph: Math.random() * 6.28, spot: null, thanks: null, in: null, out: null, line: null, hands: '' };
+  p.rigid = { r: oneHand(a, 'R'), l: oneHand(a, 'L') };
   people.push(p); cast[a.id] = p; return p;
 }
+const NO_PROPS = { stranger_office: /^(laptop_bag|phone)/ };
 async function bring(id, at, facing, lead = false) {
   const a = new Actor(id, play.physics, at[0], at[1]);
-  const p = await loadPerson(id);
+  const p = await (early.get(id) || loadPerson(id));
+  // what she carried on the skywalk stays downstairs: the laptop bag hung beside Mira like a floating grey slab
+  if (NO_PROPS[id]) p.model.traverse((o) => { if (NO_PROPS[id].test(o.name)) o.visible = false; });
   await shrink(p.model);
   a.setModel(p.model, p.clips, p.height); a.id = p.id;
   a.teleport(at[0], at[1], facing);
@@ -275,6 +345,31 @@ function aim(hand, mid, dir, w) {
   hand.getWorldPosition(tH); mid.getWorldPosition(tM);
   turnWorld(hand, qr.setFromUnitVectors(v1.copy(tM).sub(tH).normalize(), v2.copy(dir).normalize()), w);
 }
+// turn a forearm that carries its hand as one piece until the fingers run along `fingers` and the thumb side of the
+// hand lies toward `thumb` (both in the room's own directions)
+const qf = new THREE.Quaternion(), tC = V(), tD = V(), tX = V(), tF = V();
+function setHand(fore, rig, fingers, thumb, w) {
+  if (!fore || !rig || w <= 0.002) return;
+  fore.getWorldQuaternion(qf);
+  tF.copy(fingers).normalize();
+  turnWorld(fore, qr.setFromUnitVectors(tC.copy(rig.fingers).applyQuaternion(qf).normalize(), tF), w);
+  fore.getWorldQuaternion(qf);
+  const axis = tX.copy(rig.fingers).applyQuaternion(qf).normalize();
+  tC.copy(rig.across).applyQuaternion(qf); tC.addScaledVector(axis, -tC.dot(axis)).normalize();
+  tD.copy(thumb); tD.addScaledVector(axis, -tD.dot(axis)).normalize();
+  const angle = Math.atan2(axis.dot(v1.crossVectors(tC, tD)), tC.dot(tD));
+  turnWorld(fore, qr.setFromAxisAngle(axis, angle * w));
+}
+// the same kind of hand, turned only about the line from elbow to fingertips, so the fingertips stay where they were put
+function rollHand(fore, hand, rig, thumb, w) {
+  if (!fore || !hand || !rig || w <= 0.002) return;
+  fore.getWorldPosition(tE); hand.getWorldPosition(tH);
+  const axis = tX.copy(tH).sub(tE).normalize();
+  fore.getWorldQuaternion(qf);
+  tC.copy(rig.across).applyQuaternion(qf); tC.addScaledVector(axis, -tC.dot(axis)).normalize();
+  tD.copy(thumb); tD.addScaledVector(axis, -tD.dot(axis)).normalize();
+  turnWorld(fore, qr.setFromAxisAngle(axis, Math.atan2(axis.dot(v1.crossVectors(tC, tD)), tC.dot(tD)) * w));
+}
 // hands held together low in front, the way someone stands to bow
 function clasp(p, w) {
   if (w <= 0.002 || !p.b.s1) return; dirs(p);
@@ -342,9 +437,22 @@ function wave(p, w, t) {
   const left = p.hands === 'waveL', up = left ? p.b.ual : p.b.uar;
   if (w <= 0.002 || !up) return; dirs(p);
   const out = left ? lf : rt, s = Math.sin(t * 6.2832 * 1.15 + p.ph);
+  const fore = left ? p.b.fal : p.b.far, hand = left ? p.b.hal : p.b.har, rig = left ? p.rigid.l : p.rigid.r;
+  if (rig && fore && hand) {
+    // a hand that is one piece with its forearm: the elbow is lifted out to the side, the forearm stands up from it
+    // and sways from the elbow, and it is turned until the fingers point up and the open palm faces the way the body does
+    up.getWorldPosition(tS); fore.getWorldPosition(tE); hand.getWorldPosition(tH);
+    const a = tS.distanceTo(tE), b = tE.distanceTo(tH);
+    pole.copy(out).multiplyScalar(0.75).addScaledVector(fw, 0.3).addScaledVector(UP, 0.45).normalize();
+    want.copy(UP).addScaledVector(out, 0.26 * s).addScaledVector(fw, 0.1).normalize();
+    tg.copy(tS).addScaledVector(pole, a).addScaledVector(want, b);
+    reach(up, fore, hand, tg, w, pole);
+    setHand(fore, rig, want, left ? rt : lf, w);
+    return;
+  }
   up.getWorldPosition(tg).addScaledVector(out, 0.2 + 0.07 * s).addScaledVector(UP, 0.3).addScaledVector(fw, 0.2);
-  reach(up, left ? p.b.fal : p.b.far, left ? p.b.hal : p.b.har, tg, w, pole.set(0, -1, 0).addScaledVector(out, 0.6));
-  aim(left ? p.b.hal : p.b.har, left ? p.b.ml : p.b.mr, want.copy(UP).addScaledVector(out, 0.35 * s), w * 0.9);
+  reach(up, fore, hand, tg, w, pole.set(0, -1, 0).addScaledVector(out, 0.6));
+  aim(hand, left ? p.b.ml : p.b.mr, want.copy(UP).addScaledVector(out, 0.35 * s), w * 0.9);
 }
 // two people shake right hands at a point between them
 const grip = V();
@@ -354,9 +462,12 @@ function shake(pa, pb, w, t) {
   grip.copy(v1).add(v2).multiplyScalar(0.5); grip.y = Math.min(v1.y, v2.y) - 0.33 + 0.022 * w * Math.sin(t * 6.2832 * 1.3);
   for (const p of [pa, pb]) {
     dirs(p);
-    tg.copy(grip).addScaledVector(fw, -0.035);
+    // a hand that is one piece with its forearm has its "wrist" bone at the fingertips: those go past the meeting
+    // point into the other palm, and the forearm is rolled thumb up
+    tg.copy(grip).addScaledVector(fw, p.rigid.r ? 0.06 : -0.035);
     reach(p.b.uar, p.b.far, p.b.har, tg, w, pole.set(0, -1, 0).addScaledVector(rt, 0.45));
-    aim(p.b.har, p.b.mr, want.copy(fw).addScaledVector(UP, -0.1), w * 0.9);
+    if (p.rigid.r) rollHand(p.b.far, p.b.har, p.rigid.r, UP, w);
+    else aim(p.b.har, p.b.mr, want.copy(fw).addScaledVector(UP, -0.1), w * 0.9);
   }
 }
 
@@ -554,6 +665,7 @@ function toFade() {
 function toFin() {
   if (state.phase === 'fin') return;
   state.phase = 'fin';
+  try { sessionStorage.removeItem('bat.endAgain'); } catch { /* no storage: nothing to clear */ }
   black.style.transition = 'none'; black.style.opacity = '1'; card.hidden = true; cap.style.opacity = '0'; skipHint.hidden = true;
   renderer.setAnimationLoop(null); sound.quiet(); laughter.stop();
   if (voice) { try { voice.pause(); } catch { /* already over */ } }
@@ -580,13 +692,24 @@ function words(t) {
   if (l) { const b = document.createElement('b'); b.textContent = cast[l.who].name; cap.append(b); }
   cap.append(document.createTextNode(key)); cap.style.opacity = '1';
 }
+// A full graphics card can drop this page's picture. Then the story waits (no voices over a blank screen): the card
+// usually hands the picture back within a moment; if it does not, the page loads itself again, once.
+let lost = false, lostT = 0;
+canvas.addEventListener('webglcontextlost', () => { lost = true; lostT = 0; if (voice) { try { voice.pause(); } catch { /* already over */ } } });
+canvas.addEventListener('webglcontextrestored', () => { lost = false; if (voice && state.phase === 'scene') voice.play().catch(() => {}); });
 function frame(dtReal) {
+  if (state.phase === 'fin') return;
+  if (lost) {
+    lostT += dtReal;
+    if (lostT > 5 && !sessionStorage.getItem('bat.endAgain')) { sessionStorage.setItem('bat.endAgain', '1'); location.reload(); }
+    else if (lostT > 12) toFin();   // the picture is not coming back: the last words and the buttons are plain text
+    return;
+  }
   if (state.phase === 'card') {
     state.cardT += dtReal;
     if (state.ready && state.cardT >= CARD) toScene();
     return;
   }
-  if (state.phase === 'fin') return;
   const dt = Math.min(dtReal, 0.12) * RATE;   // a slow frame still moves everyone the whole way: the story keeps the clock
   state.t += dt;
   const t = state.t;
