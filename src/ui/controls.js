@@ -29,7 +29,7 @@ export function mountControls(hooks = {}) {
         <dt>Jump</dt><dd>Space</dd>
         <dt>Look</dt><dd>Drag with the mouse. Once the mouse is captured, move it.</dd>
         <dt>Zoom</dt><dd>The mouse wheel, or + and &minus;</dd>
-        <dt>Interact</dt><dd>E, or click the thing, or hold the mouse on it</dd>
+        <dt>Interact</dt><dd>E when you are next to the thing. A click works from a few steps away.</dd>
         <dt>Menu</dt><dd>M</dd>
         <dt>Panel</dt><dd>C opens and closes this panel</dd>
       </dl>

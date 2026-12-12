@@ -107,5 +107,6 @@ export async function makePlay({ canvas, camera, room, scene }) {
   // the wheel and + - zoom only while the lead can be played: not in a shot, not paused, not while a mission takes the mouse
   follow.canZoom = () => play.active && !play.frozen && !play.cinema && !play.onLook;
   zoomOf = follow;
+  input.gate = () => play.active && !play.frozen;   // a click made while the game is paused only carries it on: it is not E
   return play;
 }

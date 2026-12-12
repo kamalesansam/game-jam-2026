@@ -165,14 +165,19 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     parts.sw_pebble.getWorldPosition(pebbleAt); camera.getWorldDirection(lookDir);
     return pebbleAt.sub(camera.position).normalize().dot(lookDir) > Math.cos(0.2);
   };
-  const weigh = makeWeigh({ scene, d, hud, talk, player, partner, strangers, play, pebbleAimed, canDrop: () => st.wedged });
+  // the badge a mouse click landed on, when that thing is out of E's reach (in reach, the click is simply E)
+  const clicked = (input) => { const id = input.hit('Mouse') ? marks.aimed(input.aim) : null; return id && !marks.isLit(id) ? id : null; };
+  const weigh = makeWeigh({ scene, d, hud, talk, player, partner, strangers, play, pebbleAimed, canDrop: () => st.wedged, clicked });
   // long hair swings after the body has been posed (the avatar thread's hair bones; inert on a model without them)
   const sways = [player, partner, ...crowd].map((a) => [a, new HairSway(a.look.model)]);
   // ------------------------------------------------------------ E badges over everything you can use
   const marks = makeMarks(scene, camera);
   const weighing = () => st.phase === 'weigh' && weigh.active && !weigh.ended;
-  for (const s of strangers) marks.add('w-' + s.a.id, { at: () => s.a.pos, lift: 2.1, when: weighing, near: () => weigh.following === s.a || (!weigh.following && weigh.nearest() === s.a) });
-  if (parts.sw_pebble) marks.add('pebble', { at: parts.sw_pebble, lift: -0.16, when: () => weighing() && !weigh.following, near: pebbleAimed, range: 2.6, size: 0.15 });
+  // a stranger's badge shows from a click's distance (FAR) and lights at E's; while someone follows you only that one answers.
+  // The pebble has to be looked at, by the key and by a click alike (far: never): letting it fall starts the night.
+  const FAR = 3.4;
+  for (const s of strangers) marks.add('w-' + s.a.id, { at: () => s.a.pos, lift: 2.1, range: FAR, when: weighing, near: () => weigh.following === s.a || (!weigh.following && weigh.nearest() === s.a), far: () => !weigh.following });
+  if (parts.sw_pebble) marks.add('pebble', { at: parts.sw_pebble, lift: -0.16, when: () => weighing() && !weigh.following, near: pebbleAimed, far: () => false, range: 2.6, size: 0.15 });
   const portraits = new Map();
   const portrait = (a) => { if (!portraits.has(a)) portraits.set(a, portraitOf(renderer, a.look)); return portraits.get(a); };
 
@@ -299,12 +304,17 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   function wedgeReset() { st.wedge = 'floor'; st.wedged = false; st.wedgeBang = false; wedge.position.copy(wedgeHome); wedge.rotation.set(0, 0.5, 0); }
   const nearWedge = () => st.wedge === 'floor' && Math.hypot(player.pos.x - wedge.position.x, player.pos.z - wedge.position.z) < 1.1;
   const inDoorway = () => Math.abs(player.pos.x - (doorX - 0.3)) < 0.9 && Math.abs(player.pos.z) < 0.95;
-  // E on the wedge or in the doorway; true when this press was used here (the weigh step then does not see it)
+  // E on the wedge or in the doorway, or a click on either badge from a few steps away; true when this press was
+  // used here (the weigh step then does not see it)
   function wedgeKey(input) {
     if (!input.hit('KeyE') || player.locked) return false;
-    if (st.wedge === 'floor' && nearWedge()) {
+    const far = clicked(input);
+    if (far && far !== 'wedge' && far !== 'doorway') return false;   // the click is on someone else's badge
+    if (st.wedge === 'floor' && (nearWedge() || far === 'wedge')) {
+      if (far) player.face(wedge.position.x, wedge.position.z, 1);
       st.wedge = 'held'; say('wedge up'); sound.play('box'); player.play('reach', { once: true });
-    } else if (st.wedge === 'held' && inDoorway() && st.doorK > 0.5) {
+    } else if (st.wedge === 'held' && st.doorK > 0.5 && (inDoorway() || far === 'doorway')) {
+      if (far) player.face(doorwayAt.x, doorwayAt.z, 1);
       st.wedge = 'set'; st.wedged = true; say('wedge in'); sound.play('locked'); player.play('reach', { once: true });
       const side = player.pos.z < 0 ? -1 : 1;
       wedge.position.set(doorX - 0.02, 0.0, side * 0.8); wedge.rotation.set(0, side > 0 ? -Math.PI / 2 : Math.PI / 2, 0);
@@ -319,8 +329,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     tmp.set(player.pos.x + fx * 0.32 + fz * 0.18, 0.92, player.pos.z + fz * 0.32 - fx * 0.18);
     wedge.position.lerp(tmp, Math.min(1, dt * 14)); wedge.rotation.set(0.3, player.facing, 0);
   }
-  marks.add('wedge', { at: wedge, lift: 0.22, when: () => (st.phase === 'weigh' || st.phase === 'live') && st.wedge === 'floor' && !st.doom, near: nearWedge, size: 0.15 });
-  marks.add('doorway', { at: doorwayAt, lift: 1.35, when: () => (st.phase === 'weigh' || st.phase === 'live') && st.wedge === 'held' && st.doorK > 0.5 && !st.doom, near: inDoorway });
+  marks.add('wedge', { at: wedge, lift: 0.22, range: 3.0, when: () => (st.phase === 'weigh' || st.phase === 'live') && st.wedge === 'floor' && !st.doom, near: nearWedge, size: 0.15 });
+  marks.add('doorway', { at: doorwayAt, lift: 1.35, range: 3.0, when: () => (st.phase === 'weigh' || st.phase === 'live') && st.wedge === 'held' && st.doorK > 0.5 && !st.doom, near: inDoorway });
   wedgeReset();
   const errand = { to: null, through: false };
   // the partner runs for the door while it is open, and keeps trying it if it has shut
@@ -524,7 +534,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     }
     if (st.phase === 'weigh') {
       if (input.hit('KeyR')) { enter('weigh'); return; }
-      if (!weigh.following) wedgeKey(input);   // the wedge first; a press it used is not seen by the strangers
+      // the wedge first; a press it used is not seen by the strangers. With someone following, E is theirs ("wait
+      // here"), but a click on the wedge's or the doorway's badge still goes to the wedge
+      { const far = clicked(input); if (!weigh.following || far === 'wedge' || far === 'doorway') wedgeKey(input); }
       carryWedge(dt);
       const r = weigh.step(dt, input);
       if (r === 'held') enter('held'); else if (r === 'falls') enter('live');
@@ -746,7 +758,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
 
   const level = {
-    st, T, hud, card, pose, player, partner, four, strangers, hazards, kill, weigh, wedge,
+    st, T, hud, card, pose, player, partner, four, strangers, hazards, kill, weigh, wedge, marks,
     get timeScale() { return st.timeScale; },
     start(opts = {}) {
       let lead = player.id;

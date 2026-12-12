@@ -32,14 +32,15 @@ const TEXT = {
   planBreaker: 'Press T to let the night run. The breaker is on the wall by the door.',
   hold: (what) => `Carry the ${what} with the mouse. Press E to put it down.`,
   pick: (what) => `Press E to pick up the ${what}.`,
-  talk: 'Press E to talk to Grace.',
+  pickFar: (what) => `Click to pick up the ${what}.`,
+  talk: 'Press E to talk to Grace.', talkFar: 'Click to talk to Grace.',
   // the night
   runBreaker: 'The spark is running down the cable. Get to the breaker by the door and press E.',
-  cutNow: 'Press E to cut the power.', powerOff: 'The power is off.', noneLive: 'Hold still. Nothing can fall now.',
+  cutNow: 'Press E to cut the power.', cutFar: 'Click to cut the power.', powerOff: 'The power is off.', noneLive: 'Hold still. Nothing can fall now.',
   rootSaved: 'Grace never knew.', rootSmall: 'The drop landed on a board. One move put it there.',
   powerSaved: 'The power was off before the drop landed.', powerSmall: 'No spark, no chain. One switch did it.',
   graceSaved: 'Grace was at the door.', graceSmall: 'The rack came down on an empty mat.',
-  keys: 'W A S D to move. Mouse to look. E picks up or puts down the board and the skillet. T lets the night run once every task is done. 1 2 3 answer Grace. Scroll to zoom.',
+  keys: 'W A S D to move. Mouse to look. E picks up or puts down the board and the skillet. A click does the same from a few steps away. T lets the night run once every task is done. 1 2 3 answer Grace. Scroll to zoom.',
 };
 // The small beginnings, in the theme's own words: an object, an action, a character, an idea. Each is one small
 // thing the player does in the room, and each changes what the chain can do. Every one is one visible cause:
@@ -273,6 +274,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   // chain sees: the board over the power strip, and the skillet moved clear of the steam lever's path.
   keep(P.metal_jug); keep(P.board); keep(P.glass);
   const REACH = 1.6, HOLD_UP = 0.12, GRIP = 14;   // metres to the thing; how high it is carried over the counter; how fast it follows
+  const FAR = 3.4;   // metres a click reaches: a few steps further than E, for the board, the skillet, Grace and the breaker
   const grip = {};   // what can be carried: the cutting board (drip) and the skillet (skillet)
   for (const [id, what, obj] of [['drip', 'cutting board', P.board], ['skillet', 'skillet', P.skillet]]) {
     if (!obj) continue;
@@ -308,7 +310,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   function fitOnCounter(g, x, z) {
     const h = g.half;
     const dx = x - player.pos.x, dz = z - player.pos.z, d = Math.hypot(dx, dz);
-    if (d > REACH) { x = player.pos.x + (dx * REACH) / d; z = player.pos.z + (dz * REACH) / d; }
+    const R = g.reach || REACH;   // a thing clicked from further off stays that far in reach while it is carried
+    if (d > R) { x = player.pos.x + (dx * R) / d; z = player.pos.z + (dz * R) / d; }
     x = Math.min(isl.x + isl.w / 2 - h.x - 0.02, Math.max(isl.x - isl.w / 2 + h.x + 0.02, x));
     z = Math.min(isl.z + isl.d / 2 - h.z - 0.02, Math.max(isl.z - isl.d / 2 + h.z + 0.02, z));
     const other = grip[g.id === 'drip' ? 'skillet' : 'drip'];
@@ -319,14 +322,14 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     }
     return { x, z };
   }
-  // the thing the crosshair is on, within reach: its E badge shows from the same distance
-  function grabbable() {
+  // the thing the crosshair is on, within reach (E's reach, or a click's: FAR): its badge lights from E's distance
+  function grabbable(reach = REACH) {
     if (st.phase !== 'read' || st.chat || st.hold) return null;
     camera.getWorldDirection(tmp2);
     let best = null, bestA = 0.22;
     for (const [id, g] of Object.entries(grip)) {
       centreOf(g, cc); cc.y = isl.top + 0.05;
-      if (Math.hypot(cc.x - player.pos.x, cc.z - player.pos.z) > REACH) continue;
+      if (Math.hypot(cc.x - player.pos.x, cc.z - player.pos.z) > reach) continue;
       const a = Math.acos(Math.min(1, aimAt.copy(cc).sub(camera.position).normalize().dot(tmp2)));
       if (a < bestA) { bestA = a; best = id; }
     }
@@ -334,6 +337,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   }
   function pickUp(id) {
     const g = grip[id];
+    centreOf(g, cc); g.reach = Math.max(REACH, Math.hypot(cc.x - player.pos.x, cc.z - player.pos.z) + 0.25);
     st.hold = id; g.want = { x: g.obj.position.x, z: g.obj.position.z };
     say('pick ' + id); sound.play('box', 0.5); st.said = null;
   }
@@ -341,7 +345,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   function putDown() {
     const id = st.hold; if (!id) return;
     const g = grip[id];
-    st.hold = null; g.want = null;
+    st.hold = null; g.want = null; g.reach = 0;
     g.obj.position.y = (coversStrip(g) ? stripTop : isl.top) + g.below + 0.002;
     if (id === 'drip' && glassOff && P.glass) P.glass.position.copy(g.obj.position).add(glassOff);
     say('put down ' + id); sound.play('box', 0.35);
@@ -373,10 +377,14 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   // ------------------------------------------------------------ E badges over everything you can use
   const marks = makeMarks(scene, camera);
   const planning = () => st.phase === 'read' && !st.chat;
-  marks.add('board', { at: () => (P.board ? P.board.getWorldPosition(tmp3) : stripAt), lift: 0.16, range: REACH, when: () => planning() && !!P.board && st.hold !== 'drip', near: () => grabbable() === 'drip' });
-  marks.add('skillet', { at: () => P.skillet.getWorldPosition(tmp3), lift: 0.22, range: REACH, when: () => planning() && st.hold !== 'skillet', near: () => grabbable() === 'skillet' });
-  marks.add('grace', { at: () => grace.pos, lift: 2.05, when: () => planning() && !st.fixed.grace, near: () => nearGrace() });
-  marks.add('breaker', { at: breakerAt, lift: 0.22, when: () => st.phase === 'live' && st.cut.breaker === null && !st.root && st.t < T.breaker, near: breakerInReach });
+  // each badge shows from a click's distance (FAR) and lights at E's. The board and the skillet have to be looked at,
+  // for the key and for a click alike (far): what is carried follows the crosshair from the moment it is picked up.
+  marks.add('board', { at: () => (P.board ? P.board.getWorldPosition(tmp3) : stripAt), lift: 0.16, range: FAR, when: () => planning() && !!P.board && st.hold !== 'drip', near: () => grabbable() === 'drip', far: () => grabbable(FAR) === 'drip' });
+  marks.add('skillet', { at: () => P.skillet.getWorldPosition(tmp3), lift: 0.22, range: FAR, when: () => planning() && st.hold !== 'skillet', near: () => grabbable() === 'skillet', far: () => grabbable(FAR) === 'skillet' });
+  marks.add('grace', { at: () => grace.pos, lift: 2.05, range: FAR, when: () => planning() && !st.fixed.grace, near: () => nearGrace() });
+  marks.add('breaker', { at: breakerAt, lift: 0.22, range: FAR, when: () => st.phase === 'live' && st.cut.breaker === null && !st.root && st.t < T.breaker, near: breakerInReach });
+  // the badge a click is on, when that thing is out of E's reach (in reach, the click is simply E)
+  const clicked = (input) => { const id = input.hit('Mouse') ? marks.aimed(input.aim) : null; return id && !marks.isLit(id) ? id : null; };
   const graceAway = [room.data.door ? room.data.door.pos[0] : 3.2, 0, (room.data.door ? room.data.door.pos[2] : 4) - 0.6];
 
   // ------------------------------------------------------------ getting about: round the island, never through it
@@ -562,8 +570,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       stepGrace(dt, false); stepPartner(dt); stepHeld(dt);
       hud.clock((T.read - st.t).toFixed(1));
       if (input.hit('KeyR')) { enter('read'); return; }
-      if (input.hit('KeyE')) interact();
-      if (st.chat) { for (const [i, code] of ['Digit1', 'Digit2', 'Digit3'].entries()) if (input.hit(code)) answer(i); if (Math.hypot(player.pos.x - grace.pos.x, player.pos.z - grace.pos.z) > 2.4) closeChat(); }
+      if (input.hit('KeyE')) interact(clicked(input));
+      if (st.chat) { for (const [i, code] of ['Digit1', 'Digit2', 'Digit3'].entries()) if (input.hit(code)) answer(i); if (Math.hypot(player.pos.x - grace.pos.x, player.pos.z - grace.pos.z) > FAR + 0.8) closeChat(); }
       // T lets the night run early only once every task is done; until then it names what is left.
       // The planning time running out starts the night with whatever is left, as before.
       if (input.hit('KeyT')) {
@@ -576,7 +584,11 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (st.phase === 'live') {
       const t = st.t;
       stepGrace(dt, true); stepPartner(dt);
-      if (input.hit('KeyE') && !player.locked && st.cut.breaker === null && !st.root && breakerInReach()) cutPower(t);   // E at the breaker cuts the power
+      // E at the breaker cuts the power; a click on its badge does it from a few steps away
+      if (input.hit('KeyE') && !player.locked && st.cut.breaker === null && !st.root) {
+        if (breakerInReach()) cutPower(t);
+        else if (clicked(input) === 'breaker') { player.face(breakerAt.x, breakerAt.z, 1); cutPower(t); }
+      }
       cues(t - dt, t, st.cut);
       const { falls } = pose(t, st.cut);
       // the chapter ends only when every task in the panel is done (the board, the skillet and Grace); until then the chain runs on to a miss
@@ -610,9 +622,13 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     camera.getWorldDirection(tmp2);
     return Math.acos(Math.min(1, tmp3.copy(p).sub(camera.position).normalize().dot(tmp2)));
   }
-  function interact() {
+  // far: the badge a click landed on, out of E's reach ('board', 'skillet' or 'grace'): the click does E's job from there
+  function interact(far = null) {
     if (st.phase !== 'read' || st.chat) return;
     if (st.hold) { putDown(); return; }
+    if (far === 'grace') { player.face(grace.pos.x, grace.pos.z, 1); openChat(); return; }
+    if (far === 'board' && grip.drip) { pickUp('drip'); return; }
+    if (far === 'skillet' && grip.skillet) { pickUp('skillet'); return; }
     const id = grabbable();
     if (nearGrace()) {
       const face = grace.pos.clone(); face.y += 1.1;   // her chest, not her feet
@@ -657,6 +673,9 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       const id = grabbable();
       if (id) return TEXT.pick(grip[id].what);
       if (nearGrace() && !st.fixed.grace) return TEXT.talk;
+      // out of E's reach but under the crosshair: a click does it from here
+      const far = marks.aimed();
+      if (far && !marks.isLit(far)) { if (far === 'grace') return TEXT.talkFar; const fid = far === 'board' ? 'drip' : far; if (grip[fid]) return TEXT.pickFar(grip[fid].what); }
       // one instruction at a time: the next task still to do. T is asked for only once all three are done.
       if (!st.fixed.drip && st.t < 30) return TEXT.planDrip;
       if (!st.fixed.skillet && (st.fixed.drip || st.t < 60)) return TEXT.planSkillet;
@@ -667,7 +686,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (st.root) return TEXT.noneLive;
     if (st.cut.breaker !== null) return st.fixed.skillet || st.fixed.grace ? TEXT.noneLive : TEXT.powerOff;
     if (st.t > T.breaker) return '';
-    return breakerInReach() ? TEXT.cutNow : TEXT.runBreaker;
+    return breakerInReach() ? TEXT.cutNow : marks.aimed() === 'breaker' ? TEXT.cutFar : TEXT.runBreaker;
   }
 
   // once a frame: what only needs to look right

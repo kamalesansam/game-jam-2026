@@ -5,7 +5,8 @@ import { coins } from '../story/coins.js';
 // Weight on the glass: the skywalk's small beginning, played before the pebble falls.
 // The pebble will land beside the floor bolt. Whether the pane there settles onto it depends on the weight standing
 // on that pane. A stress map glows in the glass under everyone's feet, and a gauge reads the load on the bolt pane.
-// Walk up to a stranger and press E: they follow you. Press E again: they wait where you are. Your own weight counts
+// Walk up to a stranger and press E: they follow you. Press E again: they wait where you are. A click on a stranger's
+// badge asks them from a few steps away (the pebble has to be looked at, for the key and a click alike). Your own weight counts
 // too, so walking up to the bolt makes it worse before it gets better. Under LIMIT when the pebble falls: the glass
 // holds and the chain never starts. Over it: the night runs as before, and you have to get off the glass.
 export const LIMIT = 80;          // percent: under this, the pane does not settle onto the pebble
@@ -60,7 +61,8 @@ void main() {
 
 // pebbleAimed: () => bool, whether the player is looking at the pebble in the roof seam (E then lets it fall)
 // canDrop: () => bool, whether the door is wedged yet: until it is, a drop is refused and the player is told why
-export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, play, pebbleAimed = () => false, canDrop = () => true }) {
+// clicked(input): the id of the badge a mouse click landed on when that thing is out of E's reach ('w-' + a stranger's id), else null
+export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, play, pebbleAimed = () => false, canDrop = () => true, clicked = () => null }) {
   const x0 = d.span.x0, x1 = d.span.x1, bolt = new THREE.Vector2(d.bolt[0], d.bolt[2]);
   const half = new THREE.Vector2((x1 - x0) / 2, 1.15);
   const uniforms = {
@@ -112,7 +114,7 @@ export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, pla
       for (const s of strangers) { const o = SPOTS[s.a.id]; s.a.teleport(o.at[0], o.at[1], -Math.PI / 2); s.a.locked = false; s.a.busy = false; s.a.face(o.at[0] - 1, o.at[1], 1); }
       map.visible = true; ui.hidden = false; st.load = loadNow();
       say([[player, 'The pebble lands right by the bolt. Look at the glass there.'], [partner, 'Too much weight on that one pane. Get Meera off it, and do not stand on it yourself.']]);
-      how.textContent = 'W A S D to move. E asks a stranger to follow, or to wait. Look up at the pebble and press E to let it fall.';
+      how.textContent = 'W A S D to move. E asks a stranger to follow, or to wait. A click asks them from a few steps away. Look up at the pebble and press E to let it fall.';
     },
     // one fixed step; returns 'held' or 'falls' when the pebble comes down
     step(dt, input) {
@@ -121,9 +123,12 @@ export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, pla
       // E: one key for everything. Someone following waits; the pebble, looked at, falls; a stranger in reach follows.
       let drop = input.hit('Enter');
       if (input.hit('KeyE')) {
-        if (!st.follow && pebbleAimed()) drop = true;
+        // a click on a stranger's badge from a few steps away asks that one; otherwise it is whoever stands in E's reach
+        const far = st.follow ? null : clicked(input);
+        const asked = far ? strangers.find((s) => 'w-' + s.a.id === far) : null;
+        if (!st.follow && !asked && pebbleAimed()) drop = true;
         else if (st.follow) { const a = st.follow; st.follow = null; a.locked = false; say([[player, 'Wait here, please.'], [a, spot(a).stay, { name: spot(a).name }]]); sound.play('send'); }
-        else { const a = near(); if (a) { st.follow = a; say([[player, 'Could you come with me? Just a few steps.'], [a, spot(a).hi, { name: spot(a).name }], [a, spot(a).go, { name: spot(a).name }]]); sound.play('send'); } }
+        else { const a = asked ? asked.a : near(); if (a) { if (asked) player.face(a.pos.x, a.pos.z, 1); st.follow = a; say([[player, 'Could you come with me? Just a few steps.'], [a, spot(a).hi, { name: spot(a).name }], [a, spot(a).go, { name: spot(a).name }]]); sound.play('send'); } }
       }
       // the one following keeps a step behind you
       if (st.follow) {
