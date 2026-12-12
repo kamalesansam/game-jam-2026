@@ -36,7 +36,7 @@ const TEXT = {
   coopSplit: 'One of you holds the door release. The other gets ready to run.', coopTheyHold: 'Your partner has the door. Through it the moment it opens.',
   coopWin: 'You both made it off the glass.', coopWinHost: 'Press Enter for the kitchen, together. R plays it again.', coopWinGuest: 'Your partner takes you on to the kitchen. R plays it again.',
   wait: 'Waiting for your partner.', waitSmall: 'They are still on the opening.', gone: 'Your partner dropped out.', goneSmall: 'Waiting for them to come back.',
-  goneSolo: 'Waiting for them to come back. Press C to carry on alone.', theyPaused: 'Your partner paused.', theyPausedSmall: 'The night waits for them.',
+  goneSolo: 'Waiting for them to come back. Press C to carry on alone.', theyPaused: 'Your partner paused. The night goes on.', coopPausedSmall: 'The night goes on without you. Click to carry on. M for the menu.',
   dead: { strip: 'The light strip came down.', brace: 'The cross brace came in.', rail: 'The handrail tore loose.', door: 'The door stayed shut.', rib: 'The roof rib came down.', span: 'The span went.' },
 };
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -221,7 +221,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const hit = (code) => play.input.hit(code) || (together() && coop.host && coop.keys.delete(code));
   const actorById = (id) => (id === player.id ? player : partner);
   function kitchenPage() { return coop ? `/?level=2&room=${coop.code}&as=${coop.role}&lead=${player.id}` : '/?level=2'; }
-  function goSolo() { coop.solo = true; coop.goneAt = 0; play.frozen = !!st.paused; hud.card(st.paused ? TEXT.paused : null, st.paused ? TEXT.pausedSmall : ''); say('solo'); }
+  function goSolo() { coop.solo = true; coop.goneAt = 0; if (st.menu) { st.menu = false; play.input.enabled = true; st.paused = true; } play.frozen = !!st.paused; hud.card(st.paused ? TEXT.paused : null, st.paused ? TEXT.pausedSmall : ''); say('solo'); }
   function driveRemote(dt) {
     const m = coop.remote;
     if (st.through[partner.id] || st.dead[partner.id]) return;
@@ -246,20 +246,21 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (!together() || now - coop.sentAt < 120) return;   // about eight a second each: Supabase's free tier allows 100 a second for the project
     coop.sentAt = now;
     const holding = st.phase === 'live' && inReach(player) && play.input.down('KeyE') && !player.locked;
-    const m = { x: +player.pos.x.toFixed(3), z: +player.pos.z.toFixed(3), f: +player.facing.toFixed(3), ph: st.phase, paused: !!st.paused, hold: holding };
+    const m = { x: +player.pos.x.toFixed(3), z: +player.pos.z.toFixed(3), f: +player.facing.toFixed(3), ph: st.phase, paused: !!(st.paused || st.menu), hold: holding };
     if (coop.host) m.s = { ph: st.phase, night: st.night, t: st.t, hold: st.hold, jammed: st.jammed, through: st.through, rw: !!st.rewind, doom: st.doom ? { id: st.doom.a.id, how: st.doom.how } : null };
     coop.room.send('p', m);
   }
   function coopHold() {
     if (!together() || st.phase === 'off' || st.phase === 'premo' || st.phase === 'title') return;
-    const gone = !coop.room.here, theirPause = !gone && coop.remote && coop.remote.paused;
+    // only a dropout holds the night for both; a pause is your own (see pause)
+    const gone = !coop.room.here;
     if (gone && !coop.goneAt) coop.goneAt = performance.now();
     if (!gone) coop.goneAt = 0;
-    if (st.paused) return;
-    if (gone || theirPause) {
+    if (st.paused || st.menu) return;
+    if (gone) {
       play.frozen = true; coop.holding = true;
-      const late = gone && performance.now() - coop.goneAt > 10000;
-      hud.card(gone ? TEXT.gone : TEXT.theyPaused, gone ? (late ? TEXT.goneSolo : TEXT.goneSmall) : TEXT.theyPausedSmall);
+      const late = performance.now() - coop.goneAt > 10000;
+      hud.card(TEXT.gone, late ? TEXT.goneSolo : TEXT.goneSmall);
     } else if (coop.holding) {
       coop.holding = false; play.frozen = false;
       hud.card(st.phase === 'wait' ? TEXT.wait : null, st.phase === 'wait' ? TEXT.waitSmall : '');
@@ -586,6 +587,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
   function enter(phase) {
     st.phase = phase; say('enter');
+    sound.hush('span', phase === 'premo' || phase === 'live' || phase === 'won');   // no rain over the span coming down
     if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
     if (phase === 'title') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; camera.position.set(-6.4, 1.5, 0.6); camera.lookAt(4.6, 1.25, 0); hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
     if (phase === 'live') {
@@ -750,6 +752,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     const t = st.t;
     if (st.through[player.id]) return st.through[partner.id] ? null : TEXT.wait;
     if (st.jammed || (st.doorK > 0.6 && st.hold !== player.id)) return TEXT.go;
+    if (together() && coop.remote?.paused && !st.through[partner.id]) return TEXT.theyPaused;
     if (st.sent) return TEXT.near;
     if (inReach(player)) return t >= T.holdFrom ? TEXT.holdNow : TEXT.holdWait;
     if (together()) return st.hold === partner.id || inReach(partner) ? TEXT.coopTheyHold : TEXT.coopSplit;
@@ -808,8 +811,16 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       st.paused = false; play.frozen = false; hud.show(true); story.start();
       enter(new URLSearchParams(location.search).has('live') ? (together() ? 'wait' : 'live') : 'premo');
     },
-    pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; music.duck('pause', on); hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },
-    restart() { st.paused = false; play.frozen = false; hud.card(null); enter('live'); },
+    // co-op: the night is shared, so pausing only takes your hands off; your partner plays on and sees a note.
+    // Losing focus (auto) never pauses a co-op night: two windows on one machine would keep pausing each other.
+    pause(on, auto) {
+      if (together()) {
+        if (auto || st.phase === 'off' || !!st.menu === on) return;
+        st.menu = on; play.input.enabled = !on; play.input.release(); hud.card(on ? TEXT.paused : null, on ? TEXT.coopPausedSmall : '');
+        return;
+      }
+      if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; music.duck('pause', on); hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },
+    restart() { st.paused = false; st.menu = false; play.input.enabled = true; play.frozen = false; hud.card(null); enter('live'); },
     step, frame, skip,
     skipTo(phase, t = 0) { enter(phase); st.t = t; pose(t); },
     // test hook, like play.push: the crowd where they are at chain time t, animated by one frame (frame-by-frame checks)
