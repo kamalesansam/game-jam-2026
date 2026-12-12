@@ -4,6 +4,7 @@ import { makePost } from './engine/post.js';
 import { buildSkywalk, SKY_TURN } from './rooms/skywalk.js';
 import { makePlay } from './play.js';
 import { makeSkywalkLevel } from './levels/skywalk1.js';
+import { addLobby, makeWayOn } from './levels/skywalk-lobby.js';
 import { sound } from './engine/sound.js';
 import { preloadPeople } from './engine/people.js';
 import { levelBoot } from './ui/level-boot.js';
@@ -60,6 +61,8 @@ function show(name) {
   hudView.textContent = `The skywalk, ${name} view. Keys 1 to 4 change the shot. Drag to look. Enter to play.`;
 }
 
+// floor 24's lift lobby behind the east door, and the tower's car behind its lift doors: the way on to the other floors
+await addLobby(room, renderer);
 // the walkway: the tube between the two doors. Three solids wait far below for the pieces that land on it.
 room.data.spots = { start_a: [4.0, 0, -0.35], start_b: [3.85, 0, 0.45] };
 room.data.colliders.push(
@@ -71,6 +74,7 @@ loadStep(loadTotal - 3, 'Waking the people');
 const play = await makePlay({ canvas, camera, room, scene });
 loadStep(loadTotal - 2, 'Setting the chain');
 const level = await makeSkywalkLevel({ room, play, scene, camera, renderer });
+const way = makeWayOn({ room, play, camera, level });
 loadStep(loadTotal - 1, 'Almost there');
 
 function begin() {
@@ -82,17 +86,18 @@ function begin() {
   hudView.textContent = ''; hudStats.hidden = !q.has('stats'); document.getElementById('hud-title').hidden = true;
   level.start();
 }
-play.input.onLockLost = () => { if (play.active && level.st.phase === 'live') level.pause(true, true); };
-window.addEventListener('blur', () => { if (play.active && level.st.phase === 'live') level.pause(true, true); });
+const walking = () => level.st.phase === 'live' || level.st.phase === 'lobby';
+play.input.onLockLost = () => { if (play.active && walking()) level.pause(true, true); };
+window.addEventListener('blur', () => { if (play.active && walking()) level.pause(true, true); });
 const names = Object.keys(room.cameras);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !play.active) return begin();
   if (play.active) {
     if ((e.code === 'Space' || e.key === 'Enter') && level.st.phase === 'premo') { level.skip(); return; }
-    if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && level.st.phase === 'live') { const on = !(level.st.paused || level.st.menu); level.pause(on); if (!on) play.input.lock(); }
+    if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && walking()) { const on = !(level.st.paused || level.st.menu); level.pause(on); if (!on) play.input.lock(); }
     else if (level.st.paused && (e.key === 'r' || e.key === 'R')) { level.restart(); play.input.lock(); }
-    // after the escape: on to level 2 (the menu opens the kitchen straight away), or back to the menu
-    else if (level.st.phase === 'done' && e.key === 'Enter') level.next();
+    // after the escape: on foot through the lobby to the lift (the leads who went west go straight on to level 2), or back to the menu
+    else if (level.st.phase === 'done' && e.key === 'Enter') { if (way.begin()) play.input.lock(); else level.next(); }
     else if ((level.st.paused || level.st.menu || level.st.phase === 'done') && (e.key === 'm' || e.key === 'M')) location.assign('/');
     return;
   }
@@ -129,7 +134,7 @@ renderer.setAnimationLoop(() => {
   }
 });
 
-window.__game = { scene, renderer, camera, controls, room, post, show, play, level, begin, mission: level };
+window.__game = { scene, renderer, camera, controls, room, post, show, play, level, begin, mission: level, way };
 loadStep(loadTotal, 'Ready');
 if (q.has('view')) show(q.get('view') || 'hero'); else show('hero');
 // the waiting view says how to start; the menu's Begin skips it (?play)

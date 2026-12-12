@@ -11,13 +11,13 @@ import { sound } from './sound.js';
 //   studio          dark marble            stone
 //   gym             rubber tiles           rubber
 //   car park        garage concrete        concrete
-//   skywalk         glass in a steel grid  metal on the span, concrete on the landings at either end
+//   skywalk         glass in a steel grid  metal on the span, concrete on the landings at either end, stone in the lift lobby
 //   anything else                          wood (Tanu's set)
 // The recordings are public/sfx/step_<kind><n>.mp3, built by tools/sfx/footsteps.py and credited in CREDITS.md.
 export function floorUnder(data, x = 0) {
   if (!data) return 'wood';
   if (data.steps) return data.steps;
-  if (data.span) return x > data.span.x0 && x < data.span.x1 ? 'metal' : 'concrete';
+  if (data.span) return x > data.span.x0 && x < data.span.x1 ? 'metal' : data.lobby && x > data.lobby.x0 ? data.lobby.steps : 'concrete';
   if (data.vault) return 'stone';
   if (data.platform && data.rail) return 'rubber';
   if (data.ramp || data.barrier) return 'concrete';
