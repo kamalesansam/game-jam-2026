@@ -8,6 +8,7 @@ import { makeTalk } from '../story/talk.js';
 import { captions } from '../story/captions.js';
 import { portraitOf } from '../ui/deathcard.js';
 import { sound } from '../engine/sound.js';
+import { turn } from './lines.js';
 import { music } from '../engine/music.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
 import { makeBursts } from './bursts.js';
@@ -168,7 +169,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     said(s);
   }
   // one line from a lead about what was just done: it tells the player it counted
-  function said(s) { if (s.say) talk.say([[st.asked++ % 2 ? partner : player, s.say]], { next: true }); hud.tip(cfg.text.run, 6); }
+  function said(s) { if (s.say) talk.say([[st.asked++ % 2 ? partner : player, turn(s.say)]], { next: true }); hud.tip(cfg.text.run, 6); }
   function useSave(s, how) {
     player.play('reach', { once: true });
     if (leads()) doSave(s.id, me(), how); else coop.room.send('use', { id: s.id, how });
@@ -188,9 +189,9 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   }
   // ---- talking to them: one line from them, three answers, one that moves them (lines: the level file, t4nu's voices)
   function openTalk() {
-    const K = cfg.talk, line = K.open[st.asked++ % K.open.length];
-    const wrong = K.bad.slice().sort(() => Math.random() - 0.5).slice(0, 2).map(([text, reply]) => ({ text, reply }));
-    const options = [...wrong, { text: K.good[0], reply: K.good[1], good: true }].sort(() => Math.random() - 0.5);
+    const K = cfg.talk, line = turn(K.open[st.asked++ % K.open.length]);
+    const wrong = K.bad.slice().sort(() => Math.random() - 0.5).slice(0, 2).map(([text, reply]) => ({ text: turn(text), reply: turn(reply) }));
+    const options = [...wrong, { text: turn(K.good[0]), reply: turn(K.good[1]), good: true }].sort(() => Math.random() - 0.5);
     talk.say([[who, line, { secs: 30 }]], { interrupt: true });   // the voice; the words are in the answers' panel while it is open
     chat.open({ who: W.name, said: line, options });
     hud.tip('');
@@ -274,7 +275,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     // the lead who saw it says so, and the other one says where to look (src/story/banter.js), or one plain line
     const seer = coop && !coop.host ? partner : player, other = seer === player ? partner : player;
     if (afterVision) afterVision(talk, { seer, partner: other, key: `${cfg.room}:${shot.key}` });
-    else if (shot.say) talk.say([[seer, shot.say]], { interrupt: true });
+    else if (shot.say) talk.say([[seer, turn(shot.say)]], { interrupt: true });
   }
   // The minute itself: the night as it really runs, with what was done in it
   async function runChain() {
@@ -355,7 +356,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
     try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const got = Array.isArray(v) ? v : []; if (!got.includes(cfg.id)) localStorage.setItem('bat.saved', JSON.stringify([...got, cfg.id])); } catch { /* storage off */ }
     play.active = true; play.input.enabled = true; play.input.release();
-    if (who && cfg.text.after) talk.say([[who, cfg.text.after[how] || cfg.text.after.any]].filter((l) => l[1]), { interrupt: true });
+    if (who && cfg.text.after) talk.say([[who, turn(cfg.text.after[how] || cfg.text.after.any)]].filter((l) => l[1]), { interrupt: true });
   }
   const clock = () => {
     const end = cfg.clock[0] * 3600 + cfg.clock[1] * 60 + cfg.clock[2], t = Math.max(0, Math.round(end - Math.max(0, st.left)));

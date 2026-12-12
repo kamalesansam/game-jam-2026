@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { linesOf } from './lines.js';
 
 // Level 3. The gym, 11:16 PM. Joel. Design: docs/superpowers/specs/2026-12-12-levels-deaths-and-chains.md, level 3.
 // The space and the chain's motion are teammate t4nu's (branch tx4nu-dev, src/levels/gym3.js at 25bdd00), with only the
@@ -20,7 +21,7 @@ const fall = (k) => k * k;
 const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
 const V = (a) => new THREE.Vector3().fromArray(a);
 
-export default {
+const level = {
   id: 3, room: 'gym', floor: 21, place: 'the gym',
   who: { id: 'joel', name: 'Joel', at: [1.2, -0.1], face: [1.0, -0.7], clip: 'reach', pace: 0.4, away: [2.6, 3.1], path: [[2.3, 1.2]] },
   start: { a: [-2.2, 1.8], b: [-2.9, 1.25], look: [0.5, -1.5] },   // out in the room, so the camera has space behind
@@ -165,3 +166,7 @@ export default {
     return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), live, events, falls };
   },
 };
+
+export default level;
+// every line spoken on this level: [{ speaker, text, mood, level }], for the voice tools
+export const LINES = linesOf(level);
