@@ -1,0 +1,91 @@
+import * as THREE from 'three';
+import { voiceKey } from './voice-key.js';
+import './story.css';
+
+// Speech bubbles over people's heads, with the spoken line. Made by teammate t4nu (branch tx4nu-voice); the voices are
+// ElevenLabs files in public/voices/<who>/<key>.mp3, made by tools/voices.mjs from src/story/voice-lines.json.
+// A conversation is a list of [actor, line] played one after another. say() queues; interrupt replaces whatever was
+// being said; next lets the line being said finish but drops the ones still waiting (they no longer fit what happened).
+// The bubble stays up while the line plays, so it doubles as the line's subtitle.
+const NAMES = { sam: 'Sam', tanu: 'Tanu', grace: 'Grace' };
+export const nameOf = (a) => NAMES[a?.id] || (a?.id ? a.id[0].toUpperCase() + a.id.slice(1) : '');
+
+// how loud a voice plays: the menu's master volume (src/ui/menu.js settings), read once and kept up to date
+let volume = 0.8;
+try { const v = JSON.parse(localStorage.getItem('bat.settings') || 'null'); if (v && Number.isFinite(v.master)) volume = v.master / 100; } catch { /* default */ }
+window.addEventListener('bat:settings', (e) => { if (e.detail && Number.isFinite(e.detail.master)) volume = e.detail.master / 100; });
+
+export function makeTalk(camera) {
+  const layer = document.createElement('div');
+  layer.id = 'talk';
+  document.body.appendChild(layer);
+  const v = new THREE.Vector3();
+  let queue = [], now = null, wait = 0, voice = null, paused = false;
+  const bubbles = new Map();   // actor -> element
+  const log = [];              // every line started, for the edge checks: [who, text]
+
+  function bubble(actor) {
+    let b = bubbles.get(actor);
+    if (!b) {
+      b = document.createElement('div'); b.className = 'bubble';
+      b.innerHTML = '<b></b><p></p>';
+      layer.appendChild(b); bubbles.set(actor, b);
+    }
+    return b;
+  }
+  function start(item) {
+    now = item; wait = item.secs;
+    const b = bubble(item.actor);
+    b.dataset.who = item.actor.id || '';
+    b.querySelector('b').textContent = item.name || nameOf(item.actor);
+    b.querySelector('p').textContent = item.text;
+    b.classList.remove('in'); void b.offsetWidth; b.classList.add('in');
+    b.hidden = false;
+    log.push([item.actor.id, item.text]);
+    // the spoken line, if its file exists; the bubble stays up while it plays
+    voice = new Audio(`/voices/${item.actor.id}/${voiceKey(item.text)}.mp3`);
+    voice.volume = Math.min(1, Math.max(0, volume * 0.95));
+    voice.addEventListener('loadedmetadata', () => { if (now === item && Number.isFinite(voice.duration)) wait = Math.max(wait, voice.duration + 0.35); });
+    if (!paused) voice.play().catch(() => { /* no file for this line, or no sound yet: the bubble alone */ });
+  }
+  function end() {
+    if (voice) { voice.pause(); voice = null; }
+    if (now) { const b = bubbles.get(now.actor); if (b) b.hidden = true; }
+    now = null;
+  }
+  const secsFor = (text) => Math.min(5, 1.4 + text.length * 0.045);
+
+  const talk = {
+    log,
+    get busy() { return !!now || queue.length > 0; },
+    get line() { return now ? now.text : ''; },
+    // lines: [[actor, text, opts?], ...]
+    say(lines, { interrupt = false, next = false } = {}) {
+      if (interrupt || next) queue = [];
+      if (interrupt) end();
+      for (const [actor, text, o = {}] of lines) if (actor && text) queue.push({ actor, text, secs: o.secs || secsFor(text), name: o.name });
+    },
+    stop() { queue = []; end(); },
+    // a paused game holds the line where it is, voice and all
+    pause(on) { paused = on; if (voice) { if (on) voice.pause(); else voice.play().catch(() => {}); } },
+    tick(dt) {
+      if (paused) return;
+      if (now) { wait -= dt; if (wait <= 0) end(); }
+      if (!now && queue.length) start(queue.shift());
+      const w = window.innerWidth, h = window.innerHeight;
+      for (const [actor, b] of bubbles) {
+        if (b.hidden) continue;
+        v.copy(actor.root.position); v.y += (actor.height || 1.75) + 0.28;
+        v.project(camera);
+        // a speaker out of the picture (behind the camera, off the side, hidden) still gets the words: the bubble
+        // drops to the bottom of the screen like a subtitle, without its tail
+        const off = v.z > 1 || !actor.root.visible || Math.abs(v.x) > 1.02 || v.y < -1.02 || v.y > 1.2;
+        b.classList.toggle('pinned', off);
+        const x = off ? w / 2 : Math.min(w - 140, Math.max(140, (v.x + 1) / 2 * w)), y = off ? h - 132 : Math.max(70, (1 - v.y) / 2 * h);
+        b.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      }
+    },
+    show(on) { layer.hidden = !on; if (!on) talk.stop(); },
+  };
+  return talk;
+}

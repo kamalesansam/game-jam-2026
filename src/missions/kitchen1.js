@@ -5,6 +5,7 @@ import { makeHud } from './hud.js';
 import { sound } from '../engine/sound.js';
 import { initNav, makeNav } from '../engine/nav.js';
 import { makeChainPhysics } from './kitchen1-physics.js';
+import { makeKitchenTalk } from '../story/kitchen-talk.js';
 
 // Mission 1, the cafe kitchen. Spec: docs/specs/mission-1-kitchen.md.
 // The chain is real physics (kitchen1-physics.js), simulated from its first frame for each set of cuts, so every pose
@@ -54,6 +55,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const partner = await mk(player.id === 'tanu' ? 'sam' : 'tanu', s.start_b);
   const grace = await mk('grace', s.mat);
   grace.ghost = true;
+  // what people say, and talking to Grace while you plan (teammate t4nu's voices and lines: src/story)
+  const story = makeKitchenTalk({ camera, hud, player, partner, grace });
 
   // ------------------------------------------------------------ things the chain moves
   const P = room.props, parts = room.parts;
@@ -266,6 +269,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (phase === 'lost') sound.play('freeze');
     if (phase === 'lost') hud.result(TEXT.lost, TEXT.lostSmall, true);
     if (phase === 'done') { hud.result(null); hud.tip(TEXT.next, 6); }
+    story.enter(phase);
   }
 
   function tryCut(actor, id, t) {
@@ -311,6 +315,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       hud.clock((T.read - st.t).toFixed(1));
       if (input.hit('KeyR')) { enter('read'); return; }
       if (input.hit('KeyQ')) command();
+      story.step(input, st.phase);
       if (st.t >= T.read) enter('live');
       return;
     }
@@ -380,6 +385,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   // once a frame: what only needs to look right
   function frame(dt, time) {
     hud.tick(dt, tmp);
+    story.frame(dt, st.phase, st.paused);
     const read = st.phase === 'read', live = st.phase === 'live';
     const g = read || live ? guide(live) : null;
     if (g && g.text !== st.said) { st.said = g.text; hud.tip(g.text, 1e9); sound.play('send'); }
@@ -394,16 +400,16 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   }
 
   const mission = {
-    st, T, knots, hud, pose, player, partner, grace, send, chain,
+    st, T, knots, hud, pose, player, partner, grace, send, chain, story,
     start() {
       // the lead picked on the home screen plays; the other one is the partner
       let lead = player.id;
       try { lead = JSON.parse(localStorage.getItem('bat.lead') || 'null') || lead; } catch { /* keep */ }
       if (lead !== player.id && lead === partner.id) player.swapLook(partner);
-      for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); enter('card'); },
-    stop() { for (const k of Object.values(knots)) k.ring.visible = false; marker.visible = false; hud.clearLabels(); for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
-    pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
-    restart() { st.paused = false; play.frozen = false; this.start(); },
+      for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); story.start(); enter('card'); },
+    stop() { story.stop(); for (const k of Object.values(knots)) k.ring.visible = false; marker.visible = false; hud.clearLabels(); for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
+    pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; story.pause(on); hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
+    restart() { st.paused = false; play.frozen = false; story.pause(false); this.start(); },
     step, frame,
     // for tests: jump the clock
     skipTo(phase, t = 0) { enter(phase); st.t = t; },

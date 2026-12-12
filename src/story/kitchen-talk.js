@@ -1,0 +1,92 @@
+import { makeTalk } from './talk.js';
+
+// What people say in the kitchen (level 2), and talking to Grace. The lines and voices are teammate t4nu's (branch
+// tx4nu-voice, src/missions/kitchen1.js); t4nu's mini missions there (sugar cubes, carrying, coins, talking Grace off her
+// mat) are not part of this game. Talking to Grace is for listening: what she mutters while she closes up points at the
+// chain, and nothing you say to her moves her. You can talk to her while you plan (the 40 seconds before the chain).
+const LINES = {
+  go: (p, q) => [[q, 'Go!']],
+  saved: (p, q, g) => [[g, 'Huh. Quiet night for once.'], [p, 'Close one.'], [q, 'Next time, we catch it sooner.'], [p, 'One drop. Something that small started all of it.']],
+  miss: (p, q) => [[q, 'Too late. The thread got through.'], [p, 'Again. This time we stop it small.']],
+};
+const GRACE = {
+  open: ['You two again? Kitchen is closed, loves.', 'That cold pipe has been sweating all week. Drip, drip, drip.',
+    'Someone left the skillet right on the edge again.', 'Hear that rack creak? Ever since the storm started.'],
+  answers: [['Grace, run! The pot rack is going to fall on you!', 'Very funny. I have a counter to finish.'],
+    ['Nothing. Sorry, carry on.', 'Then stop hovering, I am nearly done.'],
+    ['Can you make us a coffee before you go?', 'Machine is off for the night, sorry.'],
+    ['We saw the future. You are in danger.', 'You two have been watching too many films.']],
+};
+const NEAR = 1.6, AWAY = 2.4, FACING = Math.PI / 3;
+const KEYS = ['Digit1', 'Digit2', 'Digit3'];
+
+export function makeKitchenTalk({ camera, hud, player, partner, grace }) {
+  const talk = makeTalk(camera);
+  talk.show(false);
+  const box = document.createElement('div'); box.id = 'choice'; box.hidden = true;
+  document.body.appendChild(box);
+  const st = { chat: null, n: 0, said: [] };
+  const head = [0, 0, 0];
+  const dist = () => Math.hypot(grace.pos.x - player.pos.x, grace.pos.z - player.pos.z);
+  const facing = () => {
+    let d = Math.atan2(grace.pos.x - player.pos.x, grace.pos.z - player.pos.z) - player.facing;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    return Math.abs(d) <= FACING;
+  };
+  const near = () => dist() <= NEAR && facing();
+
+  function open() {
+    const line = GRACE.open[st.n % GRACE.open.length]; st.n += 1;
+    // three of the four answers, in a new order each time
+    const options = GRACE.answers.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+    st.chat = { options };
+    talk.say([[grace, line, { secs: 30 }]], { interrupt: true });
+    box.replaceChildren(...options.map(([text], i) => {
+      const p = document.createElement('p'), k = document.createElement('kbd');
+      k.textContent = String(i + 1); p.append(k, text); return p;
+    }));
+    box.hidden = false;
+  }
+  // walking off (or E again) ends the talk: her line goes with the answers
+  function close(quiet = true) { if (!st.chat) return; st.chat = null; box.hidden = true; if (quiet) talk.stop(); }
+  function answer(i) {
+    const o = st.chat && st.chat.options[i];
+    if (!o) return;
+    close(false);
+    talk.say([[player, o[0]], [grace, o[1]]], { interrupt: true });
+  }
+
+  return {
+    talk, st,
+    get open() { return !!st.chat; },
+    start() { talk.show(true); close(); st.n = 0; },
+    stop() { close(); talk.show(false); hud.unlabel('grace'); },
+    pause(on) { talk.pause(on); },
+    // a phase of the level begins
+    enter(phase) {
+      close(false); hud.unlabel('grace');
+      if (phase === 'card' || phase === 'read') talk.stop();
+      if (phase === 'live') talk.say(LINES.go(player, partner), { interrupt: true });
+      if (phase === 'saved') talk.say(LINES.saved(player, partner, grace), { interrupt: true });
+      if (phase === 'miss') talk.say(LINES.miss(player, partner), { interrupt: true });
+    },
+    // one fixed step while the level runs; true when the key was used here (E talks, 1 to 3 answer)
+    step(input, phase) {
+      if (phase !== 'read') return false;
+      if (st.chat) {
+        for (const [i, code] of KEYS.entries()) if (input.hit(code)) { answer(i); return true; }
+        if (dist() > AWAY) close();
+      }
+      if (input.hit('KeyE') && near()) { if (st.chat) close(); else open(); return true; }
+      return false;
+    },
+    // once a frame: bubbles follow the people; a label over Grace when she is close enough to talk to
+    frame(dt, phase, paused) {
+      if (!paused) talk.tick(dt);
+      if (phase === 'read' && !paused && !st.chat && !talk.busy && near()) {
+        head[0] = grace.pos.x; head[1] = grace.height + 0.12; head[2] = grace.pos.z;
+        hud.label('grace', 'E  Talk to Grace', head, 'knot');
+      } else hud.unlabel('grace');
+    },
+  };
+}
