@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { makeRig } from './ozz.js';
 import { HairSway } from './hairsway.js';
 import { makeFeet } from './feet.js';
+import { makeRagdoll } from './ragdoll.js';
 
 // A person in the room: a physics character for where they can go, a rigged model and clips for how they look.
 // Movement is made to look natural the way games usually do it:
@@ -66,6 +67,7 @@ export class Actor {
     this.current = null;        // a one-off or held action over the gaits: { name, once, timeScale }
     this.busy = false;
     this.ghost = false;
+    this.down = null;           // a ragdoll, while they lie where they fell
     this.root.position.copy(this.pos);
   }
 
@@ -168,6 +170,7 @@ export class Actor {
 
   // dir: unit vector on the floor (or zero). Moves through the physics character, turns to face the way it goes.
   walk(dirX, dirZ, dt, { hurry = true, cap = Infinity } = {}) {
+    if (this.down) return;
     const any = dirX !== 0 || dirZ !== 0;
     this.held = any ? this.held + dt : 0;
     let top = any ? Math.min(cap, hurry && this.held > 0.45 ? this.jogSpeed : this.speed) : 0;
@@ -197,6 +200,7 @@ export class Actor {
 
   // Scripted walkers that must be somewhere on time are set down directly on their path.
   glide(x, z, dt) {
+    if (this.down) return;
     const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz);
     this.moving = d / Math.max(dt, 1e-4);
     if (d > 1e-4) { const want = Math.atan2(dx, dz); let k = want - this.facing; k = Math.atan2(Math.sin(k), Math.cos(k)); this.facing += Math.sign(k) * Math.min(Math.abs(k), TURN * 0.6 * dt); }
@@ -204,6 +208,7 @@ export class Actor {
   }
 
   teleport(x, z, facing) {
+    if (this.down) { this.down.remove(); this.down = null; }   // up again: the clips pose every bone on the next update
     this.physics.place(this.ch, x, z);
     this.pos.set(x, 0, z);
     if (facing !== undefined) this.facing = facing;
@@ -212,8 +217,39 @@ export class Actor {
     this.moving = 0; this.held = 0; this.vel.set(0, 0);
   }
 
+  // Down: the body goes to Jolt as a ragdoll, from the pose it is in now and moving as it was. push: [x, y, z] m/s more
+  // for the upper body (a shove), kick: for the legs (a slip), tone: 1 braces, 0 drops like a faint (see ragdoll.js).
+  // world: the physics world the body falls in, if not their own (the skywalk's collapse, to go down with the span).
+  // They lie where they fall until rise() or teleport(). False for a skeleton without the bones a ragdoll needs.
+  fall({ push = [0, 0, 0], kick = [0, 0, 0], tone = 1, world = this.physics } = {}) {
+    if (this.down) return true;
+    if (!this.look) return false;
+    this.root.updateMatrixWorld(true);
+    this.down = makeRagdoll(world, this.look.model, { height: this.height, facing: this.facing, vel: [this.vel.x, 0, this.vel.y], push, kick, tone });
+    if (!this.down) return false;
+    // the capsule leaves the room, so nobody bumps into a body that is not there
+    this.physics.place(this.ch, 1000 + 4 * this.physics.characters.indexOf(this.ch), 1000);
+    this.vel.set(0, 0); this.moving = 0; this.held = 0; this.busy = false; this.current = null;
+    return true;
+  }
+
+  // Up again where the body lies (or at x, z), facing as before.
+  rise(x, z) {
+    if (!this.down) return;
+    const at = this.down.where(new THREE.Vector3());
+    this.teleport(x ?? at.x, z ?? at.z);
+  }
+
   // call after the physics step
   update(dt) {
+    if (this.down) {   // lying where they fell: the bodies pose the bones, and the root keeps over the body so it is drawn
+      this.down.where(this.pos); this.pos.y = 0;
+      this.root.position.copy(this.pos); this.root.rotation.set(0, this.facing, 0);
+      this.down.step(dt);
+      this.down.pose();
+      if (this.look && this.look.sway) this.look.sway.update(dt);
+      return;
+    }
     this.physics.feet(this.ch, this.pos);
     this.pos.y = Math.max(0, this.pos.y);
     this.root.position.copy(this.pos);
