@@ -82,14 +82,18 @@ function begin() {
   hudView.textContent = ''; hudStats.hidden = !q.has('stats'); document.getElementById('hud-title').hidden = true;
   level.start();
 }
-play.input.onLockLost = () => { if (play.active && level.st.phase === 'live') level.pause(true, true); };
-window.addEventListener('blur', () => { if (play.active && level.st.phase === 'live') level.pause(true, true); });
+// the time on the cracked glass can be paused like the night itself (it runs on the clock too)
+const pausable = () => level.st.phase === 'live' || level.st.phase === 'before';
+// the mouse let go: with the window still in front that was Esc, the player's own pause (on two laptops a pause that is
+// not their own is ignored); with the window left behind it is only a lost focus
+play.input.onLockLost = () => { if (play.active && pausable()) level.pause(true, !document.hasFocus()); };
+window.addEventListener('blur', () => { if (play.active && pausable()) level.pause(true, true); });
 const names = Object.keys(room.cameras);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !play.active) return begin();
   if (play.active) {
     if ((e.code === 'Space' || e.key === 'Enter') && level.st.phase === 'premo') { level.skip(); return; }
-    if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && level.st.phase === 'live') { const on = !(level.st.paused || level.st.menu); level.pause(on); if (!on) play.input.lock(); }
+    if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && pausable()) { const on = !(level.st.paused || level.st.menu); level.pause(on); if (!on) play.input.lock(); }
     else if (level.st.paused && (e.key === 'r' || e.key === 'R')) { level.restart(); play.input.lock(); }
     // after the escape: on to level 2 (the menu opens the kitchen straight away), or back to the menu
     else if (level.st.phase === 'done' && e.key === 'Enter') level.next();
