@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { makePost } from './engine/post.js';
 import { warmScene } from './engine/warm.js';
 import { loadRoom } from './engine/room.js';
+import { loadModels } from './engine/assets.js';
 import { addRoomFx, roomLook } from './rooms/fx.js';
 import { makePlay } from './play.js';
 import { makeCinema } from './cinema/cinema.js';
@@ -38,6 +39,7 @@ hudView.textContent = `Loading ${cfg.place}.`;
 let loadTotal = 4;
 const loadStep = (done, label) => window.dispatchEvent(new CustomEvent('bat:load', { detail: { done, total: loadTotal, label } }));
 const room = await loadRoom(cfg.room, renderer, (n, total) => { hudStats.textContent = `${n} of ${total} models`; loadTotal = total + 3; loadStep(n, `Loading ${cfg.place}`); });
+if (cfg.models) await loadModels(cfg.models);   // real models a level adds to its room (the flask, the valve)
 roomLook(room, { renderer, scene });
 const fx = addRoomFx(room);
 scene.add(room.group);

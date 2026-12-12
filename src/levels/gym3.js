@@ -47,15 +47,22 @@ const level = {
   },
   // everything that can save him, each with the shared prompt (src/ui/prompt.js)
   saves: [
-    { id: 'cord', kind: 'press', name: 'Treadmill', action: 'Pull the stop cord', at: [-2.6, 1.15, -2.9], reach: 1.6, cut: 'root', sound: 'locked', say: 'The treadmill is stopped. Nothing left for anything to jam.' },
-    { id: 'flask', kind: 'carry', prop: 'flask', name: 'Steel flask', action: 'Take it', reach: 1.9, cut: 'a', to: [-0.47, 0.5, 2.5], toName: 'Bench', toAction: 'Set the flask down', toReach: 1.6, sound: 'tray', say: 'No flask on that console, no water on the floor.' },
-    { id: 'plug', kind: 'press', name: 'Ring light plug', action: 'Pull it out', at: [4.92, 0.32, -2.55], reach: 1.5, cut: 'a', sound: 'locked', say: 'The ring light is unplugged. If it falls, it falls dark.' },
-    { id: 'breaker', kind: 'press', name: 'Main breaker', action: 'Work it free', at: [4.98, 1.45, 1.7], reach: 1.5, cut: 'b', sound: 'switch', say: 'The breaker moves again. It will trip clean now.' },
+    { id: 'cord', kind: 'press', name: 'Treadmill', action: 'Pull the stop cord', at: [-2.6, 1.15, -2.9], reach: 1.6, cut: 'root', sound: 'locked', say: ['The treadmill is stopped. Nothing left for anything to jam.', 'Okay. The belt is dead. Nothing can jam it now.'] },
+    { id: 'flask', kind: 'carry', prop: 'flask', name: 'Steel flask', action: 'Take it', reach: 1.9, cut: 'a', to: [-0.47, 0.5, 2.5], toName: 'Bench', toAction: 'Set the flask down', toReach: 1.6, sound: 'tray', say: ['No flask on that console, no water on the floor.', 'Got the flask. No water, no short.'] },
+    { id: 'plug', kind: 'press', name: 'Ring light plug', action: 'Pull it out', at: [4.92, 0.32, -2.55], reach: 1.5, cut: 'a', sound: 'locked', say: ['The ring light is unplugged. If it falls, it falls dark.', 'Plug is out. That light can fall all it wants.'] },
+    { id: 'breaker', kind: 'press', name: 'Main breaker', action: 'Work it free', at: [4.98, 1.45, 1.7], reach: 1.5, cut: 'b', sound: 'switch', say: ['The breaker moves again. It will trip clean now.', 'It was stuck solid. It moves now. It will trip like it should.'] },
   ],
   talk: {
     open: ['One more set. I am going for a new best.', 'Spotter? Nah, I do this every night.', 'Do not touch the music, it is my zone.', 'If my phone goes, ignore it.'],
-    good: ['Joel, the night desk is calling for you. Something about your car.', 'My car? Ugh. Fine, I will go see.'],
-    bad: [['Joel, that bar is going to kill you!', 'It is a hundred kilos, I have done it a hundred times.'], ['Nice form.', 'Thanks. Now let me finish.'], ['Can I work in?', 'After this set.'], ['We saw the future. Get up.', 'You two need sleep.']],
+    // a line can be a list of variants: the level says them in turn, and each has its own voice file
+    good: [['Joel, the night desk is calling for you. Something about your car.', 'Joel, the desk downstairs wants you. They said it is about your car.', 'Joel! Night desk on the phone for you. Your car, they said.'],
+      ['My car? Ugh. Fine, I will go see.', 'My car? Now? All right, all right, I am going.', 'Seriously? Fine. Do not touch my bar.']],
+    bad: [
+      [['Joel, that bar is going to kill you!', 'Joel, please, get out from under that bar!', 'Joel, stop! Something in here is going to kill you!'], ['It is a hundred kilos, I have done it a hundred times.', 'Relax. I lift this every night.', 'You are in my light. Move.']],
+      [['Nice form.', 'Looking strong, Joel.'], ['Thanks. Now let me finish.', 'I know. One more set.']],
+      [['Can I work in?', 'Mind if I jump in on that bar?'], ['After this set.', 'Not tonight. Ask me tomorrow.']],
+      [['We saw the future. Get up.', 'We saw what happens next, Joel. Get off the platform.'], ['You two need sleep.', 'Sure you did. Go home.']],
+    ],
   },
   // the hints, least first: each is one close look at a small thing in this room. None of them shows what it leads to.
   hints: ({ T }) => [
@@ -137,16 +144,16 @@ const level = {
       s.push({ dur: 1.4, lens: 35, chain: [-0.3, T.stack + 0.1], cam: { pos: [-2.6, 1.2, 1.9], look: [-4.0, 0.8, 0.6] }, caption: 'The pin drops. The stack slams.' });
       s.push({ dur: 1.3, lens: 35, chain: [T.ball, T.tread + 0.1], cam: { pos: [-1.2, 0.7, -0.3], look: [-2.6, 0.3, -1.9] }, caption: 'The ball rolls for the treadmill.' });
       if (cut.root) {
-        s.push({ dur: 2.2, lens: 35, chain: [T.tread + 0.1, T.tread + 1.6], cam: { pos: [-0.6, 0.9, -1.2], look: [-2.3, 0.4, -2.4] }, caption: 'It bumps a treadmill that is already stopped. Nothing else moves.' });
+        s.push({ dur: 2.2, lens: 35, chain: [T.tread + 0.1, T.tread + 1.6], cam: { pos: [-0.6, 0.9, -1.2], look: [-2.3, 0.4, -2.4] }, caption: 'It bumps a stopped treadmill. Nothing else moves.' });
         s.push({ dur: 2.6, lens: 50, chain: [T.tread + 1.6, T.tread + 1.8], cam: { pos: [1.9, 1.6, -1.6], look: [1.2, 1.45, -0.1] }, caption: 'Joel never looks up.' });
         return s;
       }
-      s.push({ dur: 1.3, lens: 50, chain: [T.tread + 0.1, T.flask + 0.3], cam: { pos: [-1.2, 1.3, -2.0], look: [-2.4, 1.0, -3.2] }, caption: flaskHere ? 'It jams and bucks. The flask walks off the console.' : 'It jams and bucks, but the flask is not on the console any more.' });
+      s.push({ dur: 1.3, lens: 50, chain: [T.tread + 0.1, T.flask + 0.3], cam: { pos: [-1.2, 1.3, -2.0], look: [-2.4, 1.0, -3.2] }, caption: flaskHere ? 'It jams. The flask walks off the console.' : 'It jams, but the flask is not on the console.' });
       if (flaskHere) {
         s.push({ dur: 2.4, lens: 85, chain: [T.flask + 0.4, T.tripod], cam: { pos: [4.6, 0.3, -3.0], look: [-1.0, 0.1, -3.35] }, caption: 'Water runs under the ring light.' });
         s.push({ dur: 1.6, lens: 50, chain: [T.tripod, T.plug + 0.2], cam: { pos: [2.4, 1.3, -1.6], look: [3.7, 1.0, -2.75] }, caption: cut.a ? 'It falls into the water, but it is unplugged. Nothing.' : 'It falls in live. A dead short.' });
       }
-      const why = !cut.a && !cut.b ? 'The short and the overload hit the stuck breaker.' : !cut.a ? 'The short hits the stuck breaker.' : 'The jammed motor overloads the stuck breaker.';
+      const why = !cut.a && !cut.b ? 'Short and overload hit the stuck breaker.' : !cut.a ? 'The short hits the stuck breaker.' : 'The motor overloads the stuck breaker.';
       if (!F) {
         s.push({ dur: 2.2, lens: 24, chain: [T.breaker - 0.1, T.rail], cam: { pos: [-3.5, 2.6, 3.3], look: [1.0, 1.5, -1.0] }, caption: 'The breaker trips clean. The rail stays where it is.' });
         s.push({ dur: 2.6, lens: 50, chain: [T.rail, T.rail + 0.1], cam: { pos: [1.9, 1.6, -1.6], look: [1.2, 1.45, -0.1] }, caption: 'Joel never knows.' });

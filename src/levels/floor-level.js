@@ -5,10 +5,11 @@ import { makeHud } from '../missions/hud.js';
 import { makePrompts } from '../ui/prompt.js';
 import { makeChoice } from '../ui/choice.js';
 import { makeTalk } from '../story/talk.js';
-import { captions } from '../story/captions.js';
+import { captions, readFor } from '../story/captions.js';
 import { portraitOf } from '../ui/deathcard.js';
 import { sound } from '../engine/sound.js';
 import { turn } from './lines.js';
+import { prop, part } from '../engine/assets.js';
 import { music } from '../engine/music.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
 import { makeBursts } from './bursts.js';
@@ -72,7 +73,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   for (const load of Object.values(import.meta.glob('../story/banter.js'))) load().then((m) => { afterVision = m.afterVision || null; }).catch(() => {});
 
   // ------------------------------------------------------------ the chain
-  const kit = { room, bursts, scene, camera, reduced, sound: { play: (n) => sound.play(SND[n] || n) } };
+  const kit = { room, bursts, scene, camera, reduced, prop, part, sound: { play: (n) => sound.play(SND[n] || n) } };
   const chain = cfg.make(room, kit);
   const T = chain.T;
   const st = { phase: 'off', left: cfg.read, t: 0, cut: NONE(), n: 0, paused: false, menu: false, calm: false, carry: {}, set: {}, hint: 0, hintIn: 0, cardT: 0, missT: 0, doneT: 0, asked: 0, result: null };
@@ -127,7 +128,9 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (h.n > st.n && st.phase !== 'chain') { newRound(h.n); }
     if (st.phase !== 'read' && st.phase !== 'card') return;
     const was = st.cut.away;
+    const before = JSON.stringify([st.cut.root, st.cut.a, st.cut.b, [...st.cut.moved]]);
     st.left = h.left; st.cut = { ...h.cut, moved: new Set(h.moved) }; st.carry = h.carry || {}; st.set = h.set || {};
+    if (before !== JSON.stringify([st.cut.root, st.cut.a, st.cut.b, [...st.cut.moved]])) poseAt(0, st.cut, true);
     if (st.cut.away && !was) sendAway();
     for (const s of cfg.saves) if (s.apply) s.apply(room, !!isDone(s));
     if (h.ph === 'chain') runChain();
@@ -164,8 +167,10 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     }
     if (st.cut[s.cut]) return;
     st.cut[s.cut] = true;
+    if (s.moves) st.cut.moved.add(s.moves);   // a thing taken out of the chain by name: the level's pose leaves it where it was put
     sound.play(SND[s.sound] || s.sound || 'locked');
     if (s.apply) s.apply(room, true);
+    poseAt(0, st.cut, true);   // what was done shows at once: the level's pose knows every cut
     said(s);
   }
   // one line from a lead about what was just done: it tells the player it counted
@@ -290,7 +295,8 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     tag(cfg.clockText);
     sound.hush?.('chain', true); music.dread('chain', fatal);
     fired = -Infinity;
-    const shots = chain.live(cut).map((s) => ({ ...s }));
+    // a shot holds at least as long as its line takes to read, so no line is dropped behind the picture (captions.js)
+    const shots = chain.live(cut).map((s) => ({ ...s, dur: s.caption ? Math.max(s.dur, readFor(s.caption) - 0.1) : s.dur }));
     if (fatal) {
       // the last look before it lands: their face (src/engine/react.js), then the cut. Nothing touches anyone on screen.
       const last = shots[shots.length - 1];
