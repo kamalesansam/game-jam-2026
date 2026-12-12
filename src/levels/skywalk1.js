@@ -6,6 +6,7 @@ import { sound } from '../engine/sound.js';
 import { makeDeathCard, portraitOf } from '../ui/deathcard.js';
 import { HairSway } from '../engine/hairsway.js';
 import { makeShots } from './skywalk1-shots.js';
+import { makeSparks } from './skywalk1-sparks.js';
 import { makeCollapse } from './skywalk1-physics.js';
 
 // Level 1, the glass skywalk, 24 floors up. Design: docs/superpowers/specs (draft 5), section "Level 1".
@@ -169,6 +170,23 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   });
   const landT = fall.landT;
   const stripRest = fall.centreOf('strip', T.stripLet + landT + 1);
+  // sparks at every point where steel lets go, so each cause reads from across the tube (skywalk1-sparks.js)
+  const topOf = (o, inset) => { const b = new THREE.Box3().setFromObject(o, true); return [(b.min.x + b.max.x) / 2, b.max.y - inset, (b.min.z + b.max.z) / 2]; };
+  const [S0, S1] = [d.strip.p0, d.strip.p1], clipY = S1[1] + 0.07, bTop = topOf(parts.brace_s, 0.12), rTop = topOf(parts.brace_n, 0.1);
+  const sparks = makeSparks(span, [
+    { at: [d.bolt[0], d.bolt[1] + 0.02, d.bolt[2]], t: T.bolt, n: 46, speed: 2.6, up: 0.7 },
+    { at: [S0[0] + 0.12, clipY, S0[2]], t: T.strip - 0.1, n: 16, up: 0.2, bias: [0, -0.4, 0] },
+    { at: [(S0[0] + S1[0]) / 2, clipY, S0[2]], t: T.strip + 0.02, n: 16, up: 0.2, bias: [0, -0.4, 0] },
+    { at: [S1[0] - 0.06, clipY, S1[2]], t: T.stripLet, n: 20, up: 0.2, bias: [0, -0.4, 0] },
+    { at: [S1[0], S1[1], S1[2]], t: T.power - 0.04, n: 60, speed: 1.6, up: 0.3, spread: 0.12, life: 0.6 },   // its cable shorts: the power goes
+    { at: bTop, t: T.brace, n: 22, up: 0.3, bias: [0, 0, -0.6] },
+    ...[-0.09, 0, 0.09].map((dx, i) => ({ at: [rTop[0] + dx, rTop[1], rTop[2]], t: T.rib - 0.4 + i * 0.17, n: 18, up: 0.3, bias: [0, 0, 0.6] })),
+    // the brace end through the wall bay, then the rail unzipping east from that bay, post by post
+    { at: [(BAY[0] + BAY[1]) / 2, d.rail.y, d.rail.z], t: T.brace + 0.2, n: 24, up: 0.4, bias: [0, 0, -0.5] },
+    ...rails.filter((r) => r.xb > BAY[0]).map((r) => ({ at: [r.xa, d.rail.y, d.rail.z], t: T.rail + (T.railEnd - T.rail) * Math.max(0, (r.xa - BAY[0]) / (x1 - BAY[0])), n: 14, up: 0.4, bias: [0, 0, -0.4] })),
+    // the east bearing walking out: the deck grinds against the landing's edge plate where the tube meets the door
+    ...[0, 0.3, 0.6].flatMap((dt) => [-0.9, 0.9].map((z) => ({ at: [x1 - 0.03, 0.01, z], t: T.bearing + 0.05 + dt, n: 12, speed: 1.8, up: 0.5, bias: [-0.3, 0, 0] }))),
+  ]);
 
   // ------------------------------------------------------------ hazards: does this piece reach someone standing at (x, z) at time t?
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
@@ -232,6 +250,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
     // the span and every loose piece, from the simulation
     fall.pose(t);
+    sparks.pose(t);
     crackPlane.copy(crackFront).applyMatrix4(spanMove.copy(span.matrixWorld).multiply(spanRestInv)); crackBack.copy(crackRear).applyMatrix4(spanMove);
     // a stranger's phone and bag leave their hands as they fall (after the pose that shows the loose ones)
     for (const [src, copy] of props) src.visible = !copy.visible;
