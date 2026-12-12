@@ -79,6 +79,12 @@ const crew = faceLight({ scene, camera, actors: play.actors, ...(look.lights || 
 const wait = room.cameras.hero || Object.values(room.cameras)[0];
 camera.position.fromArray(wait.pos); camera.lookAt(...wait.look); camera.fov = wait.fov; camera.updateProjectionMatrix();
 
+// after a win: the next floor, or the menu after the studio; five seconds on the win card, or Enter at once
+const afterWin = fromCity ? `/city.html?done=${name}` : cfg.next || '/';
+let leaving = false;
+function leave(url) { if (leaving) return; leaving = true; location.assign(url); }
+level.onDone = () => leave(afterWin);
+
 let begun = false;
 async function begin() {
   if (begun) return; begun = true;
@@ -105,7 +111,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { const on = !st.paused; level.pause(on); if (!on) play.input.lock(); return; }
   if (st.paused && (e.key === 'r' || e.key === 'R')) { level.restart(); play.input.lock(); return; }
   if ((st.paused || st.phase === 'done' || st.phase === 'miss') && (e.key === 'm' || e.key === 'M')) { location.assign(home + (fromCity ? `?left=${name}` : '')); return; }
-  if (st.phase === 'done' && e.key === 'Enter') { if (fromCity) location.assign(`/city.html?done=${name}`); else if (cfg.next) location.assign(cfg.next); }
+  if (st.phase === 'done' && e.key === 'Enter') leave(afterWin);
 });
 canvas.addEventListener('click', () => { if (!begun) return begin(); if (!play.active) return; if (level.st.paused) level.pause(false); play.input.lock(); });
 

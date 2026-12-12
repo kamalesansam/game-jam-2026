@@ -10,6 +10,7 @@ import { makeTalk } from '../story/talk.js';
 import { captions } from '../story/captions.js';
 import { portraitOf } from '../ui/deathcard.js';
 import { makeBursts } from './bursts.js';
+import { makeMarks } from '../engine/interact-mark.js';
 import '../story/story.css';
 import './levels.css';
 
@@ -95,6 +96,14 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     return toy;
   }).filter(Boolean);
   const nearToy = () => toys.filter((t) => flat(player.pos, t.at) < (t.reach || 1.35)).sort((x, y) => flat(player.pos, x.at) - flat(player.pos, y.at))[0];
+  // E is offered only for what is useful, in reach, and in front of the camera (the same rule as the kitchen's badges)
+  const viewDir = new THREE.Vector3();
+  const facing = (at) => {
+    camera.getWorldDirection(viewDir);
+    const dx = at[0] - player.pos.x, dz = at[2] - player.pos.z, l = Math.hypot(dx, dz) || 1;
+    return (viewDir.x * dx + viewDir.z * dz) / (Math.hypot(viewDir.x, viewDir.z) || 1) / l > Math.cos(55 * Math.PI / 180) || l < 0.5;
+  };
+  const marks = makeMarks(scene, camera);
   const away = new THREE.Vector3();
   function touch(t) {
     player.face(t.at[0], t.at[2], 1); player.play('reach', { once: true }); player.locked = true; player.lockUntil = st.t + 0.5;
@@ -146,6 +155,21 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     m.rotation.x = -Math.PI / 2; m.visible = false; room.group.add(m); return m;
   };
   for (const t of tasks) { t.ring = ring(); const s = t.stand || t.at || cfg.at; t.ring.position.set(s[0], 0.02, s[2] ?? s[1]); }
+  // the E badges: on each fix while it is still to do, on where a carried thing goes, on Joel/Frank/Claire, and on the
+  // few things in the room worth a look (the clue toys). Nothing else in the room gets one.
+  const reading = () => st.phase === 'read' && !st.skill && !st.chat;
+  for (const t of tasks) {
+    const reach = t.reach || (t.type === 'talk' ? 1.7 : 1.25), range = reach + 0.7;
+    if (t.type === 'carry' && t.o) {
+      marks.add(t.id, { at: t.o, lift: 0.35, reach: 1.1, range: 1.8, when: () => reading() && !st.done[t.id] && !st.carry });
+      marks.add(t.id + '-to', { at: new THREE.Vector3().fromArray(t.to), lift: 0.45, reach: 0.8, range: 2.5, when: () => reading() && st.carry === t.id });
+    } else if (t.type === 'talk') {
+      marks.add(t.id, { at: () => who.pos, lift: (who.height || 1.75) + 0.25, reach, range: range + 0.5, when: () => reading() && !st.done[t.id] });
+    } else if (t.at) {
+      marks.add(t.id, { at: new THREE.Vector3().fromArray(t.at), lift: 0.25, reach, range, when: () => reading() && !st.done[t.id] });
+    }
+  }
+  for (const toy of toys) marks.add('toy-' + toy.id, { at: new THREE.Vector3().fromArray(toy.at), lift: 0.2, reach: toy.reach || 1.35, range: (toy.reach || 1.35) + 0.6, size: 0.14, when: () => reading() && toy.n === 0 });
 
   // the list, top right under the coins
   const panel = document.createElement('div'); panel.id = 'beginnings'; panel.hidden = true;
@@ -242,7 +266,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     }
     if (phase === 'miss') { chain.pose(-1, NONE); bursts.clear(); who.root.visible = false;   // behind the card: the empty place they never came back to
       hud.result(cfg.lost ? cfg.lost.title : cfg.text.miss, 'Press R to go back before it happened. Everything you did is undone.'); talk.say(cfg.say.miss(player, partner, who), { interrupt: true }); }
-    if (phase === 'done') { hud.result(null); hud.tip(cfg.fromCity ? 'Press Enter to head back out to the street.' : cfg.next ? 'Press Enter to follow the thread to the next level. M for the menu.' : 'That was the last of them. Press M for the menu.', 1e9); }
+    if (phase === 'done') { hud.result(null); st.doneT = 0; hud.tip(cfg.next ? 'The next floor opens in a moment. Enter goes now. M for the menu.' : 'That was the last of them. The menu opens in a moment.', 1e9); }
   }
 
   async function runNight() {
@@ -258,6 +282,19 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     await cinema.play(pace(shots), { pose: (t) => poseAt(t, cut) });
     if (st.phase !== 'live') return;
     if (dies) { await lostTrace(cut); if (st.phase !== 'live') return; }
+    else if (chain.film && chain.film.length) {
+      // a win: the vision of the night nobody stopped, so the player sees what they saved (Space skips it)
+      // first a short card that names who was saved and from what (Space skips it), then the film of that night
+      hud.card(cfg.savedFrom || `You saved ${cfg.name}.`, 'This is the night you stopped.');
+      await new Promise((done) => { const k = (e) => { if (e.code === 'Space' || e.key === 'Enter') end(); }; const end = () => { removeEventListener('keydown', k); clearTimeout(id); done(); }; const id = setTimeout(end, 2800); addEventListener('keydown', k); });
+      hud.card(null);
+      if (st.phase !== 'live') return;
+      const film = chain.film.map((x, i) => (i === 0 ? { ...x, caption: `What you saved ${cfg.name} from. ${(x.caption || '').replace(/^A vision\.\s*/, '')}`.trim() } : x));
+      lastT = -1; bursts.clear(); sound.play('rewind');
+      await cinema.play(pace(film), { pose: (t) => poseAt(t, NONE) });
+      bursts.clear(); lastT = -1; chain.pose(Math.max(0, ...shots.map((x) => (x.chain ? x.chain[1] : 0))), cut);   // back to how the saved night ended
+      if (st.phase !== 'live') return;
+    }
     talk.show(true);
     enter(dies ? 'miss' : 'saved');
   }
@@ -273,6 +310,9 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
   // after a miss: the chain read backwards, one camera cut per link, then what started it
   async function lostTrace(cut) {
     const steps = chain.failure ? chain.failure(cut) : [];
+    // what the player did stop goes first, so the trace reads: you saved this much, and this is what got through
+    const kept = tasks.filter((t) => st.done[t.id]).map((t) => (t.short || t.what || t.id).replace(/\.$/, ''));
+    if (kept.length && steps.length) steps.unshift({ ...steps[0], text: `You did stop some of it: ${kept.join(', ')}. It was not enough.` });
     talk.show(false); hud.tip('', 0.01);
     await failure.show({
       title: cfg.lost ? cfg.lost.title : cfg.text.miss,
@@ -314,7 +354,9 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       } else dropCarry();
       return;
     }
-    const t = nearTask(), toy = nearToy();
+    let t = nearTask(), toy = nearToy();
+    if (t && !facing(t.type === 'carry' && t.o ? [t.o.position.x, 0, t.o.position.z] : spotOf(t))) t = null;
+    if (toy && !facing(toy.at)) toy = null;
     if (toy && (!t || flat(player.pos, toy.at) < flat(player.pos, spotOf(t)) - 0.15)) { touch(toy); return; }
     if (!t) return;
     if (t.type === 'carry') { st.carry = t.id; player.play('reach', { once: true }); sound.play(t.sound || 'toaster', 0.4); say('pick ' + t.id); return; }
@@ -410,7 +452,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     if (st.phase === 'live') return;
     if (st.phase === 'saved') { stepWho(dt); stepPartner(dt); if (st.t >= 3.5) enter('done'); return; }
     if (st.phase === 'miss') { player.locked = true; if (input.hit('KeyR')) { player.locked = false; level.again(); } return; }
-    if (st.phase === 'done') { stepWho(dt); stepPartner(dt); }
+    if (st.phase === 'done') { stepWho(dt); stepPartner(dt); st.doneT = (st.doneT || 0) + dt; if (st.doneT >= 5 && level.onDone) { const go = level.onDone; level.onDone = null; go(); } }   // on by itself, as Enter does
   }
 
   // what to tell the player now: one instruction at a time
@@ -418,7 +460,9 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     if (st.skill) return '';
     if (st.chat) return `Press 1, 2 or 3 to answer ${cfg.name}.`;
     if (st.carry) { const t = tasks.find((x) => x.id === st.carry); return `Carrying the ${t.what}. Press E to set it down.`; }
-    const t = nearTask(), toy = nearToy();
+    let t = nearTask(), toy = nearToy();
+    if (t && !facing(t.type === 'carry' && t.o ? [t.o.position.x, 0, t.o.position.z] : spotOf(t))) t = null;
+    if (toy && !facing(toy.at)) toy = null;
     if (toy && (!t || flat(player.pos, toy.at) < flat(player.pos, spotOf(t)) - 0.15)) return `Press E: ${toy.verb}.`;
     if (t) return t.type === 'carry' ? `Press E to pick up the ${t.what}.` : t.type === 'talk' ? `Press E to talk to ${cfg.name}.` : `Press E: ${t.what}.`;
     return '';
@@ -427,6 +471,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
   const tmpEye = new THREE.Vector3(), tmpF = new THREE.Vector3();
   function frame(dt, time) {
     hud.tick(dt, tmp);
+    marks.show(st.phase === 'read' && !st.skill && !st.chat && !st.paused); marks.update(dt, player.pos);
     bursts.update(dt * (cinema.active ? 1 : play.timeScale));
     if (slowUntil && performance.now() > slowUntil) { slowUntil = 0; play.timeScale = 1; }
     for (const sk of Object.values(chain.skills || {})) if (sk.frame) sk.frame(dt, time, st.skill && st.skill.sk === sk);
