@@ -342,13 +342,15 @@ function leadPick(from) {
 // Two laptops, one room code (src/net/room.js). The host keeps the lead they chose; the guest plays the other one.
 // Co-op starts on the skywalk and goes on to the kitchen: both open /skywalk.html?play&room=CODE&as=host|guest&lead=…
 let lobbyRoom = null;
-const leaveRoom = () => { if (lobbyRoom) { lobbyRoom.close(); lobbyRoom = null; } };
+let ownLead = null;   // a guest's own choice of lead, kept while a room has them play the other one
+const leaveRoom = () => { if (lobbyRoom) { lobbyRoom.close(); lobbyRoom = null; } if (ownLead) { state.lead = ownLead; ownLead = null; } };
 const serverText = () => (supabaseReady() ? 'Online' : 'This laptop only');
 const otherLead = (id) => (id === 'tanu' ? 'sam' : 'tanu');
 const leadName = (id) => LEADS.find((l) => l.id === id)?.name || id;
 function playRoom(code, role) { hide(); location.assign(`/skywalk.html?play&room=${code}&as=${role}&lead=${state.lead}`); }
 function together() {
   leaveRoom();
+  state.mode = 'together';   // the corner says "Two" on the room screens, not "Solo"
   const d = { host: 'You get a four-letter code. Read it out to your partner.', join: 'Type the four-letter code your partner reads out.' };
   const desc = box('Description', { text: [d.host], pic: '/home/tile-together.jpg', alt: 'Two people in the kitchen with the thread of light between them.' });
   const showD = (k) => () => { desc.querySelector('.tx p').textContent = d[k]; };
@@ -379,6 +381,7 @@ function host() {
     here.querySelector('b, strong, span:last-child').textContent = on ? '2' : '1';
     begin.disabled = !on;
     status.textContent = on ? 'Your partner is in. Start when you are both ready.' : 'Waiting for your partner to type the code.';
+    ticker.textContent = on ? 'Your partner is in.' : 'Waiting for your partner.';
     if (on) begin.focus();
   };
   openRoom(code, 'host').then((r) => {
@@ -411,7 +414,9 @@ function join() {
         if (!h?.lead) return;
         clearTimeout(lost);
         // the host keeps their lead, you play the other one
-        state.lead = otherLead(h.lead); store.set('lead', state.lead);
+        // (for this room only: backing out gives you your own lead again, and it stays the one the menu remembers)
+        if (!ownLead) ownLead = state.lead;
+        state.lead = otherLead(h.lead); drawHud();   // the corner names the lead you were just given
         msg.replaceChildren(el('b', { text: `In the room. You are ${leadName(state.lead)}.` }), ` Your partner plays ${leadName(h.lead)} and starts the night.`);
       });
       r.onPartner((on) => { if (!on) msg.replaceChildren(el('b', { text: 'Your partner left the room.' }), ' Wait for them, or play solo.'); });
