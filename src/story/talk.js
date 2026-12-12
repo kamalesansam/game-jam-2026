@@ -81,7 +81,7 @@ export function makeTalk(camera) {
         // drops to the bottom of the screen like a subtitle, without its tail
         const off = v.z > 1 || !actor.root.visible || Math.abs(v.x) > 1.02 || v.y < -1.02 || v.y > 1.2;
         b.classList.toggle('pinned', off);
-        const x = off ? w / 2 : Math.min(w - 140, Math.max(140, (v.x + 1) / 2 * w)), y = off ? h - 132 : Math.max(70, (1 - v.y) / 2 * h);
+        const x = off ? w / 2 : Math.min(w - 140, Math.max(140, (v.x + 1) / 2 * w)), y = off ? h - 150 : Math.max(70, (1 - v.y) / 2 * h);
         b.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       }
     },

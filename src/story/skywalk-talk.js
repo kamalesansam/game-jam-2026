@@ -32,13 +32,12 @@ export function makeSkywalkTalk({ camera, st, T, player, partner }) {
   const talk = makeTalk(camera);
   talk.show(false);
   const track = captionTrack(opening(T));
-  let film = false, spoke = false, sent = false;
+  let film = false, spoke = false, sent = false, held = false;
   return {
     talk,
     lines: opening(T),
     start() { talk.show(true); spoke = false; },
     stop() { if (film) track.stop(); film = false; talk.show(false); },
-    pause(on) { talk.pause(on); },
     // a phase of the level begins (after the level has set it up)
     enter(phase) {
       if (film && phase !== 'premo') { film = false; track.stop(); }
@@ -55,7 +54,9 @@ export function makeSkywalkTalk({ camera, st, T, player, partner }) {
       if (film) track.tick(st.t, dt, st.whiteT !== null && st.whiteT !== undefined);
       // sending your partner to the door button, the first time in a run: "Go!"
       if (st.phase === 'live' && st.sent && !sent) { sent = true; talk.say(LINES.sent(player), { next: true }); }
-      if (!st.paused) talk.tick(dt);
+      // a paused level holds the line where it is, voice and all
+      if (!!st.paused !== held) { held = !!st.paused; talk.pause(held); }
+      if (!held) talk.tick(dt);
     },
   };
 }

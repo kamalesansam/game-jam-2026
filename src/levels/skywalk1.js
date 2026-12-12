@@ -716,8 +716,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       st.paused = false; play.frozen = false; hud.show(true); story.start();
       enter(new URLSearchParams(location.search).has('live') ? 'live' : 'premo');
     },
-    pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; story.pause(on); hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },
-    restart() { st.paused = false; play.frozen = false; story.pause(false); hud.card(null); enter('live'); },
+    pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },
+    restart() { st.paused = false; play.frozen = false; hud.card(null); enter('live'); },
     step, frame, skip,
     skipTo(phase, t = 0) { enter(phase); st.t = t; pose(t); },
     // test hook, like play.push: the crowd where they are at chain time t, animated by one frame (frame-by-frame checks)

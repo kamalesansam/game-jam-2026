@@ -26,7 +26,7 @@
 @keyframes bubble-in { from { opacity: 0; margin-top: 8px; } }
 
 /* ---- answering someone: numbered lines above the tip */
-#choice { position: fixed; left: 50%; bottom: 140px; z-index: 22; transform: translateX(-50%); width: min(620px, 90vw); display: grid; gap: 6px;
+#choice { position: fixed; left: 50%; bottom: 164px; z-index: 22; transform: translateX(-50%); width: min(620px, 90vw); display: grid; gap: 6px;
   font-family: var(--font-ui); color: var(--page); pointer-events: none; }
 #choice[hidden] { display: none; }
 #choice p { margin: 0; display: flex; gap: 10px; align-items: baseline; padding: 8px 12px; background: rgba(20, 21, 26, 0.82); border-left: 3px solid var(--accent);
