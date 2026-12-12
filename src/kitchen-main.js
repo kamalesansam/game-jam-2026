@@ -137,7 +137,6 @@ async function walk(opts = {}) {
 play.input.onLockLost = () => { if (play.active) mission.pause(true, true); };
 window.addEventListener('blur', () => { if (play.active) mission.pause(true, true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && play.active) mission.pause(true, true); });
-const NEXT = '/ending.html?play';   // where Enter goes once Grace is saved
 const names = Object.keys(kitchen.cameras);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'f' || e.key === 'F') return;   // full screen is the menu's (src/ui/menu.js), on every screen
@@ -146,11 +145,10 @@ window.addEventListener('keydown', (e) => {
   if (play.active) {
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { const on = !(mission.st.paused || mission.st.menu); mission.pause(on); if (!on) play.input.lock(); }
     else if (mission.st.paused && (e.key === 'r' || e.key === 'R')) { mission.restart(); play.input.lock(); }
-    // after Grace: on to what comes next. Until the gym page exists that is the ending, so the game never stops dead
-    // here (NEXT is the one line to change when level 3 has its page).
-    else if (mission.st.phase === 'done' && e.key === 'Enter' && !mission.st.paused) location.assign(NEXT);
     // to the menu: a fresh page, so the kitchen is freed (src/main.js)
     else if ((mission.st.paused || mission.st.menu || mission.st.phase === 'done' || mission.st.phase === 'lost') && (e.key === 'm' || e.key === 'M')) location.assign('/');
+    // Grace is saved: Enter goes on to level 3, the gym (src/floor-main.js), with the room code if two are playing
+    else if (mission.st.phase === 'done' && e.key === 'Enter' && !mission.st.paused) { const here = new URLSearchParams(location.search), to = new URLSearchParams({ level: '3' }); for (const k of ['room', 'as', 'lead', 'local']) if (here.has(k)) to.set(k, here.get(k)); location.assign('/?' + to); }
     return;
   }
   const i = '123'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);
@@ -173,6 +171,7 @@ function applySettings(v) {
 window.addEventListener('bat:settings', (e) => applySettings(e.detail));
 const clock = new THREE.Clock();
 let frames = 0, acc = 0, warm = 0, slow = 0, lowQuality = false;
+let kitchenDone = false, nextTold = false;
 function dropQuality() { lowQuality = true; kitchen.mirror.visible = false; if (kitchen.topMirror) kitchen.topMirror.visible = false; renderer.shadowMap.enabled = false; scene.traverse((m) => { if (m.material) m.material.needsUpdate = true; }); }
 quality = makeQuality({ renderer, resize, onLow: dropQuality });
 applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null'));
@@ -183,6 +182,12 @@ renderer.setAnimationLoop(() => {
   kitchen.tick(t, camera);
   if (cinema && cinema.active) { cinema.tick(dt); mission.grace.update(dt); }
   else if (play.active) { play.update(dt * juice.scale); mission.frame(dt, t); feel(); } else controls.update();
+  if (!kitchenDone && (mission.st.phase === 'saved' || mission.st.phase === 'done')) {
+    // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
+    kitchenDone = true;
+    try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const got = Array.isArray(v) ? v : []; if (!got.includes(2)) localStorage.setItem('bat.saved', JSON.stringify([...got, 2])); } catch { /* storage off */ }
+  }
+  if (kitchenDone && mission.st.phase === 'done' && !nextTold && mission.st.t > 9) { nextTold = true; mission.hud.tip('Enter for the next level: the gym. M for the menu.', 600); }
   renderer.info.reset();
   post.render(t, dt);
   quality.frame(dt, play.active);   // a slow machine steps the picture down by itself

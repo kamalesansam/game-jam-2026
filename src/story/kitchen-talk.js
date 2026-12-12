@@ -1,6 +1,7 @@
 import { makeTalk } from './talk.js';
 import { afterVision } from './banter.js';
 import { OPEN, ANSWERS, GOOD } from './kitchen-lines.js';
+import { recall, memoryOf, remember, GRACE_AGAIN } from './memory.js';
 
 // What people say in the kitchen (level 2), and talking to Grace. The lines and voices are teammate t4nu's (branch
 // tx4nu-voice, src/missions/kitchen1.js); t4nu's mini missions there (sugar cubes, carrying, coins, talking Grace off her
@@ -36,7 +37,8 @@ export function makeKitchenTalk({ camera, hud, player, partner, grace, banter = 
   const near = () => dist() <= NEAR && facing();
 
   function open() {
-    const line = GRACE.open[st.n % GRACE.open.length]; st.n += 1;
+    // the first time, she remembers the skywalk if the leads met her there (memory.js); then her usual lines
+    const line = (st.n === 0 && recall('grace')) || GRACE.open[st.n % GRACE.open.length]; st.n += 1;
     // three of the four answers, in a new order each time
     // two of the wrong answers and the one that moves her, in a new order each time
     const options = [...GRACE.answers.slice().sort(() => Math.random() - 0.5).slice(0, 2), GRACE.good].sort(() => Math.random() - 0.5);
@@ -56,7 +58,10 @@ export function makeKitchenTalk({ camera, hud, player, partner, grace, banter = 
     const o = st.chat && st.chat.options[i], mine = st.chat && st.chat.words[i];
     if (!o) return;
     close(false);
-    talk.say([[player, mine], [grace, pick(o[1])]], { interrupt: true });
+    // warned again after the bridge, she half believes them (memory.js)
+    const again = memoryOf('grace')?.by && (o === GRACE.answers[0] ? GRACE_AGAIN.run : o === GRACE.answers[3] ? GRACE_AGAIN.future : null);
+    talk.say([[player, mine], [grace, again || pick(o[1])]], { interrupt: true });
+    remember('grace', { told: { ...(memoryOf('grace')?.told || {}), [GRACE.answers.indexOf(o) >= 0 ? 'a' + GRACE.answers.indexOf(o) : 'door']: player.id } });
     if (o === GRACE.good) onGood();
   }
 

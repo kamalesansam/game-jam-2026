@@ -13,11 +13,11 @@ import { music } from '../engine/music.js';
 // a level page records that by adding its id to localStorage 'bat.saved' (a JSON array). ?all opens every built level.
 const LEVELS = [
   { id: 1, name: 'The skywalk', who: 'Four strangers', time: '11:10 PM', built: true, page: '/skywalk.html?play', img: '/home/lobby/lobby-empty-1680.jpg', text: 'A bolt, a pebble and one hairline crack. The span is about to go with four people on it.' },
-  { id: 2, name: 'The cafe kitchen', who: 'Grace', time: '11:20 PM', built: true, page: '/?level=2', pageCheck: false, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
-  { id: 3, name: 'The gym', who: 'Joel', time: '11:31 PM', built: false, img: '/home/tile-howto.jpg', text: 'Not built yet.' },
-  { id: 4, name: 'The car park', who: 'Frank', time: '11:42 PM', built: false, img: '/home/tile-missions.jpg', text: 'Not built yet.' },
-  { id: 5, name: 'The studio', who: 'Claire', time: '11:53 PM', built: false, img: '/home/tile-missions.jpg', text: 'Not built yet.' },
-  { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '12:04 AM', built: false, img: '/home/skywalk.jpg', text: 'Not built yet.' },
+  { id: 2, name: 'The cafe kitchen', who: 'Grace', time: '11:14 PM', built: true, page: '/?level=2', pageCheck: false, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
+  { id: 3, name: 'The gym', who: 'Joel', time: '11:16 PM', built: true, page: '/?level=3', pageCheck: false, img: '/home/level-gym.jpg', text: 'Joel trains late, with his music up. A pin the size of a nail is about to start something.' },
+  { id: 4, name: 'The car park', who: 'Frank', time: '11:18 PM', built: true, page: '/?level=4', pageCheck: false, img: '/home/level-carpark.jpg', text: 'Frank is writing up his log in the basement. A flask left by a stair door is about to start something.' },
+  { id: 5, name: 'The studio', who: 'Claire', time: '11:20 PM', built: true, page: '/?level=5', pageCheck: false, img: '/home/level-studio.jpg', text: 'Claire is going over her notes on the top floor. A coaster on the edge of the bar is about to start something.' },
+  { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '11:22 PM', built: false, img: '/home/skywalk.jpg', text: 'Not built yet.' },
 ];
 const doneLevels = () => { try { const v = JSON.parse(localStorage.getItem('bat.saved')); return Array.isArray(v) ? v : []; } catch { return []; } };
 const ALL_OPEN = new URLSearchParams(location.search).has('all');
@@ -30,9 +30,10 @@ for (const l of LEVELS) Object.defineProperty(l, 'done', { get: () => doneLevels
 const ENDING = Object.keys(import.meta.glob('../ending-main.js')).length
   ? { id: 'end', name: 'The ending', who: 'All six', time: 'After', page: '/ending.html?play', img: '/home/skywalk.jpg', text: 'The west landing, after the last save. Walk out, and take the pebble with you.' } : null;
 // a level with its own page counts as built only when that page is really there: a missing page falls back to the menu,
-// which looked like Start doing nothing. The page names its own script, so the check is exact.
+// which looked like Start doing nothing. The page says which level it is (data-level on its <html>), and that survives
+// the build; the script name does not (Vite renames it), which is why the live site once thought level 1 was missing.
+// Until the answer is in, and if the check itself fails, the level stays built: a slow line must not close New game.
 for (const l of LEVELS) if (l.page && l.pageCheck !== false) {
-  l.built = false;
   fetch(l.page, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => { l.built = /skywalk-main|data-level/.test(t); })
     .catch(() => {}).finally(() => { if (!root.hidden && state.tab === 'home') home(); });
 }
@@ -315,7 +316,7 @@ function modePick() {
       row('Together', () => { state.mode = 'together'; together(); }, { onFocus: showD('together') }),
     ]),
     desc,
-    box('Your game', { kids: [subStrip('Story'), kv('Opens on', 'The skywalk'), kv('First level', openLevels()[0].name), subStrip('Progress'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`), kv('Levels open', `${openLevels().length} of ${MISSIONS.length}`)] }),
+    box('Your game', { kids: [subStrip('Story'), kv('Opens on', 'The skywalk'), kv('First level', (openLevels()[0] || LEVELS[0]).name), subStrip('Progress'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`), kv('Levels open', `${openLevels().length} of ${MISSIONS.length}`)] }),
   )], { backTo: home, tab: 'home', say: 'New game. Choose how you play.' });
 }
 

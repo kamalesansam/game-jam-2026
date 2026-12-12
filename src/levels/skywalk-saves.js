@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { sound } from '../engine/sound.js';
 import { makeEscortLines } from '../story/escort-lines.js';
+import { remember } from '../story/memory.js';
 
 // Getting people off the glass (teammate t4nu's way, src/levels/weigh.js on tx4nu-voice): walk up to someone and press
 // E, and they come with you, a step behind. Press E again and everyone with you waits where they are. Take them off the
@@ -27,12 +28,13 @@ export function makeEscort({ people, player, partner, x0, doorX, prompts, tip, s
     if (!q || q.mode === 'follow') return;
     q.mode = 'follow'; q.leader = who; q.at = null;
     speak(who, q, lines.come(q.a.id));   // either lead: their own voice, and the person answers
+    remember(q.a.id, { by: who.id, waited: false });   // and they will remember who it was (src/story/memory.js)
     sound.play('send', 0.6);
   }
   // E with people behind you and nobody new in reach: they all stop where they are
   function stay(who) {
     const f = followers(who);
-    for (const q of f) { q.mode = 'wait'; q.leader = null; q.at = [q.a.pos.x, q.a.pos.z]; }
+    for (const q of f) { q.mode = 'wait'; q.leader = null; q.at = [q.a.pos.x, q.a.pos.z]; if (!safe(q)) remember(q.a.id, { waited: true }); }   // left out on the glass: they remember that
     if (f.length) speak(who, f[0], lines.wait(f[0].a.id));
   }
 
@@ -80,6 +82,9 @@ export function makeEscort({ people, player, partner, x0, doorX, prompts, tip, s
       if (!s) return;
       s.forEach(([m, x, z], i) => {
         const q = people[i]; if (!q) return;
+        // the guest remembers what the host saw happen (src/story/memory.js)
+        if (typeof m === 'string' && q.mode !== 'follow') remember(q.a.id, { by: m, waited: false });
+        if (m === 1 && q.mode !== 'wait' && !safe(q)) remember(q.a.id, { waited: true });
         if (typeof m === 'string') { q.mode = 'follow'; q.leader = byId(m); } else if (m === 1) { q.mode = 'wait'; q.at = [x, z]; q.leader = null; } else { q.mode = 'own'; q.leader = null; }
         q.net = [x, z];
       });
