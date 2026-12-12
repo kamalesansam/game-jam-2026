@@ -11,8 +11,9 @@ import { deathTrack } from './death.js';
 // seconds away, so the only line then is the one that helps: send your partner to the door button.
 const opening = (T) => [
   [-99, '11:10 PM. The glass skywalk, 24 floors up.'],
-  [-2.4, 'And here it begins: one small pebble beside a floor bolt.'],
-  [0.0, 'A glass pane settles onto the pebble. Ping.'],
+  [-2.4, 'A boy runs out of the lift lobby, kicking a pebble along.'],
+  [-0.7, 'One hard kick. It hits the glass by the floor bolt.'],
+  [0.0, 'The pane settles onto it. Ping. A hairline crack.'],
   [T.bolt, 'The bolt shears. The light strip swings down.'],
   [T.power, 'The power cuts. The east door locks.'],
   [T.brace, 'A cross brace springs loose.'],

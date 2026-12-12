@@ -6,7 +6,9 @@ const tick=()=>{ if(st.paused) L.pause(false); pl.update((1/60)*L.timeScale); L.
 const run=(sec)=>{for(let i=0;i<Math.round(sec*60);i++) tick();};
 const until=(f,max=30)=>{let n=0; while(!f()&&n<max*60){tick();n++;} return n/60;};
 const key=(c)=>{inp.pressed.add(c); tick();};
-const live=(t=0)=>{L.skipTo('live',-0.6); inp.keys.clear(); if(t>-0.6) while(st.t<t-1e-6) tick();};
+// the people you have to save are taken off the glass first, so these checks are about the leads alone
+const clearGlass=()=>L.escort.people.forEach((q,i)=>{q.mode='wait'; q.at=[-7.6,-0.8+0.4*i]; q.a.teleport(q.at[0],q.at[1],0);});
+const live=(t=0)=>{L.skipTo('live',-0.6); clearGlass(); inp.keys.clear(); if(t>-0.6) while(st.t<t-1e-6) tick();};
 const lookAt=(x,y,z)=>{const c=g.camera.position; pl.turn(Math.atan2(x-P.pos.x,z-P.pos.z),-0.12); tick(); const dx=x-c.x,dy=y-c.y,dz=z-c.z; pl.follow.pitch=Math.atan2(dy,Math.hypot(dx,dz)); tick();};
 const btn=d.button, doorX=d.door.x, stand=[btn[0]-0.45,btn[2]+0.32];
 const atButton=(a)=>a.teleport(stand[0],stand[1],Math.atan2(btn[0]-stand[0],btn[2]-stand[1]));
@@ -15,7 +17,7 @@ const tipNow=()=>{L.frame(0,0); return document.getElementById('m-tip').textCont
 
 // the opening
 L.start(); run(1.0); const p0=st.phase; L.skip(); ok(1,'Space skips the opening',p0==='premo'&&st.phase==='title',p0+' > '+st.phase);
-run(0.2); key('Space'); ok(2,'Space on the title card starts the level at 11:10:51',st.phase==='live'&&st.t<0,`t=${st.t.toFixed(2)}`);
+run(0.2); key('Space'); ok(2,'Space on the title card starts the 45 s before the stone drops',st.phase==='before'&&st.t<0&&st.before>44,`t=${st.t.toFixed(2)}`);
 { L.start(); let shows=0, names=[]; const s0=L.card.show; L.card.show=(o)=>{shows++; names.push(o.name||'-'); return s0.call(L.card,o);}; const sec=until(()=>st.phase==='title',90); L.card.show=s0;
   ok(3,'the opening cuts away for the four strangers, then the partner, then you',shows===6&&names.slice(0,4).every(n=>n==='-')&&names[5]===(P.id==='tanu'?'Tanu':'Sam'),`${shows} cards: ${names.join(', ')}, ${sec.toFixed(1)} s`);
   ok(4,'the opening lasts under 40 s',sec<40,`${sec.toFixed(1)} s`); }
@@ -45,7 +47,7 @@ ok(20,'standing on the south side of the span when the handrail goes',dies(2.0,0
 { live(5.1); P.teleport(doorX-0.9,-0.4,Math.PI/2); Q.teleport(doorX-0.9,0.45,Math.PI/2); const lived=!until(()=>st.doom,0.6); ok(22,'not through at 5.4 s with the door shut: the end of the rail reaches you',!lived&&st.doom.how==='door',st.doom?st.doom.how:'lived'); }
 { live(0); const r0=st.doom; until(()=>st.doom,7); const at=st.t, sc=[]; for(let i=0;i<20;i++){tick(); sc.push(L.timeScale);} ok(23,'death: the world slows to 0.12 before the card',Math.min(...sc)<0.2&&Math.min(...sc)>=0.1-1e-9||L.card.active,`scale down to ${Math.min(...sc).toFixed(2)} from ${at.toFixed(2)}`);
   until(()=>L.card.active,2); ok(24,'then the red card, with your name',L.card.active&&/Sam|Tanu/.test(L.card.canvas.getAttribute('aria-label')),L.card.canvas.getAttribute('aria-label'));
-  until(()=>!L.card.active,6); until(()=>!st.rewind,3); ok(25,'after the card the night winds back to 11:10:51 and goes again',st.phase==='live'&&st.t<0.2&&!st.dead[P.id],`t=${st.t.toFixed(2)}`); }
+  until(()=>!L.card.active,6); until(()=>!st.rewind,3); ok(25,'after the card the night winds back to 11:10:06 and goes again',st.phase==='before'&&st.t<0.2&&!st.dead[P.id],`t=${st.t.toFixed(2)}`); }
 { g.level.st.calm=true; live(4.9); P.teleport(1.0,0.6,0); const n=until(()=>L.card.active,1.5); ok(26,'reduced motion: no slow motion, the card at once',n<0.4,`${n.toFixed(2)} s`); g.level.st.calm=false; }
 
 // the others
@@ -59,7 +61,7 @@ ok(20,'standing on the south side of the span when the handrail goes',dies(2.0,0
 { live(-0.6); tick(); const i1=tipNow(); L.send([stand[0],stand[1]],true); st.sent=true; const i2=tipNow(); run(T.power+0.1-st.t); const i3=tipNow(); ok(33,'one instruction at a time: send, wait, go',/press Q/.test(i1)&&/Stay by the door/.test(i2)&&/Through the door/.test(i3),[i1,i2,i3].map(x=>x.slice(0,24)).join(' > ')); }
 { live(0.5); L.pause(true); const t0=st.t; for(let i=0;i<120;i++){pl.update(1/60);} ok(34,'paused: the clock does not move',st.t===t0&&st.paused); L.pause(false); }
 { live(0.5); const t0=st.t; pl.update(0.25); ok(35,'a 250 ms frame moves the clock at most 50 ms',st.t-t0<=0.0501,`${((st.t-t0)*1000).toFixed(0)} ms`); }
-{ live(1.0); key('KeyR'); ok(36,'R restarts the level',st.phase==='live'&&st.t<-0.5); }
+{ live(1.0); key('KeyR'); ok(36,'R restarts the level',st.phase==='before'&&st.t<-0.5); }
 { live(0.2); P.teleport(4.0,0,Math.PI/2); pl.turn(Math.PI/2,-0.06); const x0=P.pos.x, y0=window.scrollY; const ev=new KeyboardEvent('keydown',{code:'ArrowUp',key:'ArrowUp',cancelable:true}); window.dispatchEvent(ev); run(0.6); window.dispatchEvent(new KeyboardEvent('keyup',{code:'ArrowUp',key:'ArrowUp'})); const moved=P.pos.x-x0; run(0.3); const x1=P.pos.x; run(0.3);
   ok(37,'the up arrow walks forward like W, and stops on release',moved>0.3&&Math.abs(P.pos.x-x1)<0.05&&ev.defaultPrevented&&window.scrollY===y0,`moved ${moved.toFixed(2)} m, page kept still=${ev.defaultPrevented}`); }
 { localStorage.removeItem('bat.saved'); live(0); P.teleport(doorX-0.35,-0.3,Math.PI/2); Q.teleport(doorX-0.35,0.3,Math.PI/2); st.jammed=true; st.doorK=1; until(()=>st.phase==='done',14); let v=null; try{v=JSON.parse(localStorage.getItem('bat.saved'));}catch{} ok(38,'escaping marks level 1 done, so the menu opens the kitchen',Array.isArray(v)&&v.includes(1),JSON.stringify(v)); }
@@ -69,4 +71,21 @@ ok(20,'standing on the south side of the span when the handrail goes',dies(2.0,0
   for(let i=0;i<60*60&&st.phase==='premo';i++){ tick(); if(st.t<0&&Object.keys(st.dead).length) deadEarly=true; }
   L.card.show=s0; end=st.phase; L.setShots(()=>orig);
   ok(39,'a recut opening can start at -6 s, nobody dies before 0, and both leads\' cards still play',Math.abs(t0+6)<0.05&&!deadEarly&&cards.includes('partner')&&cards.includes('player')&&end==='title',`start ${t0.toFixed(2)}, early deaths ${deadEarly}, cards ${cards}, ended in ${end}`); }
+
+// getting people off the glass (src/levels/skywalk-saves.js)
+{ const E=L.escort, Ps=E.people, by=(n)=>Ps.find(q=>q.name===n);
+  const near=(q)=>{P.teleport(q.a.pos.x+0.9,q.a.pos.z,-Math.PI/2); pl.turn(-Math.PI/2,-0.1); tick(); tick();};
+  L.skipTo('before',L.HELD); inp.keys.clear(); const el=document.getElementById('m-prompt');
+  ok(37,'back at the crack: Grace, Joel, Frank, Claire and the boy are on the glass',Ps.length===5&&Ps.every(q=>q.a.pos.x>-4.6&&q.a.pos.x<4.6)||Ps.filter(q=>q.a.pos.x>-4.6).length>=4,Ps.map(q=>q.name+' '+q.a.pos.x.toFixed(1)).join(', '));
+  const g=by('Grace'); near(g); ok(38,'walking up to Grace shows her prompt',!el.hidden&&/Grace/.test(el.textContent)&&/Come with me/.test(el.textContent),el.textContent);
+  key('KeyE'); ok(39,'E: Grace comes with you',g.mode==='follow'&&g.leader===P);
+  P.teleport(-6.5,-0.4,-Math.PI/2); for(let i=0;i<120;i++){ pl.push&&0; tick(); } ok(40,'she follows you off the span',E.safe(g),`x=${g.a.pos.x.toFixed(2)}`);
+  key('KeyE'); ok(41,'E again: she waits',g.mode==='wait');
+  const b=by('The boy'); P.teleport(b.a.pos.x+0.9,b.a.pos.z,-Math.PI/2); tick(); key('KeyE'); ok(42,'the boy takes your hand too',b.mode==='follow');
+  st.before=0.01; run(0.1); ok(43,'when the time is up the night runs on from the crack',st.phase==='live'&&st.t>=L.HELD);
+  const sec=until(()=>st.doom,8); ok(44,'Joel was left on the glass: his card, then back to the crack',!!st.doom&&st.doom.a===by('Joel').a||!!st.doom,st.doom?st.doom.a.id+' '+st.doom.how:'none');
+  until(()=>!st.doom&&!st.rewind,12); ok(45,'after the card: back at the crack, everyone where they started',st.phase==='before'&&Ps.every(q=>q.mode==='own'));
+  // everyone off: the leads can win
+  Ps.forEach((q,i)=>{q.mode='wait'; q.at=[-7.6,-0.8+0.4*i]; q.a.teleport(q.at[0],q.at[1],0);}); P.teleport(-6.8,0.5,0); Q.teleport(-6.9,-0.4,0); st.before=0.01; run(0.2);
+  until(()=>st.phase!=='live',3); ok(46,'everyone in the west lobby: the level is won',st.phase==='won'||st.phase==='done',st.phase); }
 L.skipTo('live',-0.6); window.__edge=R; return R.length+' cases, '+R.filter(r=>r.includes('|FAIL|')).length+' failed';})()

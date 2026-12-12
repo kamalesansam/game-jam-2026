@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>By a Thread: the tower</title>
+    <meta name="description" content="Someone in this tower dies at 11:14. Ride the lift, read the rooms and find them first." />
+    <link rel="preload" as="font" type="font/woff2" crossorigin="anonymous" href="/fonts/barlow-600.woff2" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/tower/tower.css" />
+    <style>
+      @font-face { font-family: "Barlow"; src: url("/fonts/barlow-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+      @font-face { font-family: "Barlow"; src: url("/fonts/barlow-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage" aria-label="The tower"></canvas>
+    <div id="hud">
+      <p id="hud-stats" hidden></p>
+    </div>
+    <p id="small" hidden>By a Thread needs a window at least 900 pixels wide. Make this one wider, or open it on a laptop.</p>
+    <script type="module" src="/src/tower-main.js"></script>
+  </body>
+</html>

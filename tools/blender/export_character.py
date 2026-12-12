@@ -14,6 +14,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 argv = sys.argv[sys.argv.index("--") + 1:]
 NAME, ID = argv[0], argv[1]
 SEX = argv[2] if len(argv) > 2 else ("f" if NAME.startswith("Female") else "m")
+KICK = "kick" in argv[3:]   # also make a "kick" clip (the kid on the skywalk)
 SRC = os.path.join(ROOT, "assets-src", "rocketbox", NAME)
 ANIMS = os.path.join(ROOT, "assets-src", "rocketbox", "anims")
 OUT = os.path.join(ROOT, "public", "characters")
@@ -26,6 +27,10 @@ scene.render.fps = 30
 bpy.ops.import_scene.fbx(filepath=os.path.join(SRC, "Export", NAME + ".fbx"))
 arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
 meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+# the children's rigs are named Bip02: the clips and the game look for Bip01 (renaming a bone renames its vertex group)
+for b in arm.data.bones:
+    if b.name.startswith("Bip02"):
+        b.name = "Bip01" + b.name[5:]
 for o in list(bpy.data.objects):
     if o.type == "EMPTY":
         bpy.data.objects.remove(o, do_unlink=True)
@@ -166,14 +171,17 @@ def upd():
 
 
 upd()
-eyes = (W @ P["Bip01 LEye"].head + W @ P["Bip01 REye"].head) / 2
-fwd = eyes - W @ P["Bip01 Head"].head
-fwd.z = 0
-fwd.normalize()
 up = Vector((0, 0, 1))
 left = W @ P["Bip01 L UpperArm"].head - W @ P["Bip01 R UpperArm"].head
 left.z = 0
 left.normalize()
+if "Bip01 LEye" in P:
+    eyes = (W @ P["Bip01 LEye"].head + W @ P["Bip01 REye"].head) / 2
+    fwd = eyes - W @ P["Bip01 Head"].head
+else:   # the children have no eye bones: forward is across the shoulders
+    fwd = left.cross(up)
+fwd.z = 0
+fwd.normalize()
 
 base = {pb.name: (pb.location.copy(), pb.rotation_quaternion.copy()) for pb in P}
 arm.animation_data.action = None
@@ -194,7 +202,8 @@ def key_all(frame):
 
 key_all(1)
 key_all(19)
-CHILD = {"Bip01 R UpperArm": "Bip01 R Forearm", "Bip01 R Forearm": "Bip01 R Hand", "Bip01 R Hand": "Bip01 R Finger2"}
+CHILD = {"Bip01 R UpperArm": "Bip01 R Forearm", "Bip01 R Forearm": "Bip01 R Hand", "Bip01 R Hand": "Bip01 R Finger2",
+         "Bip01 R Thigh": "Bip01 R Calf", "Bip01 R Calf": "Bip01 R Foot", "Bip01 L UpperArm": "Bip01 L Forearm"}
 
 
 def aim(name, d_world):
@@ -215,8 +224,34 @@ aim("Bip01 R Hand", (fwd * 1.0 - up * 0.1).normalized())
 for n in ("Bip01 R UpperArm", "Bip01 R Forearm", "Bip01 R Hand"):
     P[n].keyframe_insert("rotation_quaternion", frame=9)
     P[n].keyframe_insert("rotation_quaternion", frame=12)
-bpy.ops.object.mode_set(mode="OBJECT")
 clips["reach"] = reach
+
+# kick (0.75 s): the right leg draws back, swings through the ball of the foot, and follows through; arms counter
+if KICK:
+    kick = bpy.data.actions.new("kick")
+    kick.use_fake_user = True
+    arm.animation_data.action = kick
+    for pb in P:
+        pb.location, pb.rotation_quaternion = base[pb.name]
+    key_all(1)
+    LEG = ("Bip01 R Thigh", "Bip01 R Calf")
+    def legkey(f):
+        for n in LEG + ("Bip01 L UpperArm",):
+            P[n].keyframe_insert("rotation_quaternion", frame=f)
+    aim("Bip01 R Thigh", (-fwd * 0.35 - up).normalized()); aim("Bip01 R Calf", (-fwd * 1.0 - up * 0.55).normalized())
+    aim("Bip01 L UpperArm", (fwd * 0.45 + left * 0.25 - up).normalized()); legkey(7)
+    for pb in P:
+        if pb.name in LEG + ("Bip01 L UpperArm",):
+            pb.rotation_quaternion = base[pb.name][1]
+    aim("Bip01 R Thigh", (fwd * 0.75 - up).normalized()); aim("Bip01 R Calf", (fwd * 0.85 - up * 0.7).normalized())
+    aim("Bip01 L UpperArm", (-fwd * 0.3 + left * 0.35 - up).normalized()); legkey(11)
+    for pb in P:
+        if pb.name in LEG + ("Bip01 L UpperArm",):
+            pb.rotation_quaternion = base[pb.name][1]
+    aim("Bip01 R Thigh", (fwd * 0.55 - up).normalized()); aim("Bip01 R Calf", (fwd * 0.2 - up).normalized()); legkey(15)
+    key_all(23)
+    clips["kick"] = kick
+bpy.ops.object.mode_set(mode="OBJECT")
 
 # orientation: face -Y in Blender (which is +Z in glTF), feet at origin
 arm.animation_data.action = None

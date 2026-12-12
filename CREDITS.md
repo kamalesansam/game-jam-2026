@@ -148,14 +148,16 @@ The breaks and crashes in `public/sfx` are cut and layered from these recordings
 | Air (or steam) pressure release | freesound_community | https://pixabay.com/sound-effects/technology-air-or-steam-pressure-release-29600/ | steam pipe |
 | Wood crack | nematoki | https://pixabay.com/sound-effects/nature-wood-crack-493327/ | peg snapping, parts letting go |
 | Cinematic Rumble | freesound_community | https://pixabay.com/sound-effects/film-special-effects-cinematic-rumble-106063/ | rumble under the rib, groan and collapse |
+| Gentle Rain on Window | Eryliaa | https://pixabay.com/sound-effects/nature-gentle-rain-on-window-350529/ | the rain (`public/sfx/rain.mp3`, 45 s looped) |
 
-The smaller sounds (clicks, hum, rain) are made live in the browser by `src/engine/sound.js`.
+The smaller sounds (clicks, hum) are made live in the browser by `src/engine/sound.js`.
 
 ## Characters and animation
 
 | Asset | Author | Licence | Source | Used as |
 |---|---|---|---|---|
 | Rocketbox avatars (Male_Adult_17 and look-dev options) and in-place clips (idle_neutral_01, walk_neutral_01, run_slow_01) | Microsoft | MIT | https://github.com/microsoft/Microsoft-Rocketbox | `public/characters/temp.glb` stand-in; option renders |
+| Rocketbox child avatar Male_Child_01 (the boy with the pebble on the skywalk), with in-place clips; its kick clip is keyed by tools/blender/export_character.py | Microsoft | MIT | https://github.com/microsoft/Microsoft-Rocketbox | `public/characters/kid.glb` |
 | Riya-Realistic girl (look-dev option) | giyas3dartist | Fab Standard License | https://www.fab.com/listings/40fcda7b-ca5b-4d0a-a8d1-eef4d79867e7 | option render only |
 | Scanned rigged man Eric (look-dev option) | 1-3D.com | CC BY 4.0 | https://sketchfab.com/3d-models/scanned-rigged-man-eric-d9ee4f1001af42c0a071a390ba187287 | option render only |
 | Just man (look-dev option) | vrimen | CC BY 4.0 | https://sketchfab.com/3d-models/just-man-e77a26778dc14b3c8f4838fe6a827dc3 | option render only |
