@@ -41,7 +41,35 @@ const readTime = (text) => (text ? 1.3 + 0.05 * text.length : 0);   // the same 
 const pace = (shots) => shots.map((s) => (s.card ? s : { ...s, dur: Math.max(s.dur * 1.5, readTime(s.caption)) }));
 export async function makeChainLevel({ cfg, room, play, scene, camera, renderer, cinema }) {
   const hud = makeHud(camera);
-  const talk = makeTalk(camera);
+  // Speech bubbles (shared talk.js) follow a speaker's feet and vanish when that speaker is behind the camera or hidden.
+  // In these rooms the partner waits at the door and Joel lies on a bench, so most lines were never seen.
+  // Every speaker gets a stand-in for the bubbles: it sits over the speaker's real head while that is in frame,
+  // and at a fixed place on the screen when it is not. No line is lost, and each bubble still carries the name.
+  const bubbles = makeTalk(camera);
+  const standIns = new Map(), headAt = new THREE.Vector3(), headNdc = new THREE.Vector3();
+  const standIn = (a) => {
+    let s = standIns.get(a);
+    if (!s) { s = { id: a.id, root: new THREE.Object3D(), height: -0.28, of: a, head: null }; standIns.set(a, s); }
+    return s;
+  };
+  const placeStandIns = () => {
+    for (const s of standIns.values()) {
+      const a = s.of;
+      if (s.head === null) { s.head = false; a.root.traverse((o) => { if (!s.head && o.isBone && /head$/i.test(o.name)) s.head = o; }); }
+      if (s.head) { s.head.getWorldPosition(headAt); headAt.y += 0.34; } else { headAt.copy(a.root.position); headAt.y += (a.height || 1.75) + 0.28; }
+      headNdc.copy(headAt).project(camera);
+      const seen = a.root.visible && headNdc.z < 1 && Math.abs(headNdc.x) < 0.9 && headNdc.y < 0.92 && headNdc.y > -0.5;
+      if (!seen) headAt.set(a === player ? -0.45 : a === partner ? 0.45 : 0, a === who ? 0.5 : 0.12, 0.5).unproject(camera);
+      s.root.position.copy(headAt);   // talk.js adds height + 0.28 to this; the stand-in's height is -0.28, so nothing is added
+    }
+  };
+  const talk = {
+    get busy() { return bubbles.busy; },
+    say(lines, o) { bubbles.say(lines.map(([a, text, opt]) => [a && standIn(a), text, opt]), o); },
+    stop() { bubbles.stop(); },
+    show(on) { bubbles.show(on); },
+    tick(dt) { placeStandIns(); bubbles.tick(dt); },
+  };
   const bursts = makeBursts(room.group);
   // the level's own small-thing-big-effect game (a skill), with its box of words and gauges, bottom left
   const skillBox = document.createElement('div'); skillBox.id = 'skill'; skillBox.hidden = true;
