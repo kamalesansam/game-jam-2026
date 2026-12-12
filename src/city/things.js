@@ -360,7 +360,7 @@ export function downpipe(ctx, street) {
   const N = 160, pos = new Float32Array(N * 3), drops = Array.from({ length: N }, () => ({ t: Math.random(), x: 0, z: 0 }));
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const stream = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x9fb8d0, size: 0.035, transparent: true, opacity: 0.8, depthWrite: false })); stream.frustumCulled = false; group.add(stream);
-  const gym = street.doors.find((d) => d.id === 'gym').sign;
+  const gym = street.signs.gym;
   let nextSpark = 1, state = 'bad', flick = 0, glow = 1;
   function tick(dt) {
     // the shoe turns between its two aims

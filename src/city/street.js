@@ -12,9 +12,10 @@ export const LANE = -2.2;         // traffic drives on the left: eastbound in th
 export const DOORS = [
   { id: 'skywalk', n: 1, x: -27, side: -1, sign: 'SKYWALK', sub: 'LIFT', page: '/skywalk.html?play&from=city', name: 'the skywalk lift', color: [0.75, 0.86, 1.0] },
   { id: 'kitchen', n: 2, x: -9, side: -1, sign: 'CAFE', sub: 'OPEN LATE', page: '/?level=2&from=city', name: 'the cafe', color: [1.0, 0.32, 0.26] },
-  { id: 'gym', n: 3, x: -12, side: 1, sign: 'GYM', sub: '24 HOURS', page: '/level.html?room=gym&play&from=city', name: 'the gym', color: [0.9, 0.94, 1.0] },
-  { id: 'carpark', n: 4, x: 16.5, side: 1, sign: 'P', sub: 'CAR PARK', page: '/level.html?room=carpark&play&from=city', name: 'the car park', color: [1.0, 0.62, 0.22] },
-  { id: 'studio', n: 5, x: 18, side: -1, sign: 'STUDIO', sub: 'NO. 5', page: '/level.html?room=studio&play&from=city', name: 'the studio', color: [0.92, 0.92, 0.95] },
+  // the gym, the car park and the studio are only shops on the street now (their rooms were taken out, 12 Dec)
+  { id: 'gym', kind: 'shop', x: -12, side: 1, sign: 'GYM', sub: '24 HOURS', name: 'the gym', color: [0.9, 0.94, 1.0] },
+  { id: 'carpark', kind: 'shop', x: 16.5, side: 1, sign: 'P', sub: 'CAR PARK', name: 'the car park', color: [1.0, 0.62, 0.22] },
+  { id: 'studio', kind: 'shop', x: 18, side: -1, sign: 'STUDIO', sub: 'NO. 5', name: 'the studio', color: [0.92, 0.92, 0.95] },
   // the worlds: physics playgrounds, each its own page, grouped at the east end under the WORLDS sign.
   // Add a world by adding a line here (x on the north side between 25 and 37, or the south side between 26 and 37).
   { id: 'domino', kind: 'world', x: 27.5, side: -1, sign: 'DOMINO CITY', sub: 'TIP ONE', page: '/world.html?w=domino&from=city', name: 'Domino city', color: [0.95, 0.95, 0.95], tone: ['#f4f2ee', '#2a2a2c'] },
@@ -265,7 +266,7 @@ export async function buildStreet(renderer, onProgress) {
   for (const sx of [-1, 1]) { const b = box(6, 30, 40, new THREE.MeshStandardMaterial({ color: 0x0c0d10, roughness: 1 })); b.position.set(sx * 78, 15, 0); group.add(b); }
 
   // ---------------------------------------------------------------- shopfronts and doors
-  const doors = [];
+  const doors = [], signs = {};
   const shop = (x0, x1, side, kind, tones) => {
     const g = shopGlass(kind, x1 - x0, 3.1, tones);
     g.position.set((x0 + x1) / 2, 1.85, side * 12.95); if (side > 0) g.rotation.y = Math.PI; group.add(g);
@@ -299,6 +300,8 @@ export async function buildStreet(renderer, onProgress) {
     const sg = signPlane(d.sign, d.sub, { w: big ? 1.6 : world ? 3.6 : 3.4, h: big ? 1.6 : world ? 0.9 : 1.0, color: d.color, box: big || d.id === 'skywalk' });
     sg.position.set(big ? d.x - 4 : d.x, big ? 4.3 : 4.05, zf - d.side * 0.12); if (d.side > 0) sg.rotation.y = Math.PI; group.add(sg);
     // the open/closed lamp beside the door
+    signs[d.id] = sg;
+    if (d.kind === 'shop') { strip.material.color.setRGB(0.5, 0.5, 0.55); continue; }   // a shop: lit, but not a way in
     doors.push({ ...d, frame, panel, strip, sign: sg, at: new THREE.Vector3(d.x, 0, d.side * 11.9), glass: glassOf[d.id] || null });
   }
   // shop light spilling onto the wet pavement (one live light per shopfront, no shadows; one for each row of worlds)
@@ -308,7 +311,7 @@ export async function buildStreet(renderer, onProgress) {
   }
 
   // ---------------------------------------------------------------- two gantries over the road: MYSTERY to the west, WORLDS to the east
-  for (const [x, title, sub, col] of [[-33, 'MYSTERY', 'FIVE ROOMS  ·  ONE NIGHT', [1.0, 0.3, 0.26]], [23, 'WORLDS', 'SMALL PUSH  ·  BIG FALL', [0.92, 0.94, 1.0]]]) {
+  for (const [x, title, sub, col] of [[-33, 'MYSTERY', 'ONE NIGHT  ·  ONE THREAD', [1.0, 0.3, 0.26]], [23, 'WORLDS', 'SMALL PUSH  ·  BIG FALL', [0.92, 0.94, 1.0]]]) {
     for (const z of [-5.0, 5.0]) { const post = box(0.22, 6.6, 0.22, darkSteel); post.position.set(x, 3.3, z); group.add(post); solid('gantry', x, 1.5, z, 0.15, 1.5, 0.15); }
     const beam = box(0.3, 0.3, 10.2, darkSteel); beam.position.set(x, 6.6, 0); group.add(beam);
     for (const ry of [Math.PI / 2, -Math.PI / 2]) {   // lit on both faces
@@ -432,7 +435,7 @@ export async function buildStreet(renderer, onProgress) {
   put('stool', 'Barrel_01', { height: 0.9 }, 36.5, -7.5);
 
   return {
-    group, env, colliders, props, doors, lamps, spills, ramp: { pivot, arm, beacon, beaconLight, slope }, bridge,
+    group, env, colliders, props, doors, signs, lamps, spills, ramp: { pivot, arm, beacon, beaconLight, slope }, bridge,
     data: { size: [W, H, D], colliders, spots: { start_a: [-31, 0, 8.5], start_b: [-31.8, 0, 9.6] } },
     lampModel, models: { van: () => prop('delivery_van', { longest: 5.2 }), trolley: () => prop('shopping_trolley', { height: 1.0 }), junction: () => prop('utility_box_01', { height: 1.4 }), power: () => prop('power_box_01', { height: 0.8 }), box: () => prop('cardboard_box_01', { width: 0.55 }) },
   };
