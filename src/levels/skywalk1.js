@@ -4,7 +4,6 @@ import { loadPerson } from '../engine/people.js';
 import { makeHud } from '../missions/hud.js';
 import { sound } from '../engine/sound.js';
 import { makeDeathCard, portraitOf } from '../ui/deathcard.js';
-import { HairSway } from '../engine/hairsway.js';
 import { makeShots } from './skywalk1-shots.js';
 import { makeSparks } from './skywalk1-sparks.js';
 import { makeCollapse } from './skywalk1-physics.js';
@@ -116,8 +115,6 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     { a: await mk('stranger_rib', 0, 0, null, 'stranger_technician'), x: 1.7, z: -0.7, v: 0.28, hit: 'rib' },
   ];
   const crowd = [...four.map((f) => f.a), ...strangers.map((s) => s.a)];
-  // long hair swings after the body has been posed (the avatar thread's hair bones; inert on a model without them)
-  const sways = [player, partner, ...crowd].map((a) => [a, new HairSway(a.look.model)]);
   const portraits = new Map();
   const portrait = (a) => { if (!portraits.has(a)) portraits.set(a, portraitOf(renderer, a.look)); return portraits.get(a); };
 
@@ -623,7 +620,6 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     hud.tick(dt, tmp);
     layDead();
     lookDown();
-    for (const [a, sw] of sways) if (a.root.visible) sw.update(dt * st.timeScale);
     fill.intensity = st.phase === 'off' ? 0 : st.phase === 'premo' ? 2.2 : 1.2;
     fill.position.copy(camera.position).y += 0.35;
     key.intensity = st.phase === 'premo' ? 8 : 0;
