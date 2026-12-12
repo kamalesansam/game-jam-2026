@@ -4,6 +4,7 @@ import { loadPerson } from '../engine/people.js';
 import { makeHud } from '../missions/hud.js';
 import { hints } from '../story/hints.js';
 import { failure } from '../story/failure.js';
+import { handOff } from '../story/handoff.js';
 import { sound } from '../engine/sound.js';
 import { coins } from '../story/coins.js';
 import { makeTalk } from '../story/talk.js';
@@ -260,7 +261,9 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       const pay = !st.savedPaid, plus = pay ? ' +50 coins.' : '';
       const how = st.cut.root ? 'root' : (cfg.rule ? st.cut.a || st.cut.b : st.cut.a && st.cut.b) ? 'strands' : 'away';
       // straight to the hand-off: you made it, and which level is next
-      hud.result('You made it.', `${cfg.text.saved[how][0]} ${cfg.next ? `Next: level ${cfg.id + 1}, ${cfg.nextName}.` : 'That was the last floor.'}${plus}`);
+      // the same full-screen card every level uses (src/story/handoff.js); the last floor keeps its own closing line
+      if (cfg.next) st.handOff = handOff({ next: { n: cfg.id + 1, name: cfg.nextName }, saved: `${cfg.savedFrom || cfg.text.saved[how][0]}${plus}`, isPaused: () => st.paused, go: () => { st.handOff = null; if (st.phase === 'saved') enter('done'); } });
+      else hud.result('You made it.', `${cfg.text.saved[how][0]} That was the last floor.${plus}`);
       if (pay) { st.savedPaid = true; coins.add(50, `${cfg.name} saved`); }
       st.saved = true; drawPanel();
       try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const list = Array.isArray(v) ? v : []; if (!list.includes(cfg.id)) localStorage.setItem('bat.saved', JSON.stringify([...list, cfg.id])); } catch { /* no storage */ }
@@ -471,7 +474,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       return;
     }
     if (st.phase === 'live') return;
-    if (st.phase === 'saved') { stepWho(dt); stepPartner(dt); if (st.t >= 2.6 || play.input.hit('Enter') || play.input.hit('Space')) enter('done'); return; }
+    if (st.phase === 'saved') { stepWho(dt); stepPartner(dt); if (!st.handOff && (st.t >= 2.6 || play.input.hit('Enter') || play.input.hit('Space'))) enter('done'); return; }
     if (st.phase === 'miss') { player.locked = true; if (input.hit('KeyR')) { player.locked = false; level.again(); } return; }
     if (st.phase === 'done') { stepWho(dt); stepPartner(dt); st.doneT = (st.doneT || 0) + dt; if (st.doneT >= 0.2 && level.onDone) { const go = level.onDone; level.onDone = null; go(); } }   // on by itself, as Enter does
   }
