@@ -12,6 +12,7 @@ import { music } from '../engine/music.js';
 import { makeThreadCard, preloadPortraits } from './threadcard.js';
 import { makeTally, mark } from './tally.js';
 import { makePraise } from './praise.js';
+import { personal } from '../net/player.js';   // "You saved Grace" reads "Riya saved Grace" for a player who gave a name
 
 const SLOW = 0.2, MISS = 1.6, TURN = 0.9, WHIP = 0.28;
 const ease = (k) => k * k * (3 - 2 * k), clamp = (x) => Math.min(1, Math.max(0, x));
@@ -34,8 +35,8 @@ export function makeSaveBeat({ play, camera }) {
     card.hide(); music.duck('save', false);
     play.cinema = c.before.cinema; camera.fov = c.before.fov; camera.updateProjectionMatrix();
     // the reward (src/ui/praise.js): "YOU SAVED / GRACE" in light, with the faces under it
-    const m = /^you saved\s+(.+)$/i.exec(c.line || '');
-    praise.show({ ...(c.praise || (m ? { kicker: 'You saved', hero: m[1] } : { kicker: '', hero: c.line || c.name })), end: c.after });
+    const m = /^(.+ saved)\s+(.+)$/i.exec(c.line || '');
+    praise.show({ ...(c.praise || (m ? { kicker: m[1], hero: m[2] } : { kicker: '', hero: c.line || c.name })), end: c.after });
     tally.show(c.id, praise.secs + 0.5);
     if (c.done) c.done();
   }
@@ -51,6 +52,7 @@ export function makeSaveBeat({ play, camera }) {
     run({ id, actor = null, name, time = '', line = '', miss = null, turnTo = null, praise: words = null, done = null, after = null }) {
       if (cur) finish();
       mark(id, time);
+      line = personal(line); if (words) words = { ...words, kicker: personal(words.kicker) };
       cur = { id, actor, name, time, line, miss, turnTo, praise: words, done, after, t: 0, stage: 'miss', before: { cinema: play.cinema, fov: camera.fov }, face: null, carded: false };
       music.duck('save', true); sound.play('heartbeat');
       if (reduced.matches || !miss) cur.t = MISS;   // no slow shot: straight to the person, then the card
