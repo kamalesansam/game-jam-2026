@@ -113,7 +113,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   }
   function coopSend() {
     const now = performance.now();
-    if (!together() || now - coop.sentAt < 90) return;
+    if (!together() || now - coop.sentAt < 120) return;   // about eight a second each: Supabase's free tier allows 100 messages a second for the whole project
     coop.sentAt = now;
     const m = { x: +player.pos.x.toFixed(3), z: +player.pos.z.toFixed(3), f: +player.facing.toFixed(3), ph: st.phase, paused: !!st.paused };
     if (coop.host) m.s = { ph: st.phase, t: st.t, cut: st.cut, burned: st.burned, held: st.held, slipped: !!st.slipped, late: st.late, near: st.near, result: st.result, rw: !!st.rewind, rwT: st.rewindT || 0, gU: graceU, gW: graceWant };
