@@ -1,0 +1,16 @@
+/* The chain worlds: words on screen only. Red, black and silver; one face (see src/style.css). */
+#w-ui { position: fixed; inset: 0; pointer-events: none; font-family: var(--font-ui); color: #e9e9ee; z-index: 4; }
+#w-ui p { margin: 0; }
+#w-title { position: absolute; left: 24px; top: 22px; font-size: 22px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; }
+#w-goal { position: absolute; left: 24px; top: 54px; max-width: 30rem; font-size: 15px; line-height: 1.45; color: #b9bcc6; }
+#w-keys { position: absolute; left: 24px; bottom: 22px; max-width: 40rem; font-size: 13px; line-height: 1.5; color: #9a9ea8; }
+#w-tip { position: absolute; left: 50%; bottom: 86px; transform: translateX(-50%); max-width: 34rem; text-align: center; font-size: 16px; font-weight: 600; line-height: 1.4;
+  opacity: 0; transition: opacity 300ms ease; text-shadow: 0 1px 8px #000; }
+#w-tip.on { opacity: 1; }
+#w-card { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; text-align: center;
+  background: radial-gradient(ellipse at center, rgba(8,8,10,0.55), rgba(8,8,10,0.88)); pointer-events: none; }
+#w-card[hidden] { display: none; }
+#w-card .w-big { font-size: clamp(2rem, 1.3rem + 2.6vw, 3.4rem); font-weight: 700; line-height: 1.05; letter-spacing: -0.01em; max-width: 20ch; color: #f2f2f5; }
+#w-card .w-big::after { content: ''; display: block; width: 56px; height: 3px; margin: 18px auto 0; background: #c8231b; }
+#w-card .w-small { font-size: 17px; line-height: 1.5; max-width: 36rem; color: #c3c6cf; }
+#w-card .w-cardkeys { font-size: 14px; font-weight: 600; color: #8e929c; letter-spacing: 0.04em; }
