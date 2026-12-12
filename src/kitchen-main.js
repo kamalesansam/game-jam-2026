@@ -124,7 +124,7 @@ async function walk(opts = {}) {
       if (!opts.go && !introSeen && introDue()) { introSeen = true; sound.unlock(); await showIntro(); }
       // Space on the card skips the vision it leads into: the room is still set up, only the film is not played.
       // The hand-off from the skywalk (go) plays the vision at once, with no chapter card before it.
-      const chapter = opts.go ? { skip: false } : await showChapter({ n: 2, title: 'The cafe kitchen', vision: false });
+      const chapter = opts.go ? { skip: false } : await showChapter({ n: 2, title: 'The cafe kitchen', vision: true });
       // the film plays on the live room: Grace at her mat, the leads out of shot
       mission.grace.root.visible = true; mission.player.root.visible = false; mission.partner.root.visible = false;
       mission.grace.teleport(kitchen.data.spots.mat[0], kitchen.data.spots.mat[2]);
