@@ -21,6 +21,7 @@ def words(t): return re.sub(r'[^a-z ]+', ' ', t.lower().replace("'", '')).split(
 lines = json.loads(subprocess.run(['node', os.path.join(HERE, 'lines.mjs')], capture_output=True, text=True, check=True).stdout)
 out = os.path.join(ROOT, 'public/voices', who); os.makedirs(out, exist_ok=True)
 todo = [l for l in lines if again or not os.path.exists(os.path.join(out, key(l['text']) + '.mp3'))]
+if os.environ.get('ONLY'): todo = [l for l in todo if any(w in l['text'] for w in os.environ['ONLY'].split('|'))]   # a few lines first, for a sample
 if not todo: sys.exit(0)
 
 from chatterbox.tts import ChatterboxTTS
