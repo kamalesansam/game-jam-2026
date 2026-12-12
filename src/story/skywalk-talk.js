@@ -1,5 +1,6 @@
 import { makeTalk } from './talk.js';
 import { captionTrack } from './captions.js';
+import { deathTrack } from './death.js';
 
 // What the leads say on the skywalk (level 1), and the captions under its opening premonition. Lines, voices and
 // captions are teammate t4nu's (branch tx4nu-voice, src/levels/skywalk1.js and skywalk1-shots.js), fitted to this
@@ -22,6 +23,15 @@ const opening = (T) => [
   [T.partner, 'Your partner.'],
   [T.you, 'And you. All of it from one pebble.'],
 ];
+// What Death whispers over the opening, in its own voice (death.js): the villain, sure of itself. The captions above stay
+// the narration. Few lines, short, at the moments the film gives them room.
+const deathLines = (T) => [
+  [-99, 'Ten past eleven. I am already here.'],
+  [-2.4, 'One pebble. That is all I ever need.'],
+  [T.rail - 0.6, 'No one leaves.'],
+  [T.partner - 0.3, 'Your partner first.'],
+  [T.you, 'Then you.'],
+];
 const LINES = {
   live: (p, q) => [[q, 'Send me to the door button.']],
   sent: (p) => [[p, 'Go!']],
@@ -31,17 +41,17 @@ const LINES = {
 export function makeSkywalkTalk({ camera, st, T, player, partner }) {
   const talk = makeTalk(camera);
   talk.show(false);
-  const track = captionTrack(opening(T));
+  const track = captionTrack(opening(T)), deathSays = deathTrack(deathLines(T));
   let film = false, spoke = false, sent = false, held = false;
   return {
     talk,
     lines: opening(T),
     start() { talk.show(true); spoke = false; },
-    stop() { if (film) track.stop(); film = false; talk.show(false); },
+    stop() { if (film) { track.stop(); deathSays.stop(); } film = false; talk.show(false); },
     // a phase of the level begins (after the level has set it up)
     enter(phase) {
-      if (film && phase !== 'premo') { film = false; track.stop(); }
-      if (phase === 'premo') { talk.stop(); film = true; track.start(st.t); }
+      if (film && phase !== 'premo') { film = false; track.stop(); deathSays.stop(phase === 'title' ? 1.2 : 0.25); }
+      if (phase === 'premo') { talk.stop(); film = true; track.start(st.t); deathSays.start(st.t); }
       if (phase === 'title') talk.stop();
       if (phase === 'live') {
         talk.stop(); sent = false;
@@ -51,7 +61,7 @@ export function makeSkywalkTalk({ camera, st, T, player, partner }) {
     },
     // once a frame, real seconds
     frame(dt) {
-      if (film) track.tick(st.t, dt, st.whiteT !== null && st.whiteT !== undefined);
+      if (film) { track.tick(st.t, dt, st.whiteT !== null && st.whiteT !== undefined); deathSays.tick(st.t); }
       // sending your partner to the door button, the first time in a run: "Go!"
       if (st.phase === 'live' && st.sent && !sent) { sent = true; talk.say(LINES.sent(player), { next: true }); }
       // a paused level holds the line where it is, voice and all

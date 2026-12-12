@@ -10,7 +10,7 @@ import { sound } from '../engine/sound.js';
 // The two knots (steam lever, breaker) stay as they were. The tower hunt uses the same list (mission.saves).
 //
 // A save that stops the chain sets st.fix = { off: true, how } (the same flag the tower's round reads).
-export function makeKitchenSaves({ room, camera, hud, player, grace, st, stripAt, route }) {
+export function makeKitchenSaves({ room, camera, hud, player, partner, grace, st, stripAt, route }) {
   const P = room.props, isl = room.data.island;
   const tmp = new THREE.Vector3(), box = new THREE.Box3();
   const restOf = new Map();
@@ -23,8 +23,10 @@ export function makeKitchenSaves({ room, camera, hud, player, grace, st, stripAt
   const lampsOn = (on) => { for (const l of lamps) { if (!l.dark) { l.dark = l.m.clone(); if (l.dark.emissive) l.dark.emissive.setHex(0); l.dark.emissiveIntensity = 0; } l.o.material = on ? l.m : l.dark; } };
 
   // the player's right hand, for carrying the jug
-  let hand = null;
-  const findHand = () => { hand = null; player.look?.model.traverse((o) => { if (!hand && o.isBone && /(right.?hand|r_hand)$/i.test(o.name)) hand = o; }); };
+  // co-op: whoever pressed E does it (on the host, the guest's lead is `partner`), so the jug goes in that person's hand
+  let hand = null, carrier = player;
+  const findHand = (who) => { carrier = who || player; hand = null; carrier.look?.model.traverse((o) => { if (!hand && o.isBone && /(right.?hand|r_hand)$/i.test(o.name)) hand = o; }); };
+  const byId = (id) => [player, partner].find((a) => a && a.id === id) || player;
 
   // where the jug stands to catch the drop: on the strip, its mouth under the pipe
   const jugTo = new THREE.Vector3(room.data.drip ? room.data.drip.start[0] : stripAt.x, 0, room.data.drip ? room.data.drip.start[2] : stripAt.z);
@@ -42,13 +44,13 @@ export function makeKitchenSaves({ room, camera, hud, player, grace, st, stripAt
   const nearJugSpot = () => Math.hypot(player.pos.x - jugTo.x, player.pos.z - jugTo.z) < 1.5;
   const saves = [
     { id: 'jug', name: 'Steel jug', action: 'Pick up', reach: 1.2, at: () => P.metal_jug.getWorldPosition(tmp).setY(isl.top + 0.25),
-      when: () => reading() && P.metal_jug && !S.carrying && !S.jug, use: () => { S.carrying = true; findHand(); sound.play('send'); } },
+      when: () => reading() && P.metal_jug && !S.carrying && !S.jug, use: (who) => { S.carrying = true; findHand(who); sound.play('send'); } },
     { id: 'jug_set', name: 'Under the drip', action: 'Set the jug down', reach: 1.5, at: () => tmp.set(jugTo.x, isl.top + 0.3, jugTo.z),
-      when: () => reading() && S.carrying, use: () => setJug() },
+      when: () => reading() && S.carrying, use: (who) => { if (!who || who === carrier) setJug(); } },
     { id: 'strip', name: 'Power strip', action: 'Switch off', reach: 1.3, at: () => tmp.set(stripAt.x, isl.top + 0.12, stripAt.z),
       when: () => reading() && !S.strip && !S.carrying, use: () => { S.strip = true; lampsOn(false); sound.play('cut'); fix('strip'); } },
     { id: 'skillet', name: 'Skillet', action: 'Push back from the edge', reach: 1.25, at: () => P.skillet.getWorldPosition(tmp).setY(isl.top + 0.15),
-      when: () => reading() && P.skillet && !S.skillet && !S.carrying, use: () => moveSkillet() },
+      when: () => reading() && P.skillet && !S.skillet && !S.carrying, use: (who) => moveSkillet(who) },
   ];
   function fix(how) { if (!st.fix || !st.fix.off) st.fix = { off: true, how }; }
   function setJug() {
@@ -58,8 +60,8 @@ export function makeKitchenSaves({ room, camera, hud, player, grace, st, stripAt
   }
   // the skillet goes back the way it would slide, onto the middle of the island
   const skilletFrom = room.data.spots.skillet, skilletIn = [skilletFrom[0] + 0.05, skilletFrom[2] + (isl.z - skilletFrom[2]) * 0.9];
-  function moveSkillet() {
-    S.skillet = true; player.play('reach', { once: true }); sound.play('scrape', 0.5);
+  function moveSkillet(who = player) {
+    S.skillet = true; who.play('reach', { once: true }); sound.play('scrape', 0.5);
     S.skilletAnim = 0;
   }
   // Grace: the right answer sends her to the front door, where she stays
@@ -94,7 +96,7 @@ export function makeKitchenSaves({ room, camera, hud, player, grace, st, stripAt
     frame(dt) {
       if (S.carrying && P.metal_jug) {
         if (hand) { hand.getWorldPosition(tmp); put(P.metal_jug, tmp.x, tmp.y - jugTop * 0.55, tmp.z); }
-        else { put(P.metal_jug, player.pos.x + Math.sin(player.facing) * 0.35, 0.95, player.pos.z + Math.cos(player.facing) * 0.35); }
+        else { put(P.metal_jug, carrier.pos.x + Math.sin(carrier.facing) * 0.35, 0.95, carrier.pos.z + Math.cos(carrier.facing) * 0.35); }
       }
       if (S.skilletAnim !== null && S.skilletAnim !== undefined && P.skillet) {
         S.skilletAnim = Math.min(1, S.skilletAnim + dt / 0.5);
@@ -115,5 +117,18 @@ export function makeKitchenSaves({ room, camera, hud, player, grace, st, stripAt
       if (S.jug && P.metal_jug) { put(P.metal_jug, jugTo.x, isl.top + 0.035 + jugLift, jugTo.z); }
     },
     jugTop: () => isl.top + 0.035 + jugTop,
+    // co-op: the host sends this in its snapshot; the guest applies it (small: it goes eight times a second)
+    netState() { return [S.carrying ? carrier.id : 0, +S.jug, +S.strip, +S.skillet, +S.grace, st.fix.off ? st.fix.how : 0]; },
+    applyNetState(n) {
+      if (!n) return;
+      const [c, j, sp, sk, g, fx] = n;
+      if (c && !S.carrying) { S.carrying = true; findHand(byId(c)); }
+      if (!c && S.carrying && !j) S.carrying = false;
+      if (j && !S.jug) setJug();
+      if (sp && !S.strip) { S.strip = true; lampsOn(false); sound.play('cut'); }
+      if (sk && !S.skillet) moveSkillet(partner);
+      if (g && !S.grace) graceAway();
+      st.fix = fx ? { off: true, how: fx } : { off: false };
+    },
   };
 }

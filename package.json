@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@recast-navigation/three": "^0.44.0",
+    "@supabase/supabase-js": "^2.120.0",
     "jolt-physics": "^1.1.2",
     "recast-navigation": "^0.44.0",
     "three": "^0.171.0"
