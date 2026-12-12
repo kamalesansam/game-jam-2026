@@ -5,6 +5,7 @@ import { buildKitchen } from './rooms/kitchen.js';
 import { makePlay } from './play.js';
 import { makeKitchenMission } from './missions/kitchen1.js';
 import { sound } from './engine/sound.js';
+import { minigameOpen } from './story/minigames.js';
 
 // Budget for one room: 350k triangles and 300 draw calls on screen, two shadow lights, 60 fps on a laptop GPU.
 const BUDGET = { triangles: 350000, calls: 300 };
@@ -101,7 +102,7 @@ async function walk(opts = {}) {
   hudStats.hidden = !new URLSearchParams(location.search).has('stats'); document.getElementById('hud-title').hidden = true;
   mission.start();
 }
-play.input.onLockLost = () => { if (play.active) mission.pause(true); };
+play.input.onLockLost = () => { if (play.active && !minigameOpen()) mission.pause(true); };   // a minigame frees the mouse on purpose
 window.addEventListener('blur', () => { if (play.active) mission.pause(true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && play.active) mission.pause(true); });
 const names = Object.keys(kitchen.cameras);

@@ -1,0 +1,81 @@
+/* Minigames, coins, captions and speech bubbles. Same face, neutrals and accent as the rest of the game (src/style.css). */
+
+/* ---- coins, top right in a level */
+#coins { position: fixed; right: var(--s4); top: var(--s4); z-index: 20; display: flex; align-items: center; gap: var(--s1);
+  padding: 6px 14px 6px 8px; background: rgba(20, 21, 26, 0.72); border: 1px solid rgba(236, 231, 221, 0.18); border-radius: 999px;
+  font-family: var(--font-ui); color: var(--page); font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; pointer-events: none; }
+#coins[hidden] { display: none; }
+.coin { display: inline-block; width: 20px; height: 20px; border-radius: 50%; flex: none;
+  background: radial-gradient(circle at 35% 30%, #fff3b0 0 18%, #f3c843 19% 60%, #b8871c 61%); box-shadow: inset 0 0 0 2px #8a6312; }
+#coins .gain { position: absolute; right: 12px; top: 100%; font-size: 16px; color: #f3c843; opacity: 0; white-space: nowrap; }
+#coins.pop .gain { animation: coin-gain 1.6s cubic-bezier(0.2, 0, 0, 1); }
+#coins.pop { animation: coin-pop 400ms cubic-bezier(0.2, 0, 0, 1); }
+@keyframes coin-gain { 0% { opacity: 0; transform: translateY(8px); } 15% { opacity: 1; transform: translateY(4px); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
+@keyframes coin-pop { 40% { transform: scale(1.15); } }
+
+/* ---- the objectives list, under the coins */
+#beginnings { position: fixed; right: var(--s4); top: 72px; z-index: 20; width: 260px; padding: var(--s2) var(--s3);
+  background: rgba(20, 21, 26, 0.72); border: 1px solid rgba(236, 231, 221, 0.14);
+  font-family: var(--font-ui); color: var(--page); pointer-events: none; }
+#beginnings[hidden] { display: none; }
+#beginnings h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+#beginnings ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+#beginnings li { display: flex; gap: 8px; align-items: baseline; font-size: 14px; line-height: 1.3; }
+#beginnings li::before { content: ""; flex: none; width: 10px; height: 10px; border: 2px solid var(--page); border-radius: 2px; transform: translateY(1px); }
+#beginnings li.done { color: rgba(236, 231, 221, 0.55); text-decoration: line-through; }
+#beginnings li.done::before { background: #8fd18b; border-color: #8fd18b; }
+#beginnings li small { margin-left: auto; color: #f3c843; font-weight: 700; }
+#beginnings p { margin: 8px 0 0; font-size: 12px; line-height: 1.4; color: rgba(236, 231, 221, 0.7); }
+
+/* ---- vision captions, in the bottom letterbox bar */
+#vision-cap { position: fixed; left: 50%; bottom: 2.2vh; z-index: 30; transform: translateX(-50%); width: min(880px, 90vw);
+  display: flex; gap: 12px; align-items: baseline; justify-content: center; pointer-events: none; font-family: var(--font-ui); color: var(--page); text-align: center; }
+#vision-cap[hidden] { display: none; }
+#vision-cap .tag { flex: none; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+#vision-cap p { margin: 0; font-size: clamp(15px, 1.4vw, 20px); font-weight: 600; line-height: 1.35; text-wrap: balance; text-shadow: 0 1px 3px #000; }
+#vision-cap.in p { animation: cap-in 450ms cubic-bezier(0.2, 0, 0, 1); }
+@keyframes cap-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* ---- speech bubbles over people */
+#talk { position: fixed; inset: 0; z-index: 15; pointer-events: none; font-family: var(--font-ui); }
+#talk[hidden] { display: none; }
+#talk .bubble { position: absolute; left: 0; top: 0; max-width: 280px; padding: 8px 12px 10px; background: var(--page); color: var(--dark);
+  border-radius: 10px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4); will-change: transform; }
+#talk .bubble[hidden] { display: none; }
+#talk .bubble::after { content: ""; position: absolute; left: 50%; bottom: -8px; margin-left: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: var(--page); }
+#talk .bubble b { display: block; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+#talk .bubble[data-who="grace"] b { color: #2f6db5; }
+#talk .bubble p { margin: 2px 0 0; font-size: 15px; font-weight: 600; line-height: 1.3; }
+#talk .bubble.in { animation: bubble-in 260ms cubic-bezier(0.2, 0, 0, 1); }
+@keyframes bubble-in { from { opacity: 0; margin-top: 8px; } }
+
+/* ---- the minigame overlay */
+#mini { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(8, 9, 12, 0.72); backdrop-filter: blur(3px);
+  font-family: var(--font-ui); color: var(--page); animation: mini-in 220ms cubic-bezier(0.2, 0, 0, 1); }
+#mini.out { opacity: 0; transition: opacity 200ms; }
+@keyframes mini-in { from { opacity: 0; } }
+#mini .panel { width: min(820px, 94vw, calc((100svh - 200px) * 1.583 + 48px)); min-width: 420px; background: var(--dark); border: 1px solid rgba(236, 231, 221, 0.16); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); }
+#mini header { padding: var(--s3) var(--s4) var(--s2); }
+#mini .kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+#mini h2 { margin: 4px 0 6px; font-size: 26px; line-height: 1.1; letter-spacing: -0.01em; }
+#mini .how { margin: 0; font-size: 15px; line-height: 1.4; color: rgba(236, 231, 221, 0.8); max-width: 60ch; }
+#mini .screen { position: relative; padding: 0 var(--s4); }
+#mini canvas { display: block; width: 100%; aspect-ratio: 760 / 480; height: auto; touch-action: none; border: 1px solid rgba(236, 231, 221, 0.1); }
+#mini .flash { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); margin: 0; padding: 4px 10px; background: var(--accent); color: #fff; font-weight: 700; font-size: 14px; }
+#mini .flash:empty { display: none; }
+#mini .end { position: absolute; inset: 0 var(--s4); display: grid; place-content: center; text-align: center; gap: 8px; background: rgba(20, 21, 26, 0.82); }
+#mini .end[hidden] { display: none; }
+#mini .end .big { margin: 0; font-size: 44px; font-weight: 700; }
+#mini .end[data-how="won"] .big { color: #8fd18b; }
+#mini .end .small { margin: 0; font-size: 16px; font-weight: 600; }
+#mini footer { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s4) var(--s3); font-size: 14px; font-weight: 600; }
+#mini .bar { flex: 1; height: 8px; background: rgba(236, 231, 221, 0.12); overflow: hidden; }
+#mini .bar i { display: block; height: 100%; background: #8fd18b; transform-origin: left; transform: scaleX(0); transition: transform 120ms; }
+#mini .status { min-width: 15ch; }
+#mini .time { font-variant-numeric: tabular-nums; min-width: 6ch; text-align: right; }
+#mini .time.low { color: var(--accent); }
+#mini .reward { display: flex; align-items: center; gap: 6px; color: #f3c843; }
+#mini .reward .coin { width: 16px; height: 16px; }
+#mini .quit { color: rgba(236, 231, 221, 0.6); }
+#mini kbd { font: inherit; padding: 1px 6px; border: 1px solid rgba(236, 231, 221, 0.4); border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { #mini, #talk .bubble.in, #vision-cap.in p, #coins.pop, #coins.pop .gain { animation: none; } }

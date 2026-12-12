@@ -147,14 +147,14 @@ const root = el('div', { id: 'home', 'data-font': settings.font, role: 'dialog',
 const meName = el('strong'); const meSub = el('span');
 const tabBtns = TABS.map(([id, label, fn]) => el('button', { class: 'tab', type: 'button', 'aria-label': label, 'data-tab': id, on: { click: fn } }, glyph(id === 'home' ? 'home' : id, 22)));
 const tabsEl = el('nav', { class: 'tabs', 'aria-label': 'Sections' }, el('span', { class: 'arrow', text: '◂' }), kbd('Q'), tabBtns, kbd('E'), el('span', { class: 'arrow', text: '▸' }));
-const wSaved = el('b'); const wClock = el('b', { class: 'red' });
+const wSaved = el('b'); const wClock = el('b', { class: 'red' }); const wCoins = el('b');
 const ticker = el('span');
 const stage = el('main', { class: 'stage' });
 const keys = el('div', { class: 'keys', 'aria-hidden': 'true' });
 const resumeBtn = el('button', { class: 'resume', type: 'button', hidden: true, on: { click: () => resume() } }, el('span', { text: '‹' }), kbd('Esc'), 'Resume');
 root.append(
   lobbyEl, el('div', { class: 'veil' }),
-  el('header', { class: 'hud' }, el('div', { class: 'me' }, meName, meSub), tabsEl, el('div', { class: 'wallet' }, el('span', { class: 'lbl', text: 'Saved' }), wSaved, wClock)),
+  el('header', { class: 'hud' }, el('div', { class: 'me' }, meName, meSub), tabsEl, el('div', { class: 'wallet' }, el('span', { class: 'lbl', text: 'Coins' }), wCoins, el('span', { class: 'lbl', text: 'Saved' }), wSaved, wClock)),
   el('div', { class: 'ticker' }, ticker), resumeBtn,
   stage,
   el('footer', { class: 'foot' }, el('div', { class: 'mark' }, emblem({ size: 40 }), el('b', { text: 'By a Thread' })), el('div', { class: 'foot-r' }, keys, fsBtn)),
@@ -197,6 +197,7 @@ function drawHud() {
   meName.textContent = lead.name;
   meSub.replaceChildren('Level', el('i', { text: String(store.get('progress', { mission: 1 }).mission) }), `of ${MISSIONS.length}`, el('i', { text: state.mode === 'solo' ? 'Solo' : 'Two' }));
   wSaved.textContent = `${savedCount()} / ${MISSIONS.length}`;
+  wCoins.textContent = String(store.get('coins', 0));   // earned in the levels by stopping small beginnings (src/story/coins.js)
   for (const b of tabBtns) b.dataset.tab === state.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
 }
 function setKeys(list) { keys.replaceChildren(...list.map(([k, t]) => el('span', { class: 'key' }, kbd(k), t))); }

@@ -6,6 +6,10 @@ import { sound } from '../engine/sound.js';
 import { makeDeathCard, portraitOf } from '../ui/deathcard.js';
 import { HairSway } from '../engine/hairsway.js';
 import { makeShots } from './skywalk1-shots.js';
+import { captions } from '../story/captions.js';
+import { coins } from '../story/coins.js';
+import { makeTalk } from '../story/talk.js';
+import '../story/story.css';
 
 // Level 1, the glass skywalk, 24 floors up. Design: docs/superpowers/specs (draft 5), section "Level 1".
 // The collapse is one continuous chain. Every moving thing is posed from the chain clock alone (pose(t)), with each
@@ -45,7 +49,8 @@ function hingedRod(L, a0, until, stop = Math.PI / 2, w0 = 0, fromLevel = false) 
 }
 
 export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) {
-  const d = room.data, hud = makeHud(camera), card = makeDeathCard();
+  const d = room.data, hud = makeHud(camera), card = makeDeathCard(), talk = makeTalk(camera);
+  talk.show(false);
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
   const st = { phase: 'off', t: 0, paused: false, calm: false, log: [], dead: {}, doom: null, hold: null, jammed: false,
     doorK: 0, through: {}, said: null, slow: 1, sent: false, timeScale: 1, shot: null, winT: 0 };
@@ -366,10 +371,14 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
     if (phase === 'title') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
     if (phase === 'live') {
+      if (!st.talked) { st.talked = true; talk.say([[player, 'One pebble. That is all it took.'], [partner, 'Then we get everyone off the glass. Send me to the door button.'], [player, 'Go!']], { interrupt: true }); }
       resetWorld(); place(false); st.t = -0.6; play.cinema = null; player.locked = false; partner.locked = false;
       camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('W A S D or the arrow keys to move. Mouse to look. Q sends your partner. E uses what is in front of you.', 6);
     }
-    if (phase === 'won') { sound.play('saved'); st.winT = 0; st.said = null; hud.tip('', 0.01); hud.unlabel('release'); }
+    if (phase === 'won') {
+      if (!st.paid) { st.paid = true; coins.add(50, 'off the glass'); }
+      talk.say([[partner, 'We made it. All of us.'], [player, 'Because we saw the pebble first.']], { interrupt: true });
+      sound.play('saved'); st.winT = 0; st.said = null; hud.tip('', 0.01); hud.unlabel('release'); }
     if (phase === 'done') {
       hud.result(TEXT.win, TEXT.winSmall);
       // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
@@ -510,6 +519,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   function frame(dt, time) {
     realTime(dt);
     hud.tick(dt, tmp);
+    captions.show(st.phase === 'premo' && !st.paused && SHOTS[st.shot] ? SHOTS[st.shot].caption : '');
+    if (!st.paused) talk.tick(dt);
     layDead();
     for (const [a, sw] of sways) if (a.root.visible) sw.update(dt * st.timeScale);
     fill.intensity = st.phase === 'off' ? 0 : st.phase === 'premo' ? 2.2 : 1.2;
@@ -548,7 +559,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       if (lead !== player.id && lead === partner.id) { player.swapLook(partner); const id = player.id; player.id = partner.id; partner.id = id; }
       for (const a of [player, partner, ...crowd]) a.root.visible = true;
       sound.unlock(); sound.bed('rain', true); sound.bed('hum', true);
-      st.paused = false; play.frozen = false; hud.show(true);
+      st.paused = false; play.frozen = false; hud.show(true); talk.show(true); coins.show(true);
       enter(new URLSearchParams(location.search).has('live') ? 'live' : 'premo');
     },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },

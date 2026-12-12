@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { sound } from '../engine/sound.js';
 import { makeDeathCard } from '../ui/deathcard.js';
+import { captions } from '../story/captions.js';
+import '../story/story.css';
 
 // Engine cinematics: a premonition is a list of shots played on the live scene, so any new avatar or room file is in
 // the film the moment it lands. Design: docs/superpowers/specs/2026-12-12-levels-deaths-and-chains.md, sections 4.2 and 7.
@@ -14,6 +16,7 @@ import { makeDeathCard } from '../ui/deathcard.js';
 //   shake   metres of handheld shake
 //   sounds  names for engine/sound.js, played as the shot starts; at(t) is called every frame with the chain time
 //   card    { name, line, portrait, len }: shows the red death card instead of a camera shot
+//   caption a line under the picture saying what is happening; it stays up until a shot gives a new one ('' clears it)
 const SCOPE = 2.39;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (k) => k * k * (3 - 2 * k);
@@ -46,6 +49,7 @@ export function makeCinema({ camera, canvas }) {
   function begin(i) {
     const s = run.shots[i]; run.i = i; run.local = 0;
     if (!s) return finish();
+    if (s.caption !== undefined) captions.show(s.caption);
     for (const n of s.sounds || []) sound.play(n);
     if (s.card) {
       card.show({ portrait: s.card.portrait ? s.card.portrait() : null, name: s.card.name || '', line: s.card.line || '', len: s.card.len || 'level', reduced: reduced.matches, seed: s.card.seed || 7 });
@@ -55,7 +59,7 @@ export function makeCinema({ camera, canvas }) {
     if (s.lens) lens(s.lens);
   }
   function finish() {
-    card.hide(); letterbox(false);
+    card.hide(); letterbox(false); captions.hide();
     const done = run.done; run = null; done();
   }
 

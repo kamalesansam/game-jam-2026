@@ -5,6 +5,10 @@ import { makeHud } from './hud.js';
 import { sound } from '../engine/sound.js';
 import { initNav, makeNav } from '../engine/nav.js';
 import { makeChainPhysics } from './kitchen1-physics.js';
+import { runMinigame, minigameOpen } from '../story/minigames.js';
+import { coins } from '../story/coins.js';
+import { makeTalk } from '../story/talk.js';
+import '../story/story.css';
 
 // Mission 1, the cafe kitchen. Spec: docs/specs/mission-1-kitchen.md.
 // The chain is real physics (kitchen1-physics.js), simulated from its first frame for each set of cuts, so every pose
@@ -22,6 +26,38 @@ const TEXT = {
   saved: 'Grace never looked up.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
   nobody: 'Nobody was at the knots.', again: 'Press R to try again.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
   next: 'The thread has not stopped. Follow it. Press M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
+  stepSmall: 'Stop it while it is small: walk into a gold ring and press E. Or look at the breaker box and press Q to plan the cut.',
+  oneLeft: (where) => `Only one strand is left. Walk to the ${where} and face it.`,
+  noneLeft: 'Both strands are dead. Hold your nerve, or catch the first drop too.', noneLive: 'Hold still. Nothing can fall now.',
+  rootDone: 'The first drop is caught. Nothing will start tonight.',
+  rootSaved: 'Grace never knew.', rootSmall: 'You stopped it at the very first drop.',
+  keys: 'W A S D to move. Mouse to look. E fixes things and talks to people. Q sends your partner.',
+  back: 'Back to it', backSmall: 'Click to carry on.',
+};
+// The small beginnings: each is a minigame at a station in the room. Fixing one takes that strand out of the chain.
+// drip: the bead that starts everything, so the chain never begins. board: the breaker surge. valve: the steam lever.
+const FIXES = {
+  drip: { name: 'Catch the first drop', short: 'first drop', label: 'Cold pipe: the first drop', knot: null },
+  board: { name: 'Wire the electric board', short: 'electric board', label: 'Electric board', knot: 'breaker' },
+  valve: { name: 'Bleed the steam valve', short: 'steam valve', label: 'Steam valve', knot: 'lever' },
+};
+const SAY = {
+  intro: (p, q) => [[p, 'That vision again. Grace, the pot rack, all of it.'], [q, 'It starts small. One drop off the cold pipe, then a spark.'],
+    [p, 'So we stop it while it is still small.'], [q, 'The drip, the electric board, the steam valve. Go!']],
+  drip: (p, q) => [[p, 'Got it. No drop, no spark, no chain.'], [q, 'That is how you stop a disaster: before it is one.']],
+  board: (p, q) => [[q, 'Board is wired. No surge tonight.']],
+  valve: (p, q) => [[p, 'Valve is bled. That lever stays shut.']],
+  failed: (p, q) => [[q, 'It slipped. Shake it off, try again.']],
+  savedRoot: (p, q, g) => [[g, 'Huh. Quiet night for once.'], [q, 'Exactly how it should be.']],
+  saved: (p, q, g) => [[g, 'Did that rack just... no. I must be tired.'], [p, 'Close one.'], [q, 'Next time, we catch it sooner.']],
+  miss: (p, q) => [[q, 'Too late. The thread got through.'], [p, 'Again. This time we stop it small.']],
+  grace: [
+    (p, q, g) => [[g, 'You two again? Kitchen is closed, loves.'], [p, 'Two minutes, Grace. Keep wiping.']],
+    (p, q, g) => [[g, 'That cold pipe has been sweating all week. Drip, drip, drip.'], [q, 'Drip. That is where it starts.']],
+    (p, q, g) => [[g, 'Mind the breaker box by the door. It buzzes when it rains.']],
+    (p, q, g) => [[g, 'And the steam lever sticks. One day it will go bang.'], [p, 'Not tonight it will not.']],
+    (p, q, g) => [[g, 'Funny. Feels like I have lived this night before.']],
+  ],
 };
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const span = (t, a, b) => clamp01((t - a) / (b - a));
@@ -173,6 +209,15 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     breaker: { name: 'Breaker switch', where: 'breaker box by the door', at: breakerAt, stand: s.breaker_stand, open: T.breakerOpen, close: T.breaker, ring: ring(s.breaker_stand) },
   };
   const marker = ring([0, 0, 0], 0.32);
+  // the stations for the small beginnings, with gold rings to stand in
+  const goldRing = (at) => { const m = ring(at, 0.45); m.material.color.setRGB(2.2, 1.6, 0.4); return m; };
+  const dripStand = [drip ? drip.start[0] : stripAt.x, 0, isl.z + isl.d / 2 + 0.5];
+  const stations = {
+    drip: { stand: dripStand, at: (drip ? V(drip.start) : V(room.data.bead)).toArray(), ring: goldRing(dripStand) },
+    board: { stand: s.breaker_stand, at: brkAt.toArray(), ring: goldRing(s.breaker_stand) },
+    valve: { stand: s.lever_stand, at: steamFrom.toArray(), ring: goldRing(s.lever_stand) },
+  };
+  for (const k of Object.keys(stations)) stations[k].ring.position.z += 0.001;
 
   // ------------------------------------------------------------ getting about: round the island, never through it
   const pad = 0.4, ix0 = isl.x - isl.w / 2 - pad, ix1 = isl.x + isl.w / 2 + pad, iz0 = isl.z - isl.d / 2 - pad, iz1 = isl.z + isl.d / 2 + pad;
@@ -240,12 +285,25 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   // ------------------------------------------------------------ state
   const st = { phase: 'off', t: 0, tries: 2, cut: { lever: null, breaker: null }, burned: {}, late: null, near: false, said: null,
-    paused: false, arrows: false, result: null, log: [] };
+    paused: false, arrows: false, result: null, log: [], fixed: {}, paid: {}, mini: null, root: false, talkI: 0, intro: false, savedPaid: false };
+  const talk = makeTalk(camera);
+  talk.show(false);
+  // the list of small beginnings, top right, under the coins
+  const panel = document.createElement('div'); panel.id = 'beginnings'; panel.hidden = true;
+  panel.innerHTML = '<h3>Small beginnings</h3><ul></ul><p>Stop them before they grow. Each one fixed is +20 coins.</p>';
+  document.body.appendChild(panel);
+  function drawPanel() {
+    panel.querySelector('ul').replaceChildren(...Object.entries(FIXES).map(([id, f]) => {
+      const li = document.createElement('li'); li.className = st.fixed[id] ? 'done' : '';
+      li.append(f.name); const sm = document.createElement('small'); sm.textContent = '+20'; li.append(sm); return li;
+    }));
+  }
   const exposure = renderer.toneMappingExposure;
   const say = (e) => { st.log.push([+(st.t.toFixed(3)), st.phase, e]); };
 
   function resetWorld() {
     st.cut = { lever: null, breaker: null }; st.burned = {}; st.late = null; st.near = false; st.result = null; st.slipped = false; st.held = null;
+    st.fixed = {}; st.root = false; drawPanel();
     pose(0, st.cut); room.beadBusy = false; P.bead.visible = true; P.bead.position.fromArray(room.data.bead);
     if (play.loose) play.loose.reset();   // the crate and stool you knocked over stand where they were
     for (const a of [player, partner, grace]) { a.busy = false; a.locked = false; }
@@ -259,10 +317,26 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   function enter(phase) {
     st.phase = phase; st.t = 0; say('enter'); st.said = null; hud.tip('', 0.01);
     if (phase === 'card') { resetWorld(); place(); graceU = graceWant = 0; hud.card(TEXT.card1, TEXT.card2); hud.clock(''); play.cinema = cameras.hero; }
-    if (phase === 'read') { resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; play.input.release(); sound.bed('rain', true); sound.bed('hum', true); }
-    if (phase === 'live') { hud.clock(''); graceU = graceWant = 12; }
-    if (phase === 'saved') { sound.play('saved'); const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); hud.result(TEXT.saved, `Cut with ${spare.toFixed(2)} s to spare.`); }
-    if (phase === 'miss') { sound.play('freeze'); hud.result(st.result, TEXT.again);  }
+    if (phase === 'read') {
+      resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; play.input.release(); sound.bed('rain', true); sound.bed('hum', true);
+      panel.hidden = false;
+      if (!st.intro) { st.intro = true; hud.keys(TEXT.keys, 10); talk.say(SAY.intro(player, partner), { interrupt: true }); }
+    }
+    if (phase === 'live') {
+      hud.clock(''); graceU = graceWant = 12;
+      // what was fixed in the planning time is out of the chain: a strand with its small beginning fixed counts as cut from the start
+      if (st.fixed.drip) { st.root = true; enter('saved'); return; }
+      for (const [id, f] of Object.entries(FIXES)) if (f.knot && st.fixed[id]) st.cut[f.knot] = 0;
+    }
+    if (phase === 'saved') {
+      sound.play('saved');
+      const pay = !st.savedPaid, plus = pay ? ' +50 coins.' : '';
+      if (st.root) hud.result(TEXT.rootSaved, TEXT.rootSmall + plus);
+      else { const spare = Math.min(...['lever', 'breaker'].map((k) => (st.cut[k] ? knots[k].close - st.cut[k] : Infinity))); hud.result(TEXT.saved, (Number.isFinite(spare) ? `Cut with ${spare.toFixed(2)} s to spare.` : 'Both strands were dead before it started.') + plus); }
+      if (pay) { st.savedPaid = true; coins.add(50, 'Grace saved'); }
+      talk.say((st.root ? SAY.savedRoot : SAY.saved)(player, partner, grace), { interrupt: true });
+    }
+    if (phase === 'miss') { sound.play('freeze'); hud.result(st.result, TEXT.again); talk.say(SAY.miss(player, partner), { interrupt: true }); }
     if (phase === 'lost') sound.play('freeze');
     if (phase === 'lost') hud.result(TEXT.lost, TEXT.lostSmall, true);
     if (phase === 'done') { hud.result(null); hud.tip(TEXT.next, 6); }
@@ -296,7 +370,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   // one fixed step of the mission
   function step(dt) {
     const input = play.input;
-    if (st.phase === 'off' || st.paused) return;
+    if (st.phase === 'off' || st.paused || st.mini) return;
     st.t += dt;
     for (const a of [player, partner]) if (a.locked && st.phase !== 'live') { a.locked = false; a.busy = false; }
     if (st.phase === 'card') {
@@ -311,6 +385,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       hud.clock((T.read - st.t).toFixed(1));
       if (input.hit('KeyR')) { enter('read'); return; }
       if (input.hit('KeyQ')) command();
+      if (input.hit('KeyE')) interact();
       if (st.t >= T.read) enter('live');
       return;
     }
@@ -331,7 +406,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       }
       // a cut holds for one second. If the other strand is not cut by then, the knot ties itself again.
       for (const [id, other] of [['lever', 'breaker'], ['breaker', 'lever']]) {
-        if (st.cut[id] !== null && t - st.cut[id] > T.together && (st.cut[other] === null || st.cut[other] - st.cut[id] > T.together)) { st.cut[id] = null; st.slipped = true; st.held = id; say('slipped ' + id); }
+        if (!fixedKnot(id) && st.cut[id] !== null && t - st.cut[id] > T.together && (st.cut[other] === null || st.cut[other] - st.cut[id] > T.together)) { st.cut[id] = null; st.slipped = true; st.held = id; say('slipped ' + id); }
       }
       cues(t - dt, t, st.cut);
       const { falls } = pose(t, st.cut);
@@ -339,7 +414,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (t >= T.freeze) { st.result = outcome() || TEXT.one; enter('miss'); }   // every miss restarts the level: there is no limit on tries
       return;
     }
-    if (st.phase === 'saved') { stepGrace(dt, true); stepPartner(dt); pose(T.peg + st.t, st.cut); if (st.t >= 3) enter('done'); return; }
+    if (st.phase === 'saved') { stepGrace(dt, true); stepPartner(dt); if (st.root) pose(0, st.cut); else pose(T.peg + st.t, st.cut); if (st.t >= 3) enter('done'); return; }
     if (st.phase === 'miss') {
       player.locked = true;
       if (st.rewind) {   // the room runs backwards
@@ -353,6 +428,37 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (st.phase === 'done') { stepGrace(dt, true); stepPartner(dt); }
   }
   st.partnerAt = null; st.rewind = false;
+
+  const fixedKnot = (id) => Object.entries(FIXES).some(([f, x]) => x.knot === id && st.fixed[f]);
+  const fixAt = (actor) => Object.keys(stations).find((f) => !st.fixed[f] && Math.hypot(actor.pos.x - stations[f].stand[0], actor.pos.z - stations[f].stand[2]) < 0.75);
+  const nearGrace = () => Math.hypot(player.pos.x - grace.pos.x, player.pos.z - grace.pos.z) < 1.6;
+  // E in the planning time: play the small beginning you are standing at, or talk to Grace
+  function interact() {
+    if (st.phase !== 'read' || st.mini) return;
+    const f = fixAt(player);
+    if (f) { openFix(f); return; }
+    if (nearGrace()) {
+      const lines = SAY.grace[st.talkI % SAY.grace.length]; st.talkI += 1;
+      talk.say(lines(player, partner, grace), { interrupt: true }); sound.play('send');
+    }
+  }
+  function openFix(f) {
+    st.mini = f; say('mini ' + f); player.locked = true; talk.stop();
+    hud.tip('', 0.01); play.input.release(); play.input.unlock();
+    runMinigame(f, { reward: 20, reduced: reduced.matches }).then(({ won }) => {
+      st.mini = null; player.locked = false; play.input.release(); say((won ? 'fixed ' : 'failed ') + f);
+      if (st.phase !== 'read') return;
+      if (won) {
+        st.fixed[f] = true; drawPanel();
+        if (!st.paid[f]) { st.paid[f] = true; coins.add(20, FIXES[f].short); }
+        talk.say(SAY[f](player, partner), { interrupt: true });
+      } else talk.say(SAY.failed(player, partner), { interrupt: true });
+      st.said = null;
+      // back to the room: take the mouse again, or wait for a click if the browser will not give it yet
+      play.input.lock();
+      setTimeout(() => { if (!play.input.locked && st.phase !== 'off' && !st.mini) { st.paused = true; play.frozen = true; hud.card(TEXT.back, TEXT.backSmall); } }, 350);
+    });
+  }
 
   // Q: send the partner to the knot you are looking at, or to the spot on the floor under the crosshair
   function command() {
@@ -369,8 +475,22 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   // What to tell the player now. One instruction at a time: the next one appears when this one is done.
   function guide(live) {
+    if (!live) {
+      const f = fixAt(player);
+      if (f) return { text: `Press E: ${FIXES[f].name.toLowerCase()}.`, mine: null };
+      if (st.fixed.drip) return { text: TEXT.rootDone, mine: null };
+      if (nearGrace()) return { text: 'Press E to talk to Grace.', mine: null };
+    }
+    const left = Object.keys(knots).filter((id) => !fixedKnot(id));
+    if (!left.length) return { text: live ? TEXT.noneLive : TEXT.noneLeft, mine: null };
+    if (left.length === 1) {
+      const mine = left[0];
+      if (live && st.cut[mine] !== null) return { text: TEXT.stepCut, mine };
+      if (!inReach(player, mine)) return { text: TEXT.oneLeft(knots[mine].where), mine };
+      return { text: live ? TEXT.stepNow : TEXT.stepWait, mine };
+    }
     const sent = errand.knot;
-    if (!sent) return { text: TEXT.stepSend, mine: null };
+    if (!sent) return { text: live ? TEXT.stepSend : TEXT.stepSmall, mine: null };
     const mine = sent === 'breaker' ? 'lever' : 'breaker';
     if (live && st.cut[mine] !== null) return { text: TEXT.stepCut, mine };
     if (!inReach(player, mine)) return { text: TEXT.stepWalk(knots[mine].where), mine };
@@ -380,7 +500,13 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   // once a frame: what only needs to look right
   function frame(dt, time) {
     hud.tick(dt, tmp);
+    if (!st.paused && !st.mini) talk.tick(dt);
     const read = st.phase === 'read', live = st.phase === 'live';
+    for (const [f, sn] of Object.entries(stations)) {
+      const on = read && !st.fixed[f] && !st.fixed.drip;
+      sn.ring.visible = on; sn.ring.scale.setScalar(1 + 0.06 * Math.sin(time * 4));
+      if (on) hud.label('fix-' + f, `${FIXES[f].label}  +20`, sn.at, 'knot'); else hud.unlabel('fix-' + f);
+    }
     const g = read || live ? guide(live) : null;
     if (g && g.text !== st.said) { st.said = g.text; hud.tip(g.text, 1e9); sound.play('send'); }
     for (const id of Object.keys(knots)) {
@@ -394,14 +520,16 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   }
 
   const mission = {
-    st, T, knots, hud, pose, player, partner, grace, send, chain,
+    st, T, knots, hud, pose, player, partner, grace, send, chain, stations, talk, openFix, minigameOpen,
     start() {
       // the lead picked on the home screen plays; the other one is the partner
       let lead = player.id;
       try { lead = JSON.parse(localStorage.getItem('bat.lead') || 'null') || lead; } catch { /* keep */ }
       if (lead !== player.id && lead === partner.id) player.swapLook(partner);
-      for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); enter('card'); },
-    stop() { for (const k of Object.values(knots)) k.ring.visible = false; marker.visible = false; hud.clearLabels(); for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
+      for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true);
+      st.intro = false; talk.show(true); coins.show(true); enter('card'); },
+    stop() { for (const k of Object.values(knots)) k.ring.visible = false; for (const sn of Object.values(stations)) sn.ring.visible = false; marker.visible = false; hud.clearLabels();
+      talk.show(false); coins.show(false); panel.hidden = true; for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
     restart() { st.paused = false; play.frozen = false; this.start(); },
     step, frame,
