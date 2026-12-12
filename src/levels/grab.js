@@ -9,7 +9,7 @@ import { sound } from '../engine/sound.js';
 // makeGrab({ physics, player, follow, camera }) -> {
 //   add(id, o, { mass, friction, restitution, hold }) -> item    o is a model already in the room
 //   step()          copy bodies onto models, carry the held one, play a knock when something lands hard
-//   near(facing)    the closest free item in reach that the player faces
+//   near(facing)    the closest free item in reach that the player faces: facing([x, y, z], item) -> bool
 //   grab(item), drop(), throw(), held, items, byId, reset(), pin(item, on)   pin: taken out of play (snapped somewhere)
 // }
 export function makeGrab({ physics, player, follow, camera }) {
@@ -93,7 +93,7 @@ export function makeGrab({ physics, player, follow, camera }) {
       if (it.pinned || it === held) continue;
       centreOf(it, p);
       const d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
-      if (d < bd && (!facing || facing([p.x, p.y, p.z]))) { best = it; bd = d; }
+      if (d < bd && (!facing || facing([p.x, p.y, p.z], it))) { best = it; bd = d; }
     }
     return best;
   }

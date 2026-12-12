@@ -34,7 +34,7 @@ import './levels.css';
 //   events   [[t, (cut, kit) => {}]]: sparks, dust and sounds fired once when the chain clock passes t
 //   skills   { taskId: { enter(ctx), update(dt, ctx) -> 'won' | 'quit' | null, exit(ctx), reset(), frame?(dt, time, on), walk? } }
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
-const KEYS = 'W A S D to move. Mouse to look. E picks up, sets down, uses and talks. Click throws. Do every task, then T lets the night run.';
+const KEYS = 'W A S D to move. Mouse to look. E or a left click picks up, uses and talks: a click also works from a few steps away. Holding something, E sets it down and a click throws it. Do every task, then T lets the night run.';
 
 // Pacing: every shot stays up long enough to read its caption at an easy pace, plus a beat, and nothing is rushed.
 const readTime = (text) => (text ? 1.3 + 0.05 * text.length : 0);   // the same rule as the skywalk and the kitchen
@@ -117,7 +117,17 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
   // the things you can get your hands on (src/levels/grab.js): real bodies, carried, set down, thrown, shoved
   const hands = chain.hands ? makeGrab({ physics: play.physics, player, follow: play.follow, camera }) : null;
   if (hands) for (const [id, spec] of Object.entries(chain.hands.items)) if (spec.o) hands.add(id, spec.o, spec);
-  addEventListener('mousedown', (e) => { if (e.button === 0 && hands && hands.held && st.phase === 'read' && !st.paused) { const it = hands.throw(); if (it) say('throw ' + it.id); } });
+  // A left click in the room does what E does, and from further away (see click() below). The shared input
+  // (src/engine/input.js) reports a click as E with hit('Mouse') and input.aim; until it does, this listener stands in.
+  const CENTRE = { x: 0, y: 0 };
+  let sharedMouse = false;   // the shared input has reported a click: this listener steps aside for good
+  addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || sharedMouse || play.input.aim !== undefined || !play.active || st.phase !== 'read' || st.paused) return;
+    const cv = renderer.domElement, locked = document.pointerLockElement === cv;
+    if (!locked && e.target !== cv) return;   // a click on a button or a card is not a click in the room
+    const r = cv.getBoundingClientRect();
+    st.click = locked ? CENTRE : { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: 1 - ((e.clientY - r.top) / r.height) * 2 };
+  });
 
   // ------------------------------------------------------------ the room answers back: things to touch
   // cfg.toys: [{ id, prop | at, verb, kind: nudge | lift | spin | switch | look, say: [(p, q, w) => lines, ...],
@@ -141,6 +151,26 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     return (viewDir.x * dx + viewDir.z * dz) / (Math.hypot(viewDir.x, viewDir.z) || 1) / l > Math.cos(55 * Math.PI / 180) || l < 0.5;
   };
   const marks = makeMarks(scene, camera);
+  // This level's own copy of every badge's rule, so that E, a click and the badge always agree: a badge that is lit
+  // can be used with E, and a badge that shows at all can be used with a click (user, 13 Dec: a lit E did nothing
+  // while the camera looked straight down, because E asked the heading and the badge asked the view).
+  const badge = new Map(), bp = new THREE.Vector3(), bTo = new THREE.Vector3(), bNdc = new THREE.Vector3();
+  const VIEW = Math.cos(35 * Math.PI / 180);   // the same cone as src/engine/interact-mark.js
+  const mark = (id, o) => { badge.set(id, { lift: 0.3, reach: 1.2, range: 1.6, when: () => true, ...o }); marks.add(id, o); };
+  const badgeAt = (m, out) => { const a = m.at; if (typeof a === 'function') out.copy(a()); else if (a && a.isObject3D) a.getWorldPosition(out); else out.copy(a); out.y += m.lift; return out; };
+  // 0: not showing, 1: showing (a click works), 2: lit (E works too)
+  const badgeState = (id) => {
+    const m = badge.get(id); if (!m) return 0;
+    try { if (!m.when()) return 0; } catch { return 0; }
+    badgeAt(m, bp);
+    const d = Math.hypot(bp.x - player.pos.x, bp.z - player.pos.z);
+    if (d > m.range) return 0;
+    camera.getWorldDirection(viewDir);
+    if (bTo.copy(bp).sub(camera.position).normalize().dot(viewDir) < VIEW) return 0;
+    return (m.near ? !!m.near() : d < m.reach) ? 2 : 1;
+  };
+  // in front of the lead as the camera stands, or under a lit badge
+  const canUse = (at, id) => facing(at) || badgeState(id) === 2;
   const away = new THREE.Vector3();
   function touch(t) {
     player.face(t.at[0], t.at[2], 1); player.play('reach', { once: true }); player.locked = true; player.lockUntil = st.t + 0.5;
@@ -195,22 +225,33 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
   // the E badges: on each fix while it is still to do, on where a carried thing goes, on Joel/Frank/Claire, and on the
   // few things in the room worth a look (the clue toys). Nothing else in the room gets one.
   const reading = () => st.phase === 'read' && !st.skill && !st.chat;
+  const FAR = 1.8;   // metres past E's reach that a badge still shows, and a click still works
   for (const t of tasks) {
-    const reach = t.reach || (t.type === 'talk' ? 1.7 : 1.25), range = reach + 0.7;
+    // reach: how near for E (the badge is lit). range: how near for the badge to show at all, which is how far a click works
+    const reach = t.reach || (t.type === 'talk' ? 1.7 : 1.25), range = reach + FAR;
     if (t.type === 'carry' && t.o) {
-      marks.add(t.id, { at: t.o, lift: 0.35, reach: 1.1, range: 1.8, when: () => reading() && !st.done[t.id] && !st.carry });
-      marks.add(t.id + '-to', { at: new THREE.Vector3().fromArray(t.to), lift: 0.45, reach: 0.8, range: 2.5, when: () => reading() && st.carry === t.id });
+      mark(t.id, { at: t.o, lift: 0.35, reach: 1.1, range: 1.8, when: () => reading() && !st.done[t.id] && !st.carry });
+      mark(t.id + '-to', { at: new THREE.Vector3().fromArray(t.to), lift: 0.45, reach: 0.8, range: 2.5, when: () => reading() && st.carry === t.id });
     } else if (t.type === 'talk') {
-      marks.add(t.id, { at: t.at ? new THREE.Vector3().fromArray(t.at) : () => who.pos, lift: t.at ? 0.3 : (who.height || 1.75) + 0.25, reach, range: range + 0.5, when: () => reading() && !st.done[t.id] });
+      mark(t.id, { at: t.at ? new THREE.Vector3().fromArray(t.at) : () => who.pos, lift: t.at ? 0.3 : (who.height || 1.75) + 0.25, reach, range, when: () => reading() && !st.done[t.id] });
+    } else if (t.type === 'grab') {
+      // a thing you pick up has its badge on the thing itself (below), wherever it has got to: never on the floor spot
+      // where it began. Where it has to be put (t.put) gets one only while you hold it, and E there sets it down.
+      const it = hands && hands.byId[t.item], put = t.put && new THREE.Vector3().fromArray(t.put);
+      if (it && put) mark(t.id + '-put', { at: put, lift: 0.45, range: 4, when: () => reading() && !st.done[t.id] && hands.held === it,
+        near: () => { const c = hands.centreOf(it, bNdc); return Math.hypot(c.x - put.x, c.z - put.z) < (t.putReach || 0.8); } });
     } else if (t.at) {
-      marks.add(t.id, { at: new THREE.Vector3().fromArray(t.at), lift: 0.25, reach, range, when: () => reading() && !st.done[t.id] });
+      mark(t.id, { at: new THREE.Vector3().fromArray(t.at), lift: 0.25, reach, range, when: () => reading() && !st.done[t.id] });
     }
   }
   if (hands) for (const it of hands.items) {
-    const t = tasks.find((x) => x.item === it.id || x.id === it.id);
-    if (t) marks.add('hand-' + it.id, { at: it.o, lift: 0.3, reach: 1.25, range: 2.0, when: () => reading() && !st.done[t.id] && !it.pinned && hands.held !== it });
+    // a thing with a task of its own, or one a task needs (items.<id>.for: the block the lever stands on)
+    const spec = chain.hands.items[it.id] || {};
+    const t = tasks.find((x) => x.item === it.id || x.id === it.id) || (spec.for && tasks.find((x) => x.id === spec.for));
+    const cAt = new THREE.Vector3();   // the middle of the thing, the point E measures to (not the model's own origin)
+    if (t) mark('hand-' + it.id, { at: () => hands.centreOf(it, cAt), lift: 0.3, reach: 1.25, range: 1.25 + FAR, when: () => reading() && !st.done[t.id] && !it.pinned && hands.held !== it && !(spec.placed && spec.placed(hands)) });
   }
-  for (const toy of toys) marks.add('toy-' + toy.id, { at: new THREE.Vector3().fromArray(toy.at), lift: 0.2, reach: toy.reach || 1.35, range: (toy.reach || 1.35) + 0.6, size: 0.14, when: () => reading() && toy.n === 0 });
+  for (const toy of toys) mark('toy-' + toy.id, { at: new THREE.Vector3().fromArray(toy.at), lift: 0.2, reach: toy.reach || 1.35, range: (toy.reach || 1.35) + 0.6, size: 0.14, when: () => reading() && toy.n === 0 });
 
   // the list, top right under the coins
   const panel = document.createElement('div'); panel.id = 'beginnings'; panel.hidden = true;
@@ -231,7 +272,8 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
   const say = (e) => st.log.push([+st.t.toFixed(2), st.phase, e]);
   const flat = (a, b) => Math.hypot(a.x - b[0], a.z - b[2]);
   const spotOf = (t) => (t.type === 'talk' && !t.stand ? [who.pos.x, 0, who.pos.z] : t.stand || t.at);
-  const near = (t) => flat(player.pos, spotOf(t)) < (t.reach || (t.type === 'talk' ? 1.7 : 1.25));
+  // in E's reach: by the spot to stand on, or by the thing itself (where its badge lights up)
+  const near = (t) => { const r = t.reach || (t.type === 'talk' ? 1.7 : 1.25); return flat(player.pos, spotOf(t)) < r || (!!t.at && flat(player.pos, t.at) < r); };
   const nearTask = () => tasks.filter((t) => (!st.done[t.id] || t.type === 'talk') && t.type !== 'carry' && t.type !== 'grab' && near(t)).sort((x, y) => flat(player.pos, spotOf(x)) - flat(player.pos, spotOf(y)))[0]
     || tasks.find((t) => t.type === 'carry' && !st.done[t.id] && st.carry !== t.id && t.o && Math.hypot(t.o.position.x - player.pos.x, t.o.position.z - player.pos.z) < 1.1);
 
@@ -428,16 +470,51 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       return;
     }
     if (hands && hands.held) { const it = hands.drop(); say('drop ' + it.id); return; }
+    const n = pickNear();
+    if (!n) return;
+    if (n.it) { hands.grab(n.it); st.grabT = st.t; say('grab ' + n.it.id); return; }
+    if (n.toy) { touch(n.toy); return; }
+    useTask(n.t);
+  }
+  // what E would act on from where the lead stands: { it } a thing to pick up, { toy } or { t } a task; or null
+  function pickNear() {
     let t = nearTask(), toy = nearToy();
-    if (t && !facing(t.type === 'carry' && t.o ? [t.o.position.x, 0, t.o.position.z] : t.type === 'talk' && !t.at ? [who.pos.x, 0, who.pos.z] : t.at || spotOf(t))) t = null;   // face the thing itself, not the spot to stand on
-    if (toy && !facing(toy.at)) toy = null;
-    const it = hands && hands.near(facing);
+    if (t && !canUse(t.type === 'carry' && t.o ? [t.o.position.x, 0, t.o.position.z] : t.type === 'talk' && !t.at ? [who.pos.x, 0, who.pos.z] : t.at || spotOf(t), t.id)) t = null;   // face the thing itself, not the spot to stand on
+    if (toy && !canUse(toy.at, 'toy-' + toy.id)) toy = null;
+    const it = hands && !hands.held && hands.near((at, x) => canUse(at, 'hand-' + x.id));
     if (it) {
       const c = hands.centreOf(it), d = Math.hypot(c.x - player.pos.x, c.z - player.pos.z);
-      if ((!t || d < flat(player.pos, spotOf(t))) && (!toy || d < flat(player.pos, toy.at))) { hands.grab(it); say('grab ' + it.id); return; }
+      if ((!t || d < flat(player.pos, spotOf(t))) && (!toy || d < flat(player.pos, toy.at))) return { it };
     }
-    if (toy && (!t || st.done[t.id])) { touch(toy); return; }
-    if (!t) return;
+    if (toy && (!t || st.done[t.id])) return { toy };
+    return t && t.type !== 'grab' ? { t } : null;
+  }
+  // the badge a click points at: of those showing, the one nearest the click on screen (the middle of the screen while
+  // the mouse is captured). With a free cursor the click has to land within a quarter of the screen's height of it.
+  function aimed(aim) {
+    let best = null, bd = aim.x || aim.y ? 0.5 : Infinity;
+    for (const id of badge.keys()) {
+      if (id.endsWith('-to') || id.endsWith('-put') || !badgeState(id)) continue;
+      const t = tasks.find((x) => x.id === id); if (t && t.type === 'carry') continue;
+      bNdc.copy(bp).project(camera);
+      const d = Math.hypot((bNdc.x - aim.x) * camera.aspect, bNdc.y - aim.y);
+      if (d < bd) { bd = d; best = id; }
+    }
+    return best;
+  }
+  // a click: what E does, when E has something in reach; otherwise the thing whose badge the click points at, from
+  // where the lead stands. While something is in the hands a click throws it (E sets it down).
+  function click(aim) {
+    if (st.phase !== 'read' || st.chat || st.skill) return;
+    if (hands && hands.held) { if (st.t - (st.grabT ?? -9) > 0.4) { const it = hands.throw(); if (it) say('throw ' + it.id); } return; }   // not the second half of a double click
+    if (st.carry || pickNear()) { interact(); return; }
+    const id = aimed(aim); if (!id) return;
+    say('click ' + id);
+    if (id.startsWith('hand-')) { const it = hands.byId[id.slice(5)]; if (it) { const c = hands.centreOf(it, bp); player.face(c.x, c.z, 1); hands.grab(it); st.grabT = st.t; say('grab ' + it.id); } return; }
+    if (id.startsWith('toy-')) { const toy = toys.find((x) => 'toy-' + x.id === id); if (toy) touch(toy); return; }
+    const t = tasks.find((x) => x.id === id); if (t) useTask(t);
+  }
+  function useTask(t) {
     if (t.type === 'adjust') {   // a thing with settings (safety arms, a lever): each E moves it one notch
       player.face(t.at[0], t.at[2], 1); player.play('reach', { once: true }); player.locked = true; player.lockUntil = st.t + 0.35;
       const r = chain.adjust[t.id](kit), good = r === true || !!(r && r.good); say('adjust ' + t.id + ' ' + good);
@@ -446,6 +523,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       return;
     }
     if (t.type === 'grab') return;
+    if (t.type === 'talk') { const a = t.at || [who.pos.x, 0, who.pos.z]; player.face(a[0], a[2], 1); }
     if (t.type === 'carry') { st.carry = t.id; player.play('reach', { once: true }); sound.play(t.sound || 'toaster', 0.4); say('pick ' + t.id); return; }
     if (t.type === 'press') {
       player.face(t.at[0], t.at[2], 1); player.play('reach', { once: true }); player.locked = true; player.lockUntil = st.t + 0.6;
@@ -475,7 +553,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     const open = T.open[st.talkI % T.open.length]; st.talkI += 1;
     const bad = T.bad.slice().sort(() => Math.random() - 0.5).slice(0, 2);
     const options = [[...T.good, true], ...bad.map((b) => [...b, false])].sort(() => Math.random() - 0.5);
-    st.chat = { options };
+    st.chat = { options, far: Math.max(2.6, Math.hypot(player.pos.x - who.pos.x, player.pos.z - who.pos.z) + 0.8) };   // a click can open it from further off than E
     talk.say([[who, open, { secs: 30 }]], { interrupt: true });
     chatBox.replaceChildren(...options.map(([line], i) => { const p = document.createElement('p'); const k = document.createElement('kbd'); k.textContent = String(i + 1); p.append(k, line); return p; }));
     chatBox.hidden = false; player.locked = true; sound.play('send');
@@ -534,8 +612,13 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
         else if (input.hit('KeyQ') || r === 'quit') endSkill(false);
         return;
       }
-      if (input.hit('KeyE')) interact();
-      if (st.chat) { for (const [i, code] of ['Digit1', 'Digit2', 'Digit3'].entries()) if (input.hit(code)) answer(i); if (Math.hypot(player.pos.x - who.pos.x, player.pos.z - who.pos.z) > 2.6) closeChat(); }
+      // a click comes as E with hit('Mouse') from the shared input, or from this file's own listener (st.click)
+      const viaMouse = input.hit('KeyE') && input.hit('Mouse');
+      if (viaMouse) sharedMouse = true;
+      const aim = viaMouse ? (st.t - (st.clickT ?? -9) > 0.25 ? input.aim || CENTRE : null) : st.click;
+      st.click = null;
+      if (aim) { st.clickT = st.t; click(aim); } else if (input.hit('KeyE') && !viaMouse) interact();
+      if (st.chat) { for (const [i, code] of ['Digit1', 'Digit2', 'Digit3'].entries()) if (input.hit(code)) answer(i); if (st.chat && Math.hypot(player.pos.x - who.pos.x, player.pos.z - who.pos.z) > st.chat.far) closeChat(); }
       stepCarry(); stepToys(dt);
       if (hands) {
         hands.step(dt);
@@ -566,21 +649,19 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     if (st.carry) { const t = tasks.find((x) => x.id === st.carry); return `Carrying the ${t.what}. Press E to set it down.`; }
     if (hands && hands.held) { const n = chain.hands.items[hands.held.id].name || 'it'; return `Holding ${n}. E sets it down, click throws it.`; }
     if (!left().length) return 'Everything is done. Press T to let the night run.';
-    let t = nearTask(), toy = nearToy();
-    if (t && !facing(t.type === 'carry' && t.o ? [t.o.position.x, 0, t.o.position.z] : t.type === 'talk' && !t.at ? [who.pos.x, 0, who.pos.z] : t.at || spotOf(t))) t = null;   // face the thing itself, not the spot to stand on
-    if (toy && !facing(toy.at)) toy = null;
-    const it = hands && hands.near(facing);
-    if (it) { const c = hands.centreOf(it), d = Math.hypot(c.x - player.pos.x, c.z - player.pos.z); if ((!t || d < flat(player.pos, spotOf(t))) && (!toy || d < flat(player.pos, toy.at))) return `Press E to pick up ${chain.hands.items[it.id].name || 'it'}.`; }
-    if (toy && (!t || st.done[t.id])) return `Press E: ${toy.verb}.`;
-    if (t && t.type === 'adjust') return `Press E: ${t.what}.`;
-    if (!t && !toy) {
-      const l = left();
-      if (!l.length) return 'Everything is done. Press T to let the night run.';
-      if (l.length < tasks.length) return `Still to do: ${l.map(todoOf).join(', ')}.`;
-      if (cfg.text.goal) return cfg.text.goal;
-    }
-    if (t) return t.type === 'carry' ? `Press E to pick up the ${t.what}.` : t.type === 'talk' ? `Press E to talk to ${cfg.name}.` : `Press E: ${t.what}.`;
-    return '';
+    const n = pickNear();
+    if (n && n.it) return `Press E or click to pick up ${chain.hands.items[n.it.id].name || 'it'}.`;
+    if (n && n.toy) return `Press E or click: ${n.toy.verb}.`;
+    if (n) { const t = n.t; return t.type === 'carry' ? `Press E to pick up the ${t.what}.` : t.type === 'talk' ? `Press E or click to talk to ${cfg.name}.` : `Press E or click: ${t.what}.`; }
+    // nothing in E's reach: what a click would do from here, if a badge is showing
+    const id = aimed(CENTRE);
+    if (id && id.startsWith('hand-')) return `Click to pick up ${chain.hands.items[id.slice(5)].name || 'it'} from here.`;
+    if (id && id.startsWith('toy-')) { const toy = toys.find((x) => 'toy-' + x.id === id); if (toy) return `Click: ${toy.verb}.`; }
+    if (id) { const t = tasks.find((x) => x.id === id); if (t) return t.type === 'talk' ? `Click to talk to ${cfg.name} from here.` : `Click: ${t.what}.`; }
+    const l = left();
+    if (!l.length) return 'Everything is done. Press T to let the night run.';
+    if (l.length < tasks.length) return `Still to do: ${l.map(todoOf).join(', ')}.`;
+    return cfg.text.goal || '';
   }
 
   const tmpEye = new THREE.Vector3(), tmpF = new THREE.Vector3();
@@ -623,6 +704,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
 
   const level = {
     st, chain, tasks, toys, touch, hud, talk, player, partner, who, cfg, poseAt, interact, answer,
+    click, aimed, badgeState, pickNear, hands,   // for tests: a click at { x, y } on screen, and what the badges say
     get busy() { return cinema.active; },
     async start({ film = true } = {}) {
       for (const a of [player, partner, who]) a.root.visible = true;

@@ -60,7 +60,7 @@ export default {
     // a real steel pipe over a concrete block: drag the block to the right spot under it, then lean on the far end (E)
     lever: { type: 'adjust', kind: 'An object', name: 'Lever the van up so the chock goes in', short: 'the lever', label: 'Steel pipe', what: 'lean on the pipe', todo: 'lever the van up (concrete block under the pipe, then lean on it)', at: [0.5, 0.3, -1.05], stand: [1.2, 0, -0.5], reach: 1.2, kills: 'a', sounds: ['locked'] },
     // stand the wet-floor sign in front of the valve, so the trolley hits the sign
-    sign: { type: 'grab', item: 'sign', kind: 'An object', name: 'Stand the wet-floor sign by the valve', short: 'the sign', label: 'Wet-floor sign', what: 'wet-floor sign', todo: 'stand the wet-floor sign by the red valve', at: [-7.55, 0, 2.15], kills: 'root', sounds: ['slide'] },
+    sign: { type: 'grab', item: 'sign', kind: 'An object', name: 'Stand the wet-floor sign by the valve', short: 'the sign', label: 'Wet-floor sign', what: 'wet-floor sign', todo: 'stand the wet-floor sign by the red valve', at: [-7.55, 0, 2.15], put: [-7.55, 0, 2.15], kills: 'root', sounds: ['slide'] },
     lock: { type: 'press', kind: 'An action', name: 'Throw the barrier\'s manual lock', short: 'the lock', label: 'Barrier lock', what: 'throw the barrier\'s lock', todo: 'lock the barrier arm by the booth', at: [7.4, 1.0, 3.35], stand: [7.4, 0, 2.3], reach: 1.6, kills: 'b', sounds: ['switch', 'locked'] },
     // he stays in the booth: you tell him what is wrong and he lets you get on with it
     frank: { type: 'talk', kind: 'A character', name: 'Tell Frank what is wrong', short: 'Frank', label: 'Frank', todo: 'talk to Frank', at: [9.2, 1.75, 0.8], stand: [8.9, 0, 2.3] },
@@ -343,7 +343,8 @@ export default {
     }
     hands.items = {
       sign: P.wet_sign ? { o: P.wet_sign, mass: 2.5, name: 'the wet-floor sign', hold: 0.45, high: 0.4, friction: 0.9, knock: 'slide' } : null,
-      block: { o: block, mass: 18, name: 'the concrete block', hold: 0.4, high: 0.35, knock: 'bang' },
+      // the lever needs it, so it wears a badge until it sits in its ring (placed)
+      block: { o: block, mass: 18, name: 'the concrete block', hold: 0.4, high: 0.35, knock: 'bang', for: 'lever', placed: (h) => { const c = h.centreOf(h.byId.block); return h.held !== h.byId.block && Math.hypot(c.x - (LV.load[0] + 0.28), c.z - LV.load[1]) < 0.06; } },
     };
     if (!hands.items.sign) delete hands.items.sign;
     const SIGN_AT = V([-7.55, 0, 2.15]), tmpV = new THREE.Vector3();
