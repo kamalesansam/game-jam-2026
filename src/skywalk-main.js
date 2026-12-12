@@ -5,6 +5,7 @@ import { buildSkywalk, lampLights, SKY_TURN } from './rooms/skywalk.js';
 import { makePlay } from './play.js';
 import { makeSkywalkLevel } from './levels/skywalk1.js';
 import { sound } from './engine/sound.js';
+import { makeQuality } from './engine/quality.js';
 import { preloadPeople, lightPeople } from './engine/people.js';
 import { levelBoot } from './ui/level-boot.js';
 
@@ -51,8 +52,9 @@ const post = makePost(renderer, scene, camera, room.look.post || {});
 const PEOPLE = { fill: 4.5, color: 0xc4d4ec, ends: { from: 4.3, to: 5.2, color: 0xffc898, fill: 4.5 } };
 lightPeople(PEOPLE);
 const lamp0 = Object.entries(room.lights).find(([n]) => n.startsWith('lamp_'))?.[1], lamp0Full = lamp0 ? lamp0.intensity : 1;
+let quality = null;   // the Picture setting and its automatic step down (src/engine/quality.js)
 function resize() {
-  const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio, 1.25);
+  const w = window.innerWidth, h = window.innerHeight, dpr = quality ? quality.dpr() : Math.min(window.devicePixelRatio, 1.25);
   renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); post.setSize(w, h, dpr);
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
@@ -110,11 +112,13 @@ const small = () => { const on = window.innerWidth < 900; document.getElementByI
 window.addEventListener('resize', small); small();
 
 function applySettings(v) {
-  v = { master: 80, effects: 80, sensitivity: 50, reducedMotion: false, ...(v || {}) };
+  v = { master: 80, effects: 80, sensitivity: 50, quality: 'auto', reducedMotion: false, ...(v || {}) };
+  quality.use(v.quality);
   sound.volume((v.master / 100) * (v.effects / 100) * 0.9);
   play.follow.sens = 0.0008 + (v.sensitivity / 100) * 0.0032;
   level.st.calm = !!v.reducedMotion;
 }
+quality = makeQuality({ renderer, resize });
 window.addEventListener('bat:settings', (e) => applySettings(e.detail));
 try { applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null')); } catch { applySettings(null); }
 
@@ -130,6 +134,7 @@ renderer.setAnimationLoop(() => {
   if (lamp0) lightPeople({ ...PEOPLE, fill: PEOPLE.fill * (0.3 + 0.7 * Math.min(1, lamp0.intensity / lamp0Full)) });
   renderer.info.reset();
   post.render(t);
+  quality.frame(dt, play.active);   // a slow machine steps the picture down by itself
   warm += dt; if (warm < 1.5) return;
   frames += 1; acc += dt;
   if (acc >= 0.5) {

@@ -567,7 +567,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   scene.add(lockLamp, lockGlow);
   function lockLight() {
     const locked = st.t >= T.power && !st.jammed && st.phase !== 'title';
-    const c = locked ? 0xff2a1a : 0x2bd46a;
+    const c = locked ? 0xff2a1a : (window.__access?.safe() ? 0x3aa0ff : 0x2bd46a);   // colour-safe: red against blue, not red against green
     lockLamp.material.emissive.setHex(c); lockGlow.color.setHex(c);
   }
   // once a frame, after the people have moved: the dead lie down and ride the span
