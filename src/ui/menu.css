@@ -155,6 +155,11 @@
 #home .tile.banner .sel .big .glyph svg { width: calc(var(--u) * 54); }
 #home .tile .sel .help { background: color-mix(in srgb, var(--dark) 14%, var(--page)); color: var(--dark); font-size: var(--t-sm); line-height: 1.25; text-align: center; padding: calc(var(--u) * 5) var(--pad); }
 #home .tile:focus .sel { opacity: 1; }
+/* plain tiles: a quiet panel, the icon and the name on one line; nothing behind them but the lobby */
+#home .tile.plain { background: color-mix(in srgb, var(--dark) 72%, transparent); }
+#home .tile.plain .slab { width: auto; right: auto; background: none; clip-path: none; padding: 0 0 0 var(--pad); place-items: center start; }
+#home .tile.plain .slab .glyph svg { width: calc(var(--u) * 34); }
+#home .tile.plain .name { left: calc(var(--pad) * 2 + var(--u) * 34); top: 0; display: flex; align-items: center; background: none; padding: 0 var(--pad) 0 calc(var(--u) * 6); font-size: max(15px, calc(var(--u) * 19)); }
 /* the third column is where the lead stands in the picture. It holds one short strip at its top left, clear of the lead */
 #home .lead-col { grid-column: 3; grid-row: 1 / span 3; min-width: 0; display: flex; align-items: flex-start; pointer-events: none; }
 #home .lead-strip {
@@ -356,6 +361,9 @@
 
 /* ------------------------------------------------ under 900 px: one column. The game asks for a laptop here, but the menu holds together */
 @media (max-width: 899.98px) {
+  #home .tile.plain .slab { padding-left: 10px; }
+  #home .tile.plain .slab .glyph svg { width: 24px; }
+  #home .tile.plain .name { left: 40px; padding: 0 6px 0 0; font-size: 14px; letter-spacing: 0.02em; }
   #home .wrap[data-screen="levels"] .pic { display: none; }
   #home .wrap[data-screen="levels"] .tr:not(.th) { flex: 0 0 auto; min-height: 36px; }   /* six rows and the facts fill a phone; the picture is on the home screen */
   #home { --u: 1px; --inset: 16px; --gutter: 10px; --rowh: 46px; }
