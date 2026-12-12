@@ -776,6 +776,10 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
   // how long the phase has been running, in steps of the world: the 45 s clock cannot say, it holds while the keys are taught
   let agePhase = null, age = 0;
+  // Enter starts the night early only as a press of its own: one in a run of presses (Enter mashed through the opening
+  // and its title card) is not asking for that, and it used to skip the 45 s and the lesson in the keys with them
+  let enterAt = -Infinity, enterGap = Infinity;
+  window.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.repeat) { const now = performance.now(); enterGap = now - enterAt; enterAt = now; } }, true);
   function step(dt) {
     if (st.phase === 'off' || st.paused) return;
     if (st.phase !== agePhase) { agePhase = st.phase; age = 0; } else age += dt;
@@ -806,7 +810,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       if (input.hit('KeyQ') && !together()) command();
       // Enter starts the night early, but not in the first second and a half: an Enter mashed to skip the opening
       // and the title card would otherwise run straight through the time you have to get people off the glass
-      const early = leads() && hit('Enter') && age > 1.5;
+      const early = leads() && hit('Enter') && age > 1.5 && (enterGap > 1500 || performance.now() - enterAt > 1500);   // (the second test: an Enter from the other laptop)
       if (leads() && (st.before <= 0 || early)) enter('live');
       else if (!leads() && input.hit('Enter')) coop.room.send('key', 'Enter');
       return;
