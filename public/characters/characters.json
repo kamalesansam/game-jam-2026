@@ -14,9 +14,9 @@
   },
   "tanu": {
     "file": "tanu.glb",
-    "height": 1.7,
+    "height": 1.73,
     "clips": "tanu.glb",
-    "note": "Tanu, emo look (12 Dec night): the Fab Cat Girl body and face with smoky eyes, berry lips, a side fringe over one eye and all-black clothes (tools/avatar/tanu_realistic.mjs then tanu_emo.mjs). Clips inside the GLB: idle, walk, jog, reach.",
+    "note": "Tanu (12 Dec night): Microsoft Rocketbox Female_Adult_08 (MIT), exported with its own female idle, walk and run clips by tools/blender/export_character.py, textures at 1024 (tools/avatar/shrink_textures.mjs), hair alpha-tested (tools/avatar/rocketbox_hair_mask.mjs). Clips inside the GLB: idle, walk, jog, reach.",
     "natural": true
   },
   "grace": {
