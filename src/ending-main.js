@@ -17,6 +17,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { loadGLB } from './engine/assets.js';
 import { keepBind } from './engine/natural.js';
 import { sound } from './engine/sound.js';
+import { music } from './engine/music.js';
 import { contactShadows, applyLook as roomLookFor } from './levels/look.js';
 import { voiceKey } from './story/voice-key.js';
 
@@ -657,9 +658,12 @@ function toScene() {
   card.style.opacity = '0'; black.style.transition = 'opacity 2.6s ease'; black.style.opacity = '0';
   setTimeout(() => { card.hidden = true; }, 1500);
   sound.play('saved', 0.7); sound.bed('hum', true);
+  // the score under the thank-yous: one warm piece (src/engine/music.js; the player's music volume and switch apply)
+  if (!FAST) music.play('ending');
 }
 function toFade() {
   state.phase = 'fade'; state.fadeT = 0; cap.style.opacity = '0';
+  if (!FAST) music.duck(0.5, FADE);   // it stays, quietly, under "Fin"
   black.style.transition = `opacity ${FADE}s linear`; black.style.opacity = '1';
 }
 function toFin() {
@@ -668,6 +672,7 @@ function toFin() {
   try { sessionStorage.removeItem('bat.endAgain'); } catch { /* no storage: nothing to clear */ }
   black.style.transition = 'none'; black.style.opacity = '1'; card.hidden = true; cap.style.opacity = '0'; skipHint.hidden = true;
   renderer.setAnimationLoop(null); sound.quiet(); laughter.stop();
+  if (!FAST) music.duck(0.5, 1);
   if (voice) { try { voice.pause(); } catch { /* already over */ } }
   if (document.pointerLockElement) document.exitPointerLock();
   fin.hidden = false; void fin.offsetWidth; fin.style.opacity = '1';
@@ -681,7 +686,8 @@ addEventListener('keydown', (e) => {
 addEventListener('pointerdown', () => { sound.unlock(); laughter.unlock(); });
 
 // the words under the picture: who is speaking (in red) and what they say, or a line of the story
-let capOn = null;
+let capOn = null, low = false;
+const SAID_BY = Math.max(...LINES.map((l) => l.at + l.dur));   // the last word of the last line
 function words(t) {
   const l = lineAt(t), c = l ? null : CAPTIONS.find(([a, b]) => t >= a && t < b);
   const key = l ? l.text : c ? c[2] : '';
@@ -721,6 +727,9 @@ function frame(dtReal) {
   for (let i = saidUpTo + 1; i < LINES.length && t >= LINES[i].at; i++) { saidUpTo = i; if (t - LINES[i].at < 1) speak(LINES[i]); }
   laughter.tick(t);
   if (state.phase === 'scene') {
+    // the music sits down under the voices and comes back up for the wave
+    const under = !FAST && t >= LINES[0].at - 0.3 && t < SAID_BY;
+    if (under !== low) { low = under; if (low) music.duck(0.45, 0.6); else music.duck(1, 1.5); }
     words(t);
     if (t >= SCENE) toFade();
   } else if (state.phase === 'fade') {
