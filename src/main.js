@@ -78,10 +78,16 @@ if (filmFiles['./cinema/cinema.js'] && filmFiles['./cinema/premo-kitchen.js']) {
   const [{ makeCinema }, { kitchenPremonition }] = await Promise.all([filmFiles['./cinema/cinema.js'](), filmFiles['./cinema/premo-kitchen.js']()]);
   cinema = makeCinema({ camera, canvas });
   film = () => kitchenPremonition({ mission, renderer });
+  // the film camera's shaders compile now, behind the loading screen, not on the film's opening shot
+  if (!new URLSearchParams(location.search).has('nofilm')) post.warm();
 }
 // walk({ film: false }) opens the level without the film, as ?nofilm does: the edge checks use it, because with no film
 // to wait for, the level is running by the time walk() returns.
+// Each walk() is a fresh start. One whose film was cut short by a newer walk() (a restart during the film) stops
+// there, and the newer one opens the level after its own film.
+let walks = 0;
 async function walk(opts = {}) {
+  const mine = ++walks;
   controls.enabled = false;
   play.input.lock();   // inside the click that started the level, so the mouse is captured for after the film
   hudView.textContent = ''; document.getElementById('hud-title').hidden = true;
@@ -90,8 +96,13 @@ async function walk(opts = {}) {
     mission.grace.root.visible = true; mission.player.root.visible = false; mission.partner.root.visible = false;
     mission.grace.teleport(kitchen.data.spots.mat[0], kitchen.data.spots.mat[2]);
     renderer.shadowMap.autoUpdate = true;
-    await cinema.play(film(), { pose: (t) => mission.pose(t, { lever: null, breaker: null }) });
-  }
+    // a restart from the pause screen arrives with the level still running: during the film it is not, so Esc skips
+    // the film as it does the first time, instead of opening the pause screen over it
+    play.active = false;
+    // the film camera (depth of field, motion blur) is on for the film only: src/engine/lens.js
+    await post.film.play(cinema, film(), { pose: (t) => mission.pose(t, { lever: null, breaker: null }), reduced: () => !!mission.st.calm });
+    if (mine !== walks) return;
+  } else if (cinema && cinema.active) cinema.skip();   // no film this time: one still playing ends here
   play.start();
   // People move, so shadows are drawn every frame. The room's own shadows are already baked into it,
   // so only the people are drawn into the shadow map: that keeps the extra pass tiny.
@@ -145,7 +156,7 @@ renderer.setAnimationLoop(() => {
   if (cinema && cinema.active) { cinema.tick(dt); mission.grace.update(dt); }
   else if (play.active) { play.update(dt); mission.frame(dt, t); } else controls.update();
   renderer.info.reset();
-  post.render(t);
+  post.render(t, dt);
   warm += dt;
   if (warm < 1.5) return;
   frames += 1; acc += dt;

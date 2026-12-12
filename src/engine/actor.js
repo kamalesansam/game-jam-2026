@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeRig } from './ozz.js';
 import { HairSway } from './hairsway.js';
+import { makeFeet } from './feet.js';
 
 // A person in the room: a physics character for where they can go, a rigged model and clips for how they look.
 // Movement is made to look natural the way games usually do it:
@@ -12,6 +13,9 @@ import { HairSway } from './hairsway.js';
 // and by three.js's animation mixer otherwise. Both are fed the same clips, times and weights.
 const ACCEL = 7.5, BRAKE = 11, TURN = 9.5;   // m/s^2, m/s^2, rad/s
 const LEAN = 0.022, BANK = 0.05, LEAN_MAX = 0.12;   // radians of lean per m/s^2 of speeding up, and per rad/s of turning
+// each new person starts their step cycle a golden-ratio share of a cycle on from the last, so people who set off
+// together do not step in time with each other
+let people = 0;
 
 // How far the ground moves under a planted foot in one cycle of a clip, measured from the clip itself, so the step
 // rate in the game can match the speed exactly and the feet do not slide. Also the phase where the left foot lands,
@@ -90,29 +94,47 @@ export class Actor {
         actions[k] = a;
       }
     }
+    // soles kept on the floor after each pose (src/engine/feet.js), set up on the rest pose before any clip moves a bone
+    const feet = makeFeet(model, have);
     const k = height / 1.8;
-    const prevLook = this.look;
+    const start = (people++ * 0.6180339887) % 1;
     this.look = {
-      id: undefined, model, height, rig, mixer, actions, dur, sameGait: have.jog === have.walk, sway: null,
+      id: undefined, model, height, rig, mixer, actions, dur, sameGait: have.jog === have.walk, sway: null, feet,
       w: { idle: 1, walk: 0, jog: 0, over: 0 },
-      ph: { idle: 0, loco: 0, over: 0 },
+      ph: { idle: start, loco: start, over: 0 },
       // ground covered by one cycle of each gait, from the person's height (two steps to a cycle)
       stride: { walk: 1.42 * k, jog: 2.05 * k }, land: { walk: 0, jog: 0 }, lean: 0, bank: 0, lastSpeed: 0, lastFacing: this.facing,
+      floor: { idle: 0, walk: 0, jog: 0 },   // how far the soles sit above the floor in each gait, as the clips pose them
+    };
+    // one clip alone at a point of its cycle, for the measurements below
+    const poseAt = (g, r) => {
+      if (rig) rig.pose([[g, r, 1]]);
+      else { for (const a of Object.values(actions)) a.setEffectiveWeight(0); actions[g].time = r * dur[g]; actions[g].setEffectiveWeight(1); mixer.update(0); }
     };
     // measure the real stride of each gait from its clip (falls back to the height rule if a clip has no clear steps)
     for (const g of ['walk', 'jog']) {
       if (!have[g]) continue;
-      const poseAt = (r) => {
-        if (rig) rig.pose([[g, r, 1]]);
-        else { for (const a of Object.values(actions)) a.setEffectiveWeight(0); actions[g].time = r * dur[g]; actions[g].setEffectiveWeight(1); mixer.update(0); }
-      };
-      const m = measureGait(this.root, model, dur[g], poseAt);
+      const m = measureGait(this.root, model, dur[g], (r) => poseAt(g, r));
       if (m) { this.look.stride[g] = m.stride; this.look.land[g] = m.land; }
+    }
+    // where the floor is for each gait: some files sink the whole body into the floor (or hold it above it), and by a
+    // different amount standing, walking and jogging, which bending the knees would only hide. The soles' height through
+    // the idle (its average) and through the walk and the jog (the middle value: a foot is down most of the cycle) moves
+    // the model by as much, blended as the gaits are (update). Under a centimetre is left alone.
+    if (feet) {
+      const at = this.root.position.clone(), turn = this.root.quaternion.clone();
+      this.root.position.set(0, 0, 0); this.root.quaternion.identity(); model.position.y = 0; this.root.updateWorldMatrix(true, false);
+      const base = this.root.matrixWorld.elements[13];   // the floor under the root, wherever its parent is
+      const heights = (g, n) => { const ys = []; for (let i = 0; i < n; i++) { poseAt(g, i / n); ys.push(feet.lowest() - base); } return ys.sort((a, b) => a - b); };
+      if (have.idle) { const ys = heights('idle', 8); this.look.floor.idle = ys.reduce((t, y) => t + y, 0) / ys.length; }
+      if (have.walk) this.look.floor.walk = heights('walk', 24)[12];
+      this.look.floor.jog = have.jog && have.jog !== have.walk ? heights('jog', 24)[12] : this.look.floor.walk;
+      for (const g of ['idle', 'walk', 'jog']) if (Math.abs(this.look.floor[g]) < 0.01) this.look.floor[g] = 0;
+      this.root.position.copy(at); this.root.quaternion.copy(turn);
     }
     // never run faster than the jog clip can carry without its feet skating: at most a third over its own pace
     if (have.jog && have.jog !== have.walk) this.jogSpeed = Math.min(this.jogSpeed, (this.look.stride.jog / dur.jog) * 1.3);
     this.root.position.copy(this.pos); this.root.rotation.y = this.facing;
-    void prevLook;
   }
 
   // Trade looks with another actor (the lead chosen in the menu takes the player's place, the other becomes the partner).
@@ -238,6 +260,13 @@ export class Actor {
       a.setEffectiveWeight(a.getEffectiveWeight() + weight);
     }
     L.mixer.update(0);
+    }
+    // the model stands on the floor in whichever gaits it is in (a one-off takes the idle's), and a sole the blend or
+    // the lean still pushes under the floor goes back on it
+    if (L.feet) {
+      const stand = w.idle * base + (overName ? w.over : 0), walk = (L.sameGait ? w.walk + w.jog : w.walk) * base, jog = L.sameGait ? 0 : w.jog * base;
+      L.model.position.y = -(L.floor.idle * stand + L.floor.walk * walk + L.floor.jog * jog) / Math.max(stand + walk + jog, 1e-6);
+      L.feet.fix(this.root, this.pos.y);
     }
     // hair that swings (Tanu): after the pose, so it follows the head
     L.sway ||= new HairSway(L.model);
