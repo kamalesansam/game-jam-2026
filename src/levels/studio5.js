@@ -105,8 +105,8 @@ export default {
     const at = V;
     const steam = (cut) => { if (!cut.root && !cut.b) kit.bursts.burst(at([-3.85, 1.05, -1.0]), 70, 1.0, 0x7d828a, { up: 3.2, life: 2.2, drag: 0.4, spread: 0.25 }); };
     const events = [
-      [T.coaster + 0.05, () => kit.sound.play('pans', 0.4)],
-      [T.panel, (cut) => { if (cut.root) return; kit.sound.play('drop'); kit.sound.play('switch'); }],
+      [T.coaster + 0.05, () => kit.sound.play('box', 0.4)],
+      [T.panel, (cut) => { if (cut.root) return; kit.sound.play('box'); kit.sound.play('switch'); }],
       [T.blinds, (cut) => { if (!cut.root) kit.sound.play('slide'); }],
       [T.tap, (cut) => { if (!cut.root && !cut.b) { kit.sound.play('valve'); kit.sound.play('steam'); } }],
       [T.bucket, steam], [T.bucket + 0.5, steam], [T.bucket + 1.0, steam], [T.bucket + 1.5, steam],
@@ -118,7 +118,7 @@ export default {
     const film = [
       { dur: 1.2, lens: 28, chain: [-0.3, 0], cam: { pos: [-1.2, 1.7, 3.0], look: [0.4, 1.4, -1.2] }, to: { pos: [-1.0, 1.7, 2.8], look: [0.4, 1.4, -1.2] }, sounds: ['bang'], caption: 'A vision. 11:20 PM, the studio on the top floor.' },
       { dur: 1.8, lens: 50, chain: [0, 0.2], cam: { pos: [0.4, 1.55, -2.0], look: [0.4, 1.3, -0.15] }, to: { pos: [0.4, 1.55, -1.9], look: [0.4, 1.3, -0.15] }, caption: 'Claire, bent over her notes at the low table.' },
-      { dur: 2.2, lens: 35, chain: [T.coaster, T.panel], ease: 'ramp', cam: { pos: [-1.3, 1.4, 0.9], look: [-2.4, 0.8, -0.3] }, to: { pos: [-1.3, 1.4, 0.9], look: [-2.35, 0.4, 0.0] }, sounds: ['drop'], caption: 'It starts with a coaster, one millimetre over the edge of the bar. The pipes knock.' },
+      { dur: 2.2, lens: 35, chain: [T.coaster, T.panel], ease: 'ramp', cam: { pos: [-1.3, 1.4, 0.9], look: [-2.4, 0.8, -0.3] }, to: { pos: [-1.3, 1.4, 0.9], look: [-2.35, 0.4, 0.0] }, sounds: ['box'], caption: 'It starts with a coaster, one millimetre over the edge of the bar. The pipes knock.' },
       { dur: 1.6, lens: 35, chain: [T.blinds, T.blinds + 1.2], cam: { pos: [0.0, 1.6, 1.0], look: [5.0, 1.8, -1.6] }, sounds: ['slide'], caption: 'It lands on the floor panel. The night scene runs: every blind comes down.' },
       { dur: 1.3, lens: 50, chain: [T.tap, T.bucket + 0.4], cam: { pos: [-2.6, 1.5, 0.3], look: [-4.1, 1.1, -1.05] }, sounds: ['steam'], caption: 'And the water comes back on through the boiling tap Claire left open.' },
       { dur: 1.2, lens: 50, chain: [T.cord - 0.4, T.cord], cam: { pos: [3.8, 1.5, -2.6], look: [5.3, 1.45, -4.1] }, caption: 'One: the last blind drags the roof vent\'s pull cord.' },
@@ -230,8 +230,8 @@ export default {
               return null;
             }
             if (first) {
-              if (r.end === 'bottles') { c.sound.play('crash', 0.6); for (const [i, b] of bottles.entries()) b.rotation.set(0.3 * (i - 1), 0, 0.9 + 0.2 * i); }
-              else c.sound.play(r.end === 'tap' ? 'locked' : 'drop', 0.8);
+              if (r.end === 'bottles') { c.sound.play('glass', 0.6); for (const [i, b] of bottles.entries()) b.rotation.set(0.3 * (i - 1), 0, 0.9 + 0.2 * i); }
+              else c.sound.play(r.end === 'tap' ? 'locked' : 'box', 0.8);
               c.ui.say(SAY[r.end]);
             }
             if (r.end === 'front' || r.end === 'end') { const k = clamp01(rt.after / 0.45); coaster.position.y = TOP + 0.05 - (TOP + 0.03) * k * k; if (r.end === 'front') coaster.position.z = -0.3 + 0.3 * k; }

@@ -150,7 +150,7 @@ export default {
     }
     const at = V;
     const events = [
-      [T.flask + 0.05, () => kit.sound.play('drop')],
+      [T.flask + 0.05, () => kit.sound.play('tray')],
       [T.trolley, () => kit.sound.play('slide')],
       [T.valve, (cut) => { if (cut.root) { kit.sound.play('pans'); return; } kit.sound.play('valve'); kit.sound.play('bang'); kit.bursts.water(at([-7.0, 0.95, 2.62]), 160, 3.2, [0.4, 0.1, -0.6]); }],
       [T.valve + 0.6, (cut) => { if (!cut.root) kit.bursts.water(at([-7.0, 0.95, 2.62]), 120, 2.6, [0.6, 0.1, -0.4]); }],
@@ -164,7 +164,7 @@ export default {
     const film = [
       { dur: 1.2, lens: 24, chain: [-0.3, 0.0], cam: { pos: [6.0, 1.7, -2.4], look: [-6.0, 1.0, 1.0] }, shake: 0.02, sounds: ['bang'], caption: 'A vision. 11:18 PM, the car park in the basement.' },
       { dur: 1.8, lens: 50, chain: [0, 0.3], cam: { pos: [8.7, 1.6, 2.3], look: [9.2, 1.55, 0.8] }, to: { pos: [8.75, 1.6, 2.2], look: [9.2, 1.55, 0.8] }, caption: 'Frank, at the booth, writing up his log. Back to the aisle.' },
-      { dur: 2.2, lens: 35, chain: [T.flask, T.trolley], cam: { pos: [-11.2, 0.5, -0.4], look: [-14.6, 0.7, -1.6] }, to: { pos: [-10.9, 0.6, -0.6], look: [-9.6, 0.2, 0.8] }, sounds: ['drop'], caption: 'It starts with Joel\'s flask, rolling down the ramp from the stairs.' },
+      { dur: 2.2, lens: 35, chain: [T.flask, T.trolley], cam: { pos: [-11.2, 0.5, -0.4], look: [-14.6, 0.7, -1.6] }, to: { pos: [-10.9, 0.6, -0.6], look: [-9.6, 0.2, 0.8] }, sounds: ['slide'], caption: 'It starts with Joel\'s flask, rolling down the ramp from the stairs.' },
       { dur: 1.4, lens: 28, chain: [T.trolley, T.valve + 0.3], cam: { pos: [-6.0, 1.6, -0.4], look: [-8.2, 0.4, 1.8] }, sounds: ['slide'], caption: 'It knocks a trolley loose. The trolley clips the sprinkler test valve open.' },
       { dur: 1.2, lens: 35, chain: [T.chock - 0.5, T.chock + 0.1], cam: { pos: [0.2, 1.1, 1.2], look: [-1.6, 0.2, -0.7] }, caption: 'One: the water floats the chock out from under the van\'s wheel.' },
       { dur: 1.5, lens: 24, chain: [T.van, T.van + 1.4], cam: { pos: [3.0, 1.0, -2.4], look: [-3.0, 1.0, -1.25] }, sounds: ['slide'], caption: 'The van starts to roll.' },
