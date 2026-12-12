@@ -8,7 +8,6 @@
 #              shift moves the mouth's resonances down or up, so the same line can be whispered by a bigger throat.
 #   the mix    three of them say each line: one in the middle, a deeper one a moment later on the left, a thin one
 #              later still on the right. They never quite agree, which is what makes it haunted.
-#   swell()    the line played backwards into the room and turned round again, so the room breathes in before it speaks
 #   fx.sh      takes the rumble out, adds air, puts a dark room behind it, sets the loudness
 #
 #   python3 -m venv .venv && .venv/bin/pip install kokoro-onnx soundfile numpy
@@ -26,7 +25,9 @@ from kokoro_onnx import Kokoro
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 VOICE, SPEED = 'af_nicole', 0.92
-LEAD, PAD = 0.7, 2.0            # seconds of breath before the first word, and of room after the last (death.js: TAIL)
+LEAD, PAD = 0.08, 2.0           # seconds of silence before the first word, and of room after the last (death.js: TAIL)
+# There is nothing before the first word on purpose. An earlier mix drew a breath in backwards for most of a second
+# before each line; it began at full level out of silence and was heard as a burst of noise, not as a breath.
 N, HOP = 1024, 128              # at 24 kHz: 43 ms windows, a new one every 5 ms
 WIN = np.hanning(N)
 P = {
@@ -34,7 +35,6 @@ P = {
     # kept well under the one in the middle: any louder and the words blur (checked with a speech recogniser).
     'ghosts': [(0.90, 0.0, 1.0, 0.0), (0.80, 0.07, 0.3, -0.8), (1.03, 0.13, 0.25, 0.8)],
     'tilt': 0.6,      # a voice is strongest low down, breath is not: how hard to lean the spectrum up (1 = 6 dB an octave)
-    'after': 0.0,     # how much of the backwards breath stays once the first word has begun: none, it smears the words
     'wet': 0.5,       # how much room
 }
 
@@ -62,26 +62,17 @@ def whisper(x, shift=1.0, seed=1, tilt=0.0, lifter=36, sr=24000):
     breath, _ = stft(np.random.default_rng(seed).standard_normal(n - 2 * N))
     return istft(breath / np.sqrt((WIN ** 2).sum()) * env, n)
 
-def swell(x, sr):
-    ir = sf.read(os.path.join(HERE, 'room.wav'))[0][:, 0]
-    y = x[::-1]; n = len(y) + len(ir)
-    return np.fft.irfft(np.fft.rfft(y, n) * np.fft.rfft(ir, n), n)[:len(y)][::-1]
-
 def render(x, sr, f, p=P):
     total = int((LEAD + PAD) * sr) + len(x)
-    dry = np.zeros((total, 2)); mid = np.zeros(total)
+    dry = np.zeros((total, 2))
     for i, (shift, late, gain, side) in enumerate(p['ghosts']):
         w = whisper(x, shift, seed=11 + i, tilt=p['tilt'], sr=sr); w *= gain / (np.abs(w).max() + 1e-9)
         at = int((LEAD + late) * sr)
         dry[at:at + len(w), 0] += w * np.sqrt((1 - side) / 2); dry[at:at + len(w), 1] += w * np.sqrt((1 + side) / 2)
-        if i == 0: mid[at:at + len(w)] = w
-    breath = swell(mid, sr); breath *= 0.5 / (np.abs(breath).max() + 1e-9)
-    t = np.arange(total) / sr
-    breath *= p['after'] + (1 - p['after']) * np.clip((LEAD + 0.12 - t) / 0.12, 0, 1)   # full until the first word
     with tempfile.TemporaryDirectory() as d:
-        a, b = os.path.join(d, 'dry.wav'), os.path.join(d, 'swell.wav')
-        sf.write(a, dry * 0.7, sr); sf.write(b, breath, sr)
-        subprocess.run([os.path.join(HERE, 'fx.sh'), a, b, f, os.path.join(HERE, 'room.wav'), str(p['wet'])], check=True)
+        a = os.path.join(d, 'dry.wav')
+        sf.write(a, dry * 0.7, sr)
+        subprocess.run([os.path.join(HERE, 'fx.sh'), a, f, os.path.join(HERE, 'room.wav'), str(p['wet'])], check=True)
 
 if __name__ == '__main__':
     lines = [l for l in json.load(open(os.path.join(ROOT, 'src/story/voice-lines.json'))) if l['speaker'] == 'death']

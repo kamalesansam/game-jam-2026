@@ -3,8 +3,8 @@ import { voiceKey } from './voice-key.js';
 // Death's voice. In a premonition Death itself speaks, as the villain: a few short lines whispered over the film, while
 // the captions under the picture (captions.js) carry the narration in silence. It is a haunted whisper, breath with no
 // voice in it. The files are public/voices/death/<key>.mp3, made by tools/premonition-voice from the "death" lines of
-// voice-lines.json. Each one breathes in for most of a second before its first word and rings on in a dark room after
-// its last, so a new line may start over the last one's echo but never over its words: it waits its turn.
+// voice-lines.json. Each one starts on its first word and rings on in a dark room after its last, so a new line may
+// start over the last one's echo but never over its words: it waits its turn.
 // stop (the film was skipped, or is over) fades it out.
 const TAIL = 1.7;   // seconds of echo at the end of a file, with no words in them (tools/premonition-voice/make.py: PAD)
 let volume = 0.8;
