@@ -4,9 +4,13 @@
 #controls button { font: inherit; color: inherit; background: #16161b; border: 1px solid #5b5b63; border-radius: 4px; padding: 7px 12px; cursor: pointer; }
 #controls button:hover, #controls button:focus-visible { border-color: #c0282d; outline: none; }
 #controls button:disabled { opacity: 0.5; cursor: default; border-color: #3a3a42; }
+/* the "Yes" of a question (reset or skip): the one button in the panel that does something that cannot be taken back */
+#controls button[data-ask="yes"] { background: #5a1014; border-color: #c0282d; color: #fff; }
 #controls .ctl-open { min-width: 96px; }
 #controls .ctl-panel { position: absolute; right: 0; bottom: 48px; width: min(344px, 92vw); max-height: calc(100vh - 76px); overflow-y: auto; box-sizing: border-box; padding: 16px 18px 14px; background: #0c0c0f; border: 1px solid #3a3a42; border-top: 3px solid #c0282d; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); }
 #controls .ctl-panel[hidden] { display: none; }
+/* the panel itself takes the keyboard when it opens (src/ui/controls.js); it needs no ring of its own */
+#controls .ctl-panel:focus { outline: none; }
 #controls h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #f2f2f4; }
 #controls dl { display: grid; grid-template-columns: 78px 1fr; gap: 6px 10px; margin: 0 0 12px; }
 #controls dt { color: #c0282d; font-weight: 600; }

@@ -34,7 +34,9 @@ export function watchPicture(canvas, gl = null) {
       if (!box) return;
       box.querySelector('.lp-say').textContent = 'It did not come back by itself. Reload to start this chapter again.';
       const b = box.querySelector('button');
-      b.hidden = false; box.querySelector('.lp-tip').hidden = false; b.focus();
+      // the keyboard stays off the button: Space and Enter are the game's keys, and one pressed for the game here would
+      // reload the page. The mouse reaches the button, and R is the key for it.
+      b.hidden = false; box.querySelector('.lp-tip').hidden = false;
     }, WAIT);
   }
   function hide() {
