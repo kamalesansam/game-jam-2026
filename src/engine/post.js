@@ -4,6 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { LensPass, makeFilm } from './lens.js';
 
 // The grade, applied before tone mapping: a film-style toe that lets shadows fall to black, a little cool in what is
 // left of them, a vignette and fine grain.
@@ -30,11 +31,19 @@ const GradeShader = {
     }`,
 };
 
+// The chain: the scene, the film camera (premonitions only), bloom, the grade, then tone mapping.
+// post.film runs the film camera (src/engine/lens.js) for the length of a film; outside one its pass is switched off and
+// every frame is exactly the play picture. The scene's depth is kept in the render targets for that camera's focus.
 export function makePost(renderer, scene, camera, look = {}) {
   const size = renderer.getSize(new THREE.Vector2());
-  const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 }); // 4x edge smoothing (Sam, 2026-12-12)
+  const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(size.x, size.y) }); // 4x edge smoothing (Sam, 2026-12-12)
   const composer = new EffectComposer(renderer, target);
+  composer.renderTarget2.depthTexture = new THREE.DepthTexture(size.x, size.y);   // its own: a clone would share the first's
   composer.addPass(new RenderPass(scene, camera));
+  const lens = new LensPass(camera);
+  composer.addPass(lens);
+  const film = makeFilm(lens);
+  let last = null;
   const bloom = new UnrealBloomPass(size.clone().multiplyScalar(0.5), look.bloom ?? 0.32, look.bloomRadius ?? 0.7, look.bloomThreshold ?? 1.0);
   composer.addPass(bloom);
   const grade = new ShaderPass(GradeShader);
@@ -42,8 +51,14 @@ export function makePost(renderer, scene, camera, look = {}) {
   composer.addPass(grade);
   composer.addPass(new OutputPass());
   return {
-    composer, bloom, grade,
+    composer, bloom, grade, lens, film,
     setSize(w, h, dpr) { composer.setPixelRatio(dpr); composer.setSize(w, h); },
-    render(t) { grade.uniforms.uTime.value = t % 10; composer.render(); },
+    // dt, if given, is the frame time the camera moved by; otherwise it is the time since the last call
+    render(t, dt) {
+      lens.dt = typeof dt === 'number' ? dt : typeof t === 'number' && typeof last === 'number' ? t - last : 0; last = t;
+      grade.uniforms.uTime.value = t % 10; composer.render();
+    },
+    // compile the film camera now (behind a loading screen), so the first film does not stall on its opening shot
+    warm() { lens.warm(renderer, composer.writeBuffer, composer.readBuffer); },
   };
 }
