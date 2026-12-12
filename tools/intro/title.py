@@ -204,9 +204,17 @@ def export():
     pieces, names = title_b()
     minx, miny, maxx, maxy = unary_union(pieces).bounds
     pad = 30
-    box_t = [0, 0, round(maxx - minx + pad * 2), round(maxy - miny + pad * 2)]
-    paths_t = [svg_path(place(p.simplify(0.8), dx=pad - minx), flip_h=maxy + pad) for p in pieces]
-    through = len(names) - 1 - names[::-1].index('E')  # the E of THREAD: nearest the middle, and its opening is a plain upright box
+    # The view goes in at the very middle of the picture, so the name never slides as it grows (the owner, 12 Dec:
+    # "lock it in the center and zoom in"). That middle must be well inside the opening of one letter, and the middle of
+    # the ink falls in the R of THREAD but close to its slanting side. So the picture is given a little more room on the
+    # left: its middle then stands 85 units further into the R (the name sits a fiftieth of its width to the right).
+    through = names.index('R')
+    mid = Point((minx + maxx) / 2 - 85, (miny + maxy) / 2)
+    reach = pieces[through].convex_hull.exterior.distance(mid)
+    assert pieces[through].convex_hull.contains(mid) and reach > 150, 'the middle of the title is no longer well inside the R (%d)' % reach
+    half = max(mid.x - minx, maxx - mid.x) + pad
+    box_t = [0, 0, round(half * 2), round(maxy - miny + pad * 2)]
+    paths_t = [svg_path(place(p.simplify(0.8), dx=half - mid.x), flip_h=maxy + pad) for p in pieces]
 
     m, mnames = mark()
     # the mark stands at about a fifth of the screen's height: its picture is given that much room round it
@@ -221,11 +229,12 @@ def export():
         f.write('export const title = {\n  viewBox: %s,\n  // %s\n  paths: [\n' % (json.dumps(box_t), ', '.join(names)))
         for d in paths_t:
             f.write("    '%s',\n" % d)
-        f.write('  ],\n  through: %d, // the E of THREAD\n};\n\n' % through)
+        f.write('  ],\n  through: %d, // the R of THREAD\n  door: %s, // the middle of the picture, which is inside that R\n};\n\n' % (through, json.dumps([box_t[2] / 2, box_t[3] / 2])))
         f.write('export const mark = {\n  viewBox: %s,\n  // %s\n  paths: [\n' % (json.dumps(box_m), ', '.join(mnames)))
         for d, n in zip(paths_m, mnames):
-            # the sheet is red, so the thread is drawn in the page's cream, not the accent red it has on the menu
-            f.write("    { d: '%s'%s },\n" % (d, ", fill: '#ece7dd'" if n == 'thread' else ''))
+            # the sheet is red, so the thread is drawn in the page's cream, not the accent red it has on the menu.
+            # When the mark lights (start.js gives the card a glow) the strokes turn pale and the thread turns black.
+            f.write("    { d: '%s'%s },\n" % (d, ", fill: '#ece7dd', lit: '#000000'" if n == 'thread' else ''))
         f.write('  ],\n  through: %d, // the third stroke\n};\n' % mnames.index('bar-3'))
     print('wrote', out, os.path.getsize(out), 'bytes;', len(paths_t), 'title pieces,', len(paths_m), 'mark pieces; title box', box_t)
 

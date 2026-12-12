@@ -42,8 +42,10 @@ export const defaults = {
     tracking: 0, // in em
     leading: 1, // line pitch in em, for a wordmark on two lines
     split: 'auto', // 'letters', 'words' or 'none': the pieces that are traced one after another
-    paths: null, // instead of text: SVG path data, one string for each piece of a logo, or { d, rule, fill }
+    paths: null, // instead of text: SVG path data, one string for each piece of a logo, or { d, rule, fill, lit }
     viewBox: null, // [x, y, width, height] those paths are drawn in
+    door: null, // with paths and a numbered `through`: [x, y] in those units, the point of that piece the view goes through.
+    // Left out, it is the middle of the piece's widest part. Given as the middle of the viewBox, the name never slides: it only grows.
   },
   line: null, // a short line under the wordmark: { text, family, weight, size }
   through: 'auto', // which piece the view flies through, counted from 0, or 'auto'
@@ -57,11 +59,14 @@ export const defaults = {
   },
   worlds: [], // pictures to fly through, nearest first
   card: null, // after the worlds, come back out through a second title: { text, line, family, weight }, or a logo: { text, paths, viewBox, through }
+  // A card may light once it has closed: { glow: a colour, lit: a colour }. The light passes down it, each piece takes the
+  // `lit` colour (or its own, { d, lit }), a halo of the `glow` colour flares round it and dies away. This works on any ground.
   exit: 'auto', // 'through' (onto the page), 'lift' or 'fade'. 'auto' picks by whether there are worlds
   time: {
     settle: 0.3, // dark, before the first line
     each: 1.5, // one letter's outline
     apart: 0.12, // each letter starts this long after the one before
+    spread: 1.2, // but the last never starts later than this after the first
     light: 0.8, // the light coming up
     fill: 0.6, // the letters filling
     hold: 0.7, // the lit wordmark standing still
@@ -377,7 +382,7 @@ function buildMark(spec) {
       const path = new Path2D();
       path.addPath(new Path2D(typeof entry === 'string' ? entry : entry.d), move);
       // A piece may keep a colour of its own when it fills (a mark with one coloured part): { d, fill }.
-      glyphs.push({ path, rule: (typeof entry === 'object' && entry.rule) || 'nonzero', fill: (typeof entry === 'object' && entry.fill) || null, ink: null });
+      glyphs.push({ path, rule: (typeof entry === 'object' && entry.rule) || 'nonzero', fill: (typeof entry === 'object' && entry.fill) || null, lit: (typeof entry === 'object' && entry.lit) || null, ink: null });
     }
     box = { x: (-a * vw) / 2, y: -REF / 2, w: a * vw, h: REF };
     return { glyphs, box, font: null };
@@ -434,7 +439,7 @@ function setType(x, mark) {
 }
 
 /** The pixel of a mask farthest from its edge, and how far that is (a two-pass distance map). */
-function widest(mask, w, h) {
+function widest(mask, w, h, want) {
   const far = new Float32Array(w * h);
   for (let i = 0; i < w * h; i++) far[i] = mask[i] ? 1e6 : 0;
   const at = (px, py) => (px < 0 || py < 0 || px >= w || py >= h ? 0 : far[py * w + px]);
@@ -458,6 +463,11 @@ function widest(mask, w, h) {
         by = py;
       }
     }
+  }
+  // A point that was asked for, if it is well inside: how far it is from the edge there.
+  if (want && want.x >= 0 && want.y >= 0 && want.x < w && want.y < h) {
+    const reach = far[Math.floor(want.y) * w + Math.floor(want.x)];
+    if (reach > 2) return { x: want.x, y: want.y, r: reach - 0.5, asked: true };
   }
   return { x: bx + 0.5, y: by + 0.5, r: Math.max(best - 0.5, 0.5) };
 }
@@ -486,7 +496,7 @@ function hullOf(points) {
       the cup of a U), as a shape, and the middle of the widest part of it. That is what opens
       when the view flies through, because a bowl covers the screen far sooner than a stroke.
 */
-function study(mark) {
+function study(mark, given) {
   const a = Math.min(0.6, 760 / mark.box.w, 380 / mark.box.h);
   const pad = 8;
   const cw = Math.ceil(mark.box.w * a) + pad * 2;
@@ -502,7 +512,7 @@ function study(mark) {
   const px = (m, axis) => pad + (m - mark.box[axis]) * a;
   const units = (p, axis) => mark.box[axis] + (p - pad) / a;
 
-  for (const g of mark.glyphs) {
+  mark.glyphs.forEach((g, index) => {
     // Where its ink is, in pixels of this small canvas.
     let l = g.ink ? Math.max(0, Math.floor(px(g.ink.l, 'x')) - 3) : 0;
     let t = g.ink ? Math.max(0, Math.floor(px(g.ink.t, 'y')) - 3) : 0;
@@ -544,7 +554,7 @@ function study(mark) {
       g.ink = g.ink || { l: 0, r: 0, t: 0, b: 0 };
       g.pen = 1;
       g.door = { x: 0, y: 0, r: 1, plump: 0, shape: new Path2D() };
-      continue;
+      return;
     }
     if (!g.ink) g.ink = { l: units(l + x0, 'x'), r: units(l + x1 + 1, 'x'), t: units(t + y0, 'y'), b: units(t + y1 + 1, 'y') };
 
@@ -572,7 +582,9 @@ function study(mark) {
     const whole = x.getImageData(l, t, w, h).data;
     const open = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) open[i] = whole[i * 4 + 3] > 127 ? 1 : 0;
-    const mid = widest(open, w, h);
+    // The plan may have said where the view goes through this piece. It is kept if it is well inside the opening.
+    const want = given && given.piece === index ? { x: px(given.x, 'x') - l, y: px(given.y, 'y') - t } : null;
+    const mid = widest(open, w, h, want);
     // How round its rim is, whatever its size: 1 for a circle, 0.79 for a square, less for a
     // wedge, least for a stem. An o, an e and a c come out near 1 and an H near 0.8.
     let twice = 0;
@@ -583,7 +595,7 @@ function study(mark) {
       rim2 += Math.hypot(n[0] - p[0], n[1] - p[1]);
     });
     const plump = Math.min(1, (2 * Math.PI * Math.abs(twice)) / Math.max(1, rim2 * rim2));
-    g.door = { x: units(l + mid.x, 'x'), y: units(t + mid.y, 'y'), r: mid.r / a, plump, shape };
+    g.door = mid.asked ? { x: given.x, y: given.y, r: mid.r / a, plump, shape } : { x: units(l + mid.x, 'x'), y: units(t + mid.y, 'y'), r: mid.r / a, plump, shape };
 
     // How long its outline is: the shortest dash that draws all of it.
     const inked = (dash) => {
@@ -610,7 +622,7 @@ function study(mark) {
       else lo = half;
     }
     g.pen = hi * 1.02;
-  }
+  });
   c.width = c.height = 0;
   mark.glyphs = mark.glyphs.filter((g) => !g.blank);
   if (!mark.glyphs.length) throw new Error('intro: the wordmark drew nothing');
@@ -695,6 +707,8 @@ const FADE = 0.26;
 const STEPS = [1, 0.8, 0.64, 0.5];
 /* How long the end card takes to settle from the size it comes in at. */
 const ARRIVE = 0.75;
+// A card's own light (card.glow), in seconds after it has closed: the wait, the pass down it, the peak, the dying away.
+const FLARE = { wait: 0.35, pass: 0.5, peak: 0.45, fade: 1.1 };
 
 /* ------------------------------------------------------------------------------------------ */
 /* The player: one clock, and what is on the canvas at each moment of it. */
@@ -758,7 +772,13 @@ function createPlayer(sheet, canvas, plan, on) {
   */
   function makeTitle(spec, through) {
     const mark = buildMark(spec);
-    study(mark);
+    // The plan may give the point the view goes through, in the units of its paths (see defaults.wordmark.door).
+    let given = null;
+    if (Array.isArray(spec.door) && spec.viewBox && Number.isInteger(through)) {
+      const [vx, vy, vw, vh] = spec.viewBox;
+      given = { piece: through, x: ((spec.door[0] - vx - vw / 2) * REF) / vh, y: ((spec.door[1] - vy - vh / 2) * REF) / vh };
+    }
+    study(mark, given);
     let into = 0;
     if (through === 'auto' || through == null) {
       // The piece that makes the best doorway. Round comes before roomy: a round opening reads
@@ -776,7 +796,9 @@ function createPlayer(sheet, canvas, plan, on) {
         }
       });
     } else into = Math.min(Math.max(0, Number(through) || 0), mark.glyphs.length - 1);
-    return { mark, into, line: spec.line || null, k: 1, centre: { x: 0, y: 0 }, pen: 1, tag: 14, rest: null, ink: null, inkCtx: null, aura: null, auraCtx: null, halo: null, soft: [], inked: [], inkAt: -1 };
+    // A title that lights by itself (an end card with `glow`): the colour of its light, and what its pieces turn to.
+    const flare = spec.glow ? { glow: spec.glow, lit: spec.lit || spec.glow } : null;
+    return { mark, into, flare, line: spec.line || null, k: 1, centre: { x: 0, y: 0 }, pen: 1, tag: 14, rest: null, ink: null, inkCtx: null, aura: null, auraCtx: null, halo: null, soft: [], inked: [], inkAt: -1 };
   }
 
   /** Fit a title to the screen (`share` of the room a wordmark may take) and make its kept drawings. */
@@ -798,13 +820,17 @@ function createPlayer(sheet, canvas, plan, on) {
     [title.ink, title.inkCtx] = makeCanvas(w * fine, h * fine);
     [title.aura, title.auraCtx] = makeCanvas(title.ink.width / 2, title.ink.height / 2);
     title.soft = [];
-    for (let i = 0, sw = title.ink.width / 2, sh = title.ink.height / 2; i < 5; i++, sw /= 2, sh /= 2) title.soft.push(makeCanvas(sw, sh));
+    // a title with a light of its own is softened two steps further, for a wide halo
+    for (let i = 0, sw = title.ink.width / 2, sh = title.ink.height / 2; i < (title.flare ? 7 : 5); i++, sw /= 2, sh /= 2) title.soft.push(makeCanvas(Math.max(2, sw), Math.max(2, sh)));
     title.inked = mark.glyphs.map(() => 0);
     title.inkAt = -1;
-    title.halo = glow
+    // A card's own light is a bright rim close round each piece and a faint wide halo, with little in between, so that
+    // pieces that stand close together (the strokes of a mark) stay apart at the height of the flare.
+    const light = title.flare ? title.flare.glow : glow;
+    title.halo = light
       ? soften(title, (x) => {
           for (const g of mark.glyphs) fillGlyph(x, g);
-        }, [0.2, 0.34, 0.5, 0.6, 0.5])
+        }, title.flare ? [0.5, 0.45, 0.16, 0.1, 0.14, 0.22, 0.22] : [0.2, 0.34, 0.5, 0.6, 0.5], null, light)
       : null;
   }
 
@@ -819,14 +845,14 @@ function createPlayer(sheet, canvas, plan, on) {
     again and again, and the halves are laid back over each other at full size. `from` is a
     canvas, or a function that draws the sharp picture.
   */
-  function soften(title, from, strengths, into) {
+  function soften(title, from, strengths, into, light = glow) {
     const { soft } = title;
     const [c0, x0] = soft[0];
     x0.setTransform(1, 0, 0, 1, 0, 0);
     x0.clearRect(0, 0, c0.width, c0.height);
     if (typeof from === 'function') {
       aimRest(title, x0, c0.width / title.rest.w);
-      x0.fillStyle = glow;
+      x0.fillStyle = light;
       from(x0);
     } else x0.drawImage(from, 0, 0, c0.width, c0.height);
     for (let i = 1; i < soft.length; i++) {
@@ -850,7 +876,7 @@ function createPlayer(sheet, canvas, plan, on) {
     // Whatever colour it was drawn in, the light is the colour of the light.
     o.globalCompositeOperation = 'source-in';
     o.globalAlpha = 1;
-    o.fillStyle = glow;
+    o.fillStyle = light;
     o.fillRect(0, 0, out.width, out.height);
     o.globalCompositeOperation = 'source-over';
     return out;
@@ -894,7 +920,7 @@ function createPlayer(sheet, canvas, plan, on) {
 
   function schedule() {
     const n = name.mark.glyphs.length;
-    const apart = n > 1 ? Math.min(T.apart, 1.2 / (n - 1)) : 0;
+    const apart = n > 1 ? Math.min(T.apart, (T.spread ?? 1.2) / (n - 1)) : 0;
     const b = { apart };
     b.trace = T.settle;
     b.traced = b.trace + apart * (n - 1) + T.each;
@@ -1040,6 +1066,17 @@ function createPlayer(sheet, canvas, plan, on) {
       x.globalAlpha = 1;
     }
 
+    // A card's own light: a halo round its pieces, laid on again and again for a flare.
+    if (title.flare && title.halo && look.flare > 0.004) {
+      x.globalCompositeOperation = 'lighter';
+      for (let left = look.flare; left > 0.004; left -= 1) {
+        x.globalAlpha = Math.min(1, left);
+        lay(title.halo);
+      }
+      x.globalCompositeOperation = 'source-over';
+      x.globalAlpha = 1;
+    }
+
     const s = q * k * larger;
     x.setTransform(s, 0, 0, s, q * p.x - s * anchor.x, q * p.y - s * anchor.y);
     setType(x, mark);
@@ -1053,6 +1090,21 @@ function createPlayer(sheet, canvas, plan, on) {
         fillGlyph(x, g);
       }
       x.globalAlpha = 1;
+      // The light passing down a card: above the line it has reached, each piece is in its lit colour.
+      if (title.flare && look.lit > 0) {
+        x.save();
+        x.beginPath();
+        // from the top of its ink to the bottom, whatever room the picture leaves round it
+        const top = Math.min(...mark.glyphs.map((g) => g.ink.t));
+        const tall = Math.max(...mark.glyphs.map((g) => g.ink.b)) - top;
+        x.rect(mark.box.x - mark.box.w, top - tall * 0.02, mark.box.w * 3, tall * 1.04 * look.lit);
+        x.clip();
+        for (const g of seen) {
+          x.fillStyle = g.lit || title.flare.lit;
+          fillGlyph(x, g);
+        }
+        x.restore();
+      }
     }
 
     // The letters, opened: whatever is behind the sheet shows through them. This also clears
@@ -1124,14 +1176,21 @@ function createPlayer(sheet, canvas, plan, on) {
     const b = beats;
     const v = now - b.card;
     const shut = easeInOut(ramp(now, b.shut - 0.15, 0.5));
+    // A card with a light of its own: once it has closed the light passes down it, flares, and dies away to nothing,
+    // which leaves the card standing clean in its lit colours.
+    const since = now - (b.shut + FLARE.wait);
+    const lit = card.flare ? easeInOut(ramp(since, 0, FLARE.pass)) : 0;
+    const flare = card.flare ? easeOut(ramp(since, 0, FLARE.pass)) * (1 + 0.45 * Math.sin(Math.PI * ramp(since, FLARE.pass * 0.5, FLARE.pass + FLARE.peak))) * (1 - easeInOut(ramp(since, FLARE.pass + FLARE.peak, FLARE.fade))) : 0;
     return {
       light: shut,
       glowing: ramp(v, ARRIVE * 0.4, 0.4) * (1 + 1.1 * Math.sin(Math.PI * ramp(now, b.shut, 0.8))),
       filled: 1,
       open: 1 - shut,
       bowl: 1 - easeInOut(ramp(v, ARRIVE * 0.5, ARRIVE * 0.4)),
-      lines: ramp(v, ARRIVE * 0.3, 0.3),
+      lines: ramp(v, ARRIVE * 0.3, 0.3) * (1 - lit),
       tag: easeOut(ramp(now, b.shut + 0.4, 0.6)),
+      lit,
+      flare,
     };
   }
 
