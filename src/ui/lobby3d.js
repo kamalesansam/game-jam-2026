@@ -151,6 +151,12 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
   new ResizeObserver(resize).observe(box);
 
   let frames = 0, slow = 0;
+  function looksBlack() {
+    const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4);
+    let sum = 0;
+    for (const [x, y] of [[0.3, 0.5], [0.5, 0.5], [0.7, 0.5], [0.5, 0.3], [0.8, 0.7], [0.2, 0.8]]) { gl.readPixels(Math.floor(w * x), Math.floor(h * y), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); sum += px[0] + px[1] + px[2]; }
+    return sum < 18;
+  }
   function frame(ms) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, last ? (ms - last) / 1000 : 0.016);
@@ -164,7 +170,11 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     room.tick?.(t);
     lead?.update(dt);
     (post || renderer).render(scene, camera);
-    if (!ready) { ready = true; canvas.classList.add('on'); emit(); }
+    // show the live lobby only once a frame has really drawn: a black frame (a model or shader that failed) keeps the pictures
+    if (!ready && frames >= 3) {
+      if (looksBlack()) { api.stop(); api.failed = true; emit(); return; }
+      ready = true; canvas.classList.add('on'); emit();
+    }
     // a machine that cannot keep up gets the still pictures back instead of a stuttering lobby
     frames++; if (dt > 1 / 24) slow++;
     if (frames === 120 && slow > 80) { api.stop(); canvas.classList.remove('on'); api.failed = true; emit(); }
