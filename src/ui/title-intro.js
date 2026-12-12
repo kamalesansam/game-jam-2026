@@ -1,6 +1,12 @@
-// The title intro: the first thing a visit shows, before the home screen.
-// Black and red. Sam walks in from the left, Tanu from the right, they meet in the middle and high five; the slap
-// sends a red thread up out of their hands and "By a Thread" lands over them. Then it fades out to the lobby.
+// The title intro: the first thing a visit shows, before the home screen. About 16 seconds, black, red and silver.
+//  1. a trailer: hard cuts of the game's own rooms and people, each one a small thing going wrong (a drip, a spark, a
+//     loose sign), with a word slammed over some of them. The cuts are the game's premonition films rendered to
+//     public/home/intro/reel.mp4 (tools/intro/), so they cost one video decode, not five rooms.
+//  2. Sam walks in from the left, Tanu from the right, they meet in the middle and high five; the slap sends a red
+//     thread up out of their hands.
+//  3. "By a Thread" lands in a gothic face (UnifrakturCook, OFL) in silver, with the red thread under it.
+//  4. The letters turn into windows onto the lobby, and the camera falls into one of them until the lobby fills the
+//     screen.
 //
 // It is its own overlay with its own small scene. It waits for the loading screen to finish (the game's heavy
 // start-up would stall it), then plays over the home screen, so the start-up code is untouched: index.html only
@@ -20,11 +26,17 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Natural, keepBind } from '../engine/natural.js';
 import { HairSway } from '../engine/hairsway.js';
+import { TITLE_PATH } from './title-intro-path.js';
 import './title-intro.css';
 
 const RED = 0xd8392b;   // the game's accent (--accent in src/style.css)
 // the timeline, in seconds of intro time
-const T = { walkEnd: 2.5, raise: 2.55, hit: 3.35, title: 3.65, out: 7.4, end: 8.2 };
+// the high five and title, in seconds after the trailer ends
+const T = { walkEnd: 2.3, raise: 2.35, hit: 3.1, title: 3.4, reveal: 6.4, end: 7.9 };
+const REEL = '/home/intro/reel.mp4';
+// the trailer's words, in seconds of the reel, and its cuts (each gets a thump)
+const WORDS = [[1.21, 'One drip.'], [2.67, 'One spark.'], [4.58, 'One loose sign.'], [6.21, 'And the night comes down.']];
+const VB = [1600, 900];   // the title's own drawing space (an SVG viewBox), scaled to cover the window
 const STOP = 0.37;       // each lead stops this far from the middle
 const BRAKE = 0.45;      // and brakes over the last 0.45 m; where each starts follows from their walk's pace
 
@@ -54,13 +66,30 @@ function start() {
     <canvas class="ti-stage" aria-hidden="true"></canvas>
     <div class="ti-vignette" aria-hidden="true"></div>
     <div class="ti-flash" aria-hidden="true"></div>
-    <div class="ti-title" aria-hidden="true">
-      <h1>${[...'BY A THREAD'].map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</h1>
-      <svg class="ti-thread" viewBox="0 0 600 40" preserveAspectRatio="none">
-        <path d="M0 26 C60 26 80 12 130 12 S200 30 250 30 S330 10 380 10 S450 28 500 28 S560 18 600 17" />
-      </svg>
-      <p class="ti-tag">Every disaster starts small</p>
-    </div>
+    <video class="ti-reel" muted playsinline preload="auto" src="${REEL}" aria-hidden="true"></video>
+    <p class="ti-word" aria-hidden="true"></p>
+    <svg class="ti-title" viewBox="0 0 ${VB[0]} ${VB[1]}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="ti-silver" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff" /><stop offset="0.38" stop-color="#d9dce2" /><stop offset="0.52" stop-color="#8e939c" />
+          <stop offset="0.64" stop-color="#f1f2f4" /><stop offset="1" stop-color="#7d828b" />
+        </linearGradient>
+        <filter id="ti-glow" x="-10%" y="-30%" width="120%" height="160%">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="9" result="b" /><feFlood flood-color="#d8392b" flood-opacity="0.55" />
+          <feComposite in2="b" operator="in" result="g" /><feMerge><feMergeNode in="g" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+        <mask id="ti-holes" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000">
+          <rect x="-100000" y="-100000" width="200000" height="200000" fill="#fff" />
+          <g class="ti-zoom"><path d="${TITLE_PATH}" fill="#000" /></g>
+        </mask>
+      </defs>
+      <rect class="ti-black" x="-100000" y="-100000" width="200000" height="200000" fill="#030304" mask="url(#ti-holes)" />
+      <g class="ti-zoom ti-silver">
+        <path d="${TITLE_PATH}" fill="url(#ti-silver)" filter="url(#ti-glow)" />
+        <path class="ti-thread" d="M330 312 C390 312 410 292 470 292 S560 320 620 320 S720 288 780 288 S870 318 930 318 S1030 296 1090 294 S1220 306 1270 304" />
+      </g>
+      <text class="ti-tag" x="800" y="385">EVERY DISASTER STARTS SMALL</text>
+    </svg>
     <p class="ti-skip" aria-hidden="true"><span class="ti-key">Esc</span> Skip</p>`;
   root.hidden = true;
   document.body.append(root);
@@ -310,7 +339,6 @@ function start() {
     slow = tt > T.hit && tt < T.hit + 0.55 ? 0.28 : tt >= T.hit + 0.55 && tt < T.hit + 1.0 ? 0.28 + (tt - T.hit - 0.55) / 0.45 * 0.72 : 1;
     const ldt = dt * slow;
 
-    if (!swelled && tt > 0.1) { swelled = true; swell(); }
     // the leads: walk in, slow to a stop, blend into the idle, then the reach
     for (const L of leads) {
       // ground covered at the clip's own pace, braking evenly over the last 0.45 m, timed to stop at walkEnd
@@ -395,23 +423,76 @@ function start() {
       sparkMat.opacity = Math.max(0, 1 - sinceHit / 2.2);
     }
     // the title
-    if (!titleDone && tt >= T.title) { titleDone = true; titleEl.classList.add('on'); play('intro_hit', 0.55); }
+    if (!titleDone && tt >= T.title) { titleDone = true; titleEl.classList.add('on'); play('intro_hit', 0.6); play('intro_hit', 0.4, 0.6); }
     // the camera: a slow push in from a low wide shot, a lift to frame the title, and the shake
-    const c = ease(span(tt, 0, T.hit)), lift = ease(span(tt, T.hit + 0.2, T.out));
+    const c = ease(span(tt, 0, T.hit)), lift = ease(span(tt, T.hit + 0.2, T.reveal));
     // (after the slap it eases back out so they stand whole under the title)
     const camPos = new THREE.Vector3(Math.sin(tt * 0.12) * 0.25, 1.05 + c * 0.25 + lift * 0.2, 7.4 - c * 2.0 + lift * 1.7);
     shake *= Math.exp(-dt * 6);
     camPos.x += (Math.random() - 0.5) * 0.06 * shake; camPos.y += (Math.random() - 0.5) * 0.05 * shake;
     camera.position.copy(camPos);
-    camera.lookAt(0, 1.18 + lift * 0.5, 0);
+    camera.lookAt(0, 1.18 + lift * 0.85, 0);
     // dust drifts
     for (let i = 0; i < D; i++) { dustPos[i * 3 + 1] += ldt * 0.03; if (dustPos[i * 3 + 1] > 3.6) dustPos[i * 3 + 1] = 0; }
     dustGeo.attributes.position.needsUpdate = true;
-    // out: fade to black, then the overlay lets the home screen through
-    const out = span(tt, T.out, T.end);
-    renderer.toneMappingExposure = 1.05 * (1 - out * 0.9);
-    root.style.setProperty('--out', String(out));
-    if (tt >= T.end) finish();
+  }
+
+  // ------------------------------------------------------------------ the trailer (the reel) and the reveal
+  const reel = root.querySelector('.ti-reel'), wordEl = root.querySelector('.ti-word');
+  const zooms = [...root.querySelectorAll('.ti-zoom')];
+  let m = 0, reelLen = 7.2, wordAt = -1, threeOn = false, revealed = false, zoom = null;
+  reel.addEventListener('loadedmetadata', () => { if (reel.duration > 1) reelLen = reel.duration; });
+  const reelReady = new Promise((res) => {
+    if (reel.readyState >= 3) return res();
+    reel.addEventListener('canplaythrough', res, { once: true }); reel.addEventListener('error', res, { once: true });
+    setTimeout(res, 6000);
+  });
+  function stepReel() {
+    if (reel.error || !(reel.duration > 0)) { m = Math.max(m, reelLen); return; }   // no reel: straight to the high five
+    for (let i = WORDS.length - 1; i >= 0; i--) if (m >= WORDS[i][0]) {
+      if (wordAt !== i) {
+        wordAt = i; wordEl.textContent = WORDS[i][1];
+        wordEl.classList.remove('on'); void wordEl.offsetWidth; wordEl.classList.add('on');
+        play('intro_hit', 0.32, 0.75);
+      }
+      break;
+    }
+  }
+  // the point the camera falls into: the deepest point of the T's crossbar in "Thread", and how far it is from the
+  // letter's edge (measured on TITLE_PATH, in the title's viewBox units)
+  const zoomPoint = () => ({ x: 812, y: 86, r: 22 });
+  function reveal() {
+    revealed = true;
+    window.__titleIntroOn = false;   // the lobby draws again, behind the letters
+    root.classList.add('reveal');
+    const p = zoomPoint();
+    zoom = { p, s: Math.max(60, 2600 / p.r) };
+    play('intro_hit', 0.3, 0.5);
+  }
+  function stepReveal(k) {   // k: 0..1 across the fall into the letter
+    const e = k * k * k * (k * (6 * k - 15) + 10);   // slow start, fast middle, soft landing
+    const s = Math.exp(Math.log(zoom.s) * e);
+    for (const z of zooms) z.setAttribute('transform', `translate(${zoom.p.x} ${zoom.p.y}) scale(${s}) translate(${-zoom.p.x} ${-zoom.p.y})`);
+  }
+  function tick(dt) {
+    // during the trailer the reel is the clock (it keeps real time even when frames are slow); after it, real time
+    if (!threeOn && !reel.error && reel.duration > 0 && !reel.paused) m = reel.ended ? reelLen : Math.max(m, reel.currentTime);
+    else m += dt;
+    if (!threeOn && reel.ended) m = Math.max(m, reelLen);
+    if (m < reelLen) { stepReel(); return false; }
+    if (!threeOn) {
+      threeOn = true; reel.pause(); reel.classList.add('done'); wordEl.classList.remove('on');
+      root.classList.add('live');
+      flashEl.classList.add('on'); setTimeout(() => flashEl.classList.remove('on'), 120);
+      swell();
+    }
+    if (t < T.reveal) { step(dt); return true; }
+    if (!revealed) reveal();
+    const k = clamp01((t - T.reveal - 0.45) / (T.end - T.reveal - 0.45));
+    t += dt;
+    stepReveal(k);
+    if (t >= T.end) finish();
+    return t < T.reveal + 0.3;   // the 3D stays drawn while it fades out
   }
 
   // ------------------------------------------------------------------ run, skip, finish
@@ -419,8 +500,7 @@ function start() {
   function frame(ms) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(1 / 10, last ? (ms - last) / 1000 : 1 / 60); last = ms;   // keeps to the clock on a slow machine
-    step(dt);
-    composer.render();
+    if (tick(dt)) composer.render();
     frames++; if (ms - fpsAt > 1000) { fps = Math.round(frames * 1000 / (ms - fpsAt)); frames = 0; fpsAt = ms; }
   }
   function finish() {
@@ -455,6 +535,8 @@ function start() {
   const api = {
     // tests: ?introdebug holds the clock; __titleIntro.at(seconds) steps to that time and draws one frame
     async at(sec) { await ready; while (t < sec - 1e-6) step(Math.min(1 / 60, (sec - t) / (slow || 1) + 1e-6)); composer.render(); return t; },
+    // tests: the 3D part is skipped to; reveal(k) shows the fall into the letters at k (0..1)
+    revealAt(k) { if (!revealed) reveal(); stepReveal(k); },
     ready,
     finish,
   };
@@ -463,6 +545,9 @@ function start() {
   api.dbg = () => leads.map((L) => { const f = (b) => b ? b.getWorldPosition(new THREE.Vector3()).toArray().map((x) => +x.toFixed(3)) : null;
     return { side: L.side, speed: L.speed, start: L.start, x: L.x, S: f(L.arm.upper), E: f(L.arm.fore), H: f(L.arm.hand), M: f(L.arm.mid), tgt: L.lastTarget?.toArray().map((x) => +x.toFixed(3)) }; });
   api.time = () => t;
+  api.master = () => m;
+  api.zp = () => zoomPoint();
+  api.gl = () => ({ lost: renderer.getContext().isContextLost(), calls: renderer.info.render.calls, frame: renderer.info.render.frame, exp: renderer.toneMappingExposure, cam: camera.position.toArray(), bloom: bloom.strength });
   api.info = () => leads.map((L) => ({ side: L.side, speed: L.speed, start: L.start, x: L.x }));
   // wait for the loading screen to start leaving (or for there to be none), then play
   const bootDone = new Promise((res) => {
@@ -483,7 +568,8 @@ function start() {
       clearTimeout(late);
       if (ended) return;
       if (debug && !q.has('introplay')) { resize(); root.classList.add('live'); return; }
-      began = true; root.classList.add('live'); raf = requestAnimationFrame(frame);
+      began = true;
+      reelReady.then(() => { if (ended) return; reel.play().catch(() => { reelLen = 0; }); raf = requestAnimationFrame(frame); });
     });
   });
 }

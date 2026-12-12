@@ -1,6 +1,8 @@
 /* The title intro (src/ui/title-intro.js): black, red and silver, over everything until it fades to the home screen. */
 @font-face { font-family: "Barlow"; src: url("/fonts/barlow-600.woff2") format("woff2"); font-weight: 600; font-display: block; }
 @font-face { font-family: "Barlow"; src: url("/fonts/barlow-400.woff2") format("woff2"); font-weight: 400; font-display: block; }
+/* UnifrakturCook Bold (SIL OFL 1.1, j. 'mach' wust and Peter Wiegel): public/fonts/unifraktur-cook-OFL.txt */
+@font-face { font-family: "UnifrakturCook"; src: url("/fonts/unifraktur-cook-700.woff2") format("woff2"); font-weight: 700; font-display: block; }
 
 #title-intro {
   --out: 0;
@@ -25,48 +27,53 @@
 #title-intro .ti-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 45%, #fff 0%, #ff5a3c 35%, rgba(120, 10, 4, 0) 75%); opacity: 0; mix-blend-mode: screen; transition: opacity 500ms ease-out; }
 #title-intro .ti-flash.on { opacity: 0.55; transition: none; }
 
-/* the title: silver letters that land one by one, a red thread drawn under them, the line after */
-#title-intro .ti-title {
-  position: absolute; left: 0; right: 0; top: 13svh;
-  display: grid; justify-items: center; gap: 0.6rem; text-align: center; pointer-events: none;
-  opacity: calc(1 - var(--out));
+/* the trailer: the reel fills the window, graded a little colder and harder, with a word slammed over some cuts */
+#title-intro .ti-reel { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: contrast(1.12) saturate(0.85); }
+#title-intro .ti-reel.done { display: none; }
+#title-intro .ti-word {
+  position: absolute; left: 0; right: 0; bottom: calc(7svh + 9svh); margin: 0; text-align: center; pointer-events: none;
+  font: 600 clamp(1.6rem, 0.9rem + 2.6vw, 3.4rem)/1 "Barlow", var(--font-ui, sans-serif);
+  letter-spacing: 0.3em; text-indent: 0.3em; text-transform: uppercase; color: #eef0f3;
+  text-shadow: 0 0 22px rgba(216, 57, 43, 0.75), 0 2px 0 #000; opacity: 0;
 }
-#title-intro h1 {
-  margin: 0; font-weight: 600; line-height: 0.95; white-space: nowrap;
-  font-size: clamp(3rem, 1rem + 7.2vw, 8.5rem); letter-spacing: 0.08em; text-indent: 0.08em;
+#title-intro .ti-word.on { animation: ti-slam 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+@keyframes ti-slam {
+  0% { opacity: 0; transform: scale(1.5); filter: blur(10px); letter-spacing: 0.6em; }
+  14% { opacity: 1; transform: scale(1); filter: blur(0); letter-spacing: 0.3em; }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: scale(0.97); }
 }
-#title-intro h1 span {
-  display: inline-block;
-  background: linear-gradient(176deg, #ffffff 0%, #dfe2e8 30%, #9a9fa9 50%, #f4f5f7 62%, #b9bdc5 82%, #6e737c 100%);
-  background-size: 100% 100%;
-  -webkit-background-clip: text; background-clip: text; color: transparent;
 
-  opacity: 0; transform: translateY(0.35em) scale(1.25); filter: blur(8px);
-}
-#title-intro .ti-title.on h1 span {
-  animation: ti-land 700ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  animation-delay: calc(var(--i) * 45ms);
-}
+/* the title: one SVG, so the silver letters and the holes cut by the same letters line up exactly */
+#title-intro .ti-title { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+#title-intro .ti-word-art { font-family: "UnifrakturCook", serif; font-weight: 700; font-size: 250px; text-anchor: middle; }
+#title-intro .ti-black { opacity: 0; }
+#title-intro .ti-silver { opacity: 0; }
+#title-intro .ti-title.on .ti-silver { animation: ti-land 1100ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 @keyframes ti-land {
-  0% { opacity: 0; transform: translateY(0.35em) scale(1.25); filter: blur(8px); }
-  60% { opacity: 1; filter: blur(0); }
-  100% { opacity: 1; transform: none; filter: drop-shadow(0 0 18px rgba(216, 57, 43, 0.4)) drop-shadow(0 2px 0 rgba(0, 0, 0, 0.6)); }
+  0% { opacity: 0; filter: blur(14px); }
+  100% { opacity: 1; filter: blur(0); }
 }
-#title-intro .ti-thread { width: min(62vw, 760px); height: clamp(18px, 2.6vw, 34px); overflow: visible; }
-#title-intro .ti-thread path {
-  fill: none; stroke: #d8392b; stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke;
-  filter: drop-shadow(0 0 6px rgba(255, 60, 40, 0.9));
-  stroke-dasharray: 1000; stroke-dashoffset: 1000;
+#title-intro .ti-thread {
+  fill: none; stroke: #d8392b; stroke-width: 5; stroke-linecap: round;
+  stroke-dasharray: 1100; stroke-dashoffset: 1100;
 }
-#title-intro .ti-title.on .ti-thread path { animation: ti-draw 1100ms cubic-bezier(0.65, 0, 0.35, 1) 350ms forwards; }
+#title-intro .ti-title.on .ti-thread { animation: ti-draw 1200ms cubic-bezier(0.65, 0, 0.35, 1) 300ms forwards; }
 @keyframes ti-draw { to { stroke-dashoffset: 0; } }
 #title-intro .ti-tag {
-  margin: 0.2rem 0 0; font-weight: 400; font-size: clamp(0.85rem, 0.7rem + 0.5vw, 1.15rem);
-  letter-spacing: 0.42em; text-indent: 0.42em; text-transform: uppercase; color: #b8bcc4;
-  opacity: 0; transform: translateY(6px);
+  font: 400 30px "Barlow", sans-serif; letter-spacing: 0.42em; text-anchor: middle; fill: #b8bcc4; opacity: 0;
 }
-#title-intro .ti-title.on .ti-tag { animation: ti-tag 900ms cubic-bezier(0.2, 0, 0, 1) 1100ms forwards; }
-@keyframes ti-tag { to { opacity: 1; transform: none; } }
+#title-intro .ti-title.on .ti-tag { animation: ti-tag 900ms cubic-bezier(0.2, 0, 0, 1) 1000ms forwards; }
+@keyframes ti-tag { to { opacity: 1; } }
+
+/* the reveal: the window goes clear, the letters become holes onto the lobby, and the camera falls into one */
+#title-intro.reveal { background: transparent; }
+#title-intro.reveal .ti-stage, #title-intro.reveal .ti-vignette { opacity: 0; transition: opacity 250ms ease-out; }
+#title-intro.reveal .ti-black { opacity: 1; }
+#title-intro.reveal .ti-title .ti-silver { opacity: 1; animation: ti-out 550ms ease-in forwards; }
+#title-intro.reveal .ti-title .ti-tag { opacity: 1; animation: ti-out 250ms ease-in forwards; }
+@keyframes ti-out { to { opacity: 0; } }
+#title-intro.reveal .ti-skip { opacity: 0; }
 
 #title-intro .ti-skip {
   position: absolute; right: clamp(16px, 4vw, 48px); bottom: calc(7svh + 14px); margin: 0;

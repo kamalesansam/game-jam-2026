@@ -86,6 +86,12 @@ Marble016, Marble023.
 | glTF Transform | MIT | Shrinking models for the web (build step only) |
 | Blender | GPL (tool only, not shipped) | Building, texturing and rendering the rooms |
 
+## Fonts (public/fonts)
+
+| File | Font and source | Designers | Licence |
+|---|---|---|---|
+| unifraktur-cook-700.woff2 (gothic titles: the title intro and the ending) | UnifrakturCook Bold, via github.com/google/fonts (ofl/unifrakturcook), converted to WOFF2 | j. 'mach' wust, Peter Wiegel | SIL Open Font License 1.1 (public/fonts/unifraktur-cook-OFL.txt) |
+
 ## AI disclosure
 
 Tools used: Claude (Anthropic), through Claude Code.
@@ -98,6 +104,7 @@ Tools used: Claude (Anthropic), through Claude Code.
 | 3D models and textures | Not AI-generated. They are the third-party assets credited above. |
 | Scene layout, lighting and materials | Written as Blender and three.js code by Claude under Sam's direction. |
 | Character voices | Text to speech only. No one's voice is recorded. 199 lines use ElevenLabs premade voices, and 59 lines use Kokoro-82M, an open model run offline. The lines are written by the team. |
+| Title intro trailer (public/home/intro/reel.mp4) | Cut by Claude from screen recordings of the game's own premonition films and rooms (tools/intro). No generated images or video. |
 
 This table is updated as the game grows. Music, voices and writing will be added here when they exist.
 
