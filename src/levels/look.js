@@ -118,6 +118,6 @@ export function applyLook({ renderer, scene, post, room }, look = {}) {
   if (scene.fog && scene.fog.density) scene.fog.density *= look.fog ?? 0.45;
   const u = post.grade.uniforms;
   u.uBlack.value = look.black ?? 0.004; u.uSat.value = look.saturation ?? 1.1; u.uVignette.value = look.vignette ?? 0.42; u.uCool.value = look.cool ?? 0.4;
-  post.bloom.strength = look.bloom ?? 0.45;
+  // bloom is one setting for the whole game (BLOOM in src/engine/post.js): a level does not set its own
   for (const l of Object.values(room.lights || {})) if (l.isLight && !l.castShadow && l.intensity < (look.minLight ?? 0.12)) l.visible = false;
 }

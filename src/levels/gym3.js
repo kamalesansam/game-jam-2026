@@ -27,7 +27,7 @@ const level = {
   start: { a: [-2.2, 1.8], b: [-2.9, 1.25], look: [0.5, -1.5] },   // out in the room, so the camera has space behind
   clock: [23, 16, 0], clockText: '11:16 PM', read: 120,
   light: { fill: 6.0, reach: 8, ambient: 1.7 },   // the gym is dark: more light rides with the camera (t4nu's settings)
-  look: { exposure: 1.6, bloom: 0.3, bake: { walls: 2.4, dark: 1.8 } },
+  look: { exposure: 1.6, bake: { walls: 2.4, dark: 1.8 } },
   slimKeep: ['bench_press', 'platform', 'barbell'],
   card: ['11:14 PM. The gym.', 'Joel trains late, with his music up.'],
   cardLine: 'Level 3, 11:16 PM',

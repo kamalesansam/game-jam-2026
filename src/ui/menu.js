@@ -16,7 +16,7 @@ const LEVELS = [
   { id: 2, name: 'The cafe kitchen', who: 'Grace', time: '11:14 PM', built: true, page: '/?level=2', pageCheck: false, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
   { id: 3, name: 'The gym', who: 'Joel', time: '11:16 PM', built: true, page: '/?level=3', pageCheck: false, img: '/home/level-gym.jpg', text: 'Joel trains late, with his music up. A pin the size of a nail is about to start something.' },
   { id: 4, name: 'The car park', who: 'Frank', time: '11:18 PM', built: true, page: '/?level=4', pageCheck: false, img: '/home/level-carpark.jpg', text: 'Frank is writing up his log in the basement. A flask left by a stair door is about to start something.' },
-  { id: 5, name: 'The studio', who: 'Claire', time: '11:20 PM', built: false, img: '/home/tile-missions.jpg', text: 'Not built yet.' },
+  { id: 5, name: 'The studio', who: 'Claire', time: '11:20 PM', built: true, page: '/?level=5', pageCheck: false, img: '/home/level-studio.jpg', text: 'Claire is going over her notes on the top floor. A coaster on the edge of the bar is about to start something.' },
   { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '11:22 PM', built: false, img: '/home/skywalk.jpg', text: 'Not built yet.' },
 ];
 const doneLevels = () => { try { const v = JSON.parse(localStorage.getItem('bat.saved')); return Array.isArray(v) ? v : []; } catch { return []; } };

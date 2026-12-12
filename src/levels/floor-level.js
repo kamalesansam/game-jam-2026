@@ -11,9 +11,13 @@ import { sound } from '../engine/sound.js';
 import { turn } from './lines.js';
 import { prop, part } from '../engine/assets.js';
 import { music } from '../engine/music.js';
+import { access } from '../ui/access.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
 import { makeBursts } from './bursts.js';
 import { FLOORS } from '../tower/floors.js';
+
+// a line that names keys (W A S D, E, R): the same line with the keys the player chose (Settings, Keys)
+const keysOf = (text) => String(text).replace(/\b[WASDEQR]\b/g, (k) => access.show(k));
 
 // One level of the night after the kitchen: the gym (Joel), the car park (Frank), the studio (Claire), the west landing.
 // The rooms and the chains are teammate t4nu's level spaces (branch tx4nu-dev: gym3.js, carpark4.js, studio5.js), played
@@ -105,7 +109,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   const together = () => !!coop && coop.room.here;
   const leads = () => !coop || coop.host || !coop.room.here;   // this laptop decides what happens next
   const me = () => (coop && !coop.host ? 'guest' : 'host');
-  const nextPage = () => (cfg.next ? cfg.next + '&from=lift' + (coop ? `&room=${coop.code}&as=${coop.role}&lead=${player.id}${q.has('local') ? '&local' : ''}` : '') : '/');
+  const nextPage = () => (!cfg.next ? '/' : cfg.last ? cfg.next : cfg.next + '&from=lift' + (coop ? `&room=${coop.code}&as=${coop.role}&lead=${player.id}${q.has('local') ? '&local' : ''}` : ''));   // after the last floor: the ending
   function driveRemote(dt) {
     const m = coop.remote;
     if (!m || partner.busy) { partner.walk(0, 0, dt); return; }
@@ -377,9 +381,9 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (coop) { if (coop.room.here) driveRemote(dt); else partner.walk(0, 0, dt); } else partner.walk(0, 0, dt);
     stepWho(dt);
     holdCarried();
-    if (st.phase === 'card') { st.cardT -= dt; if (st.cardT <= 0) { hud.card(null); st.phase = 'read'; hud.tip(cfg.text.goal, 9); hud.keys(cfg.text.keys, 14); } }
+    if (st.phase === 'card') { st.cardT -= dt; if (st.cardT <= 0) { hud.card(null); st.phase = 'read'; hud.tip(cfg.text.goal, 9); hud.keys(keysOf(cfg.text.keys), 14); } }
     if (st.phase === 'miss') { st.missT -= dt; if (st.missT <= 0 && leads()) newRound(); return; }
-    if (st.phase === 'done' && st.doneT > 0) { st.doneT -= dt; if (st.doneT <= 0) { hud.result(null); hud.tip(`${cfg.next ? (lift ? 'Call the lift for the next floor, or press Enter.' : 'Enter for the next level.') : cfg.text.end || ''} M for the menu.`, 3600); } }
+    if (st.phase === 'done' && st.doneT > 0) { st.doneT -= dt; if (st.doneT <= 0) { hud.result(null); hud.tip(`${cfg.last ? (lift ? 'Call the lift, or press Enter, to see how the night ends.' : 'Enter to see how the night ends.') : cfg.next ? (lift ? 'Call the lift for the next floor, or press Enter.' : 'Enter for the next level.') : cfg.text.end || ''} M for the menu.`, 3600); } }
     if (st.phase === 'done') { const it = st.menu ? null : prompts.update(player.pos); if (it && play.input.hit('KeyE')) it.use(); else if (play.input.hit('Enter')) goNext(); return; }
     if (st.phase !== 'read') return;
     if (!st.menu) {
@@ -431,7 +435,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
       if (together()) { if (auto || !!st.menu === on) return; st.menu = on; play.input.enabled = !on; play.input.release(); hud.card(on ? 'Paused' : null, on ? 'The night goes on for your partner. Esc to come back.' : ''); return; }
       if (st.paused === on) return;
       st.paused = on; play.frozen = on;
-      hud.card(on ? 'Paused' : null, on ? 'Esc to carry on. R to start the level again. M for the menu.' : '');
+      hud.card(on ? 'Paused' : null, on ? keysOf('Esc to carry on. R to start the level again. M for the menu.') : '');
     },
     restart() { st.paused = false; st.menu = false; play.input.enabled = true; play.frozen = false; hud.card(null); if (leads()) newRound(); },
     // for the checks

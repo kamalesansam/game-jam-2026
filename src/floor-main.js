@@ -20,8 +20,10 @@ const LEVELS = { 3: FILES['./levels/gym3.js'], 4: FILES['./levels/carpark4.js'],
 const q = new URLSearchParams(location.search);
 const id = LEVELS[q.get('level')] ? q.get('level') : '3';
 const cfg = (await LEVELS[id]()).default;
-// the way on is only offered if the next level is in this build
-if (cfg.next && !LEVELS[new URLSearchParams(cfg.next.split('?')[1] || '').get('level')]) cfg.next = null;
+// the way on is only offered if the next level is in this build. After the last floor that is built comes the ending,
+// if the ending's page is in this build too (it is looked for when the game is built, never loaded here).
+const ENDING = Object.keys(import.meta.glob('/ending.html', { query: '?raw', import: 'default' })).length ? '/ending.html?play' : null;
+if (cfg.next && !LEVELS[new URLSearchParams(cfg.next.split('?')[1] || '').get('level')]) { cfg.next = ENDING; cfg.last = !!ENDING; }
 document.title = `By a Thread: level ${cfg.id}, ${cfg.place}`;
 preloadPeople(['sam', 'tanu', ...(cfg.who ? [cfg.who.id] : [])]);
 
