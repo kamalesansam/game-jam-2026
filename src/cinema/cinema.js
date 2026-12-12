@@ -30,6 +30,9 @@ export function makeCinema({ camera, canvas }) {
     document.body.appendChild(b); return b;
   });
   const card = makeDeathCard();
+  // death cards built ahead of time (prepare), by the person's name and the card's seed
+  const ready = new Map(), keyOf = (c) => `${c.name || ''}|${c.seed || 7}`;
+  const idle = () => new Promise((go) => (window.requestIdleCallback ? requestIdleCallback(() => go(), { timeout: 400 }) : setTimeout(go, 0)));
   const pace = captionPacer();
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const tmp = new THREE.Vector3(), look = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
@@ -53,7 +56,8 @@ export function makeCinema({ camera, canvas }) {
     for (const n of s.sounds || []) sound.play(n);
     if (s.caption !== undefined) pace.want(s.caption);
     if (s.card) {
-      card.show({ portrait: s.card.portrait ? s.card.portrait() : null, name: s.card.name || '', line: s.card.line || '', len: s.card.len || 'level', reduced: reduced.matches, seed: s.card.seed || 7 });
+      const person = ready.get(keyOf(s.card));
+      card.show({ person, portrait: !person && s.card.portrait ? s.card.portrait() : null, name: s.card.name || '', line: s.card.line || '', len: s.card.len || 'level', reduced: reduced.matches, seed: s.card.seed || 7 });
       return;
     }
     card.hide();
@@ -76,6 +80,17 @@ export function makeCinema({ camera, canvas }) {
       });
     },
     skip() { if (run) finish(true); },
+    // Builds the film's death cards now, one per idle moment, so the film does not stop for them when a card cuts in
+    // (measured before this: a 0.08 to 0.17 s freeze on that frame, for the portrait render and the points).
+    // Call it once the people are posed, a few frames after the loop starts: the portrait is their pose at that moment.
+    async prepare(shots) {
+      for (const s of shots) {
+        if (!s.card) continue;
+        await idle();
+        if (ready.has(keyOf(s.card))) continue;
+        ready.set(keyOf(s.card), card.prepare({ portrait: s.card.portrait ? s.card.portrait() : null, seed: s.card.seed || 7 }));
+      }
+    },
     // once a frame, real seconds
     tick(dt) {
       if (!run) return;
