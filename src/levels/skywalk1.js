@@ -8,6 +8,7 @@ import { makeDeathCard, portraitOf } from '../ui/deathcard.js';
 import { makeShots } from './skywalk1-shots.js';
 import { makeSparks } from './skywalk1-sparks.js';
 import { makeCollapse } from './skywalk1-physics.js';
+import { simulateDribble, dribbleTracks } from './skywalk1-dribble.js';
 import { makeSkywalkTalk } from '../story/skywalk-talk.js';
 import { makePrompts } from '../ui/prompt.js';
 import { pageOf } from '../tower/floors.js';
@@ -99,13 +100,52 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const spanRestInv = span.matrixWorld.clone().invert();
   renderer.localClippingEnabled = true;
   // the crack catches the light the way broken glass does: pale and silvery (Sam ruled out red guide lines)
-  for (const n of ['sw_crack', 'sw_crack_edge']) parts[n]?.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.clippingPlanes = [crackPlane, crackBack]; m.material.color?.set(0xe4ecef); m.material.emissive?.set(0x9aa6ab); m.material.emissiveIntensity = 0.12; m.material.roughness = 0.15; m.material.metalness = 0.3; } });
-
-  // the pebble comes in on the courier's shoe, pops out on the threshold plate and skitters into the glass joint by the
-  // bolt cover (CHIP), where the gust's pane edge closes on it and chips the glass. The crack runs from that chip.
+  // (owner, 12 Dec: it must be lit well enough to draw the eye.) Fresh fracture faces throw the lamp rows back: the
+  // crack is as bright as the light strips' reflection in the glass beside it, no brighter, so the bloom never takes it
+  // (CRACK_LIT stays under the one bloom's threshold), and it flares for a moment each time it runs on (glint, below).
+  const CRACK_LIT = 0.55, crackMats = [];
+  for (const n of ['sw_crack', 'sw_crack_edge']) parts[n]?.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.clippingPlanes = [crackPlane, crackBack]; m.material.color?.set(0xeef4f6); m.material.emissive?.set(0xcfe2ea); m.material.emissiveIntensity = CRACK_LIT; m.material.roughness = 0.12; m.material.metalness = 0.3; crackMats.push(m.material); } });
+  // the boy's last kick (POP) lifts the pebble off the glass and it comes down in the joint by the bolt cover (CHIP),
+  // where the gust's pane edge closes on it and chips the glass. The crack runs from that chip.
   const POP = -0.7, CHIP = [d.crack[2][0], 0, d.crack[2][2]];
+  // While you are on the glass (the 45 s) the crack keeps going, the way a crack in loaded glass does: the tip sits
+  // still while the stress at it builds, then runs on a few centimetres with a tick and stops again. The stress at
+  // the tip grows with the crack's own length (K ~ load x sqrt(length)), so the growth law is da/dt = C a^1.5: each
+  // run comes sooner than the last, and by the end it is ticking every second. Lengths in metres from the chip.
+  const CRACK_LEN = crackEnd - CHIP[0], RUN_TIME = 0.09;
+  const grow = (() => {
+    const a0 = 0.24 * CRACK_LEN, a1 = 0.86 * CRACK_LEN, C = 2 * (a0 ** -0.5 - a1 ** -0.5) / BEFORE;
+    const when = (a) => 2 * (a0 ** -0.5 - a ** -0.5) / C;        // seconds for the law to take the crack from a0 to a
+    let seed = 29; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const runs = [];
+    for (let a = a0; a < a1 - 0.004;) { const b = Math.min(a1, a + 0.014 + 0.04 * rnd()); runs.push({ t: when(b), from: a, to: b }); a = b; }
+    // the run under way (or last made) s seconds in, and how long the crack is then
+    const index = (s) => { let i = -1; while (i + 1 < runs.length && runs[i + 1].t <= s) i += 1; return i; };
+    const length = (s) => { const i = index(s); if (i < 0) return a0; const r = runs[i]; return r.from + (r.to - r.from) * Math.min(1, (s - r.t) / RUN_TIME); };
+    return { a0, a1, runs, index, length };
+  })();
+  let glint = 0, lastRun = -1;
+  // how much of the crack is there (0 to 1 of its drawn length) at chain time t, in whatever part of the night it is
+  function crackK(t) {
+    if (st.phase === 'before') return grow.length(BEFORE - st.before) / CRACK_LEN;
+    if (st.crackFrom != null) return st.crackFrom + (1 - st.crackFrom) * ease(span01(t, HELD, T.bolt));   // the night itself: on from where you left it
+    return ease(span01(t, 0.05, T.bolt));
+  }
+
   const pebbleHalf = parts.sw_pebble ? new THREE.Box3().setFromObject(parts.sw_pebble, true).getSize(new THREE.Vector3()).y / 2 : 0.01;
   const pebblePivot = parts.sw_pebble ? pivotFor(parts.sw_pebble, parts.sw_pebble.getWorldPosition(new THREE.Vector3())) : null;
+  // the stone's own shape, about the centre of its box: it rolls and tumbles as it is cut, in both physics runs
+  const pebbleBox = parts.sw_pebble ? new THREE.Box3().setFromObject(parts.sw_pebble, true) : null;
+  const pebblePoints = [];
+  if (pebbleBox) {
+    const c = pebbleBox.getCenter(new THREE.Vector3()), v = new THREE.Vector3();
+    parts.sw_pebble.traverse((m) => {
+      if (!m.isMesh) return;
+      m.updateWorldMatrix(true, false);
+      const pos = m.geometry.attributes.position, every = Math.max(1, Math.floor(pos.count / 160));
+      for (let i = 0; i < pos.count; i += every) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).sub(c); pebblePoints.push(v.x, v.y, v.z); }
+    });
+  }
 
   // ------------------------------------------------------------ people
   const player = play.player;
@@ -134,6 +174,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // the boy: he has been kicking a pebble round the lift lobby, runs out still kicking it, and his last kick puts it into
   // the glass joint by the floor bolt. That is the crack, and the vision.
   const kid = await mk('kid', -8.4, 0.2);
+  kid.speed = 0.85;   // a boy's walking pace: anything quicker, chasing his pebble, is a run (the jog clip)
   const crowd = [...four.map((f) => f.a), ...strangers.map((s) => s.a), kid];
   // E on a person: they come with you (src/levels/skywalk-saves.js); every save has a prompt over it (src/ui/prompt.js)
   const prompts = makePrompts(camera);
@@ -157,17 +198,37 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
   // a stranger walks east until the bolt goes, then stands looking back at the noise
   const strangerAt = (s, t, out) => out.set(s.x + s.v * Math.min(t, T.bolt), 0, s.z);
-  // the boy at chain time t: dribbling about the lobby, then a run east with the pebble at his feet, the kick at POP,
-  // then a few steps onto the glass to see where it went, and he stands looking down at the crack
-  const KICK = [-4.98, 0.24], LOOK = [-3.85, 0.6], RUN = -3.3;
+  // the boy at chain time t. Before his last kick he is dribbling the pebble: round the floor 24 lift lobby, out through
+  // the tower door between the leads and west down the span, a physics run of its own (skywalk1-dribble.js) in which every
+  // tap is a kick of a different strength and the stone goes where that kick and the floor send it. After it he trots
+  // after it, stops short (LOOK) and looks about for it: he never sees the crack.
+  const LOOK = [-3.85, 0, 0.6];
+  const lobbyInfo = (() => {
+    const lb = room.lobby, at = lb ? lb.at.x : 8.935, size = lb ? lb.lob.data.size : [3.33, 2.86, 5.12], door = lb ? lb.lob.data.door.width / 2 : 1.0;
+    const cols = lb ? lb.lob.data.colliders : [{ pos: [-0.25, 0.23, 2.3], half: [0.75, 0.23, 0.23] }, { pos: [-0.935, 0.45, -1.95], half: [0.29, 0.45, 0.29] }];
+    const x0l = at - size[0] / 2, x1l = at + size[0] / 2, hz = size[2] / 2;
+    return {
+      x0: x0l, x1: x1l, hz, doorHalf: door, solids: cols.map((c) => ({ half: c.half, pos: [c.pos[0] + at, c.pos[1], c.pos[2]] })),
+      // round the lobby once, clear of the bench (south wall) and the planter (north-west corner), then to the door
+      start: [at + 0.35, 0.5], loop: [[at + 1.0, -0.6], [at + 0.95, 1.0], [at - 0.2, 1.4], [at - 0.75, 0.4], [at - 0.1, -0.9]],
+    };
+  })();
+  const premoSpots = { player: [doorX - 0.5, -0.72], partner: [doorX - 0.55, 0.62] };
+  const dribble = pebblePoints.length ? simulateDribble({ d, lobby: lobbyInfo, points: pebblePoints, half: pebbleBox.getSize(new THREE.Vector3()).multiplyScalar(0.5), chip: CHIP, look: LOOK, leads: [premoSpots.player, premoSpots.partner] }) : null;
+  const drib = dribble ? dribbleTracks(dribble, POP) : null;
   function kidAt(t, out) {
-    if (t < RUN) return out.set(-6.9 + 0.35 * Math.sin(t * 1.4), 0, 0.2 + 0.3 * Math.sin(t * 0.9));
-    if (t < POP) { const k = (t - RUN) / (POP - RUN), x0k = -6.9 + 0.35 * Math.sin(RUN * 1.4), z0k = 0.2 + 0.3 * Math.sin(RUN * 0.9); return out.set(x0k + (KICK[0] - x0k) * k, 0, z0k + (KICK[1] - z0k) * k); }
-    const k = ease(span01(t, POP + 0.5, POP + 2.4));
-    return out.set(KICK[0] + (LOOK[0] - KICK[0]) * k, 0, KICK[1] + (LOOK[1] - KICK[1]) * k);
+    if (drib) return drib.kid(t, out);
+    return out.set(LOOK[0], 0, LOOK[2]);
   }
-  // the pebble at his right foot while he runs, hopping a little with each tap
-  const kidFoot = (t) => { const v = kidAt(t, new THREE.Vector3()), u = t < RUN ? 0.35 : 0.3; return v.add(new THREE.Vector3(u, pebbleHalf + 0.03 * Math.max(0, Math.sin(t * Math.PI * 1.8)), 0.06)); };
+  // the pebble while he dribbles it: the recorded stone, played back into the collapse run until the last kick
+  const kidFoot = (t) => (drib ? drib.peb(t, new THREE.Vector3()) : new THREE.Vector3(CHIP[0], pebbleHalf, CHIP[2]));
+  // when he goes through the tower door (last time over its line, going west), and when the stone does
+  const doorCross = (() => {
+    if (!drib) return { kid: -6, peb: -6 };
+    let kidT = drib.from, pebT = drib.from; const v = new THREE.Vector3();
+    for (let t = drib.from; t < POP; t += 1 / 60) { if (drib.kid(t, v).x > doorX) kidT = t; if (drib.peb(t, v).x > doorX) pebT = t; }
+    return { kid: kidT, peb: pebT };
+  })();
 
   // a loose prop out of a stranger's model (the office worker's phone, the courier's bag): a plain copy to fall and slide,
   // with the one in their hand hidden once it has gone
@@ -188,17 +249,18 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   let glassMaterial = null;
   span.traverse((m) => { if (!glassMaterial && m.isMesh && /^sw_rail_glass/.test(m.name)) glassMaterial = m.material; });
   const fall = makeCollapse({
-    d, T, span, debrisParent: span.parent, glassMaterial,
+    d, T, span, tStart: Math.min(-9.5, (drib ? drib.from : -9) - 0.5), debrisParent: span.parent, glassMaterial,
     pieces: {
       strip: { pivot: stripPivot, box: restBox(parts.strip_w) },
       brace: { pivot: brace.piv, box: restBox(parts.brace_s) },
       rib: { pivot: rib.piv, box: restBox(parts.brace_n) },
       rails: rails.map((r, i) => ({ pivot: r.piv, box: restBox(parts['rail_' + i]), xa: r.xa, xb: r.xb })),
-      pebble: pebblePivot ? { pivot: pebblePivot, box: restBox(parts.sw_pebble) } : null,
+      pebble: pebblePivot ? { pivot: pebblePivot, box: restBox(parts.sw_pebble), points: pebblePoints.length ? pebblePoints : null } : null,
     },
     extra: {
       // the boy's right foot: the pebble goes where he kicks it, and the last kick puts it in the joint
-      tread: kidFoot,
+      tread: kidFoot, treadQ: (t, out) => (drib ? drib.pebQ(t, out) : out.set(0, 0, 0, 1)),
+      launch: dribble?.launch, launchSpin: dribble?.launchSpin,
       pop: POP, chip: CHIP,
       bay: BAY, bayT: T.brace + 0.2, railFrom: BAY[0],
       phone: propOf(strangers[2].a, /^phone$/), phoneAt: [strangerAt(strangers[2], T.bolt, new THREE.Vector3()).x + 0.25, 0.06, strangerAt(strangers[2], T.bolt, new THREE.Vector3()).z - 0.2], phoneT: T.bearing + 0.05,
@@ -206,6 +268,12 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     },
   });
   const landT = fall.landT;
+  // the moment the kicked stone first comes down on the glass: where it stops falling and bounces (for the sound and the cut)
+  const HIT = (() => {
+    const a = new THREE.Vector3(), b = new THREE.Vector3();
+    for (let t = POP + 0.05; t < POP + 1.2; t += 1 / 120) { fall.pebbleAt(t, a); fall.pebbleAt(t + 1 / 120, b); if (b.y >= a.y && a.y < pebbleHalf + 0.03) return t; }
+    return POP + 0.3;
+  })();
   const stripRest = fall.centreOf('strip', T.stripLet + landT + 1);
   // sparks at every point where steel lets go, so each cause reads from across the tube (skywalk1-sparks.js)
   const topOf = (o, inset) => { const b = new THREE.Box3().setFromObject(o, true); return [(b.min.x + b.max.x) / 2, b.max.y - inset, (b.min.z + b.max.z) / 2]; };
@@ -229,7 +297,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // ------------------------------------------------------------ hazards: does this piece reach someone standing at (x, z) at time t?
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   // what the leads say, and the opening's captions (teammate t4nu's voices and lines: src/story)
-  const story = makeSkywalkTalk({ camera, st, T, player, partner });
+  const story = makeSkywalkTalk({ camera, st, T, player, partner, boy: drib ? { from: drib.from, door: doorCross.kid, vision: 1.45 } : null });
 
   // ------------------------------------------------------------ two laptops (src/net/room.js)
   // As in the kitchen: the host runs the level (phase, chain clock, the door, who is through, who is doomed); the guest
@@ -356,7 +424,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const fallen = { strip: null, brace: null, rib: null };
   function pose(t) {
     // crack: from the chip, a hairline back to the bolt fitting and out along the glass, both there as the bolt goes
-    const kc = ease(span01(t, 0.05, T.bolt)), on = t >= 0.05;
+    const kc = crackK(t), on = t >= 0.05;
     crackFront.constant = on ? CHIP[0] + 0.01 + (crackEnd - CHIP[0]) * kc : x0 - 1;
     crackRear.constant = on ? -(CHIP[0] - 0.01 - (CHIP[0] - d.bolt[0] + 0.02) * kc) : x0 - 1;
     chip.visible = t >= 0;
@@ -407,7 +475,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
   // sounds fire once, when the chain clock crosses their moment
   // what breaks, when: the glass, the bolt, the strip arcing then landing, the brace and the rib letting go and coming down, the rail tearing, the span
-  const CUES = [[POP, 'drop'], [0.0, 'drop'], [T.crack, 'glass_crack'], [T.bolt, 'bolt_shear'], [T.strip, 'arc_1'], [T.stripLet, 'peg_snap'], [T.stripLet + landT, 'strip_land'], [T.power, 'surge'],
+  const CUES = [[POP, 'drop'], [HIT, 'drop'], [T.crack, 'glass_crack'], [T.bolt, 'bolt_shear'], [T.strip, 'arc_1'], [T.stripLet, 'peg_snap'], [T.stripLet + landT, 'strip_land'], [T.power, 'surge'],
     [T.brace, 'peg_snap'], [T.brace + 0.5, 'brace_hit'], [T.rail, 'metal_tear'], [T.rib, 'peg_snap'], [T.rib + 0.5, 'rib_hit'], [T.bearing, 'groan'], [T.bearing + 0.6, 'collapse']];
   function cues(t0, t1) {
     for (const [at, name] of CUES) if (t0 < at && t1 >= at) sound.play(name);
@@ -479,6 +547,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
   // ------------------------------------------------------------ crowd
   function stepCrowd(dt, t, premo, owned = null) {
+    if (premo) filmPeople(dt, t);
     for (const f of four) { fourAt(f, t, tmp); f.a.root.visible = tmp.x > -9.3; f.a.glide(tmp.x, tmp.z, dt); }
     if (!premo && escort) {   // on the night itself the people go where you take them (skywalk-saves.js)
       if (together() && !coop.host) escort.follow(dt); else escort.step(dt, t, (q) => !st.dead[q.a.id]);
@@ -494,10 +563,25 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     }
     if (!st.dead.kid) {
       kidAt(t, tmp); kid.glide(tmp.x, tmp.z, dt);
-      if (t > POP + 2.4) kid.face(CHIP[0], CHIP[2], dt);
+      // stopped, he looks about for the stone: out at the city through the north glass, then back along the span
+      if (t > POP + 2.4) kid.face(LOOK[0] + (t > POP + 4.5 ? 2.5 : -0.4), t > POP + 4.5 ? LOOK[2] : -1.6, dt);
       if (t > POP - 0.3 && t - dt <= POP - 0.3) kid.play('kick', { once: true });
       if (hazards.span(tmp.x, tmp.z, t)) kill(kid, 'kid', t, premo);
     }
+  }
+  // In the film, before the bolt: the leads stand talking by the tower door. The door slides open for the boy and his
+  // pebble and shuts behind him. You watch him go by, and you alone turn when the stone hits the glass; your partner
+  // is still talking to you. From the bolt on both face the door, the way out.
+  function filmPeople(dt, t) {
+    const open = t > Math.min(doorCross.kid, doorCross.peb) - 1.0 && t < doorCross.kid + 0.9 ? 1 : 0;
+    if (t < T.bolt) st.doorK += Math.sign(open - st.doorK) * Math.min(Math.abs(open - st.doorK), dt / 0.7);
+    if (st.dead[player.id] || st.dead[partner.id]) return;
+    if (t < T.bolt + 0.2) {
+      if (t > HIT) player.face(CHIP[0], CHIP[2], dt);
+      else if (t > doorCross.kid - 1.2) player.face(kid.pos.x, kid.pos.z, dt);
+      else player.face(partner.pos.x, partner.pos.z, dt);
+      partner.face(player.pos.x, player.pos.z, dt);
+    } else for (const a of [player, partner]) a.face(doorX + 2, a.pos.z, dt);
   }
   // the dead lie on the span and go with it. No marks on anyone: the card carries the death.
   function kill(a, how, t, premo) {
@@ -610,9 +694,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // the film slows into and cuts away from, card first.
   // the shot list lives in its own file so it can be recut without touching the level (see skywalk1-shots.js)
   const shotKit = { T, d, doorX, strangers, four, player, partner, span01, railFront, crackX: () => crackPlane.constant,
-    strangerX: (s) => strangerAt(s, T.bolt, new THREE.Vector3()).x, P: (x, y, z) => [x, y, z], kidAt: (t) => kidAt(t, new THREE.Vector3()).toArray(), POP };
+    strangerX: (s) => strangerAt(s, T.bolt, new THREE.Vector3()).x, P: (x, y, z) => [x, y, z], kidAt: (t) => kidAt(t, new THREE.Vector3()).toArray(), POP,
+    // the boy's opening: his dribble's start, through the door, the last kick's landing; the stone, the lobby, your eyes
+    boy: drib ? { from: drib.from, door: doorCross.kid, hit: HIT, peb: (t) => drib.peb(t, new THREE.Vector3()).toArray(), lobby: lobbyInfo } : null,
+    eyes: () => [player.pos.x, (player.height || 1.75) * 0.93, player.pos.z], facing: () => player.facing, CHIP };
   let SHOTS = makeShots(shotKit);
-  const premoSpots = { player: [doorX - 0.5, -0.7], partner: [doorX - 0.55, 0.5] };
   // a soft cool fill riding just above the camera, the way a film crew lights faces against a bright doorway: it only
   // reaches people within a few metres, so the baked walls keep their own light
   const fill = new THREE.PointLight(0xc4d4ec, 0, 6, 2); fill.castShadow = false; scene.add(fill);
@@ -627,7 +713,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // ------------------------------------------------------------ phases
   function resetWorld() {
     st.dead = {}; st.doom = null; st.hold = null; st.jammed = false; st.doorK = 0; st.through = {}; st.west = {}; st.said = null; st.sent = false;
-    errand.to = null; errand.hold = false; errand.through = false; st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
+    errand.to = null; errand.hold = false; errand.through = false; st.flashT = null; st.crackFrom = null; lastRun = -1; glint = 0; st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
     for (const k of Object.keys(fallen)) fallen[k] = null;
     pose(-0.6);
     for (const a of [player, partner, ...crowd]) { a.busy = false; a.locked = false; a.root.quaternion.identity(); a.root.visible = true; }
@@ -639,6 +725,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     const sp = premo ? premoSpots : start, t0 = premo ? premoFrom() : 0;
     const [mine, theirs] = coop && !coop.host && !premo ? [sp.partner, sp.player] : [sp.player, sp.partner];
     player.teleport(mine[0], mine[1], Math.PI / 2); partner.teleport(theirs[0], theirs[1], Math.PI / 2);
+    if (premo) { player.facing = Math.atan2(theirs[0] - mine[0], theirs[1] - mine[1]); partner.facing = player.facing + Math.PI; }
     for (const f of four) { fourAt(f, t0, tmp); f.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
     for (const s of strangers) { strangerAt(s, t0, tmp); s.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
     kidAt(t0, tmp); kid.teleport(tmp.x, tmp.z, Math.PI / 2);
@@ -651,7 +738,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
     if (phase === 'title') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; camera.position.set(-6.4, 1.5, 0.6); camera.lookAt(4.6, 1.25, 0); hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
     if (phase === 'before') {   // back at the crack: the clock holds while you get people off the glass
-      resetWorld(); place(false); escort.reset(); st.t = HELD; pose(HELD); st.before = BEFORE; play.cinema = null; player.locked = false; partner.locked = false;
+      resetWorld(); place(false); escort.reset(); st.t = HELD; st.before = BEFORE; pose(HELD); play.cinema = null; player.locked = false; partner.locked = false;
       for (const q of escort.people) { q.home(HELD, tmp); q.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
       for (const f of four) { fourAt(f, HELD, tmp); f.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
       camera.fov = 55; camera.updateProjectionMatrix(); play.input.release();
@@ -661,7 +748,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (phase === 'live') {
       controls.end();   // the night started (Enter, or the clock ran out): no more teaching over it
       // straight on from the time on the cracked glass: everyone stays where they are, and the chain clock runs on
+      const grown = prev === 'before' ? grow.length(BEFORE - st.before) / CRACK_LEN : null;
       if (prev !== 'before') { resetWorld(); place(false); escort.reset(); }
+      st.crackFrom = grown ?? ease(span01(HELD, 0.05, T.bolt));
       st.t = HELD; play.cinema = null; player.locked = false; partner.locked = false; st.night = (st.night || 0) + 1;
       camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('Q sends your partner to the door release. E: hold the release, or bring someone with you.', 6);
     }
@@ -708,6 +797,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       return;
     }
     if (st.phase !== 'premo') return;
+    // into the vision: a white flash off the lead's eyes, gone in a third of a second
+    if (st.flashT != null) { st.flashT += dt; white.style.opacity = String(st.flashT < 0.05 ? 1 : Math.max(0, 1 - (st.flashT - 0.05) / 0.3)); if (st.flashT > 0.35) st.flashT = null; }
     if (st.cardOn) {
       if (!card.tick(dt)) {
         // the frame the card goes must already be the next picture: the white for the player, else the next shot's camera
@@ -759,6 +850,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       const learning = controls.on || (together() && !!coop.remote?.learn);
       if (controls.on && !controls.tick(dt)) { hud.tip(TEXT.beforeTip, 5); }
       if ((!together() || coop.host) && !learning) st.before -= dt;
+      // the crack runs on: a tick, and the new length catches the light
+      const run = grow.index(BEFORE - st.before);
+      if (run !== lastRun) { if (run > lastRun && lastRun >= -1 && st.before < BEFORE - 0.05) { sound.play('glass_tick_' + (1 + (run % 2))); glint = 1; } lastRun = run; }
       pose(HELD);
       if (together()) driveRemote(dt); else stepPartner(dt, HELD);
       for (const f of four) { fourAt(f, HELD, tmp); f.a.glide(tmp.x, tmp.z, dt); }
@@ -838,14 +932,17 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
   function nextShot() {
     const shot = SHOTS[st.shot];
-    if (st.t >= shot.to && !shot.cardFor && (!shot.slow || st.dead[shot.slow.a.id] || st.t > shot.to + 1.5)) st.shot = Math.min(SHOTS.length - 1, st.shot + 1);
+    if (st.t >= shot.to && !shot.cardFor && (!shot.slow || st.dead[shot.slow.a.id] || st.t > shot.to + 1.5)) {
+      st.shot = Math.min(SHOTS.length - 1, st.shot + 1);
+      if (SHOTS[st.shot].flash && !reduced.matches) st.flashT = 0;
+    }
   }
   function aim() {
     const c = SHOTS[st.shot].cam(st.t);
     play.cinema = { pos: c.pos, look: c.look };
     if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
   }
-  function skip() { if (st.phase !== 'premo') return; card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.timeScale = 1; white.style.opacity = '0'; enter('title'); }
+  function skip() { if (st.phase !== 'premo') return; card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.flashT = null; st.timeScale = 1; white.style.opacity = '0'; enter('title'); }
 
   // Q: send the partner to the door release when you are looking at it (or at the door)
   function command() {
@@ -874,6 +971,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     layDead();
     lookDown();
     turnToNoise();
+    // the crack's light: steady, and a flare that dies away in half a second each time it has run on
+    glint = Math.max(0, glint - dt / 0.5);
+    for (const m of crackMats) m.emissiveIntensity = CRACK_LIT * (1 + 1.4 * glint * glint);
     lockLight();
     fill.intensity = st.phase === 'off' ? 0 : st.phase === 'premo' ? 2.2 : 1.2;
     fill.position.copy(camera.position).y += 0.35;
@@ -906,6 +1006,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
   const level = {
     st, T, hud, card, pose, fall, player, partner, four, strangers, hazards, send, kill, story, kitchenPage, escort, prompts, kid, HELD, BEFORE, get coop() { return coop; },
+    boy: { dribble, drib, doorCross, get hit() { return HIT; } },   // the boy's opening, for the checks
     // after the escape, Enter goes on to the kitchen: in co-op the host takes both laptops there
     next() { if (together() && !coop.host) return; if (together()) coop.room.send('next'); setTimeout(() => location.assign(kitchenPage()), together() ? 250 : 0); },
     get timeScale() { return st.timeScale; },
@@ -940,7 +1041,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     },
     // swap the opening's camera work: pass a function (kit) => shots, the same shape as skywalk1-shots.js makes
     // a shot is { from?, to, cam(t), slow?, cardFor?, speed? }: speed (say 0.4) runs the chain clock that much slower
-    // for the shot, ramped in and out, so a small cause can be seen. The film may start as early as t = -9.
+    // for the shot, ramped in and out, so a small cause can be seen. The film may start as early as the boy's dribble does (kit.boy.from).
     setShots(make) { SHOTS = make(shotKit); st.shot = Math.min(st.shot, SHOTS.length - 1); },
     shots: () => SHOTS,
   };
