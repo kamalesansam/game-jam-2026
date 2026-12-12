@@ -14,11 +14,11 @@ import { player, cleanName, cleanCode, showCode, clockText } from '../net/player
 // a level page records that by adding its id to localStorage 'bat.saved' (a JSON array). ?all opens every built level.
 const LEVELS = [
   { id: 1, name: 'The skywalk', who: 'Four strangers', time: '11:10 PM', built: true, page: '/skywalk.html?play', img: '/home/lobby/lobby-empty-1680.jpg', text: 'A bolt, a pebble and one hairline crack. The span is about to go with four people on it.' },
-  { id: 2, name: 'The cafe kitchen', who: 'Grace', time: '11:20 PM', built: true, page: '/?level=2', pageCheck: false, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
-  { id: 3, name: 'The gym', who: 'Joel', time: '11:31 PM', built: false, img: '/home/tile-howto.jpg', text: 'Not built yet.' },
-  { id: 4, name: 'The car park', who: 'Frank', time: '11:42 PM', built: false, img: '/home/tile-missions.jpg', text: 'Not built yet.' },
-  { id: 5, name: 'The studio', who: 'Claire', time: '11:53 PM', built: false, img: '/home/tile-missions.jpg', text: 'Not built yet.' },
-  { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '12:04 AM', built: false, img: '/home/skywalk.jpg', text: 'Not built yet.' },
+  { id: 2, name: 'The cafe kitchen', who: 'Grace', time: '11:14 PM', built: true, page: '/?level=2', pageCheck: false, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
+  { id: 3, name: 'The gym', who: 'Joel', time: '11:16 PM', built: true, page: '/?level=3', pageCheck: false, img: '/home/level-gym.jpg', text: 'Joel trains late, with his music up. A pin the size of a nail is about to start something.' },
+  { id: 4, name: 'The car park', who: 'Frank', time: '11:18 PM', built: true, page: '/?level=4', pageCheck: false, img: '/home/level-carpark.jpg', text: 'Frank is writing up his log in the basement. A flask left by a stair door is about to start something.' },
+  { id: 5, name: 'The studio', who: 'Claire', time: '11:20 PM', built: true, page: '/?level=5', pageCheck: false, img: '/home/level-studio.jpg', text: 'Claire is going over her notes on the top floor. A coaster on the edge of the bar is about to start something.' },
+  { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '11:22 PM', built: false, img: '/home/skywalk.jpg', text: 'Not built yet.' },
 ];
 const doneLevels = () => { try { const v = JSON.parse(localStorage.getItem('bat.saved')); return Array.isArray(v) ? v : []; } catch { return []; } };
 const ALL_OPEN = new URLSearchParams(location.search).has('all');
@@ -261,6 +261,7 @@ function tile(cls, icon, img, name, help, fn) {
     el('span', { class: 'sel' }, el('span', { class: 'big' }, glyph(icon, 44), name), el('span', { class: 'help', text: help })));
 }
 function home() {
+  state.mode = 'solo';   // back from the room screens with no room: the corner says Solo again
   const saved = store.get('progress', null);
   const m = MISSIONS.find((x) => x.id === (saved?.mission || 1));
   const lead = LEADS.find((l) => l.id === state.lead);
@@ -444,7 +445,8 @@ function leadPick(from) {
 // Two laptops, one room code (src/net/room.js). The host keeps the lead they chose; the guest plays the other one.
 // Co-op starts on the skywalk and goes on to the kitchen: both open /skywalk.html?play&room=CODE&as=host|guest&lead=…
 let lobbyRoom = null;
-const leaveRoom = () => { if (lobbyRoom) { lobbyRoom.close(); lobbyRoom = null; } };
+let ownLead = null;   // a guest's own choice of lead, kept while a room has them play the other one
+const leaveRoom = () => { if (lobbyRoom) { lobbyRoom.close(); lobbyRoom = null; } if (ownLead) { state.lead = ownLead; ownLead = null; } };
 const serverText = () => (supabaseReady() ? 'Online' : 'This laptop only');
 const otherLead = (id) => (id === 'tanu' ? 'sam' : 'tanu');
 const leadName = (id) => LEADS.find((l) => l.id === id)?.name || id;
@@ -453,6 +455,7 @@ const asLead = (name, id) => (name ? `${name} (${leadName(id)})` : leadName(id))
 function playRoom(code, role) { hide(); location.assign(`/skywalk.html?play&room=${code}&as=${role}&lead=${state.lead}`); }
 function together() {
   leaveRoom();
+  state.mode = 'together';   // the corner says "Two" on the room screens, not "Solo"
   const d = { host: 'You get a four-letter code. Read it out to your partner.', join: 'Type the four-letter code your partner reads out.', name: 'Your partner sees this name in the room and on their screen while you play.' };
   const desc = box('Description', { text: [d.host], pic: '/home/tile-together.jpg', alt: 'Two people in the kitchen with the thread of light between them.' });
   const showD = (k) => () => { desc.querySelector('.tx p').textContent = d[k]; };
@@ -486,6 +489,7 @@ function host() {
     const pn = on ? cleanName(lobbyRoom?.partner?.name) : '';
     them.lastChild.textContent = asLead(pn, otherLead(state.lead));
     status.textContent = on ? `${pn || 'Your partner'} is in. Start when you are both ready.` : 'Waiting for your partner to type the code.';
+    ticker.textContent = on ? `${pn || 'Your partner'} is in.` : 'Waiting for your partner.';
     if (on) begin.focus();
   };
   openRoom(code, 'host').then((r) => {
@@ -519,7 +523,9 @@ function join() {
         if (!h?.lead) return;
         clearTimeout(lost);
         // the host keeps their lead, you play the other one
-        state.lead = otherLead(h.lead); store.set('lead', state.lead);
+        // (for this room only: backing out gives you your own lead again, and it stays the one the menu remembers)
+        if (!ownLead) ownLead = state.lead;
+        state.lead = otherLead(h.lead); drawHud();   // the corner names the lead you were just given
         const pn = cleanName(h.name);
         msg.replaceChildren(el('b', { text: `In the room${player.name ? `, ${player.name}` : ''}. You are ${leadName(state.lead)}.` }), ` ${pn || 'Your partner'} plays ${leadName(h.lead)} and starts the night.`);
       });
