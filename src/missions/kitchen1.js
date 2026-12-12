@@ -10,6 +10,7 @@ import { makeKitchenTalk } from '../story/kitchen-talk.js';
 import { makeKitchenSaves } from './kitchen-saves.js';
 import { makePrompts } from '../ui/prompt.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
+import { makeSaveBeat } from '../ui/savebeat.js';
 
 // Mission 1, the cafe kitchen. Spec: docs/specs/mission-1-kitchen.md.
 // The chain is real physics (kitchen1-physics.js), simulated from its first frame for each set of cuts, so every pose
@@ -29,7 +30,7 @@ const TEXT = {
   fixed: { strip: ['Grace never knew.', 'The drop landed on a dead strip. Nothing sparked.'], jug: ['Grace never knew.', 'The drop landed in a steel jug. Nothing sparked.'] },
   graceAway: ['The rack came down on an empty mat.', 'Grace was at the front door.'],
   rootTip: 'The drop has nowhere to go now. Wait for it.',
-  next: 'The thread has not stopped. Follow it. Press M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
+  next: 'The thread has not stopped. Press Enter to follow it. M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
   // two laptops
   wait: 'Waiting for your partner.', waitSmall: 'They are still loading the kitchen.', gone: 'Your partner dropped out.', goneSmall: 'Waiting for them to come back.',
   goneSolo: 'Waiting for them to come back. Press C to carry on alone.', theyPaused: 'Your partner paused. The night goes on.', coopPausedSmall: 'The night goes on without you. Click to carry on. Press M for the menu.',
@@ -56,6 +57,7 @@ function softDot() {
 export async function makeKitchenMission({ room, play, scene, camera, renderer, cameras, tower = null }) {
   const s = room.data.spots, isl = room.data.island;
   const hud = makeHud(camera);
+  const beat = makeSaveBeat({ play, camera });   // what the screen does when Grace is saved (src/ui/savebeat.js)
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
   const reduced = { get matches() { return media.matches || !!st.calm; } };
@@ -383,6 +385,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     play.follow.yaw = Math.atan2(isl.x - mine[0], isl.z - mine[2]); play.follow.pitch = -0.08;
   }
   function enter(phase) {
+    if (phase !== 'saved' && beat.active) beat.stop();
     st.phase = phase; st.t = 0; say('enter'); st.said = null; hud.tip('', 0.01);
     music.dread('chain', phase === 'live' || phase === 'miss' || phase === 'lost');   // the chain is running, or it won
     if (phase === 'wait') { resetWorld(); place(); graceU = graceWant = 0; hud.card(TEXT.wait, TEXT.waitSmall); hud.clock(''); play.cinema = cameras.hero; }
@@ -394,10 +397,17 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (saves.skilletOut) { st.cut.lever = 0; st.fixed.lever = true; }   // nothing can knock the lever now
     }
     if (phase === 'saved') {
-      sound.play('saved');
-      if (st.fix.off) hud.result(...TEXT.fixed[st.fix.how] || TEXT.fixed.strip);
-      else if (st.graceSaved) hud.result(...TEXT.graceAway);
-      else { const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); hud.result(TEXT.saved, st.fixed.lever ? 'The skillet was out of the way, and the breaker was cut in time.' : `Cut with ${spare.toFixed(2)} s to spare.`); }
+      // the save moment: slow on what did not kill her, Grace turns, her thread card, the tally; then the result line
+      let big, small;
+      if (st.fix.off) [big, small] = TEXT.fixed[st.fix.how] || TEXT.fixed.strip;
+      else if (st.graceSaved) [big, small] = TEXT.graceAway;
+      else { const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); big = TEXT.saved; small = st.fixed.lever ? 'The skillet was out of the way, and the breaker was cut in time.' : `Cut with ${spare.toFixed(2)} s to spare.`; }
+      // what would have been: the strip the drop landed on, or the rack over the mat where she stands every night
+      const miss = st.fix.off ? { pos: [s.strip[0] - 0.75, s.strip[1] + 0.32, s.strip[2] + 0.8], look: [s.strip[0], s.strip[1] + 0.02, s.strip[2]] }
+        : { pos: [s.mat[0] + 1.5, 0.45, s.mat[2] - 0.9], look: [s.mat[0] - 0.1, st.graceSaved ? 0.5 : 2.3, s.mat[2] + 0.1] };
+      st.doneAt = Infinity;
+      grace.busy = false;   // she stops what she is doing and turns to it
+      beat.run({ id: 'grace', actor: grace, name: 'Grace', time: '11:14 PM', line: big, miss, turnTo: st.fix.off ? [s.strip[0], s.strip[2]] : st.graceSaved ? [s.mat[0], s.mat[2]] : [s.peg[0], s.peg[2]], done: () => { st.doneAt = st.t + 3; if (st.phase === 'saved') hud.result(big, small); } });
     }
     if (phase === 'miss') { sound.play('freeze'); if (!tower) hud.result(st.result, TEXT.again); }   // the tower says nothing here: it shows what happened
     if (phase === 'lost') sound.play('freeze');
@@ -510,9 +520,11 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       return;
     }
     if (st.phase === 'saved') {
-      stepGrace(dt, true); if (!together()) stepPartner(dt);
+      st.t += dt * (beat.step(dt) - 1);   // the save moment runs the room slow, then lets it back up to speed
+      if (!beat.active) stepGrace(dt, true);   // while it plays she stands and looks at what missed her
+      if (!together()) stepPartner(dt);
       if (st.fix.off) pose(T.strip - 0.001, { lever: null, breaker: null }); else pose((st.graceSaved ? T.peg + 0.4 : T.peg) + st.t, st.cut);
-      saves.hold(); if (leads() && st.t >= 3) enter('done'); return;
+      saves.hold(); if (leads() && !beat.active && st.t >= st.doneAt) enter('done'); return;
     }
     if (st.phase === 'miss') {
       player.locked = true;
@@ -590,6 +602,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   }
 
   const mission = {
+    beat,
     st, T, knots, hud, pose, player, partner, grace, send, chain, story, prompts, kitchenSaves: saves, get coop() { return coop; },
     // the saves before the drop, for the tower's round: [{ id, name, action, key, reach, at(), when(), use() }]
     get saves() { return saves.saves; },

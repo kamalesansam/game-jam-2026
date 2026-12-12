@@ -7,7 +7,7 @@
 const CUES = { menu: 121.8766, kitchen: 90.2846, kitchen_dread: 171.9308, skywalk: 175.7461, studio: 106.1741, gym: 129.2073, carpark: 99.9382, lift: 123.871 };   // seconds in one loop, from build.py
 const DARK = { kitchen: 'kitchen_dread', menu: 'skywalk' };   // what a place turns into while something deadly is on screen; the rest are dark already
 const FLOORS = { 29: 'studio', 24: 'skywalk', 21: 'gym', 15: 'kitchen_dread', 3: 'carpark', lift: 'lift' };   // the tower hunt's floors (src/tower/floors.js)
-const DUCK = { pause: 0.35, intro: 0, death: 0.5 };        // how far each reason turns it down
+const DUCK = { pause: 0.35, intro: 0, death: 0.5, save: 0.05 };        // how far each reason turns it down
 const FADE = 1.6;
 
 let ctx = null, out = null, duckGain = null, level = 0.48, want = null, cur = null, base = null;

@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>portraits</title>
+<body style="margin:0;background:#222"><script type="module">
+// Renders head-and-shoulders portraits of the named people to PNG data URLs (window.__shots), for the thread card,
+// the tally and the ending. Run by tools/portraits/render.cjs; output goes to public/portraits/<id>.webp.
+import * as THREE from 'three';
+import { loadPerson } from '/src/engine/people.js';
+const ids = new URLSearchParams(location.search).get('ids').split(',');
+const S = 512;
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(S, S); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.setClearColor(0x000000, 0); document.body.appendChild(renderer.domElement);
+window.__shots = {};
+for (const id of ids) {
+  const p = await loadPerson(id);
+  const scene = new THREE.Scene(); scene.add(p.model);
+  const mixer = new THREE.AnimationMixer(p.model);
+  const idle = p.clips.idle || Object.values(p.clips)[0];
+  if (idle) { mixer.clipAction(idle).play(); mixer.update(0.8); }
+  p.model.updateMatrixWorld(true);
+  const h = p.height;
+  scene.add(new THREE.HemisphereLight(0xfff1e0, 0x1a1410, 1.1));
+  const key = new THREE.DirectionalLight(0xffe2c4, 2.8); key.position.set(1.2, h + 0.5, 2.0); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xc8d8ff, 1.6); rim.position.set(-1.6, h + 0.3, -1.4); scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(-1.5, h, 1.5); scene.add(fill);
+  const cam = new THREE.PerspectiveCamera(22, 1, 0.1, 20);
+  cam.position.set(0.12, h * 0.9, 1.9); cam.lookAt(0, h * 0.86, 0);
+  renderer.clear(); renderer.render(scene, cam);
+  window.__shots[id] = renderer.domElement.toDataURL('image/png');
+}
+window.__done = true;
+</script>

@@ -92,7 +92,7 @@ window.addEventListener('keydown', (e) => {
     if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && level.st.phase === 'live') { const on = !(level.st.paused || level.st.menu); level.pause(on); if (!on) play.input.lock(); }
     else if (level.st.paused && (e.key === 'r' || e.key === 'R')) { level.restart(); play.input.lock(); }
     // after the escape: on to level 2 (the menu opens the kitchen straight away), or back to the menu
-    else if (level.st.phase === 'done' && e.key === 'Enter') level.next();
+    else if (level.st.phase === 'done' && e.key === 'Enter') { if (!level.beat.active) level.next(); }   // while the thread card is up, Enter skips the card
     else if ((level.st.paused || level.st.menu || level.st.phase === 'done') && (e.key === 'm' || e.key === 'M')) location.assign('/');
     return;
   }

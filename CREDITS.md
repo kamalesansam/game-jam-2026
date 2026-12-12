@@ -150,6 +150,20 @@ The breaks and crashes in `public/sfx` are cut and layered from these recordings
 | Cinematic Rumble | freesound_community | https://pixabay.com/sound-effects/film-special-effects-cinematic-rumble-106063/ | rumble under the rib, groan and collapse |
 | Gentle Rain on Window | Eryliaa | https://pixabay.com/sound-effects/nature-gentle-rain-on-window-350529/ | the rain (`public/sfx/rain.mp3`, 45 s looped) |
 
+## The save moment and the ending (recordings from Freesound, CC0, public domain)
+
+Licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+The three sounds of a save (`public/sfx/heartbeat.mp3`, `thread_snap.mp3`, `relief.mp3`) are cut and levelled with ffmpeg from these recordings. Nothing is synthesised.
+
+| Sound | Author | Source | Used for |
+|---|---|---|---|
+| Single Heartbeat Clean HQ_BeatSmith.wav | Lunardrive | https://freesound.org/people/Lunardrive/sounds/22440/ | the heartbeat as time slows |
+| Guitar string snap or breaks - various sounds | khenshom | https://freesound.org/people/khenshom/sounds/537084/ | the thread snapping on the thread card |
+| Time-Stretched Piano in C Major Inversion 4 – Ethereal Ambient Background | bassimat | https://freesound.org/people/bassimat/sounds/884351/ | the warm chord after the snap |
+
+The faces on the thread card, the tally and the credits (`public/portraits`) are renders of the game's own characters, made by `tools/portraits/portraits.html`. The credits roll at the end of the game is this file, read by `src/ui/credits.js`.
+
 ## Footsteps (recordings of real shoes on real floors)
 
 One small set of single steps for each kind of floor (`public/sfx/step_<floor><n>.mp3`), cut and levelled by `tools/sfx/footsteps.py`. The footsteps feature and the wood set are Tanu's. Nothing is synthesised; the gym's rubber floor is the concrete recording with its top rolled off.

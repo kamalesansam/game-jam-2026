@@ -17,8 +17,8 @@ About 4 seconds, the same shape on every level, so the player learns it once and
 | 0.0 | **The miss** | The instant the hazard misses, time drops to 0.2x (the "superslow" from our shot grammar). The music ducks to nothing; one low heartbeat thump. |
 | 0.2 to 1.8 | **What would have been** | A cut to a close, low angle on the hazard landing where the person was: the rack on the empty mat, the drop on the dead strip, the flask past the step. Still slow. This is the payoff: the player sees the death they stopped. |
 | 1.8 to 2.4 | **They turn** | A whip to the saved person. They turn, see it, gasp, then breathe out (`react(actor, 'gasp')` then `'calm'` from PR 37's face system). Time ramps back to 1x. |
-| 2.4 to 4.2 | **The thread card** | The twin of the death card, in warm light instead of red dark: the frame lifts and warms (not a cut to black), the person's face builds from warm white dots, a single red thread is drawn across it and **snaps** in two (the cut), then the name and `ALIVE · 11:14 PM`, and the level's one line ("Grace never looked up."). Music: one beat of silence, then a warm swell (a real recorded chord, not the synth tone). |
-| 4.2 | **The tally** | The result strip comes back with a row of six small faces along the bottom: Sam, Tanu, Grace, Joel, Frank, Claire. Saved ones lit, lost ones dark with a thin red X, ones still ahead dim. The same row is on the lift screen and in the ending, so the player always knows who is left. |
+| 2.4 to 4.2 | **The thread card** | The twin of the death card, in warm light instead of red dark: the frame lifts and warms (not a cut to black), the person's face builds from warm white dots, a single red thread is drawn across it and **snaps** in two (the cut), then the name and `SAVED · 11:14 PM`, and the level's one line ("Grace never looked up."). Music: one beat of silence, then a warm swell (a real recorded chord, not the synth tone). |
+| 4.2 | **The tally** | The result strip comes back with a row of six small faces along the bottom: Sam, Tanu, Grace, Joel, Frank, Claire. Saved ones lit, ones still ahead dim. There is no "lost" state: a death always rolls back to the last checkpoint, so the row only ever fills up (owner, 12 Dec 19:37 UTC). The same row is in the ending, so the player always knows who is left. |
 
 **Skywalk strangers** (several people in one level): each one reaching safety gets a small version only: a short name chip at the bottom ("The boy · safe"), a soft chime and the person's exhale. The full beat plays once, when everyone is off.
 
@@ -43,11 +43,9 @@ The lift doors open on 24, the west landing, where the span was (the skywalk roo
 
 ### E2. Who made it (film, about 25 s)
 
-Behind you, the lift opens again and **the people you saved** step out onto the landing: only the ones you saved. A lost person is simply not there (no bodies, no gore). The camera moves slowly past each face, then pulls back out through the gap into the rain: the tower, the street lights, the rain easing.
+Behind you, the lift opens again and **everyone** steps out onto the landing: Grace, Joel, Frank and Claire. Nobody can be missing, because a death always rolls the night back and you try again; reaching the ending means all of them were saved. The camera moves slowly past each face, then pulls back out through the gap into the rain: the tower, the street lights, the rain easing.
 
-One line over the pull-out:
-- All six alive: "Everyone made it."
-- Some lost: "Four of you made it." (counted from the saves).
+One line over the pull-out: "Everyone made it." 
 
 ### E3. The pebble in your hand (5 s)
 
@@ -56,13 +54,13 @@ A close shot of the pebble in the lead's palm, one raindrop on it. Cut to black.
 ### E4. Credits (about 60 s, skippable)
 
 Over the slow pull-out:
-1. The roll-call: the six thread cards side by side, alive or lost, with the time each was saved.
+1. The roll-call: the six faces side by side, each with the time they were saved (11:11, 11:14, 11:16...).
 2. The team, then the credits and AI disclosure from `CREDITS.md` (one source, so the screen and the file never disagree).
 3. Buttons at the end: `Play again` and `Menu`. Reaching the ending stores `end` in `bat.saved`, and the menu then shows an "Ending" entry.
 
 ### Never a dead end
 
-The ending is its own page (`/?level=end`). Whichever level is the last one finished in the build gets a `Continue` that goes there, so if level 6 isn't ready by the deadline, Claire's (or Grace's) save leads straight to the ending. The ending reads who was saved from `bat.saved`.
+The ending is its own page (`/?level=end`). Whichever level is the last one finished in the build gets a `Continue` that goes there, so if level 6 isn't ready by the deadline, Claire's (or Grace's) save leads straight to the ending. The ending shows all six whichever level led to it.
 
 ## Order of work and time
 
