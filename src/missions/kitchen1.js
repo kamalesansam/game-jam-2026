@@ -33,15 +33,13 @@ const TEXT = {
   hold: (what) => `Carry the ${what} with the mouse. Press E to put it down.`,
   pick: (what) => `Press E to pick up the ${what}.`,
   talk: 'Press E to talk to Grace.',
-  rootDone: 'The board is over the power strip. When the drop falls, it lands on wood. Press T to let the night run.',
-  graceDone: 'Grace is off the mat. Whatever falls now falls on nobody. Press T to let the night run.',
   // the night
   runBreaker: 'The spark is running down the cable. Get to the breaker by the door and press E.',
   cutNow: 'Press E to cut the power.', powerOff: 'The power is off.', noneLive: 'Hold still. Nothing can fall now.',
   rootSaved: 'Grace never knew.', rootSmall: 'The drop landed on a board. One move put it there.',
   powerSaved: 'The power was off before the drop landed.', powerSmall: 'No spark, no chain. One switch did it.',
   graceSaved: 'Grace was at the door.', graceSmall: 'The rack came down on an empty mat.',
-  keys: 'W A S D to move. Mouse to look. E picks up or puts down the board and the skillet. T lets the night run. 1 2 3 answer Grace. Scroll to zoom.',
+  keys: 'W A S D to move. Mouse to look. E picks up or puts down the board and the skillet. T lets the night run once every task is done. 1 2 3 answer Grace. Scroll to zoom.',
 };
 // The small beginnings, in the theme's own words: an object, an action, a character, an idea. Each is one small
 // thing the player does in the room, and each changes what the chain can do. Every one is one visible cause:
@@ -566,7 +564,13 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (input.hit('KeyR')) { enter('read'); return; }
       if (input.hit('KeyE')) interact();
       if (st.chat) { for (const [i, code] of ['Digit1', 'Digit2', 'Digit3'].entries()) if (input.hit(code)) answer(i); if (Math.hypot(player.pos.x - grace.pos.x, player.pos.z - grace.pos.z) > 2.4) closeChat(); }
-      if (input.hit('KeyT') || st.t >= T.read) enter('live');   // T lets the night run now
+      // T lets the night run early only once every task is done; until then it names what is left.
+      // The planning time running out starts the night with whatever is left, as before.
+      if (input.hit('KeyT')) {
+        const todo = Object.entries(FIXES).filter(([id]) => !st.fixed[id]).map(([, f]) => f.short);
+        if (todo.length) { hud.keys(`Not yet. Still to do: ${todo.join(', ')}.`, 4); sound.play('locked', 0.3); }
+        else enter('live');
+      } else if (st.t >= T.read) enter('live');
       return;
     }
     if (st.phase === 'live') {
@@ -601,12 +605,21 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   const nearGrace = () => Math.hypot(player.pos.x - grace.pos.x, player.pos.z - grace.pos.z) < 1.6;
   // E in the planning time: pick up or put down the board or the skillet, or talk to Grace
+  // how far a point is from the middle of the view, in radians: E goes to whichever of Grace and a thing is nearer it
+  function offAim(p) {
+    camera.getWorldDirection(tmp2);
+    return Math.acos(Math.min(1, tmp3.copy(p).sub(camera.position).normalize().dot(tmp2)));
+  }
   function interact() {
     if (st.phase !== 'read' || st.chat) return;
     if (st.hold) { putDown(); return; }
     const id = grabbable();
-    if (id) { pickUp(id); return; }
-    if (nearGrace()) openChat();
+    if (nearGrace()) {
+      const face = grace.pos.clone(); face.y += 1.1;   // her chest, not her feet
+      const thing = id && centreOf(grip[id], new THREE.Vector3()).setY(isl.top + 0.05);   // the thing's top, as grabbable() aims at it
+      if (!thing || offAim(face) <= offAim(thing)) { openChat(); return; }
+    }
+    if (id) pickUp(id);
   }
   function done(id) {
     st.fixed[id] = true; drawPanel(); say('fixed ' + id); st.said = null;
@@ -644,10 +657,11 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       const id = grabbable();
       if (id) return TEXT.pick(grip[id].what);
       if (nearGrace() && !st.fixed.grace) return TEXT.talk;
-      if (st.fixed.drip) return TEXT.rootDone;
-      if (st.fixed.grace) return TEXT.graceDone;
-      if (st.t < 30) return TEXT.planDrip;
-      if (!st.fixed.skillet) return st.t < 60 ? TEXT.planSkillet : TEXT.planGrace;
+      // one instruction at a time: the next task still to do. T is asked for only once all three are done.
+      if (!st.fixed.drip && st.t < 30) return TEXT.planDrip;
+      if (!st.fixed.skillet && (st.fixed.drip || st.t < 60)) return TEXT.planSkillet;
+      if (!st.fixed.grace) return TEXT.planGrace;
+      if (!st.fixed.drip) return TEXT.planDrip;
       return TEXT.planBreaker;
     }
     if (st.root) return TEXT.noneLive;
