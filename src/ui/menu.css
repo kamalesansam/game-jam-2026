@@ -136,10 +136,17 @@
 
 /* ------------------------------------------------ home: a banner and four tiles on the left, the lead on the right */
 /* compact: the banner and four short tiles sit at the top of the frame; the rest is the lobby */
-#home .hub { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.92fr); grid-template-rows: calc(var(--u) * 168) calc(var(--u) * 64) calc(var(--u) * 64); gap: var(--gap); align-content: start; }
+#home .hub { display: grid; grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr) minmax(0, 0.92fr); grid-auto-rows: calc(var(--u) * 54); grid-template-rows: calc(var(--u) * 190); column-gap: var(--gap); row-gap: 1px; align-content: start; }
+#home .hub > .tile { grid-column: 1; }
+#home .hub > .tile.banner { grid-column: 1; margin-bottom: calc(var(--gap) - 1px); }
+#home .hub > .lead-col { grid-column: 3; grid-row: 1 / span 6; }
+/* the list: rows of icon and name, a hairline between them; selected, the row turns light with a red bar */
+#home .hub > .tile.plain { background: color-mix(in srgb, var(--dark) 78%, transparent); }
+#home .hub > .tile.plain::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent); opacity: 0; }
+#home .hub > .tile.plain:focus::after { opacity: 1; }
 #home .wrap[data-screen="home"] { align-self: stretch; }
 #home .tile { appearance: none; position: relative; overflow: hidden; border: 0; margin: 0; padding: 0; min-width: 0; min-height: 0; background: var(--strip); color: var(--page); text-align: left; display: block; }
-#home .tile.banner { grid-column: 1 / span 2; }
+#home .tile.banner { grid-column: 1; }
 #home .tile img { position: absolute; top: 0; right: 0; width: 72%; height: 100%; object-fit: cover; }
 #home .tile.banner img { width: 82%; }
 /* the icon slab: a dark wedge on the left, cut on a slant over the picture */
@@ -388,8 +395,10 @@
   #home .fs { display: none; }
   #home .resume { top: 14px; }
   /* home: the lead shows through the top of the block, head and chest; the tiles stand under */
-  #home .hub { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(120px, 1fr) repeat(3, clamp(84px, 12svh, 132px)); }
-  #home .lead-col { grid-column: 1 / -1; grid-row: 1; justify-content: flex-start; }
+  #home .hub { grid-template-columns: minmax(0, 1fr); grid-template-rows: 290px 120px; grid-auto-rows: 48px; }
+  #home .hub > .lead-col { grid-column: 1; grid-row: 1; justify-content: flex-start; }
+  #home .hub > .tile, #home .hub > .tile.banner { grid-column: 1; }
+  #home .hub > .tile.banner { grid-row: 2; }
   #home .lead-strip { display: none; }   /* the lead stands in the middle here; the lead picker is under New game */
   #home .tile .slab .glyph svg { width: 36px; }
   #home .tile.banner .slab .glyph svg { width: 44px; }

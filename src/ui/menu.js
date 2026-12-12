@@ -252,11 +252,13 @@ function home() {
   const lead = LEADS.find((l) => l.id === state.lead);
   screen('home', [
     el('div', { class: 'hub' },
-      saved ? tile('banner', 'play', m.img, `Continue: level ${m.id}, ${m.name.replace(/^The /, 'the ')}`, `${m.who}, ${m.time}. Pick up where you left off.`, () => start(m.id))
-            : tile('banner', 'play', m.img, 'New game', 'Start at level 1, the skywalk', modePick),
-      saved ? tile('', 'fresh', null, 'New game', 'Start again from level 1', modePick) : tile('', 'missions', null, 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions),
+      // one column of choices on the left: the start card (where you left off), then a plain list; the lead stands on the right
+      saved ? tile('banner', 'play', m.img, 'Continue', `Level ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, () => start(m.id))
+            : tile('banner', 'play', m.img, 'New game', 'Level 1. The skywalk. 11:10 PM.', modePick),
+      ...(saved ? [tile('', 'fresh', null, 'New game', 'Start again from level 1', modePick)] : []),
+      tile('', 'missions', null, 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions),
       tile('', 'together', null, 'Play together', 'Two laptops, one room code', together),
-      saved ? tile('', 'missions', null, 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions) : tile('', 'settings', null, 'Settings', 'Sound, mouse, picture, full screen', () => settingsScreen()),
+      tile('', 'settings', null, 'Settings', 'Sound, mouse, picture, full screen', () => settingsScreen()),
       tile('', 'howto', null, 'How to play', 'The keys, one step at a time', howTo),
       el('div', { class: 'lead-col' },
         el('button', { class: 'lead-strip', type: 'button', 'aria-label': `You are ${lead.name}. Change lead`, on: { click: leadPick } },
