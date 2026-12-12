@@ -12,6 +12,7 @@ import { coins } from '../story/coins.js';
 import { makeTalk } from '../story/talk.js';
 import '../story/story.css';
 import { makeWeigh } from './weigh.js';
+import { makeMarks, markLoose } from '../engine/interact-mark.js';
 
 // Level 1, the glass skywalk, 24 floors up. Design: docs/superpowers/specs (draft 5), section "Level 1".
 // The collapse is one continuous chain. Every moving thing is posed from the chain clock alone (pose(t)), with each
@@ -148,9 +149,22 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   ];
   const crowd = [...four.map((f) => f.a), ...strangers.map((s) => s.a)];
   // before the pebble falls: weight on the glass (weigh.js)
-  const weigh = makeWeigh({ scene, d, hud, talk, player, partner, strangers, play });
+  // the pebble up in the roof seam: looked at (within about eleven degrees), E lets it fall
+  const pebbleAt = new THREE.Vector3(), lookDir = new THREE.Vector3();
+  const pebbleAimed = () => {
+    if (!parts.sw_pebble) return false;
+    parts.sw_pebble.getWorldPosition(pebbleAt); camera.getWorldDirection(lookDir);
+    return pebbleAt.sub(camera.position).normalize().dot(lookDir) > Math.cos(0.2);
+  };
+  const weigh = makeWeigh({ scene, d, hud, talk, player, partner, strangers, play, pebbleAimed });
   // long hair swings after the body has been posed (the avatar thread's hair bones; inert on a model without them)
   const sways = [player, partner, ...crowd].map((a) => [a, new HairSway(a.look.model)]);
+  // ------------------------------------------------------------ E badges over everything you can use
+  const marks = makeMarks(scene);
+  const weighing = () => st.phase === 'weigh' && weigh.active && !weigh.ended;
+  for (const s of strangers) marks.add('w-' + s.a.id, { at: () => s.a.pos, lift: 2.1, when: weighing, near: () => weigh.following === s.a || (!weigh.following && weigh.nearest() === s.a) });
+  if (parts.sw_pebble) marks.add('pebble', { at: parts.sw_pebble, lift: -0.16, when: () => weighing() && !weigh.following, near: pebbleAimed, size: 0.15 });
+  markLoose(marks, play, () => st.phase === 'weigh' || st.phase === 'live');
   const portraits = new Map();
   const portrait = (a) => { if (!portraits.has(a)) portraits.set(a, portraitOf(renderer, a.look)); return portraits.get(a); };
 
@@ -263,6 +277,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     let k = Math.atan2(dx, dz) - a.facing; k = Math.atan2(Math.sin(k), Math.cos(k));
     return Math.abs(k) <= FACING;
   };
+  marks.add('button', { at: btn, lift: 0.18, when: () => st.phase === 'live' && !st.jammed && st.t < T.power && !st.doom, near: () => inReach(player) });
   const errand = { to: null, hold: false };
   function send(to, hold) { errand.to = to; errand.hold = hold; }
   function stepPartner(dt, t) {
@@ -373,13 +388,14 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
   function enter(phase) {
     st.phase = phase; say('enter');
+    marks.show(phase === 'weigh' || phase === 'live');   // the badges fade out when the chapter's play ends
     clearOfPeople([0, 99, 0]);   // everyone is back in the lens; a phase that needs them out of it clears them again
     if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; st.lastShot = -1; st.premoAt = performance.now(); st.shotReal = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
     if (phase === 'title') { clearOfPeople([0, 99, 0]); resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
     if (phase === 'weigh') {
       resetWorld(); place(false); st.t = -0.6; st.held = false; pose(-0.6); play.cinema = null; player.locked = false; partner.locked = false;
       camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.tip('', 0.01);
-      hud.keys('W A S D to move. Mouse to look. E asks a stranger to follow, or to wait. Enter drops the pebble.', 8);
+      hud.keys('W A S D to move. Mouse to look. E asks a stranger to follow, or to wait. Look up at the pebble and press E to let it fall.', 8);
       weigh.start();
     }
     if (phase === 'held') {   // the pebble lands on a pane with nobody on it: a ping, and nothing else
@@ -605,6 +621,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (!st.paused) realTime(dt);   // the slow motion, the cards and the white-out all wait while the game is paused
     if (st.shot !== st.lastShot) { st.lastShot = st.shot; st.shotReal = 0; } else if (st.phase === 'premo' && !st.cardOn && !st.slowing && !st.paused) st.shotReal += dt;
     hud.tick(dt, tmp);
+    marks.update(dt, player.pos);
     weigh.frame(dt, time);
     captions.show(st.phase === 'premo' && !st.paused && SHOTS[st.shot] ? SHOTS[st.shot].caption : '');
     if (!st.paused) talk.tick(dt);

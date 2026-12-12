@@ -59,7 +59,8 @@ void main() {
   gl_FragColor = vec4(col * edge, 1.0);
 }`;
 
-export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, play }) {
+// pebbleAimed: () => bool, whether the player is looking at the pebble in the roof seam (E then lets it fall)
+export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, play, pebbleAimed = () => false }) {
   const x0 = d.span.x0, x1 = d.span.x1, bolt = new THREE.Vector2(d.bolt[0], d.bolt[2]);
   const half = new THREE.Vector2((x1 - x0) / 2, 1.15);
   const uniforms = {
@@ -102,21 +103,26 @@ export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, pla
     LIMIT, SPOTS,
     get load() { return st.load; },
     get active() { return st.on; },
+    get following() { return st.follow; },
+    get ended() { return !!st.end; },
+    nearest: () => near(),
     // place everyone and show the map; the pebble is still up in the roof seam
     start() {
       st.on = true; st.t = 0; st.follow = null; st.end = null; st.heldT = 0; st.under = false; uniforms.held.value = 0;
       for (const s of strangers) { const o = SPOTS[s.a.id]; s.a.teleport(o.at[0], o.at[1], -Math.PI / 2); s.a.locked = false; s.a.busy = false; s.a.face(o.at[0] - 1, o.at[1], 1); }
       map.visible = true; ui.hidden = false; st.load = loadNow();
       say([[player, 'The pebble lands right by the bolt. Look at the glass there.'], [partner, 'Too much weight on that one pane. Get Meera off it, and do not stand on it yourself.']]);
-      how.textContent = 'W A S D to move. E asks a stranger to follow, or to wait. Enter drops the pebble.';
+      how.textContent = 'W A S D to move. E asks a stranger to follow, or to wait. Look up at the pebble and press E to let it fall.';
     },
     // one fixed step; returns 'held' or 'falls' when the pebble comes down
     step(dt, input) {
       if (!st.on || st.end) return st.end;
       st.t += dt;
-      // E: lead or let wait
+      // E: one key for everything. Someone following waits; the pebble, looked at, falls; a stranger in reach follows.
+      let drop = input.hit('Enter');
       if (input.hit('KeyE')) {
-        if (st.follow) { const a = st.follow; st.follow = null; a.locked = false; say([[player, 'Wait here, please.'], [a, spot(a).stay, { name: spot(a).name }]]); sound.play('send'); }
+        if (!st.follow && pebbleAimed()) drop = true;
+        else if (st.follow) { const a = st.follow; st.follow = null; a.locked = false; say([[player, 'Wait here, please.'], [a, spot(a).stay, { name: spot(a).name }]]); sound.play('send'); }
         else { const a = near(); if (a) { st.follow = a; say([[player, 'Could you come with me? Just a few steps.'], [a, spot(a).hi, { name: spot(a).name }], [a, spot(a).go, { name: spot(a).name }]]); sound.play('send'); } }
       }
       // the one following keeps a step behind you
@@ -131,7 +137,7 @@ export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, pla
       const under = st.load < LIMIT;
       if (under && !st.paid && !st.follow) { st.paid = true; coins.add(20, 'one small step'); say([[partner, 'Look at the glass. It is cooling down.']]); }
       st.under = under;
-      if (st.t >= TIME || input.hit('Enter')) {
+      if (st.t >= TIME || drop) {
         st.end = st.load < LIMIT ? 'held' : 'falls';
         if (st.follow) { st.follow.locked = false; st.follow = null; }
       }

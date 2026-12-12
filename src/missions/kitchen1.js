@@ -9,6 +9,7 @@ import { coins } from '../story/coins.js';
 import { makeTalk } from '../story/talk.js';
 import { failure } from '../story/failure.js';
 import { makeFlick } from '../story/flick.js';
+import { makeMarks, markLoose, shoveNearest } from '../engine/interact-mark.js';
 import '../story/story.css';
 
 // Mission 1, the cafe kitchen. Spec: docs/specs/mission-1-kitchen.md.
@@ -87,7 +88,7 @@ function softDot() {
 export async function makeKitchenMission({ room, play, scene, camera, renderer, cameras }) {
   const s = room.data.spots, isl = room.data.island;
   const hud = makeHud(camera);
-  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tmp3 = new THREE.Vector3();
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
   const reduced = { get matches() { return media.matches || !!st.calm; } };
   const dot = softDot();
@@ -264,6 +265,14 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     drip: { setup: dripSetup, at: new THREE.Vector3(dripSetup.launch[0], isl.top, dripSetup.launch[2]), what: 'line of tins', label: 'Sugar cube' },
     skillet: { setup: skilletSetup, at: new THREE.Vector3(skilletSetup.launch[0], isl.top, skilletSetup.launch[2]), what: 'skillet', label: 'Sugar cube' },
   };
+  // ------------------------------------------------------------ E badges over everything you can use
+  const marks = makeMarks(scene);
+  const planning = () => st.phase === 'read' && !st.flick && !st.chat;
+  marks.add('drip', { at: carry.drip.at, lift: 0.32, when: () => planning() && !st.fixed.drip, near: () => pickable() === 'drip' });
+  marks.add('skillet', { at: () => P.skillet.getWorldPosition(tmp3), lift: 0.22, when: () => planning() && !st.fixed.skillet, near: () => pickable() === 'skillet' });
+  marks.add('grace', { at: () => grace.pos, lift: 2.05, when: () => planning() && !st.fixed.grace, near: () => nearGrace() });
+  for (const id of ['lever', 'breaker']) marks.add(id, { at: knots[id].at, lift: 0.2, when: () => (st.phase === 'read' || st.phase === 'live') && st.cut[id] === null && !fixedKnot(id), near: () => st.phase === 'live' && inReach(player, id) });
+  markLoose(marks, play, () => st.phase === 'read' || st.phase === 'live');
   const graceAway = [room.data.door ? room.data.door.pos[0] : 3.2, 0, (room.data.door ? room.data.door.pos[2] : 4) - 0.6];
 
   // ------------------------------------------------------------ getting about: round the island, never through it
@@ -381,6 +390,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   function enter(phase) {
     st.phase = phase; st.t = 0; say('enter'); st.said = null; hud.tip('', 0.01);
     if (phase === 'card') { resetWorld(); place(); graceU = graceWant = 0; hud.card(TEXT.card1, TEXT.card2); hud.clock(''); play.cinema = cameras.hero; }
+    marks.show(phase === 'card' || phase === 'read' || phase === 'live');   // the badges fade out when the night ends
     if (phase === 'read') {
       resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; play.input.release(); sound.bed('hum', true);
       if (!st.intro) { st.intro = true; hud.keys(TEXT.keys, 10); talk.say(SAY.intro(player, partner), { interrupt: true }); }
@@ -472,6 +482,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (input.hit('KeyE') && !player.locked) {
         const id = knotFor(player);
         if (id && tryCut(player, id, t)) st.partnerAt = t + T.partnerDelay;
+        else if (!id) shoveNearest(play, player);
       }
       if (st.partnerAt && t >= st.partnerAt) {   // the partner follows your lead, if already in place
         st.partnerAt = null;
@@ -514,7 +525,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (st.phase !== 'read' || st.chat || st.flick) return;
     const id = pickable();
     if (id) { startFlick(id); return; }
-    if (nearGrace()) openChat();
+    if (nearGrace()) { openChat(); return; }
+    shoveNearest(play, player);   // a crate or a stool in reach: a shove
   }
   // the people leave the picture while you aim, so nobody stands between the camera and the pieces you throw at
   const cast = () => [player, partner, grace];
@@ -597,6 +609,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   // once a frame: what only needs to look right
   function frame(dt, time) {
     hud.tick(dt, tmp);
+    marks.update(dt, player.pos);
     if (!st.paused && !st.mini) talk.tick(dt);
     const read = st.phase === 'read', live = st.phase === 'live';
     flick.update(dt, reduced.matches);
@@ -624,7 +637,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (lead !== player.id && lead === partner.id) player.swapLook(partner);
       for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('hum', true); st.paused = false; play.frozen = false; hud.show(true);
       st.intro = false; talk.show(true); coins.show(true); if (P.board) P.board.visible = false; enter('card'); },
-    stop() { for (const k of Object.values(knots)) k.ring.visible = false; flick.cancel(); for (const c of Object.values(carry)) flick.show(c.setup, false); if (P.board) P.board.visible = true; closeChat(); marker.visible = false; hud.clearLabels();
+    stop() { marks.show(false); for (const k of Object.values(knots)) k.ring.visible = false; flick.cancel(); for (const c of Object.values(carry)) flick.show(c.setup, false); if (P.board) P.board.visible = true; closeChat(); marker.visible = false; hud.clearLabels();
       talk.show(false); coins.show(false); panel.hidden = true; for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on || !!st.failing; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
     restart() { st.paused = false; if (st.failing) { st.failing = null; failure.cancel(); } play.frozen = false; this.start(); },
