@@ -1,4 +1,5 @@
-# The reference voices for people with no recorded lines yet (Joel, Frank, Claire, the boy): Kokoro-82M (Apache 2.0) reads
+# refs/joel|frank|claire.mp3 are teammate t4nu's ElevenLabs lines for them (branch tx4nu-dev, public/voices), joined.
+# This script makes the one for the boy, who has none: Kokoro-82M (Apache 2.0) reads
 # a neutral passage in a voice that fits each; make.py then clones these with Chatterbox for every line, with feeling.
 # The boy is the man's voice raised by a third (ffmpeg asetrate=24000*1.32,atempo=0.85). Writes refs/<id>.wav; keep as mp3.
 import os, soundfile as sf, numpy as np

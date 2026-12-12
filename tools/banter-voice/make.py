@@ -24,6 +24,8 @@ def key(text):   # same as src/story/voice-key.js
 def words(t): return re.sub(r'[^a-z ]+', ' ', t.lower().replace("'", '')).split()
 
 lines = json.loads(subprocess.run(['node', os.path.join(HERE, 'lines.mjs')], capture_output=True, text=True, check=True).stdout)
+# EXTRA=a.json,b.json adds more lines (a level's LINES, dumped as JSON), tagged src 'level'
+for f in filter(None, os.environ.get('EXTRA', '').split(',')): lines += [{**l, 'src': 'level'} for l in json.load(open(f))]
 who_list = who_list or sorted({l['speaker'] for l in lines})
 path = lambda l: os.path.join(ROOT, 'public/voices', l['speaker'], key(l['text']) + '.mp3')
 todo = [l for w in who_list for l in lines if l['speaker'] == w and (again or not os.path.exists(path(l)))]
