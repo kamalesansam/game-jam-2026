@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { voiceKey } from './voice-key.js';
 
 // Speech bubbles over people's heads. A conversation is a list of [actor, line] played one after another.
 // say() queues; a new conversation started with interrupt replaces whatever was being said.
@@ -10,7 +11,7 @@ export function makeTalk(camera) {
   layer.id = 'talk';
   document.body.appendChild(layer);
   const v = new THREE.Vector3();
-  let queue = [], now = null, wait = 0;
+  let queue = [], now = null, wait = 0, voice = null;
   const bubbles = new Map();   // actor -> element
 
   function bubble(actor) {
@@ -30,9 +31,15 @@ export function makeTalk(camera) {
     b.querySelector('p').textContent = item.text;
     b.classList.remove('in'); void b.offsetWidth; b.classList.add('in');
     b.hidden = false;
+    // the spoken line, if its file exists (public/voices/<who>/<key>.mp3, made by tools/voices.mjs); the bubble stays while it plays
+    voice = new Audio(`/voices/${item.actor.id}/${voiceKey(item.text)}.mp3`);
+    voice.volume = 0.95;
+    voice.addEventListener('loadedmetadata', () => { if (now === item && Number.isFinite(voice.duration)) wait = Math.max(wait, voice.duration + 0.35); });
+    voice.play().catch(() => { /* no file for this line yet: the bubble alone */ });
     if (item.onStart) item.onStart();
   }
   function end() {
+    if (voice) { voice.pause(); voice = null; }
     if (now) { const b = bubbles.get(now.actor); if (b) b.hidden = true; }
     now = null;
   }
