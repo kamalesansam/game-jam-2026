@@ -45,8 +45,10 @@ if (cfg.colliders) room.data.colliders.push(...cfg.colliders);
 
 const post = makePost(renderer, scene, camera, cfg.post || {});
 const cinema = makeCinema({ camera, canvas });
+// the render scale follows the frame rate (see the loop below), so a slower machine stays smooth
+let dprCap = 1.25;
 function resize() {
-  const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio, 1.25);
+  const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio, dprCap);
   renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); post.setSize(w, h, dpr);
   camera.aspect = w / h; camera.updateProjectionMatrix(); cinema.resize();
 }
@@ -104,7 +106,7 @@ addEventListener('bat:settings', (e) => applySettings(e.detail));
 try { applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null')); } catch { applySettings(null); }
 
 const clock = new THREE.Clock();
-let frames = 0, acc = 0;
+let frames = 0, acc = 0, slow = 0, quick = 0;
 renderer.info.autoReset = false;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
@@ -118,7 +120,14 @@ renderer.setAnimationLoop(() => {
   frames += 1; acc += dt;
   if (acc >= 0.5) {
     const info = renderer.info.render;
-    hudStats.textContent = `${Math.round(frames / acc)} fps. ${info.triangles.toLocaleString('en')} triangles. ${info.calls} draw calls.`;
+    const fps = frames / acc;
+    hudStats.textContent = `${Math.round(fps)} fps at ${Math.min(devicePixelRatio, dprCap).toFixed(2)}x. ${info.triangles.toLocaleString('en')} triangles. ${info.calls} draw calls.`;
+    // under 45 fps for a second: render a little smaller; over 58 for three seconds: a little sharper again
+    if (begun && !document.hidden) {
+      slow = fps < 45 ? slow + 1 : 0; quick = fps > 58 ? quick + 1 : 0;
+      if (slow >= 2 && dprCap > 0.8) { dprCap = Math.max(0.8, Math.min(devicePixelRatio, dprCap) - 0.15); slow = 0; resize(); }
+      if (quick >= 6 && dprCap < 1.25) { dprCap = Math.min(1.25, dprCap + 0.1); quick = 0; resize(); }
+    }
     frames = 0; acc = 0;
   }
 });
