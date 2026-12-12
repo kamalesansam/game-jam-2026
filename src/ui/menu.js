@@ -312,13 +312,13 @@ function leadPick() {
 
 // ------------------------------------------------------------------ play together
 // Two laptops, one room code (src/net/room.js). The host keeps the lead they chose; the guest plays the other one.
-// Co-op starts in the cafe kitchen, the level built for two: both open /?level=2&room=CODE&as=host|guest.
+// Co-op starts on the skywalk and goes on to the kitchen: both open /skywalk.html?play&room=CODE&as=host|guest&lead=…
 let lobbyRoom = null;
 const leaveRoom = () => { if (lobbyRoom) { lobbyRoom.close(); lobbyRoom = null; } };
 const serverText = () => (supabaseReady() ? 'Online' : 'This laptop only');
 const otherLead = (id) => (id === 'tanu' ? 'sam' : 'tanu');
 const leadName = (id) => LEADS.find((l) => l.id === id)?.name || id;
-function playRoom(code, role) { hide(); location.assign(`/?level=2&room=${code}&as=${role}&lead=${state.lead}`); }
+function playRoom(code, role) { hide(); location.assign(`/skywalk.html?play&room=${code}&as=${role}&lead=${state.lead}`); }
 function together() {
   leaveRoom();
   const d = { host: 'You get a four-letter code. Read it out to your partner.', join: 'Type the four-letter code your partner reads out.' };
@@ -327,7 +327,7 @@ function together() {
   screen('together', [el('div', { class: 'cols' },
     listCol([['Home', home], ['Play together', together]], 'Room', [row('Host a room', host, { first: true, onFocus: showD('host') }), row('Join a room', join, { onFocus: showD('join') })]),
     desc,
-    box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), kv('Here', '1'), subStrip('Level'), kv('Plays', 'The cafe kitchen'), subStrip('Server'), kv('Status', serverText())] }),
+    box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), kv('Here', '1'), subStrip('Level'), kv('Plays', 'The skywalk, then the kitchen'), subStrip('Server'), kv('Status', serverText())] }),
   )], { backTo: home, tab: 'together', say: 'Play together. Each of you opens the game on your own laptop.' });
 }
 function host() {
@@ -339,7 +339,7 @@ function host() {
     try { await navigator.clipboard.writeText(code); lab.textContent = 'Copied'; } catch { lab.textContent = 'Select the code to copy it'; }
     setTimeout(() => { lab.textContent = 'Copy the code'; }, 2000);
   }, { first: true, chev: false });
-  const begin = row('Start the kitchen together', () => { if (!lobbyRoom?.here) return; store.set('lead', state.lead); lobbyRoom.send('go', { code }); setTimeout(() => playRoom(code, 'host'), 250); }, { disabled: true });
+  const begin = row('Start together', () => { if (!lobbyRoom?.here) return; store.set('lead', state.lead); lobbyRoom.send('go', { code }); setTimeout(() => playRoom(code, 'host'), 250); }, { disabled: true });
   const status = el('p', { class: 'room-status', 'aria-live': 'polite', text: 'Waiting for your partner to type the code.' });
   const here = kv('Here', '1', true), you = kv('You', leadName(state.lead)), them = kv('Partner', leadName(otherLead(state.lead)));
   screen('host', [el('div', { class: 'cols' },
@@ -384,7 +384,7 @@ function join() {
         clearTimeout(lost);
         // the host keeps their lead, you play the other one
         state.lead = otherLead(h.lead); store.set('lead', state.lead);
-        msg.replaceChildren(el('b', { text: `In the room. You are ${leadName(state.lead)}.` }), ` Your partner plays ${leadName(h.lead)} and starts the level.`);
+        msg.replaceChildren(el('b', { text: `In the room. You are ${leadName(state.lead)}.` }), ` Your partner plays ${leadName(h.lead)} and starts the night.`);
       });
       r.onPartner((on) => { if (!on) msg.replaceChildren(el('b', { text: 'Your partner left the room.' }), ' Wait for them, or play solo.'); });
       r.on('go', () => playRoom(code, 'guest'));
