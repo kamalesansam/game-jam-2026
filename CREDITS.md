@@ -148,8 +148,9 @@ The breaks and crashes in `public/sfx` are cut and layered from these recordings
 | Air (or steam) pressure release | freesound_community | https://pixabay.com/sound-effects/technology-air-or-steam-pressure-release-29600/ | steam pipe |
 | Wood crack | nematoki | https://pixabay.com/sound-effects/nature-wood-crack-493327/ | peg snapping, parts letting go |
 | Cinematic Rumble | freesound_community | https://pixabay.com/sound-effects/film-special-effects-cinematic-rumble-106063/ | rumble under the rib, groan and collapse |
+| Gentle Rain on Window | Eryliaa | https://pixabay.com/sound-effects/nature-gentle-rain-on-window-350529/ | the rain (`public/sfx/rain.mp3`, 45 s looped) |
 
-The smaller sounds (clicks, hum, rain) are made live in the browser by `src/engine/sound.js`.
+The smaller sounds (clicks, hum) are made live in the browser by `src/engine/sound.js`.
 
 ## Characters and animation
 
