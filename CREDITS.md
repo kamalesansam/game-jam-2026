@@ -125,6 +125,7 @@ Tools used: Claude (Anthropic), through Claude Code.
 | Scene layout, lighting and materials | Written as Blender and three.js code by Claude under Sam's direction. |
 | Character voices | Text to speech only. No one's voice is recorded. 199 lines use ElevenLabs premade voices, and 59 lines use Kokoro-82M, an open model run offline. The lines are written by the team. |
 | Title intro trailer (public/home/intro/reel.mp4) | Cut by Claude from screen recordings of the game's own premonition films and rooms (tools/intro). No generated images or video. |
+| "About the game" note after the title intro (src/ui/about-note.js) | The idea is the team's: name the jam's theme, Small beginnings, and say how the game turns it round. The wording and the code are by Claude at the team's request. |
 
 This table is updated as the game grows. Music, voices and writing will be added here when they exist.
 

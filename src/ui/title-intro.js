@@ -19,6 +19,8 @@
 // The leads are the game's own models (public/characters/sam.glb, tanu.glb) with their walk and idle clips; the
 // high five is posed over the clips here with a two-bone reach, in world terms, so it holds for any Bip01 skeleton.
 // Sounds: public/sfx/intro_slap.ogg and intro_hit.ogg (Kenney Impact Sounds, CC0), see CREDITS.md.
+// When the intro has gone (played, skipped or unable to play), the note about the game follows over the home
+// screen: src/ui/about-note.js.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
@@ -31,6 +33,7 @@ import { Natural, keepBind } from '../engine/natural.js';
 import { HairSway } from '../engine/hairsway.js';
 import { music as score } from '../engine/music.js';
 import { TITLE_PATH } from './title-intro-path.js';
+import { showAbout } from './about-note.js';
 import './title-intro.css';
 
 const RED = 0xd8392b;   // the game's accent (--accent in src/style.css)
@@ -75,12 +78,23 @@ function lobby(by) {
   try { score.play('lobby'); } catch (e) { console.error(e); }
 }
 
-if (!wanted()) lobby('no intro');
-else {
+// What the game is about (src/ui/about-note.js): a short note over the home screen once the intro has gone. It
+// shows on the visits that get the lobby's music, once a visit, and never with ?nointro or ?noabout (checks that
+// want the plain home screen). A replay for someone watching (?introdebug&introplay) shows it every time.
+function about(delay) {
+  if (!LOBBY || q.has('nointro')) return;
+  try { showAbout({ delay, again: debug }); } catch (e) { console.error('[about note]', e); }
+}
+
+if (!wanted()) {
+  lobby('no intro');
+  // no intro because the player's system asks for less motion: the note still shows, once, standing still
+  if (!['noboot', 'level', 'still'].some((k) => q.has(k)) && matchMedia('(prefers-reduced-motion: reduce)').matches) about(0);
+} else {
   try { start(); } catch (e) {   // the intro could not be set up: the home screen shows without it
     console.error('[title intro]', e);
     document.getElementById('title-intro')?.remove(); window.__titleIntroOn = false;
-    lobby('intro failed');
+    lobby('intro failed'); about(0);
   }
   // The net under all of it: once the loading screen has gone and the intro is not on screen, the lobby is what the
   // player sees, so its music plays and its 3D draws, whatever became of the intro.
@@ -92,7 +106,7 @@ else {
       const up = !!r && r.isConnected && !r.hidden && !r.classList.contains('gone');
       if (loading || up) return;
       console.warn('[title intro] the intro went without starting the lobby music: started by the watch');
-      window.__titleIntroOn = false; lobby('watch');
+      window.__titleIntroOn = false; lobby('watch'); about(0);
     }, 500);
   }
 }
@@ -142,7 +156,7 @@ function start() {
   const flashEl = root.querySelector('.ti-flash');
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }
-  catch { root.remove(); window.__titleIntroOn = false; lobby('no 3D'); return; }   // no 3D on this machine: straight to the home screen
+  catch { root.remove(); window.__titleIntroOn = false; lobby('no 3D'); about(0); return; }   // no 3D on this machine: straight to the home screen
   renderer.setPixelRatio(1);   // the game is loading underneath: keep the intro light so it runs on laptop graphics
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -890,6 +904,7 @@ function start() {
     if (ended) return; ended = true;
     window.__titleIntroOn = false;
     lobby('finish');   // first, so nothing below can leave the lobby silent. Its music comes in under the intro's last bars
+    about(t >= T.end ? 900 : 0);   // the note about the game: after a beat in the lobby when the intro played out, at once when it was skipped
     cancelAnimationFrame(raf);
     removeEventListener('keydown', onKey, true); removeEventListener('pointerdown', onPointer, true);
     removeEventListener('bat:settings', onSettings); scoreOff();
