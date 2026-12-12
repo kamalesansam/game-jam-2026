@@ -2,6 +2,8 @@
 
 A browser game made for Game Jam Hyderabad 2026 by **Sam Kamalesan** and **Tanushka V**.
 
+**Final Destination meets a co-op rescue, all in one tower.** At 11:10 PM a boy kicks a pebble across a glass skywalk, and you watch everyone on it die. Then you wake up seconds before it starts. By a Thread is about catching a disaster while it is still small: every floor of the tower has one person about to be killed by a chain of ordinary things (a dripping pipe, a loose pin, a wheel chock), and you get a premonition, a ticking clock and one chance to find the first link and break it. Play solo with your partner at your side, or with a friend on a second laptop. The rooms are real Blender scenes baked for the browser, running live in three.js, and the music, rain, footsteps and crashes are real recordings, not synthesised sounds.
+
 You see it before it happens: a vision of one small thing setting off a chain of accidents that kills everyone around you. Then you wake up seconds before it starts. You know how it goes. Can you break the chain in time and get everyone out alive?
 
 ## Play it
