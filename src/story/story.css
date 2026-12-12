@@ -79,3 +79,13 @@
 #mini .quit { color: rgba(236, 231, 221, 0.6); }
 #mini kbd { font: inherit; padding: 1px 6px; border: 1px solid rgba(236, 231, 221, 0.4); border-radius: 4px; }
 @media (prefers-reduced-motion: reduce) { #mini, #talk .bubble.in, #vision-cap.in p, #coins.pop, #coins.pop .gain { animation: none; } }
+
+/* ---- answering Grace: numbered lines above the tip */
+#choice { position: fixed; left: 50%; bottom: 140px; z-index: 22; transform: translateX(-50%); width: min(620px, 90vw); display: grid; gap: 6px;
+  font-family: var(--font-ui); color: var(--page); pointer-events: none; }
+#choice[hidden] { display: none; }
+#choice p { margin: 0; display: flex; gap: 10px; align-items: baseline; padding: 8px 12px; background: rgba(20, 21, 26, 0.82); border-left: 3px solid var(--accent);
+  font-size: 16px; font-weight: 600; line-height: 1.35; }
+#choice kbd { flex: none; font: inherit; font-size: 13px; padding: 0 6px; border: 1px solid rgba(236, 231, 221, 0.5); border-radius: 4px; }
+#beginnings { width: 300px; }
+#beginnings li em { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #f3c843; flex: none; min-width: 78px; }

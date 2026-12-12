@@ -122,3 +122,19 @@ The `reach` clip is keyed by hand in `tools/blender/export_character.py`.
 - Ready-made characters (current files): Sam = "Manuel Animated 001", Joel = "Nathan Animated 003", Claire = "Carla Rigged 001", Grace = "Claudia Rigged 002", all by Renderpeople on Sketchfab (CC BY 4.0), carried onto the Rocketbox stand-in skeleton with their own faces and skins; Frank = Microsoft Rocketbox "Security_Male_01" (MIT). The sheet-traced versions are retired.
 - Leads, current files (public/characters/sam.glb, tanu.glb): the team's own HAIRLINE models, "Sam" and "Sky" from "HAIRLINE - Game Models", built from the HAIRLINE character sheets on the Rocketbox stand-in skeleton and clips (MIT). Sam's head uses the MakeHuman Community base topology, low-poly eyes, brown eye texture and young male skin from the MakeHuman System Assets (CC0). tools/avatar/hairline_leads.mjs paints out Sam's chin tuft, sharpens the faces, adds detail normal maps made from the colour maps and softens the hair. The Renderpeople Sam and the Cat Girl Tanu above are no longer used for the leads.
 - Skywalk strangers and background figures (public/characters/stranger_*.glb, crowd_*.glb): Microsoft Rocketbox Construction_Male_08, Delivery_Male_01, Female_Adult_14, Business_Female_01, Business_Male_05, Female_Adult_09 (MIT). The cleaning trolley (public/props/cleaning_trolley.glb) and the react and phone clips are made in tools/blender/avatar/stranger_dress.py.
+
+## Sound effects (public/sfx)
+
+| File(s) | Source | Author | Licence |
+|---|---|---|---|
+| drip1-4, toaster, tray, slide, crash1, crash2, peg, early | Kenney "Foley Sounds" and "Impact Sounds" (via github.com/series-ai/jam-ready-assets) | Kenney (kenney.nl) | CC0 1.0 |
+| bang, pans1, pans2, locked, cut, box, steam, creak, freeze, coin, valve, switch_on, rain_loop, room_loop, fridge_loop | Oculus Audio Pack 1 (via github.com/facebookincubator/meta-open-sound) | Oculus VR, LLC | CC BY 4.0 |
+
+Credit line for the Oculus files: "Oculus Audio Pack 01" by Oculus VR, LLC (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under CC BY 4.0. Files renamed for the game.
+
+The electrical crackle, steam hiss and mains hum are made in code (src/engine/sound.js) from filtered noise and play on top of the recordings.
+
+## Made during the jam: small beginnings, story and sound (src/story, kitchen level)
+
+- The kitchen's small-beginning tasks (carry the jug, move the skillet, talk Grace away, the timed cut), coins, the Grace conversation, Sam and Tanu's lines, and the vision captions: designed with the team and written as code by Claude (Anthropic).
+- Character voices: planned with ElevenLabs (AI voice generation). Add here once the lines are generated.

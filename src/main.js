@@ -91,6 +91,8 @@ async function walk(opts = {}) {
     mission.grace.root.visible = true; mission.player.root.visible = false; mission.partner.root.visible = false;
     mission.grace.teleport(kitchen.data.spots.mat[0], kitchen.data.spots.mat[2]);
     renderer.shadowMap.autoUpdate = true;
+    // the film has sound: start audio inside the key press or click that began the level, with the room's rain and hum
+    sound.unlock(); await sound.ready(); sound.bed('rain', true); sound.bed('hum', true);
     await cinema.play(film(), { pose: (t) => mission.pose(t, { lever: null, breaker: null }) });
   }
   play.start();

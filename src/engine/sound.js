@@ -1,5 +1,5 @@
-// Sound, made in the browser with the Web Audio API: no files to download. Every sound is built from noise and
-// a few sine waves, shaped the way the real thing behaves (a tray rings, steam hisses, a breaker hums).
+// Sound with the Web Audio API. Real recordings first (public/sfx: Kenney CC0 and the Oculus Audio Pack, CC BY 4.0);
+// noise-shaped synthesis only for what has no recording (the electrical crackle, the steam hiss) or while files load.
 let ctx = null, master = null, noiseBuf = null, level = 0.7;
 const beds = {};
 
@@ -37,7 +37,62 @@ function tone({ freq = 440, to = null, type = 'sine', attack = 0.003, hold = 0.0
 }
 const ring = (freqs, release, peak, at = 0) => freqs.forEach((f, i) => tone({ freq: f, release: release * (1 - i * 0.12), peak: peak / (1 + i * 0.6), at }));
 
+// Recorded sounds (public/sfx, credits in CREDITS.md). A name with recordings plays one of them, a little varied in
+// pitch and level so repeats don't sound copied; a name without falls back to the synthesis below.
+// Each entry: files, level, and layers: other names played with it (offset in seconds).
+const SFX = {
+  drop: { files: ['drip1', 'drip2', 'drip3', 'drip4'], level: 0.9 },
+  spark: { files: ['cut'], level: 0.5, layers: [['crackle', 0]] },
+  toaster: { files: ['toaster'], level: 0.7 },
+  tray: { files: ['tray'], level: 0.8 },
+  slide: { files: ['slide'], level: 0.8 },
+  bang: { files: ['bang'], level: 0.9 },
+  locked: { files: ['locked'], level: 0.8 },
+  steam: { files: ['steam'], level: 0.7, layers: [['hiss', 0.05]] },
+  surge: { files: ['box'], level: 0.6, layers: [['crackle', 0.1], ['hum50', 0]] },
+  peg: { files: ['creak'], level: 0.8, layers: [['pegsnap', 0.25]] },
+  pegsnap: { files: ['peg'], level: 0.9 },
+  crash: { files: ['crash1', 'crash2'], level: 1, layers: [['pans', 0.08], ['pans', 0.22]] },
+  pans: { files: ['pans1', 'pans2'], level: 0.8 },
+  freeze: { files: ['freeze'], level: 0.8 },
+  cut: { files: ['cut'], level: 0.8 },
+  early: { files: ['early'], level: 0.7 },
+  coin: { files: ['coin'], level: 0.6 },
+  valve: { files: ['valve'], level: 0.8 },
+  switch: { files: ['switch_on'], level: 0.8 },
+};
+const buffers = {};
+let loading = null;
+function loadSamples() {
+  if (loading || !ctx) return loading;
+  const names = new Set(Object.values(SFX).flatMap((s) => s.files));
+  loading = Promise.all([...names, 'rain_loop', 'room_loop', 'fridge_loop'].map((n) => fetch(`/sfx/${n}.ogg`)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((b) => ctx.decodeAudioData(b)).then((buf) => { buffers[n] = buf; })
+    .catch(() => { /* a missing file: that sound keeps its synthesis */ }))).then(() => {
+    // a bed that started on synthesis before the recordings arrived swaps over to them
+    for (const n of ['rain', 'hum']) { const b = beds[n]; if (b && !b.rec) { const on = b.on; b.g.disconnect(); delete beds[n]; if (on) sound.bed(n, true); } }
+  });
+  return loading;
+}
+function sample(name, at = 0, gainMul = 1) {
+  const s = SFX[name];
+  if (!s) return false;
+  const have = s.files.filter((f) => buffers[f]);
+  if (!have.length) return false;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = buffers[have[Math.floor(Math.random() * have.length)]];
+  src.playbackRate.value = 0.96 + Math.random() * 0.08;
+  g.gain.value = s.level * gainMul * (0.85 + Math.random() * 0.15);
+  src.connect(g).connect(master); src.start(now() + at);
+  for (const [n, dt] of s.layers || []) { if (!sample(n, at + dt, gainMul) && SOUNDS[n]) setTimeout(() => SOUNDS[n](), (at + dt) * 1000); }
+  return true;
+}
+
 const SOUNDS = {
+  // electrical crackle: a burst of tiny, irregular clicks of filtered noise, the way a real arc sounds
+  crackle: () => { for (let i = 0; i < 14; i++) noise({ type: 'highpass', freq: 1500 + Math.random() * 4000, attack: 0.001, hold: 0.002 + Math.random() * 0.01, release: 0.01 + Math.random() * 0.03, peak: 0.15 + Math.random() * 0.35, at: Math.pow(Math.random(), 1.6) * 0.45 }); },
+  hiss: () => noise({ type: 'highpass', freq: 3000, attack: 0.03, hold: 1.1, release: 0.6, peak: 0.12 }),
+  hum50: () => noise({ type: 'lowpass', freq: 180, attack: 0.2, hold: 0.8, release: 0.4, peak: 0.12 }),
   drop: () => tone({ freq: 1900, to: 700, release: 0.09, peak: 0.12 }),
   spark: () => { noise({ type: 'highpass', freq: 3500, hold: 0.03, release: 0.12, peak: 0.5 }); noise({ type: 'highpass', freq: 5000, hold: 0.02, release: 0.08, peak: 0.35, at: 0.11 }); tone({ freq: 50, type: 'sawtooth', hold: 0.15, release: 0.2, peak: 0.12 }); },
   toaster: () => { tone({ freq: 140, to: 60, release: 0.12, peak: 0.5 }); ring([2100, 3300], 0.25, 0.08); },
@@ -58,14 +113,18 @@ const SOUNDS = {
 
 export const sound = {
   // call from a key press or click: browsers only start audio after one
-  unlock() { const c = ensure(); if (c && c.state === 'suspended') c.resume(); },
-  play(name) { if (!ctx || ctx.state !== 'running' || !SOUNDS[name]) return; SOUNDS[name](); },
+  unlock() { const c = ensure(); if (c && c.state === 'suspended') c.resume(); loadSamples(); },
+  ready() { ensure(); return loadSamples() || Promise.resolve(); },
+  play(name, gain = 1) { if (!ctx || ctx.state !== 'running') return; if (sample(name, 0, gain)) return; if (SOUNDS[name]) SOUNDS[name](); },
   // a steady layer that fades in and out: rain on the glass, the room's hum, the thread
   bed(name, on) {
     if (!ctx) return;
     if (!beds[name]) {
       const g = ctx.createGain(); g.gain.value = 0; g.connect(master);
-      if (name === 'rain') {
+      const loop = (file, lvl) => { const src = ctx.createBufferSource(), gg = ctx.createGain(); src.buffer = buffers[file]; src.loop = true; gg.gain.value = lvl; src.connect(gg).connect(g); src.start(0, Math.random() * buffers[file].duration); };
+      if (name === 'rain' && buffers.rain_loop) { loop('rain_loop', 1); beds[name] = { g, level: 0.5, rec: true }; }
+      else if (name === 'hum' && buffers.room_loop) { loop('room_loop', 1); if (buffers.fridge_loop) loop('fridge_loop', 0.35); beds[name] = { g, level: 0.45, rec: true }; }
+      else if (name === 'rain') {
         for (const [type, freq, q, lvl] of [['bandpass', 1400, 0.4, 0.5], ['highpass', 5200, 0.5, 0.22], ['lowpass', 260, 0.7, 0.5]]) {
           const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), gg = ctx.createGain();
           src.buffer = noiseBuf; src.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; gg.gain.value = lvl;

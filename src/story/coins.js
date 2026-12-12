@@ -1,4 +1,5 @@
 // Coins: earned by stopping small beginnings. Kept in localStorage 'bat.coins' so the menu wallet shows them too.
+import { sound } from '../engine/sound.js';
 const KEY = 'bat.coins';
 const listeners = new Set();
 let pill = null;
@@ -11,6 +12,7 @@ export const coins = {
   add(n, why = '') {
     total += n;
     try { localStorage.setItem(KEY, JSON.stringify(total)); } catch { /* memory only */ }
+    sound.play('coin');
     for (const f of listeners) f(total, n, why);
     window.dispatchEvent(new CustomEvent('bat:coins', { detail: { total, add: n, why } }));
   },
