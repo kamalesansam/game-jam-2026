@@ -640,8 +640,8 @@ const goLevel = Number(new URLSearchParams(location.search).get('level'));
 (new URLSearchParams(location.search).has('noboot') ? Promise.resolve() : boot()).then(() => {
   show();
   // the live lobby starts loading once the game is in; until it draws its first frame, the pictures show
-  // the live lobby is off by default: the Blender render is the lobby. ?live turns the real-time one on.
-  if (new URLSearchParams(location.search).has('live')) {
+  // the live lobby is on: Sam approved its two avatars as they are (2026-12-12). ?still shows the Blender pictures instead.
+  if (!new URLSearchParams(location.search).has('still')) {
     live = makeLiveLobby(lobbyEl, { reduced });
     live?.onChange(() => lobbyEl.classList.toggle('live-on', !!(live.ready() && live.hasLead() && !live.failed)));
     live?.loaded.then(() => { if (state.tab === 'home' && !root.hidden && !root.classList.contains('behind')) { live.wanted = true; live.setLead(state.lead); live.start(); } });
