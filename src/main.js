@@ -81,6 +81,15 @@ if (filmFiles['./cinema/cinema.js'] && filmFiles['./cinema/premo-kitchen.js']) {
   const [{ makeCinema }, { kitchenPremonition }] = await Promise.all([filmFiles['./cinema/cinema.js'](), filmFiles['./cinema/premo-kitchen.js']()]);
   cinema = makeCinema({ camera, canvas });
   film = () => kitchenPremonition({ mission, renderer });
+  // the vision again at the end of a round, win or miss (the mission calls it from its end screens): the same film on
+  // the live room, Grace at her mat and the leads out of shot; the camera goes back to the game's lens after it
+  mission.vision = async () => {
+    const fov = camera.fov, seen = [mission.player.root.visible, mission.partner.root.visible];
+    mission.player.root.visible = false; mission.partner.root.visible = false;
+    mission.grace.root.visible = true; mission.grace.teleport(kitchen.data.spots.mat[0], kitchen.data.spots.mat[2]);
+    try { await cinema.play(film(), { pose: (t) => mission.pose(t, { lever: null, breaker: null }) }); }
+    finally { mission.player.root.visible = seen[0]; mission.partner.root.visible = seen[1]; camera.fov = fov; camera.updateProjectionMatrix(); }
+  };
 }
 // walk({ film: false }) opens the level without the film, as ?nofilm does: the edge checks use it, because with no film
 // to wait for, the level is running by the time walk() returns.
@@ -117,7 +126,12 @@ const names = Object.keys(kitchen.cameras);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'f' || e.key === 'F') return;   // full screen is the menu's (src/ui/menu.js), on every screen
   if (introOpen()) return;   // the concept card takes its own keys
-  if (cinema && cinema.active) { if (e.key === 'Escape' || e.code === 'Space') cinema.skip(); return; }
+  if (cinema && cinema.active) {
+    // the end-of-round vision: Space skips it, Escape pauses it. The opening one: Space or Escape skips it.
+    if (play.active && (e.key === 'Escape' || e.key === 'p' || e.key === 'P')) { const on = !mission.st.paused; mission.pause(on); if (!on) play.input.lock(); }
+    else if (e.code === 'Space' || e.key === 'Escape') { if (play.active && mission.st.paused) mission.pause(false); cinema.skip(); }
+    return;
+  }
   if (e.key === 'Enter' && !play.active) return walk();
   if (play.active) {
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { const on = !mission.st.paused; mission.pause(on); if (!on) play.input.lock(); }
@@ -157,7 +171,7 @@ renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
   const t = clock.elapsedTime;
   kitchen.tick(t, camera);
-  if (cinema && cinema.active) { cinema.tick(dt); mission.grace.update(dt); }
+  if (cinema && cinema.active) { if (!(play.active && mission.st.paused)) { cinema.tick(dt); mission.grace.update(dt); } }   // a pause stops the film
   else if (play.active) { play.update(dt); mission.frame(dt, t); } else controls.update();
   renderer.info.reset();
   post.render(t);

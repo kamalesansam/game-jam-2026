@@ -392,7 +392,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // ------------------------------------------------------------ phases
   function resetWorld() {
     st.dead = {}; st.doom = null; st.doorK = 1; st.through = {}; st.said = null;
-    errand.to = null; errand.through = false; failure.cancel(); st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
+    errand.to = null; errand.through = false; st.timeScale = 1;
+    // a new night ends any failure screen, except the vision it is replaying right now (that one enters 'premo')
+    if (!(st.visionFor && st.phase === 'premo')) { const r = st.visionFor; st.visionFor = null; if (r) r(); failure.cancel(); } st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
     for (const k of Object.keys(fallen)) fallen[k] = null;
     pose(-0.6);
     for (const a of [player, partner, ...crowd]) { a.busy = false; a.locked = false; a.root.quaternion.identity(); }
@@ -436,7 +438,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       talk.say([[partner, 'We made it. All of us.'], [player, 'Because we saw the pebble first.']], { interrupt: true });
       sound.play('saved'); st.winT = 0; st.said = null; hud.tip('', 0.01); hud.unlabel('release'); }
     if (phase === 'done') {
-      st.doneT = 0; st.leaving = false;   // the win card stays five seconds, then the kitchen opens by itself
+      st.doneT = 0; st.leaving = false; st.visionTried = false; st.inVision = false;   // the win card, then the vision, then the kitchen (five seconds if the vision cannot play)
       if (st.held) {
         hud.result('The glass held.', 'One small step, and the pebble only pinged. ' + TEXT.winSmall);
         if (!st.paid) { st.paid = true; coins.add(50, 'the glass held'); }
@@ -457,7 +459,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     const k = st.doom;
     if (k) {
       if (k.card) {
-        if (!card.tick(dt)) { card.hide(); if (!k.failing) { k.failing = true; skywalkFailure(k.how).then(() => { if (st.doom === k) { st.doom = null; st.rewind = 1; st.rewindTo = st.wedged ? 'live' : 'weigh'; st.timeScale = 1; sound.play('rewind'); } }); } }
+        if (!card.tick(dt)) { card.hide(); if (!k.failing) { k.failing = true; const back = st.wedged ? 'live' : 'weigh', keep = wedgeState(), tok = st.failTok = {};
+          skywalkFailure(k.how, { wedged: st.wedged, saved: savedLinks(), vision: replayVision }).then((r) => {
+            if (r.cancelled || st.failTok !== tok) return; st.failTok = null;
+            if (st.phase === 'replayed') { if (back === 'live') wedgeState(keep); enter(back); return; }   // the vision moved the room: start the night again from the top
+            if (st.doom === k) { st.doom = null; st.rewind = 1; st.rewindTo = back; st.timeScale = 1; sound.play('rewind'); } }); } }
         return;
       }
       k.real += dt;
@@ -475,7 +481,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     }
     if (st.whiteT !== null && st.whiteT !== undefined) {
       st.whiteT += dt; white.style.opacity = String(clamp01(st.whiteT / 0.08));
-      if (st.whiteT > 0.9) { st.whiteT = null; st.timeScale = 1; enter('title'); }
+      if (st.whiteT > 0.9) { st.whiteT = null; st.timeScale = 1; premoEnd(); }
       return;
     }
     if (st.slowing) {   // slow into a stranger's death; the card cuts in a few frames before the contact
@@ -545,7 +551,13 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (st.phase === 'done') {
       if (!st.held) stepThrough(dt);
       if (input.hit('KeyR')) { enter('weigh'); return; }
-      if (!st.leaving) { st.doneT += dt; if (st.doneT >= 5) level.leave('/?level=2'); }   // on to the kitchen, as Enter does; a pause stops the count
+      if (!st.leaving && !st.inVision) {   // a pause stops the count
+        st.doneT += dt;
+        if (st.doneT >= 2.5 && !st.visionTried) {
+          st.visionTried = true; st.inVision = true; hud.result(null);
+          winVision().then((r) => { st.inVision = false; if (!r.cancelled) level.leave('/?level=2'); }).catch(() => { st.inVision = false; st.phase = 'done'; });
+        } else if (st.doneT >= 5) level.leave('/?level=2');   // on to the kitchen, as Enter does
+      }
     }
   }
 
@@ -627,7 +639,34 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     play.cinema = { pos: clearOfPeople(c.pos), look: c.look };
     if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
   }
-  function skip() { if (st.phase !== 'premo' || performance.now() - (st.premoAt || 0) < 1000) return; clearOfPeople([0, 99, 0]); card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.timeScale = 1; white.style.opacity = '0'; enter('title'); }
+  function skip() { if (st.phase !== 'premo' || performance.now() - (st.premoAt || 0) < 1000) return; clearOfPeople([0, 99, 0]); card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.timeScale = 1; white.style.opacity = '0'; premoEnd(); }
+  // the opening goes on to the title card; a vision replayed at the end of a round hands back to whoever asked for it
+  function premoEnd() {
+    const r = st.visionFor;
+    if (!r) { enter('title'); return; }
+    st.visionFor = null; st.phase = 'replayed'; white.style.opacity = '0'; card.hide(); captions.show(''); r();
+  }
+  // play the opening film again (from the end of a round): resolves when it ends or Space skips it
+  function replayVision() {
+    return new Promise((resolve) => { st.visionFor = resolve; st.doom = null; enter('premo'); hud.keys('Space skips the vision. Esc pauses it.', 4); });
+  }
+  // the wedge as it is, to put back after a replayed vision (the opening lays it on the floor again)
+  function wedgeState(s) {
+    if (!s) return { wedge: st.wedge, wedged: st.wedged, pos: wedge.position.clone(), rot: wedge.rotation.clone() };
+    st.wedge = s.wedge; st.wedged = s.wedged; wedge.position.copy(s.pos); wedge.rotation.copy(s.rot);
+  }
+  // what held this round, in plain words
+  function savedLinks() {
+    const out = [];
+    if (st.wedged) out.push('You jammed the wedge in the door track, so the door stayed open.');
+    if (st.through[partner.id]) out.push('Your partner got through the door.');
+    if (st.through[player.id]) out.push('You got through the door.');
+    return out;
+  }
+  // after a win: who was saved, then the vision of what would have happened, then the kitchen
+  function winVision() {
+    return failure.show({ who: { top: 'The skywalk', name: WHO.won, line: WHO.wonLine }, vision: replayVision });
+  }
 
   // one instruction at a time
   function guide() {
@@ -711,8 +750,17 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 }
 
 // How the skywalk ends when someone dies: the small thing first, then what was missed.
-function skywalkFailure(how) {
+const WHO = {
+  won: 'You saved the four strangers from the glass.', wonLine: 'This is what would have happened. You stopped it.',
+  lost: 'The four strangers, on the glass.', lostLine: 'This is what would have happened. Go back and stop it.',
+};
+function skywalkFailure(how, { wedged = false, saved = [], vision = null } = {}) {
+  const missed = (wedged ? '' : 'Nothing held the east door open. ') + (TEXT.dead[how] || 'The span went.');
   return failure.show({
+    who: { top: 'The skywalk', name: WHO.lost, line: WHO.lostLine },
+    lines: [...saved, missed],
+    vision,
+    saved: saved.length ? saved : ['Nothing yet. Every link is still there to stop.'],
     title: 'How it ends',
     cause: 'The pebble started it. The bolt pane was carrying too much weight, and nothing held the east door open.',
     steps: [

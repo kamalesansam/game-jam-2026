@@ -571,9 +571,19 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       // the failure screen plays the freeze sound; the room stays frozen until that screen has closed, paused or not
       talk.say(SAY.miss(player, partner), { interrupt: true }); play.frozen = true;
       const f = st.failing = {};
-      kitchenFailure(st).then(() => { if (st.failing !== f) return; st.failing = null; if (st.phase === 'miss') { play.frozen = st.paused; hud.result(st.result || TEXT.lost, TEXT.lostSmall); } });
+      kitchenFailure(st, mission.vision).then(() => { if (st.failing !== f) return; st.failing = null; if (st.phase === 'miss') { play.frozen = st.paused; hud.result(st.result || TEXT.lost, TEXT.lostSmall); } });
     }
-    if (phase === 'done') { hud.result(null); hud.tip(TEXT.next, 6); }
+    if (phase === 'done') {
+      hud.result(null); hud.tip(TEXT.next, 6);
+      // who was saved and from what, then the vision of what would have happened; when it ends, on to the gym.
+      // Without a film (or if the screen fails) the five-second count in step() moves on instead.
+      if (mission.vision) {
+        st.inVision = true;
+        failure.show({ who: { top: 'The cafe kitchen', name: WHO.won, line: WHO.wonLine }, vision: mission.vision })
+          .then((r) => { if (r.cancelled || st.phase !== 'done') { st.inVision = false; return; } if (!st.leaving) { st.leaving = true; location.assign(NEXT_ROOM); } })
+          .catch(() => { st.inVision = false; st.t = 0; });
+      }
+    }
   }
 
   // why the night got through: the first link left running
@@ -629,7 +639,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     }
     if (st.phase === 'done') {
       stepGrace(dt, true); stepPartner(dt);
-      if (st.t >= NEXT_AFTER && !st.leaving) { st.leaving = true; location.assign(NEXT_ROOM); }   // the thread moves on by itself
+      if (!st.inVision && st.t >= NEXT_AFTER && !st.leaving) { st.leaving = true; location.assign(NEXT_ROOM); }   // the thread moves on by itself
     }
   }
   st.rewind = false;
@@ -714,7 +724,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (lead !== player.id && lead === partner.id) player.swapLook(partner);
       for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('hum', true); st.paused = false; play.frozen = false; hud.show(true);
       st.intro = false; talk.show(true); coins.show(true); enter('card'); },
-    stop() { marks.show(false); closeChat(); hud.clearLabels();
+    stop() { marks.show(false); closeChat(); hud.clearLabels(); if (st.inVision) { st.inVision = false; failure.cancel(); }
       talk.show(false); coins.show(false); panel.hidden = true; for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on || !!st.failing; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
     restart() { st.paused = false; if (st.failing) { st.failing = null; failure.cancel(); } play.frozen = false; this.start(); },
@@ -729,7 +739,21 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 }
 
 // The miss: how the thread got through, and the one small thing that was missed first.
-function kitchenFailure(st) {
+// The card before the vision: who the night is about, and from what.
+const WHO = {
+  won: 'You saved Grace from the falling rack.', wonLine: 'This is what would have happened. You stopped it.',
+  lost: 'Grace, under the falling rack.', lostLine: 'This is what would have happened. Go back and stop it.',
+};
+// what the player did that held, in plain words, from what really happened this round
+function savedLinks(st) {
+  const out = [];
+  if (st.fixed.drip) out.push('You slid the cutting board under the drip.');
+  if (st.fixed.skillet) out.push('You knocked the skillet back from the steam lever, so the lever stayed shut.');
+  if (st.fixed.grace) out.push('You talked Grace off the mat.');
+  if (st.cut.breaker !== null && st.cut.breaker !== 0) out.push('You cut the power at the breaker.');
+  return out;
+}
+function kitchenFailure(st, vision = null) {
   const missed = !st.fixed.drip ? 'drip' : !st.fixed.skillet ? 'skillet' : st.cut.breaker === null || st.cut.breaker > T.breaker ? 'power' : 'grace';
   const cause = {
     drip: 'Nobody moved the cutting board under the drip. One drop from the cold pipe was all the chain needed.',
@@ -737,9 +761,20 @@ function kitchenFailure(st) {
     power: 'Nobody cut the power at the breaker. The spark ran down the cable and blew the steam valve open.',
     grace: 'Grace stayed under the rack. Nobody talked her off the mat in time.',
   }[missed];
+  const saved = savedLinks(st);
+  // over the black, before the film: what held, then the link that got through
+  const missedLine = {
+    drip: 'The drop hit the power strip.', skillet: 'The skillet slid into the steam lever.',
+    power: st.cut.breaker === null ? 'Nobody cut the power. The spark reached the steam valve.' : 'The power went off too late. The spark reached the steam valve.',
+    grace: 'Grace was still on the mat.',
+  }[missed];
   return failure.show({
     title: 'The thread reached Grace',
     cause,
+    who: { top: 'The cafe kitchen', name: WHO.lost, line: WHO.lostLine },
+    lines: [...saved, missedLine],
+    vision,
+    saved: saved.length ? saved : ['Nothing yet. Every link is still there to stop.'],
     steps: [
       { text: 'One drop fell from the cold pipe onto the power strip.' },
       { text: 'A spark jumped, and the toaster jumped.' },

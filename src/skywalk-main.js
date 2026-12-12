@@ -81,7 +81,9 @@ async function begin() {
   if (!q.has('live') && !q.has('weigh') && !q.has('nofilm')) skipFilm = (await showChapter({ n: 1, title: 'The glass skywalk', vision: false })).skip;
   level.start({ skipFilm });
 }
-const playing = () => level.st.phase === 'live' || level.st.phase === 'weigh';
+// a vision replayed at the end of a round pauses like play does (Esc), and Space skips it
+const replaying = () => level.st.phase === 'premo' && !!level.st.visionFor;
+const playing = () => level.st.phase === 'live' || level.st.phase === 'weigh' || replaying();
 play.input.onLockLost = () => { if (play.active && playing()) level.pause(true); };
 window.addEventListener('blur', () => { if (play.active && playing()) level.pause(true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && play.active && playing()) level.pause(true); });
@@ -89,7 +91,7 @@ const names = Object.keys(room.cameras);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !play.active) return begin();
   if (play.active) {
-    if (e.code === 'Space' && level.st.phase === 'premo') { level.skip(); return; }   // Space only: the Enter that closed the chapter card must not skip the vision
+    if (e.code === 'Space' && level.st.phase === 'premo') { if (level.st.paused) level.pause(false); level.skip(); return; }   // Space only: the Enter that closed the chapter card must not skip the vision
     if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && (playing() || level.st.paused)) { const on = !level.st.paused; level.pause(on); if (!on) play.input.lock(); }
     // Esc everywhere else: it skips the opening, and on the title, held, won and done screens it goes back to the home menu
     else if (e.key === 'Escape' && level.st.phase === 'premo') level.skip();
