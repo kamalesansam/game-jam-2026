@@ -14,9 +14,9 @@
   },
   "tanu": {
     "file": "tanu.glb",
-    "height": 1.73,
+    "height": 1.7,
     "clips": "tanu.glb",
-    "note": "Tanu built in Blender from the HAIRLINE reference sheet (Characters/Sky), the face the team chose on 12 Dec. 22k triangles, one 1024 texture. Clips inside the GLB: idle, walk, jog, reach. The HAIRLINE Sky build is kept as sky.glb.",
+    "note": "Tanu, emo look (12 Dec night): the Fab Cat Girl body and face with smoky eyes, berry lips, a side fringe over one eye and all-black clothes (tools/avatar/tanu_realistic.mjs then tanu_emo.mjs). Clips inside the GLB: idle, walk, jog, reach.",
     "natural": true
   },
   "grace": {
