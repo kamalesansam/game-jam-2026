@@ -8,8 +8,9 @@ import * as THREE from 'three';
 // Nobody shows fear the same way. LOOKS gives every character their own fear, scream, gasp and wince as a mix of those
 // pushes: one freezes with tight lips, one shouts with the brows down, one wails with the eyes screwed up. Each face is built
 // with just those four shapes (morph targets), already mixed for that person.
-// The two leads are the exception that matters most: their heads are one sealed skin (SEALED below), so their mouths
-// never open and their eyes never shut. Their faces keep their own features and show it with the brows and lips.
+// The two leads are the exception that matters most: their heads are one sealed skin (SEALED below), so their eyes
+// never shut and their mouths stay shut (Tanu) or part only a little (Sam). Their faces keep their own features and
+// show it with the brows and lips.
 // face.set('scream', 1, 0.12) eases into one; tick(dt) every frame. No gore: a face only ever shows fear, never harm.
 export const EXPRESSIONS = ['fear', 'scream', 'gasp', 'wince'];   // 'calm' is none of them
 const BASIS = ['jaw', 'part', 'wide', 'frown', 'upper', 'lower', 'pucker', 'press', 'chin', 'skew', 'nose',
@@ -29,13 +30,13 @@ const MACROS = {
 // Everyone's own way of showing it. Mouth: jaw (drops), part (lips only), wide, frown, upper (lip lifts), lower (lip
 // pulls down), pucker, press, chin (bunches up), skew (to their left; negative right), nose (wrinkles).
 export const LOOKS = {
-  // the leads: sealed faces (see SEALED). Mouth closed, eyes open, every feature where it was drawn; the brows and
-  // the set of the lips carry it, gently. Their voices do the screaming (react.js).
+  // the leads: sealed faces (see SEALED). Eyes open, every feature where it was drawn; the brows and the set of the
+  // lips carry it, gently. Sam's lips part a little (FIX sam sealed); Tanu's stay shut. Their voices do the screaming.
   sam: {
-    fear: { worry: 0.35, eyesWide: 0.3, frown: 0.3 },                                                     // a hard, wide stare
-    scream: { browsDown: 0.8, squint: 0.3, wide: 0.4, frown: 0.5, nose: 0.5 },                             // teeth set, braced against it
-    gasp: { browsUp: 0.35, eyesWide: 0.3, pucker: 0.4 },
-    wince: { browsDown: 0.8, squint: 0.45, press: 0.35, wide: 0.3, nose: 0.5 },
+    fear: { worry: 0.35, eyesWide: 0.3, frown: 0.3, jaw: 0.1 },                                           // a hard, wide stare, lips just apart
+    scream: { browsDown: 0.8, squint: 0.3, wide: 0.4, frown: 0.5, nose: 0.5, jaw: 0.2, lower: 0.15 },      // a shout, braced against it
+    gasp: { browsUp: 0.35, eyesWide: 0.3, pucker: 0.4, jaw: 0.15 },                                       // a short breath in
+    wince: { browsDown: 0.8, squint: 0.45, press: 0.35, wide: 0.3, nose: 0.5 },                           // lips pressed shut
   },
   tanu: {
     fear: { worry: 0.5, eyesWide: 0.2, frown: 0.35, chin: 0.3 },                                          // brows knot upward, the mouth turns down
@@ -123,6 +124,8 @@ export const LOOKS = {
 // eye (the two leads; FIX sealed). Opening that mouth tears a ragged hole in it and shutting those eyes smears them
 // into a dark line, so on a sealed face those pushes are held at nothing whatever a look asks for, and the rest stay
 // inside what was looked at up close and found to keep the face its own (face-lab.html). Anything past these is cut.
+// One face may be let a little further where it was looked at and holds (FIX sealed: { jaw: ... }): Sam's lips part
+// cleanly up to a small opening; Tanu's tear at the corner at any opening at all, so hers stay at nothing.
 const SEALED = { jaw: 0, part: 0, upper: 0, lower: 0, closeL: 0.25, closeR: 0.25, openL: 0.3, openR: 0.3,
   press: 0.4, wide: 0.4, frown: 0.55, pucker: 0.5, chin: 0.5, skew: 0.3, nose: 0.5, cheekL: 0.4, cheekR: 0.4,
   browInL: 0.75, browInR: 0.75, browOutL: 0.5, browOutR: 0.5, knit: 0.8 };
@@ -306,8 +309,9 @@ function sculpt(p, L, out, isEye, side = -1, inner = 0, real = false) {
 
 // faces whose features sit off their face bones (read off front and side renders on a centimetre grid, face-lab.html).
 // sealed: the head is one skin, with no mouth behind the lips and no lids to close (SEALED above): the two leads.
+// sealed: { jaw: 0.22 } is the same, with that push let as far as given instead.
 export const FIX = {
-  sam: { eyes: [-0.0685, -0.0272, 0.0075], abs: { eyeL: [0.038, 1.638, 0.066], eyeR: [-0.023, 1.638, 0.066], up: [0.008, 1.578, 0.088], low: [0.008, 1.568, 0.085], cL: [0.032, 1.576, 0.078], cR: [-0.016, 1.576, 0.078] }, seamY: 1.5762, sealed: true },
+  sam: { eyes: [-0.0685, -0.0272, 0.0075], abs: { eyeL: [0.038, 1.638, 0.066], eyeR: [-0.023, 1.638, 0.066], up: [0.008, 1.578, 0.088], low: [0.008, 1.568, 0.085], cL: [0.032, 1.576, 0.078], cR: [-0.016, 1.576, 0.078] }, seamY: 1.5762, sealed: { jaw: 0.22, lower: 0.2 } },
   tanu: { eyes: [-0.0751, -0.0271, 0.011], abs: { eyeL: [0.042, 1.547, 0.06], eyeR: [-0.02, 1.547, 0.06], up: [0.007, 1.4875, 0.075], low: [0.007, 1.478, 0.073], cL: [0.028, 1.485, 0.066], cR: [-0.016, 1.485, 0.066] }, seamY: 1.4855, sealed: true, throat: 0.12, jawWide: [0.8, 1.15] },
   // Grace, Joel and Claire are scans whose lips' line is not flat and whose face bones stand a centimetre off the
   // skin: the line and its two ends are measured off the front view (seamY in the middle, cL and cR the corners, on
@@ -338,6 +342,9 @@ export function eyePoint(root, id) {
 }
 
 const HAIR = /hair|groom|locks|brow_cards|ponytail/i;
+// eyebrow hair is hair that sits on the face: it rides the skin under it, or a brow that comes down leaves its hair
+// behind and the face has four eyebrows (Sam's "Facial hair" strokes, material sam_brows)
+const BROW_HAIR = /facial|brow/i;
 const EYEBALL = /eye(?!lash|brow)|cornea|iris/i;
 // what a person wears or carries is not their face: a cap's peak must not dip when the brows come down
 const GEAR = /equipment|helmet|beanie|glasses|headphone|toolbag|bag|strap|laptop|phone|badge|radio/i;
@@ -491,7 +498,9 @@ export function addFace(root, id = '', opts = {}) {
   const fix = typeof id === 'string' ? FIX[id] || {} : id || {};
   const look = { ...(LOOKS[typeof id === 'string' ? id : ''] || LOOKS.default), ...(opts.looks || {}) };
   const sealed = !!fix.sealed;
-  const names = Object.keys(look), recipes = names.map((n) => compile(look[n], sealed ? SEALED : null));
+  // sealed: true keeps to SEALED as it stands; sealed: { jaw: 0.22, ... } lets this one face go that far instead
+  const caps = sealed ? { ...SEALED, ...(typeof fix.sealed === 'object' ? fix.sealed : {}) } : null;
+  const names = Object.keys(look), recipes = names.map((n) => compile(look[n], caps));
   const opens = recipes.some((r) => r.open > 0);   // does any of this face's looks part the lips at all
   const L = landmarks(root, fix);
   if (!L) return null;
@@ -508,7 +517,9 @@ export function addFace(root, id = '', opts = {}) {
   const toRoot = new THREE.Matrix4(), inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), lin = new THREE.Matrix3();
   root.traverse((o) => {
     if (!o.isMesh || !o.geometry?.attributes?.position) return;
-    if (HAIR.test(o.name) || HAIR.test(o.material?.name || '') || GEAR.test(o.name) || GEAR.test(o.material?.name || '')) return;
+    const browHair = BROW_HAIR.test(o.name) || BROW_HAIR.test(o.material?.name || '');
+    if (!browHair && (HAIR.test(o.name) || HAIR.test(o.material?.name || ''))) return;
+    if (GEAR.test(o.name) || GEAR.test(o.material?.name || '')) return;
     const isEye = EYEBALL.test(o.name) || EYEBALL.test(o.material?.name || '');
     if (isEye) return;
     // the rest pose of the skin, in the character's space
@@ -519,7 +530,7 @@ export function addFace(root, id = '', opts = {}) {
     const mouth = new Float32Array(n * 4); let anyDark = false, any = false;   // dark, sink, side, gap for each vertex
     const lash = new Float32Array(n * 3); let anyLash = false;   // past the lid's edge, left eye, right eye
     for (let i = 0; i < n; i++) lash[i * 3] = 9;
-    const sides = opens ? lipSides(o, toRoot, L) : null;   // a real mouth, if this mesh has one
+    const sides = opens && !browHair ? lipSides(o, toRoot, L) : null;   // a real mouth, if this mesh has one
     const behind = sides ? behindLips(o, toRoot, L) : null;
     for (let i = 0; i < n; i++) {
       p.fromBufferAttribute(pos, i).applyMatrix4(toRoot);
@@ -550,7 +561,7 @@ export function addFace(root, id = '', opts = {}) {
     o.morphTargetDictionary = Object.fromEntries(names.map((k, j) => [k, j]));
     o.morphTargetInfluences = names.map(() => 0);
     // A face whose mouth never opens keeps its own material, untouched: nothing on it is ever darkened.
-    if (opens && (anyDark || anyLash)) {
+    if (opens && !browHair && (anyDark || anyLash)) {
       // Inside the mouth goes dark as it opens (uJaw 0..1), three ways at once. The gap: skin stretched from one lip to
       // the other (side between 0 and 1, across the mouth) is the opening itself, so lips barely parted show a thin dark
       // line and a wide mouth a wide one. The join: what has sunk a few millimetres behind the lips (sink). And, once

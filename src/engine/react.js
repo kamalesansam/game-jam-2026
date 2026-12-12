@@ -11,8 +11,8 @@ import { sound } from './sound.js';
 //
 // Nobody does it the same way: each character has their own fear, scream, gasp and wince (LOOKS in face.js, by id).
 // One shouts with the brows down, one wails with the eyes shut, one freezes with tight lips.
-// The two leads keep their mouths closed and their eyes open in every one of them (their faces are sealed, see
-// face.js): their brows and lips show it, and their voices do the screaming.
+// The two leads keep their eyes open in every one of them and their mouths shut (Tanu) or only a little apart (Sam):
+// their faces are sealed, see face.js. Their brows and lips show it, and their voices do the screaming.
 // actor is anyone with { root, id } (src/engine/actor.js). Options: { voice: false } for the face alone,
 // { seconds } for how fast the face gets there, { amount } 0..1 for how far.
 // readyFace(actor) builds the face shapes ahead of time: call it for everyone at level load, behind the loading
