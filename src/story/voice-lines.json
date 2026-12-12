@@ -250,5 +250,793 @@
  {
   "speaker": "tanu",
   "text": "Because we saw the pebble first."
+ },
+ {
+  "speaker": "sam",
+  "text": "The pebble lands right by the bolt. Look at the glass there."
+ },
+ {
+  "speaker": "tanu",
+  "text": "The pebble lands right by the bolt. Look at the glass there."
+ },
+ {
+  "speaker": "sam",
+  "text": "Too much weight on that one pane. Get Meera off it, and do not stand on it yourself."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Too much weight on that one pane. Get Meera off it, and do not stand on it yourself."
+ },
+ {
+  "speaker": "sam",
+  "text": "Could you come with me? Just a few steps."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Could you come with me? Just a few steps."
+ },
+ {
+  "speaker": "sam",
+  "text": "Wait here, please."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Wait here, please."
+ },
+ {
+  "speaker": "sam",
+  "text": "Look at the glass. It is cooling down."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Look at the glass. It is cooling down."
+ },
+ {
+  "speaker": "sam",
+  "text": "That is it? A ping?"
+ },
+ {
+  "speaker": "tanu",
+  "text": "That is it? A ping?"
+ },
+ {
+  "speaker": "sam",
+  "text": "One step to the left. That was all it took."
+ },
+ {
+  "speaker": "tanu",
+  "text": "One step to the left. That was all it took."
+ },
+ {
+  "speaker": "stranger_strip",
+  "text": "Me? I was only looking at the view."
+ },
+ {
+  "speaker": "stranger_strip",
+  "text": "Fine, lead the way."
+ },
+ {
+  "speaker": "stranger_strip",
+  "text": "Here? All right."
+ },
+ {
+  "speaker": "stranger_brace",
+  "text": "Is something wrong with the floor?"
+ },
+ {
+  "speaker": "stranger_brace",
+  "text": "Okay, okay. I am coming."
+ },
+ {
+  "speaker": "stranger_brace",
+  "text": "Waiting."
+ },
+ {
+  "speaker": "stranger_rail",
+  "text": "You work here?"
+ },
+ {
+  "speaker": "stranger_rail",
+  "text": "Sure, why not."
+ },
+ {
+  "speaker": "stranger_rail",
+  "text": "Fine by me."
+ },
+ {
+  "speaker": "stranger_rib",
+  "text": "Sorry, am I in the way?"
+ },
+ {
+  "speaker": "stranger_rib",
+  "text": "Lead on."
+ },
+ {
+  "speaker": "stranger_rib",
+  "text": "I will stay here."
+ },
+ {
+  "speaker": "sam",
+  "text": "The gym. Same vision: a pin, a ball, a treadmill, and the rail comes down on Joel."
+ },
+ {
+  "speaker": "tanu",
+  "text": "The gym. Same vision: a pin, a ball, a treadmill, and the rail comes down on Joel."
+ },
+ {
+  "speaker": "sam",
+  "text": "Everything here starts with that tiny pin."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Everything here starts with that tiny pin."
+ },
+ {
+  "speaker": "sam",
+  "text": "Then small things stop it. That heavy bag hangs right by the treadmill's stop button."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Then small things stop it. That heavy bag hangs right by the treadmill's stop button."
+ },
+ {
+  "speaker": "sam",
+  "text": "Seventy-five seconds. Go."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Seventy-five seconds. Go."
+ },
+ {
+  "speaker": "sam",
+  "text": "Little pushes, and it smashed the stop button!"
+ },
+ {
+  "speaker": "tanu",
+  "text": "Little pushes, and it smashed the stop button!"
+ },
+ {
+  "speaker": "sam",
+  "text": "Treadmill is dead. Nothing for the ball to jam."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Treadmill is dead. Nothing for the ball to jam."
+ },
+ {
+  "speaker": "sam",
+  "text": "No flask, no water under that ring light."
+ },
+ {
+  "speaker": "tanu",
+  "text": "No flask, no water under that ring light."
+ },
+ {
+  "speaker": "sam",
+  "text": "Ring light is unplugged. If it falls, it falls dark."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Ring light is unplugged. If it falls, it falls dark."
+ },
+ {
+  "speaker": "sam",
+  "text": "Breaker is free. It will trip clean now, no slam."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Breaker is free. It will trip clean now, no slam."
+ },
+ {
+  "speaker": "sam",
+  "text": "He is off the platform."
+ },
+ {
+  "speaker": "tanu",
+  "text": "He is off the platform."
+ },
+ {
+  "speaker": "joel",
+  "text": "Did the stack just drop? Weird."
+ },
+ {
+  "speaker": "sam",
+  "text": "Just the pin, Joel. All fine."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Just the pin, Joel. All fine."
+ },
+ {
+  "speaker": "sam",
+  "text": "A few small pushes. That is all it took."
+ },
+ {
+  "speaker": "tanu",
+  "text": "A few small pushes. That is all it took."
+ },
+ {
+  "speaker": "joel",
+  "text": "Who knocked my tripod over?"
+ },
+ {
+  "speaker": "sam",
+  "text": "It was like that when we came in."
+ },
+ {
+  "speaker": "tanu",
+  "text": "It was like that when we came in."
+ },
+ {
+  "speaker": "sam",
+  "text": "The thread is still moving. Downstairs."
+ },
+ {
+  "speaker": "tanu",
+  "text": "The thread is still moving. Downstairs."
+ },
+ {
+  "speaker": "joel",
+  "text": "What was that crash?!"
+ },
+ {
+  "speaker": "sam",
+  "text": "The light rail. You were not under it."
+ },
+ {
+  "speaker": "tanu",
+  "text": "The light rail. You were not under it."
+ },
+ {
+  "speaker": "sam",
+  "text": "Next time we stop it sooner."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Next time we stop it sooner."
+ },
+ {
+  "speaker": "sam",
+  "text": "Too late. The rail came down."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Too late. The rail came down."
+ },
+ {
+  "speaker": "sam",
+  "text": "Again. Stop it small this time."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Again. Stop it small this time."
+ },
+ {
+  "speaker": "joel",
+  "text": "Hey. Give me two more sets, I am nearly done."
+ },
+ {
+  "speaker": "joel",
+  "text": "That treadmill has been running on its own all night."
+ },
+ {
+  "speaker": "joel",
+  "text": "Mind the flask, it is open."
+ },
+ {
+  "speaker": "joel",
+  "text": "Did the lights just flicker?"
+ },
+ {
+  "speaker": "sam",
+  "text": "Joel, the night desk is calling for you. Something about your car."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Joel, the night desk is calling for you. Something about your car."
+ },
+ {
+  "speaker": "joel",
+  "text": "My car? Ugh. Fine, I will go see."
+ },
+ {
+  "speaker": "sam",
+  "text": "Joel, the ceiling is about to fall on you!"
+ },
+ {
+  "speaker": "tanu",
+  "text": "Joel, the ceiling is about to fall on you!"
+ },
+ {
+  "speaker": "joel",
+  "text": "Sure it is. Two more sets."
+ },
+ {
+  "speaker": "sam",
+  "text": "Nice form."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Nice form."
+ },
+ {
+  "speaker": "joel",
+  "text": "Thanks. Now let me finish."
+ },
+ {
+  "speaker": "sam",
+  "text": "Can I borrow your flask?"
+ },
+ {
+  "speaker": "tanu",
+  "text": "Can I borrow your flask?"
+ },
+ {
+  "speaker": "joel",
+  "text": "Get your own water."
+ },
+ {
+  "speaker": "sam",
+  "text": "We saw the future. Move."
+ },
+ {
+  "speaker": "tanu",
+  "text": "We saw the future. Move."
+ },
+ {
+  "speaker": "joel",
+  "text": "You two need sleep."
+ },
+ {
+  "speaker": "joel",
+  "text": "Desk says it was nothing. I will wait by the door till you two are done."
+ },
+ {
+  "speaker": "sam",
+  "text": "The car park. In the vision a flask rolls down the ramp, and Frank ends up under that sign."
+ },
+ {
+  "speaker": "tanu",
+  "text": "The car park. In the vision a flask rolls down the ramp, and Frank ends up under that sign."
+ },
+ {
+  "speaker": "sam",
+  "text": "Joel's flask. It is coming whatever we do."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Joel's flask. It is coming whatever we do."
+ },
+ {
+  "speaker": "sam",
+  "text": "So we take away what it hits. That van is on one click of handbrake, and its chock is skewed."
+ },
+ {
+  "speaker": "tanu",
+  "text": "So we take away what it hits. That van is on one click of handbrake, and its chock is skewed."
+ },
+ {
+  "speaker": "sam",
+  "text": "Eighty seconds. Go."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Eighty seconds. Go."
+ },
+ {
+  "speaker": "sam",
+  "text": "You lifted a van on your own!"
+ },
+ {
+  "speaker": "tanu",
+  "text": "You lifted a van on your own!"
+ },
+ {
+  "speaker": "sam",
+  "text": "A pipe and a block did. The chock is square now."
+ },
+ {
+  "speaker": "tanu",
+  "text": "A pipe and a block did. The chock is square now."
+ },
+ {
+  "speaker": "sam",
+  "text": "The trolley will hit the sign, not the valve."
+ },
+ {
+  "speaker": "tanu",
+  "text": "The trolley will hit the sign, not the valve."
+ },
+ {
+  "speaker": "sam",
+  "text": "Barrier arm is locked down."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Barrier arm is locked down."
+ },
+ {
+  "speaker": "sam",
+  "text": "Frank is out of the booth."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Frank is out of the booth."
+ },
+ {
+  "speaker": "frank",
+  "text": "Who left a trolley in my aisle?"
+ },
+ {
+  "speaker": "sam",
+  "text": "Kids, probably."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Kids, probably."
+ },
+ {
+  "speaker": "sam",
+  "text": "One sign in the right place."
+ },
+ {
+  "speaker": "tanu",
+  "text": "One sign in the right place."
+ },
+ {
+  "speaker": "frank",
+  "text": "Is that the sprinkler valve leaking?"
+ },
+ {
+  "speaker": "sam",
+  "text": "Better call it in, Frank."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Better call it in, Frank."
+ },
+ {
+  "speaker": "sam",
+  "text": "The thread is going up. All the way up."
+ },
+ {
+  "speaker": "tanu",
+  "text": "The thread is going up. All the way up."
+ },
+ {
+  "speaker": "frank",
+  "text": "My booth! The sign!"
+ },
+ {
+  "speaker": "sam",
+  "text": "You were not in it. That is what matters."
+ },
+ {
+  "speaker": "tanu",
+  "text": "You were not in it. That is what matters."
+ },
+ {
+  "speaker": "sam",
+  "text": "Too late. The sign came down."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Too late. The sign came down."
+ },
+ {
+  "speaker": "sam",
+  "text": "Again. Smaller, sooner."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Again. Smaller, sooner."
+ },
+ {
+  "speaker": "frank",
+  "text": "Residents only after eleven. Oh, it is you two."
+ },
+ {
+  "speaker": "frank",
+  "text": "That van has been parked on a slope with one click of handbrake all week."
+ },
+ {
+  "speaker": "frank",
+  "text": "Barrier arm sticks. I keep telling them."
+ },
+ {
+  "speaker": "frank",
+  "text": "Somebody left a trolley at the bottom of the ramp again."
+ },
+ {
+  "speaker": "sam",
+  "text": "Frank, your phone is ringing upstairs at the lift. Sounded urgent."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Frank, your phone is ringing upstairs at the lift. Sounded urgent."
+ },
+ {
+  "speaker": "frank",
+  "text": "At this hour? Right, coming."
+ },
+ {
+  "speaker": "sam",
+  "text": "Frank, the sign is going to fall on you!"
+ },
+ {
+  "speaker": "tanu",
+  "text": "Frank, the sign is going to fall on you!"
+ },
+ {
+  "speaker": "frank",
+  "text": "That sign has hung there for twenty years."
+ },
+ {
+  "speaker": "sam",
+  "text": "Nice booth."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Nice booth."
+ },
+ {
+  "speaker": "frank",
+  "text": "It is a box with a heater. Thanks."
+ },
+ {
+  "speaker": "sam",
+  "text": "Can we park here?"
+ },
+ {
+  "speaker": "tanu",
+  "text": "Can we park here?"
+ },
+ {
+  "speaker": "frank",
+  "text": "Residents only. I just said."
+ },
+ {
+  "speaker": "sam",
+  "text": "We saw the future, Frank."
+ },
+ {
+  "speaker": "tanu",
+  "text": "We saw the future, Frank."
+ },
+ {
+  "speaker": "frank",
+  "text": "And did you see me finishing this log?"
+ },
+ {
+  "speaker": "frank",
+  "text": "Phone stopped. I will wait here by the lift."
+ },
+ {
+  "speaker": "sam",
+  "text": "The studio. A coaster drops on the floor panel, and the hoist comes down on Claire."
+ },
+ {
+  "speaker": "tanu",
+  "text": "The studio. A coaster drops on the floor panel, and the hoist comes down on Claire."
+ },
+ {
+  "speaker": "sam",
+  "text": "A coaster. That is all it takes up here."
+ },
+ {
+  "speaker": "tanu",
+  "text": "A coaster. That is all it takes up here."
+ },
+ {
+  "speaker": "sam",
+  "text": "We cannot stop the pipes knocking. But we can choose where that coaster rolls."
+ },
+ {
+  "speaker": "tanu",
+  "text": "We cannot stop the pipes knocking. But we can choose where that coaster rolls."
+ },
+ {
+  "speaker": "sam",
+  "text": "Seventy-five seconds. Last one. Go."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Seventy-five seconds. Last one. Go."
+ },
+ {
+  "speaker": "sam",
+  "text": "A spoon, a straw and a stirrer, and it rolled straight into the ice."
+ },
+ {
+  "speaker": "tanu",
+  "text": "A spoon, a straw and a stirrer, and it rolled straight into the ice."
+ },
+ {
+  "speaker": "sam",
+  "text": "Nothing left on the edge to fall."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Nothing left on the edge to fall."
+ },
+ {
+  "speaker": "sam",
+  "text": "Tap is shut. No steam."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Tap is shut. No steam."
+ },
+ {
+  "speaker": "sam",
+  "text": "Blind cord is tied off."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Blind cord is tied off."
+ },
+ {
+  "speaker": "sam",
+  "text": "She is out from under it."
+ },
+ {
+  "speaker": "tanu",
+  "text": "She is out from under it."
+ },
+ {
+  "speaker": "claire",
+  "text": "Was that the pipes? This building."
+ },
+ {
+  "speaker": "sam",
+  "text": "Just the pipes."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Just the pipes."
+ },
+ {
+  "speaker": "sam",
+  "text": "One coaster. That is all it ever was."
+ },
+ {
+  "speaker": "tanu",
+  "text": "One coaster. That is all it ever was."
+ },
+ {
+  "speaker": "claire",
+  "text": "Why did the blinds come down?"
+ },
+ {
+  "speaker": "sam",
+  "text": "Storm, probably."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Storm, probably."
+ },
+ {
+  "speaker": "sam",
+  "text": "That is all four of them. The thread is pulling at us now."
+ },
+ {
+  "speaker": "tanu",
+  "text": "That is all four of them. The thread is pulling at us now."
+ },
+ {
+  "speaker": "claire",
+  "text": "The hoist! I was just sitting there!"
+ },
+ {
+  "speaker": "sam",
+  "text": "You were not. That is what matters."
+ },
+ {
+  "speaker": "tanu",
+  "text": "You were not. That is what matters."
+ },
+ {
+  "speaker": "sam",
+  "text": "That is all four. Now it is our turn."
+ },
+ {
+  "speaker": "tanu",
+  "text": "That is all four. Now it is our turn."
+ },
+ {
+  "speaker": "sam",
+  "text": "Too late. The hoist came down."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Too late. The hoist came down."
+ },
+ {
+  "speaker": "sam",
+  "text": "Again. The smallest thing first."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Again. The smallest thing first."
+ },
+ {
+  "speaker": "claire",
+  "text": "Oh! You made me jump. Nobody comes up here this late."
+ },
+ {
+  "speaker": "claire",
+  "text": "Listen to that storm on the glass."
+ },
+ {
+  "speaker": "claire",
+  "text": "I left the bar tap open, I think. Is it hissing?"
+ },
+ {
+  "speaker": "claire",
+  "text": "Do not touch the floor panel by the bar, it runs the whole room."
+ },
+ {
+  "speaker": "sam",
+  "text": "Claire, there is a car with its lights on downstairs. Is it yours?"
+ },
+ {
+  "speaker": "tanu",
+  "text": "Claire, there is a car with its lights on downstairs. Is it yours?"
+ },
+ {
+  "speaker": "claire",
+  "text": "Oh no, my battery. Thank you!"
+ },
+ {
+  "speaker": "sam",
+  "text": "Claire, the hoist is going to fall on you!"
+ },
+ {
+  "speaker": "tanu",
+  "text": "Claire, the hoist is going to fall on you!"
+ },
+ {
+  "speaker": "claire",
+  "text": "That hoist has hung there since they built this place."
+ },
+ {
+  "speaker": "sam",
+  "text": "Nice view."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Nice view."
+ },
+ {
+  "speaker": "claire",
+  "text": "It is better without the storm."
+ },
+ {
+  "speaker": "sam",
+  "text": "Can we have a drink?"
+ },
+ {
+  "speaker": "tanu",
+  "text": "Can we have a drink?"
+ },
+ {
+  "speaker": "claire",
+  "text": "The bar is closed, sorry."
+ },
+ {
+  "speaker": "sam",
+  "text": "We saw the future."
+ },
+ {
+  "speaker": "tanu",
+  "text": "We saw the future."
+ },
+ {
+  "speaker": "claire",
+  "text": "Then you know I have to finish these notes."
+ },
+ {
+  "speaker": "claire",
+  "text": "Not my car after all. I will wait by the lift."
  }
 ]
