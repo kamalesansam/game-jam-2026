@@ -95,19 +95,21 @@ function begin() {
   hudView.textContent = ''; hudStats.hidden = !q.has('stats'); document.getElementById('hud-title').hidden = true;
   level.start();
 }
-// the time on the cracked glass can be paused like the night itself (it runs on the clock too), and so can the walk
-// through the lift lobby
-const pausable = () => ['live', 'before', 'lobby'].includes(level.st.phase);
+// the night can be paused while it is yours to play: the 45 s at the crack, the chain itself, and the walk to the lift
+const walking = () => level.st.phase === 'live' || level.st.phase === 'before' || level.st.phase === 'lobby';
 // the mouse let go: with the window still in front that was Esc, the player's own pause (on two laptops a pause that is
 // not their own is ignored); with the window left behind it is only a lost focus
-play.input.onLockLost = () => { if (play.active && pausable()) level.pause(true, !document.hasFocus()); };
-window.addEventListener('blur', () => { if (play.active && pausable()) level.pause(true, true); });
+play.input.onLockLost = () => { if (play.active && walking()) level.pause(true, !document.hasFocus()); };
+window.addEventListener('blur', () => { if (play.active && walking()) level.pause(true, true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && play.active && walking()) level.pause(true, true); });
+// paused: the death card and its slow motion hold still under the pause card, instead of playing out behind it
+{ const frame = level.frame; level.frame = (dt, t) => frame(level.st.paused ? 0 : dt, t); }
 const names = Object.keys(room.cameras);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !play.active) return begin();
   if (play.active) {
-    if ((e.code === 'Space' || e.key === 'Enter') && level.st.phase === 'premo') { level.skip(); return; }
-    if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && pausable()) { const on = !(level.st.paused || level.st.menu); level.pause(on); if (!on) play.input.lock(); }
+    if ((e.code === 'Space' || e.key === 'Enter' || e.key === 'Escape') && level.st.phase === 'premo') { level.skip(); return; }
+    if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && walking()) { const on = !(level.st.paused || level.st.menu); level.pause(on); if (!on) play.input.lock(); }
     else if (level.st.paused && (e.key === 'r' || e.key === 'R')) { level.restart(); play.input.lock(); }
     // after the escape: on foot through the lobby to the lift (the leads who went west go straight on to level 2), or back to the menu
     // (while the thread card is up, Enter skips the card instead; walking on clears the reward and the tally: the level's enter() stops the beat)
@@ -120,6 +122,12 @@ window.addEventListener('keydown', (e) => {
 canvas.addEventListener('click', () => { if (!play.active) return; if (level.st.paused || level.st.menu) level.pause(false); play.input.lock(); });
 const small = () => { const on = window.innerWidth < 900; document.getElementById('small').hidden = !on; if (on && play.active) level.pause(true); };
 window.addEventListener('resize', small); small();
+// the graphics card dropped the picture (a sleeping laptop, a driver reset): say so, as the kitchen does, instead of a black screen
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); document.exitPointerLock?.();
+  hudView.textContent = 'The picture was lost. Press R to reload.';
+  window.addEventListener('keydown', (k) => { if (k.key === 'r' || k.key === 'R') location.reload(); });
+});
 
 function applySettings(v) {
   v = { master: 80, effects: 80, sensitivity: 50, quality: 'auto', reducedMotion: false, ...(v || {}) };

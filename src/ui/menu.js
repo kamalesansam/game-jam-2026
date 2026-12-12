@@ -30,9 +30,10 @@ for (const l of LEVELS) Object.defineProperty(l, 'done', { get: () => doneLevels
 const ENDING = Object.keys(import.meta.glob('../ending-main.js')).length
   ? { id: 'end', name: 'The ending', who: 'All six', time: 'After', page: '/ending.html?play', img: '/home/skywalk.jpg', text: 'The west landing, after the last save. Walk out, and take the pebble with you.' } : null;
 // a level with its own page counts as built only when that page is really there: a missing page falls back to the menu,
-// which looked like Start doing nothing. The page names its own script, so the check is exact.
+// which looked like Start doing nothing. The page says which level it is (data-level on its <html>), and that survives
+// the build; the script name does not (Vite renames it), which is why the live site once thought level 1 was missing.
+// Until the answer is in, and if the check itself fails, the level stays built: a slow line must not close New game.
 for (const l of LEVELS) if (l.page && l.pageCheck !== false) {
-  l.built = false;
   fetch(l.page, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => { l.built = /skywalk-main|data-level/.test(t); })
     .catch(() => {}).finally(() => { if (!root.hidden && state.tab === 'home') home(); });
 }
@@ -316,7 +317,7 @@ function modePick() {
       row('Together', () => { state.mode = 'together'; together(); }, { onFocus: showD('together') }),
     ]),
     desc,
-    box('Your game', { kids: [subStrip('Story'), kv('Opens on', 'The skywalk'), kv('First level', openLevels()[0].name), subStrip('Progress'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`), kv('Levels open', `${openLevels().length} of ${MISSIONS.length}`)] }),
+    box('Your game', { kids: [subStrip('Story'), kv('Opens on', 'The skywalk'), kv('First level', (openLevels()[0] || LEVELS[0]).name), subStrip('Progress'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`), kv('Levels open', `${openLevels().length} of ${MISSIONS.length}`)] }),
   )], { backTo: home, tab: 'home', say: 'New game. Choose how you play.' });
 }
 
