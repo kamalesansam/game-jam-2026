@@ -10,17 +10,22 @@ import { showChapter } from './story/intro.js';
 import { contactShadows, faceLight, applyLook } from './levels/look.js';
 // the chapter card before each vision (src/story/intro.js), the same as every other chapter
 const CHAPTERS = {
-  gym: { n: 3, title: 'The bench', tasks: 'Clip the collar back on, turn his phone face down, set the safety arms, or talk Joel off the bench.' },
-  carpark: { n: 4, title: 'The car park', tasks: 'Stand a sign by the valve, lever the van up so its chock goes in, lock the barrier, and get Frank out of the booth.' },
-  studio: { n: 5, title: 'The studio', tasks: 'Route the rolling coaster into the ice, shut the boiling tap, tie off the blind cord, and get Claire away from the table.' },
+  gym: { n: 3, title: 'The bench', tasks: 'Joel is benching alone tonight. Before the night is out, something small will put the bar on his throat. Find it.' },
+  carpark: { n: 4, title: 'The car park', tasks: 'Frank is on the late shift in the booth. Somewhere down here a small thing is already going wrong. Find it.' },
+  studio: { n: 5, title: 'The studio', tasks: 'Claire is working late at the long table. Something tiny in this room is about to bring something heavy down. Find it.' },
 };
 
 // Levels 3 to 5 on one page: /level.html?room=gym | carpark | studio.
-// ?play starts at once (the menu's Begin and the end of the level before use it). ?nofilm skips the vision.
+// ?play starts at once (the menu's Begin and the end of the level before use it). There is no vision before the
+// level any more: the night itself is shown only when the player fails (?vision brings the old opening back).
+// ?from=city: opened from the city block (city.html); the menu key and the end of the level go back there.
 const LEVELS = { gym: () => import('./levels/gym3.js'), carpark: () => import('./levels/carpark4.js'), studio: () => import('./levels/studio5.js') };
 const q = new URLSearchParams(location.search);
 const name = LEVELS[q.get('room')] ? q.get('room') : 'gym';
+const fromCity = q.get('from') === 'city';
+const home = fromCity ? '/city.html' : '/';
 const cfg = (await LEVELS[name]()).default;
+cfg.fromCity = fromCity;
 document.title = `By a Thread: level ${cfg.id}, ${cfg.place}`;
 
 const canvas = document.getElementById('stage');
@@ -85,8 +90,10 @@ async function begin() {
   renderer.shadowMap.autoUpdate = true;
   play.input.lock();
   // Space or Escape on the chapter card skips the vision, the same as the other chapters
-  const card = q.has('nofilm') ? null : await showChapter(CHAPTERS[name]);
-  level.start({ film: !q.has('nofilm') && !(card && card.skip) });
+  // the chapter card belongs to the vision (it offers to show it), so it only comes with ?vision; the level's own
+  // title card (the time and place) still opens the chapter
+  const card = q.has('vision') && !q.has('nofilm') ? await showChapter(CHAPTERS[name]) : null;
+  level.start({ film: q.has('vision') && !q.has('nofilm') && !(card && card.skip) });
 }
 play.input.onLockLost = () => { if (play.active && !level.st.skill) level.pause(true); };
 addEventListener('blur', () => { if (play.active) level.pause(true); });
@@ -97,8 +104,8 @@ addEventListener('keydown', (e) => {
   const st = level.st;
   if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { const on = !st.paused; level.pause(on); if (!on) play.input.lock(); return; }
   if (st.paused && (e.key === 'r' || e.key === 'R')) { level.restart(); play.input.lock(); return; }
-  if ((st.paused || st.phase === 'done' || st.phase === 'miss') && (e.key === 'm' || e.key === 'M')) { location.assign('/'); return; }
-  if (st.phase === 'done' && e.key === 'Enter' && cfg.next) location.assign(cfg.next);
+  if ((st.paused || st.phase === 'done' || st.phase === 'miss') && (e.key === 'm' || e.key === 'M')) { location.assign(home + (fromCity ? `?left=${name}` : '')); return; }
+  if (st.phase === 'done' && e.key === 'Enter') { if (fromCity) location.assign(`/city.html?done=${name}`); else if (cfg.next) location.assign(cfg.next); }
 });
 canvas.addEventListener('click', () => { if (!begun) return begin(); if (!play.active) return; if (level.st.paused) level.pause(false); play.input.lock(); });
 

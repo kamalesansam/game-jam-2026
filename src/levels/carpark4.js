@@ -20,11 +20,24 @@ export default {
   at: [9.2, 0.8], face: [9.0, 4.2], away: [3.0, 3.4],
   start: { a: [-0.8, 3.2], b: [-1.6, 3.5], look: [-0.2, -1.0] },
   light: { fill: 3.2, reach: 7, ambient: 0.6 },
+  look: { exposure: 1.1, fog: 0.6 },   // the car park is lit by bare tubes: less lift than the dark gym
   cardCam: { pos: [6.0, 1.7, -2.4], look: [-6.0, 1.0, 1.0] },
   card: ['11:18 PM. The car park, basement.', 'Frank is writing up his log in the booth. Water drips somewhere in the dark.'],
   cardLine: 'Level 4, 11:18 PM',
   beds: ['hum'],
-  read: 150,   // a mystery needs time: the hints escalate at 25, 55 and 90 s
+  read: 300,   // five minutes: no task list, so the player has to look, touch things and work it out
+  toys: [
+    { id: 'trolley', prop: 'trolley', verb: 'look at the trolley', kind: 'look', say: [(p, q) => [[p, 'Its front wheel is turned in.'], [q, 'Knock it straight and it rolls right down the aisle.']], (p) => [[p, 'One knock and it rolls.']]] },
+    { id: 'van', prop: 'van', at: [-3.2, 1.0, 0.0], reach: 1.8, verb: 'look at the van', kind: 'look', say: [(p, q) => [[q, 'Handbrake on one click. On a slope.'], [p, 'And only that chock holding it.']]] },
+    { id: 'car2', prop: 'car_2', verb: 'look at the parked car', kind: 'look', say: [(p) => [[p, 'In gear, handbrake up, wheels turned to the kerb. Parked like it should be.']]] },
+    { id: 'ext', prop: 'extinguisher_1', verb: 'lift the extinguisher', kind: 'lift', say: [(p) => [[p, 'Full. But there is no fire coming tonight.']]] },
+    { id: 'barrel', prop: 'barrel', verb: 'knock on the barrel', kind: 'nudge', by: 0.05, sound: 'bang', gain: 0.35, say: [(p) => [[p, 'Empty. It rings.']]] },
+    { id: 'tyre', prop: 'tyre', verb: 'roll the tyre', kind: 'spin', turn: 1.2, sound: 'tray', gain: 0.3, say: [(p) => [[p, 'Somebody\'s spare. Not ours to worry about.']]] },
+    { id: 'chest', prop: 'tool_chest', verb: 'open the tool chest', kind: 'look', sound: 'locked', say: [(p, q) => [[p, 'Spanners, a jack handle, everything in its slot.'], [q, 'Frank keeps a tidy chest. And a long pipe is missing from it.']]] },
+    { id: 'cctv', prop: 'cctv', at: [6.2, 1.4, 2.6], reach: 1.8, verb: 'look at the camera', kind: 'look', say: [(p) => [[p, 'It looks at the barrier. Frank says the arm sticks.']]] },
+    { id: 'pipes', prop: 'sprinkler_main_6', at: [4.0, 1.4, 0.0], reach: 1.6, verb: 'look up at the sprinkler main', kind: 'look', say: [(p, q) => [[p, 'The sprinkler main runs the whole length, all the way to the booth.'], [q, 'And the PARK sign hangs off it. Right over Frank.']]] },
+    { id: 'roadbar', prop: 'road_barrier', verb: 'drag the road barrier', kind: 'nudge', by: 0.12, say: [(p) => [[p, 'Heavy plastic. It just scrapes.']]] },
+  ],
   // the test valve on the first column is not in the room's build yet: a small red one is added here
   text: {
     panel: 'A rolling flask starts it. Each small thing you do is +20 coins. Enter lets the night run.',
@@ -58,8 +71,8 @@ export default {
     after: 'Phone stopped. I will wait here by the lift.',
   },
   say: {
-    intro: (p, q) => [[p, 'The car park. In the vision a flask rolls down the ramp, and Frank ends up under that sign.'], [q, 'Joel\'s flask. It is coming whatever we do.'],
-      [p, 'So we take away what it hits. That van is on one click of handbrake, and its chock is skewed.'], [q, 'Eighty seconds. Go.']],
+    intro: (p, q) => [[p, 'The car park. Frank is in his booth, writing up the log.'], [q, 'Water dripping somewhere. Something down here is already going wrong.'],
+      [p, 'Then we find it. Look at everything, from the ramp to the booth.'], [q, 'Before the clock runs out.']],
     lever: (p, q) => [[q, 'You lifted a van on your own!'], [p, 'A pipe and a block did. The chock is square now.']],
     sign: (p, q) => [[q, 'The trolley will hit the sign, not the valve.']],
     lock: (p, q) => [[q, 'Barrier arm is locked down.']],

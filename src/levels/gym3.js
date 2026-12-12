@@ -80,7 +80,21 @@ export default {
   card: ['11:16 PM. The gym, ninth floor.', 'Joel is benching alone. Earbuds in, no spotter.'],
   cardLine: 'Level 3, 11:16 PM',
   beds: ['hum', 'rain'],
-  read: 150,   // a mystery needs time: the hints escalate at 25, 55 and 90 s
+  read: 300,   // five minutes: no task list, so the player has to look, touch things and work it out
+  toys: [
+    { id: 'floorbar', prop: 'barbell', verb: 'look at the bar on the floor', kind: 'look', say: [(p, q) => [[q, 'No collars on this one either. Nobody here clips their plates.'], [p, 'Without a collar a plate walks off the sleeve, a little every rep.']], (p) => [[p, 'Plates walk off a bar with no collars.']]] },
+    { id: 'rack', prop: 'power_rack', verb: 'look at the power rack', kind: 'look', say: [(p, q) => [[p, 'Safety arms on this rack. If the bar drops, it lands on steel.'], [q, 'The bench has the same holes. Nothing in them.']], (p) => [[p, 'Empty holes on the bench uprights.']]] },
+    { id: 'ball', prop: 'medicine_ball', verb: 'roll the medicine ball', kind: 'nudge', by: 0.25, turn: 0.8, sound: 'tray', gain: 0.35, say: [(p, q) => [[q, 'Heavy. Nobody trips on that tonight.']], (p) => [[p, 'It just rolls back into its dent.']]] },
+    { id: 'boombox', prop: 'boombox', verb: 'switch the speaker', kind: 'switch', light: { color: 0x7fb8ff, on: 0.6, reach: 1.5 }, say: [(p, q) => [[p, 'Nothing. He has his earbuds in.'], [q, 'So he will not hear us shout. We have to walk over.']], (p) => [[p, 'Off again.']]] },
+    { id: 'breaker', prop: 'breaker_box', verb: 'open the breaker box', kind: 'look', sound: 'locked', say: [(p) => [[p, 'Every breaker up. The lights are not the problem.']]] },
+    { id: 'alarm', prop: 'fire_alarm', verb: 'look at the fire alarm', kind: 'look', say: [(p, q) => [[q, 'Pull that and the whole floor empties.'], [p, 'For a fire that is not there. No.']]] },
+    { id: 'clock', prop: 'clock', at: [-4.3, 1.4, -1.8], reach: 1.6, verb: 'check the clock', kind: 'look', say: [(p, q) => [[p, 'Eleven sixteen.'], [q, 'He always does one more set than he should.']]] },
+    { id: 'cam', prop: 'camera_cctv', at: [4.3, 1.4, 3.4], reach: 1.6, verb: 'look at the camera', kind: 'look', say: [(p) => [[p, 'It watches the door, not the bench. Nobody is watching him.']]] },
+    { id: 'flask', prop: 'flask', verb: 'pick up the flask', kind: 'lift', say: [(p, q) => [[p, 'His flask. Full.'], [q, 'He has been at it without a break.']], (p) => [[p, 'Still full.']]] },
+    { id: 'tread', prop: 'treadmill', verb: 'press the treadmill switch', kind: 'switch', sound: 'switch', light: { color: 0x9ee6ff, on: 0.5, reach: 1.4 }, say: [(p) => [[p, 'The belt hums and stops. Warm. He ran before he lifted.']], (p) => [[p, 'Off.']]] },
+    { id: 'pulldown', prop: 'lat_pulldown', verb: 'tug the pulldown cable', kind: 'nudge', by: 0.0, turn: 0.04, sound: 'locked', gain: 0.4, say: [(p) => [[p, 'The pin is in. That one is fine.']]] },
+    { id: 'ring', prop: 'ring_light', verb: 'switch the ring light', kind: 'switch', light: { color: 0xffffff, on: 1.4, reach: 3, at: [3.7, 1.6, -2.6] }, say: [(p, q) => [[q, 'Somebody films their sets in here.'], [p, 'Not Joel. His phone is on the floor by his head.']], (p) => [[p, 'Off.']]] },
+  ],
   // any one small thing is enough here: each one breaks the only chain there is
   rule: (cut) => cut.root || cut.a || cut.b || cut.away,
   text: {
@@ -116,8 +130,8 @@ export default {
     after: 'Desk says it was nothing. I will wait by the door till you two are done.',
   },
   say: {
-    intro: (p, q) => [[p, 'The gym. Joel benches alone, and the bar comes down on his throat.'], [q, 'And it all starts with that little clip on the floor.'],
-      [p, 'So the fixes are small too. A clip, a phone, two steel pins.'], [q, 'Seventy-five seconds. Go.']],
+    intro: (p, q) => [[p, 'Joel, benching alone at this hour. Something in here is going to hurt him tonight.'], [q, 'Something small. It always starts small.'],
+      [p, 'Then we look at everything. Touch it, move it, ask him.'], [q, 'Before the clock runs out.']],
     collar: (p, q) => [[q, 'Collar is on. Those plates are not going anywhere.']],
     phone: (p, q) => [[p, 'Phone is face down. Nothing to look at.']],
     pins: (p, q) => [[q, 'Safety arms are set. If the bar drops, it lands on steel.'], [p, 'Two pins in the right holes.']],

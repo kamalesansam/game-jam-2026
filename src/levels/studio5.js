@@ -25,7 +25,20 @@ export default {
   card: ['11:20 PM. The studio, top floor.', 'Claire is going over her notes at the low table. The storm leans on the glass.'],
   cardLine: 'Level 5, 11:20 PM',
   beds: ['rain', 'hum'],
-  read: 150,   // a mystery needs time: the hints escalate at 25, 55 and 90 s
+  read: 300,   // five minutes: no task list, so the player has to look, touch things and work it out
+  toys: [
+    { id: 'arclamp', prop: 'arc_lamp', verb: 'switch the arc lamp', kind: 'switch', light: { color: 0xffd8a8, on: 2.2, reach: 4, at: [-0.2, 1.9, -0.3] }, say: [(p) => [[p, 'Warm light over the table. Claire does not even look up.']], (p) => [[p, 'Off.']]] },
+    { id: 'desklamp', prop: 'desk_lamp', verb: 'switch the desk lamp', kind: 'switch', light: { color: 0xfff0d0, on: 1.2, reach: 2.5, at: [-1.6, 1.2, -3.4] }, say: [(p) => [[p, 'Her desk. She moved to the low table to spread the drawings out.']], (p) => [[p, 'Off.']]] },
+    { id: 'tablelamp', prop: 'table_lamp', verb: 'switch the table lamp', kind: 'switch', light: { color: 0xffe2b8, on: 1.2, reach: 2.5, at: [5.2, 0.9, 3.1] }, say: [(p) => [[p, 'A lamp on a cabinet. Pretty. Useless.']], (p) => [[p, 'Off.']]] },
+    { id: 'notes', prop: 'notes', verb: 'read the notes on the desk', kind: 'look', say: [(p, q) => [[p, 'Plans for this room. The floor panel by the bar runs the whole night scene.'], [q, 'Blinds, vents, lights. One panel.']], (p) => [[p, 'One panel runs the night scene.']]] },
+    { id: 'books', prop: 'books', verb: 'pick up the books', kind: 'lift', say: [(p) => [[p, 'Architecture books. Heavy ones.']]] },
+    { id: 'wine', prop: 'wine', verb: 'look at the wine', kind: 'look', say: [(p, q) => [[q, 'Half a glass. She has not touched it.'], [p, 'And the bar edge is crowded. Something there is hanging over.']]] },
+    { id: 'stool', prop: 'stool1', verb: 'turn the bar stool', kind: 'spin', turn: 0.9, sound: 'slide', say: [(p) => [[p, 'It spins. That is all it does.']]] },
+    { id: 'statue', prop: 'statue', verb: 'look at the statue', kind: 'look', say: [(p) => [[p, 'Bronze. Not going anywhere.']]] },
+    { id: 'plant', prop: 'plant_ne', verb: 'nudge the plant', kind: 'nudge', by: 0.06, sound: 'box', say: [(p) => [[p, 'Real soil. Somebody waters it.']]] },
+    { id: 'hoist', prop: 'hoist', at: [0.9, 1.4, -0.2], reach: 1.6, verb: 'look up at the hoist', kind: 'look', say: [(p, q) => [[p, 'A chain hoist on the roof beam, right over her table.'], [q, 'Its hook has no latch. One good jolt and it jumps off.']]] },
+    { id: 'chair', prop: 'lounge_chair', verb: 'turn the lounge chair', kind: 'spin', turn: 0.35, sound: 'slide', say: [(p) => [[p, 'Comfortable. Nobody is sitting in it.']]] },
+  ],
   colliders: [],
   text: {
     panel: 'A coaster starts it. Each small thing you do is +20 coins. Enter lets the night run.',
@@ -59,8 +72,8 @@ export default {
     after: 'Not my car after all. I will wait by the lift.',
   },
   say: {
-    intro: (p, q) => [[p, 'The studio. A coaster drops on the floor panel, and the hoist comes down on Claire.'], [q, 'A coaster. That is all it takes up here.'],
-      [p, 'We cannot stop the pipes knocking. But we can choose where that coaster rolls.'], [q, 'Seventy-five seconds. Last one. Go.']],
+    intro: (p, q) => [[p, 'The studio. Claire is bent over her notes at the low table.'], [q, 'Something tiny in this room is going to bring something heavy down.'],
+      [p, 'Then we find it. Look at the bar, the windows, the roof.'], [q, 'Before the clock runs out. Last one.']],
     route: (p, q) => [[q, 'A spoon, a straw and a stirrer, and it rolled straight into the ice.'], [p, 'Nothing left on the edge to fall.']],
     tap: (p, q) => [[p, 'Tap is shut. No steam.']],
     cord: (p, q) => [[q, 'Blind cord is tied off.']],

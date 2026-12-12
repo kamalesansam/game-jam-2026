@@ -80,6 +80,46 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
   const kit = { room, bursts, sound, reduced, scene, camera };
   const chain = cfg.make(room, kit);
   const NONE = { root: false, a: false, b: false, away: false, moved: new Set() };
+
+  // ------------------------------------------------------------ the room answers back: things to touch
+  // cfg.toys: [{ id, prop | at, verb, kind: nudge | lift | spin | switch | look, say: [(p, q, w) => lines, ...],
+  //   sound, by, turn, light: { color, on }, act(kit, toy) }]. Each one moves, lights or speaks a little; some are
+  // clues and some are only part of the room. say[i] is the line for the i-th touch (the last one repeats).
+  const toys = (cfg.toys || []).map((d) => {
+    const o = d.prop ? room.props[d.prop] : d.object ? d.object(room) : null;
+    let at = d.at;
+    if (!at && o) { const b = new THREE.Box3().setFromObject(o); const c = b.getCenter(new THREE.Vector3()); at = [c.x, Math.min(b.max.y, 1.3), c.z]; }
+    if (!at) return null;
+    const toy = { ...d, o, at, n: 0, on: false, anim: null, rest: o ? { p: o.position.clone(), q: o.quaternion.clone() } : null };
+    if (d.light) { toy.lamp = new THREE.PointLight(d.light.color ?? 0xfff1d6, d.light.on ?? 1.2, d.light.reach ?? 3, 2); toy.lamp.position.fromArray(d.light.at || at); toy.lamp.userData.on = toy.lamp.intensity; toy.lamp.intensity = 0; room.group.add(toy.lamp); }   // always in the scene, dark when off: adding a light mid-game recompiles every shader
+    return toy;
+  }).filter(Boolean);
+  const nearToy = () => toys.filter((t) => flat(player.pos, t.at) < (t.reach || 1.35)).sort((x, y) => flat(player.pos, x.at) - flat(player.pos, y.at))[0];
+  const away = new THREE.Vector3();
+  function touch(t) {
+    player.face(t.at[0], t.at[2], 1); player.play('reach', { once: true }); player.locked = true; player.lockUntil = st.t + 0.5;
+    const kind = t.kind || 'look';
+    if (t.o && (kind === 'nudge' || kind === 'lift' || kind === 'spin')) {
+      away.set(t.at[0] - player.pos.x, 0, t.at[2] - player.pos.z).normalize();
+      t.anim = { kind, k: 0, from: t.o.position.clone(), q: t.o.quaternion.clone(), dir: away.clone() };
+    }
+    if (kind === 'switch') { t.on = !t.on; if (t.lamp) t.lamp.intensity = t.on ? t.lamp.userData.on : 0; }
+    sound.play(t.sound || (kind === 'switch' ? 'switch' : kind === 'lift' ? 'box' : kind === 'look' ? 'toaster' : 'slide'), t.gain ?? 0.5);
+    if (t.act) t.act(kit, t);
+    const lines = t.say && t.say[Math.min(t.n, t.say.length - 1)];
+    t.n += 1; say('toy ' + t.id);
+    if (lines) talk.say(lines(player, partner, who), { interrupt: true });
+  }
+  function stepToys(dt) {
+    for (const t of toys) {
+      const a = t.anim; if (!a) continue;
+      a.k += dt; const o = t.o;
+      if (a.kind === 'nudge') { const u = Math.min(1, a.k / 0.35), e = 1 - (1 - u) ** 3; o.position.copy(a.from).addScaledVector(a.dir, (t.by ?? 0.07) * e); o.quaternion.copy(a.q); o.rotateY((t.turn ?? 0.1) * e); if (u >= 1) t.anim = null; }
+      else if (a.kind === 'lift') { const u = Math.min(1, a.k / 1.6); o.position.copy(a.from); o.position.y += (t.by ?? 0.16) * Math.sin(Math.PI * u); o.quaternion.copy(a.q); o.rotateY(0.25 * Math.sin(Math.PI * u)); if (u >= 1) t.anim = null; }
+      else if (a.kind === 'spin') { const u = Math.min(1, a.k / 0.6), e = 1 - (1 - u) ** 3; o.quaternion.copy(a.q); o.rotateY((t.turn ?? Math.PI / 2) * e); if (u >= 1) t.anim = null; }
+    }
+  }
+  function resetToys() { for (const t of toys) { t.anim = null; t.on = false; if (t.lamp) t.lamp.intensity = 0; if (t.o && t.rest) { t.o.position.copy(t.rest.p); t.o.quaternion.copy(t.rest.q); } if (t.reset) t.reset(kit, t); } }
   let lastT = -1, lastCut = null;
   function poseAt(t, cut) {
     // events fire once as the clock passes them going forward (a cut between shots that jumps back re-arms them)
@@ -122,7 +162,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
   }
 
   // ------------------------------------------------------------ state
-  const st = { skill: null, phase: 'off', t: 0, read: cfg.read || 75, done: {}, paid: {}, carry: null, chat: null, said: null, paused: false, saved: false, savedPaid: false, intro: false, cut: NONE, talkI: 0, awayPath: null, calm: false, log: [] };
+  const st = { skill: null, phase: 'off', t: 0, read: cfg.read || 300, done: {}, paid: {}, carry: null, chat: null, said: null, paused: false, saved: false, savedPaid: false, intro: false, cut: NONE, talkI: 0, awayPath: null, calm: false, log: [] };
   const say = (e) => st.log.push([+st.t.toFixed(2), st.phase, e]);
   const flat = (a, b) => Math.hypot(a.x - b[0], a.z - b[2]);
   const spotOf = (t) => (t.type === 'talk' && !t.stand ? [who.pos.x, 0, who.pos.z] : t.stand || t.at);
@@ -138,7 +178,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
   const isSaved = (cut) => (cfg.rule ? cfg.rule(cut) : cut.root || (cut.a && cut.b) || cut.away);
 
   function resetWorld() {
-    st.done = {}; st.carry = null; closeChat(); st.saved = false; st.awayPath = null; st.cut = NONE;
+    st.done = {}; st.carry = null; closeChat(); st.saved = false; st.awayPath = null; st.cut = NONE; resetToys();
     for (const [o, r] of rest) { o.position.copy(r.p); o.quaternion.copy(r.q); }
     endSkill(); for (const s of Object.values(chain.skills || {})) s.reset();
     bursts.clear(); lastT = -1; chain.pose(-1, NONE);
@@ -146,11 +186,20 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     for (const a of [player, partner, who]) { a.busy = false; a.locked = false; }
     hud.result(null); hud.card(null); drawPanel();
   }
+  const clearFloor = (x, z, m = 0.35) => !(room.data.colliders || []).some((c) => {
+    if (!c.half || !c.pos) return false;
+    const r = c.rotY || 0, dx = x - c.pos[0], dz = z - c.pos[2];
+    const lx = dx * Math.cos(r) - dz * Math.sin(r), lz = dx * Math.sin(r) + dz * Math.cos(r);
+    return Math.abs(lx) < c.half[0] + m && Math.abs(lz) < c.half[2] + m && c.pos[1] + c.half[1] > 0.06;
+  });
   const besideOf = (x, z, f) => [x + Math.sin(f) * 0.35 - Math.cos(f) * 1.0, z + Math.cos(f) * 0.35 + Math.sin(f) * 1.0];
   function place() {
     const look = cfg.start.look;
     player.teleport(cfg.start.a[0], cfg.start.a[1], Math.atan2(look[0] - cfg.start.a[0], look[1] - cfg.start.a[1]));
-    const fa = Math.atan2(look[0] - cfg.start.a[0], look[1] - cfg.start.a[1]), [pbx, pbz] = besideOf(cfg.start.a[0], cfg.start.a[1], fa);
+    const fa = Math.atan2(look[0] - cfg.start.a[0], look[1] - cfg.start.a[1]);
+    // the partner stands beside you, on whichever side is clear floor (never on top of a collider: they would float)
+    const spots = [besideOf(cfg.start.a[0], cfg.start.a[1], fa), besideOf(cfg.start.a[0], cfg.start.a[1], fa + Math.PI), cfg.start.b];
+    const [pbx, pbz] = spots.find(([x, z]) => clearFloor(x, z)) || cfg.start.b;
     partner.teleport(pbx, pbz, fa);
     who.teleport(cfg.at[0], cfg.at[1], faceAt); who.busy = true; who.play(cfg.clip || 'reach'); if (who.current) who.current.timeScale = 0.45;
     play.follow.yaw = Math.atan2(look[0] - cfg.start.a[0], look[1] - cfg.start.a[1]); play.follow.pitch = -0.08;
@@ -193,7 +242,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     }
     if (phase === 'miss') { chain.pose(-1, NONE); bursts.clear(); who.root.visible = false;   // behind the card: the empty place they never came back to
       hud.result(cfg.lost ? cfg.lost.title : cfg.text.miss, 'Press R to go back before it happened. Everything you did is undone.'); talk.say(cfg.say.miss(player, partner, who), { interrupt: true }); }
-    if (phase === 'done') { hud.result(null); hud.tip(cfg.next ? 'Press Enter to follow the thread to the next level. M for the menu.' : 'That was the last of them. Press M for the menu.', 1e9); }
+    if (phase === 'done') { hud.result(null); hud.tip(cfg.fromCity ? 'Press Enter to head back out to the street.' : cfg.next ? 'Press Enter to follow the thread to the next level. M for the menu.' : 'That was the last of them. Press M for the menu.', 1e9); }
   }
 
   async function runNight() {
@@ -265,7 +314,8 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       } else dropCarry();
       return;
     }
-    const t = nearTask();
+    const t = nearTask(), toy = nearToy();
+    if (toy && (!t || flat(player.pos, toy.at) < flat(player.pos, spotOf(t)) - 0.15)) { touch(toy); return; }
     if (!t) return;
     if (t.type === 'carry') { st.carry = t.id; player.play('reach', { once: true }); sound.play(t.sound || 'toaster', 0.4); say('pick ' + t.id); return; }
     if (t.type === 'press') {
@@ -353,7 +403,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       }
       if (input.hit('KeyE')) interact();
       if (st.chat) { for (const [i, code] of ['Digit1', 'Digit2', 'Digit3'].entries()) if (input.hit(code)) answer(i); if (Math.hypot(player.pos.x - who.pos.x, player.pos.z - who.pos.z) > 2.6) closeChat(); }
-      stepCarry();
+      stepCarry(); stepToys(dt);
       if (st.read <= 0 || input.hit('Enter')) enter('live');
       return;
     }
@@ -368,7 +418,8 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     if (st.skill) return '';
     if (st.chat) return `Press 1, 2 or 3 to answer ${cfg.name}.`;
     if (st.carry) { const t = tasks.find((x) => x.id === st.carry); return `Carrying the ${t.what}. Press E to set it down.`; }
-    const t = nearTask();
+    const t = nearTask(), toy = nearToy();
+    if (toy && (!t || flat(player.pos, toy.at) < flat(player.pos, spotOf(t)) - 0.15)) return `Press E: ${toy.verb}.`;
     if (t) return t.type === 'carry' ? `Press E to pick up the ${t.what}.` : t.type === 'talk' ? `Press E to talk to ${cfg.name}.` : `Press E: ${t.what}.`;
     return '';
   }
@@ -411,16 +462,16 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
   }
 
   const level = {
-    st, chain, tasks, hud, talk, player, partner, who, cfg, poseAt, interact, answer,
+    st, chain, tasks, toys, touch, hud, talk, player, partner, who, cfg, poseAt, interact, answer,
     get busy() { return cinema.active; },
     async start({ film = true } = {}) {
       for (const a of [player, partner, who]) a.root.visible = true;
-      st.paused = false; play.frozen = false; st.intro = false; st.read = cfg.read || 75; coins.show(true);
+      st.paused = false; play.frozen = false; st.intro = false; st.read = cfg.read || 300; coins.show(true);
       if (cfg.beds) for (const b of cfg.beds) sound.bed(b, true);
       if (film) await vision(); else enter('card');
     },
     // after a miss: the room as it was, the planning time again (the vision is not shown twice)
-    again() { who.root.visible = true; resetWorld(); place(); st.read = cfg.read || 75; st.intro = true; captions.hide(); hud.result(null); enter('read'); },
+    again() { who.root.visible = true; resetWorld(); place(); st.read = cfg.read || 300; st.intro = true; captions.hide(); hud.result(null); enter('read'); },
     skip() { if (cinema.active) cinema.skip(); },
     stop() { endSkill(); hud.clearLabels(); hints.clear(); closeChat(); talk.show(false); coins.show(false); panel.hidden = true; st.phase = 'off'; hud.show(false); sound.quiet(); },
     pause(on) {
@@ -428,7 +479,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       st.paused = on; play.frozen = on; hud.card(on ? 'Paused' : null, on ? 'Click to carry on. R starts this level again. M goes to the menu.' : '');
       if (!on && st.phase === 'card') hud.card(cfg.card[0], cfg.card[1]);
     },
-    restart() { who.root.visible = true; st.paused = false; play.frozen = false; resetWorld(); place(); st.read = cfg.read || 75; enter('read'); },
+    restart() { who.root.visible = true; st.paused = false; play.frozen = false; resetWorld(); place(); st.read = cfg.read || 300; enter('read'); },
     step, frame,
     skipTo(phase) { if (phase === 'live') { enter('read'); enter('live'); } else enter(phase); },
     doAll(ids) { for (const id of ids) { const t = tasks.find((x) => x.id === id); if (t && !st.done[id]) { if (t.type === 'carry' && t.o) t.o.position.fromArray(t.to); if (t.type === 'talk') st.awayPath = cfg.away.slice(); done(t); } } },
