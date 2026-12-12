@@ -667,7 +667,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       // thread card, and the first two faces of the tally light up
       const big = together() ? TEXT.coopWin : TEXT.win, small = together() ? (coop.host ? TEXT.coopWinHost : TEXT.coopWinGuest) : TEXT.winSmall;
       mark(partner.id, '11:11 PM');
-      beat.run({ id: player.id, name: player.id === 'tanu' ? 'Tanu' : 'Sam', time: '11:11 PM', line: big, done: () => { if (st.phase === 'done') hud.result(big, small); } });
+      beat.run({ id: player.id, name: player.id === 'tanu' ? 'Tanu' : 'Sam', time: '11:11 PM', line: big.replace(/\.$/, ''), done: () => { if (st.phase === 'done') hud.result(big, small); } });
       // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
       try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const done = Array.isArray(v) ? v : []; if (!done.includes(1)) localStorage.setItem('bat.saved', JSON.stringify([...done, 1])); } catch { /* storage off: the menu keeps level 2 shut */ }
     }

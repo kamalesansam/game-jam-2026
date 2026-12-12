@@ -25,10 +25,8 @@ const TEXT = {
   stepSend: 'Look at the breaker box by the door and press Q. Your partner will go to it.',
   stepWalk: (where) => `Now walk to the ${where} and face it.`,
   stepWait: 'Stay here. When the ring pulses, press E.', stepNow: 'Press E when the ring pulses.', stepCut: 'Cut. Hold still.',
-  saved: 'Grace never looked up.', dead: 'The drop fell on a dead strip.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
+  saved: 'You saved Grace.', dead: 'The drop fell on a dead strip.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
   nobody: 'Nobody was at the knots.', again: 'Press R to try again.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
-  fixed: { strip: ['Grace never knew.', 'The drop landed on a dead strip. Nothing sparked.'], jug: ['Grace never knew.', 'The drop landed in a steel jug. Nothing sparked.'] },
-  graceAway: ['The rack came down on an empty mat.', 'Grace was at the front door.'],
   rootTip: 'The drop has nowhere to go now. Wait for it.',
   next: 'The thread has not stopped. Press Enter to follow it. M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
   // two laptops
@@ -398,16 +396,14 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     }
     if (phase === 'saved') {
       // the save moment: slow on what did not kill her, Grace turns, her thread card, the tally; then the result line
-      let big, small;
-      if (st.fix.off) [big, small] = TEXT.fixed[st.fix.how] || TEXT.fixed.strip;
-      else if (st.graceSaved) [big, small] = TEXT.graceAway;
-      else { const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); big = TEXT.saved; small = st.fixed.lever ? 'The skillet was out of the way, and the breaker was cut in time.' : `Cut with ${spare.toFixed(2)} s to spare.`; }
+      // one plain line however she was saved (owner, 13 Dec: no timings, just "You saved Grace")
+      const big = TEXT.saved, small = '';
       // what would have been: the strip the drop landed on, or the rack over the mat where she stands every night
       const miss = st.fix.off ? { pos: [s.strip[0] - 0.75, s.strip[1] + 0.32, s.strip[2] + 0.8], look: [s.strip[0], s.strip[1] + 0.02, s.strip[2]] }
         : { pos: [s.mat[0] + 1.5, 0.45, s.mat[2] - 0.9], look: [s.mat[0] - 0.1, st.graceSaved ? 0.5 : 2.3, s.mat[2] + 0.1] };
       st.doneAt = Infinity;
       grace.busy = false;   // she stops what she is doing and turns to it
-      beat.run({ id: 'grace', actor: grace, name: 'Grace', time: '11:14 PM', line: big, miss, turnTo: st.fix.off ? [s.strip[0], s.strip[2]] : st.graceSaved ? [s.mat[0], s.mat[2]] : [s.peg[0], s.peg[2]], done: () => { st.doneAt = st.t + 3; if (st.phase === 'saved') hud.result(big, small); } });
+      beat.run({ id: 'grace', actor: grace, name: 'Grace', time: '11:14 PM', line: 'You saved Grace', miss, turnTo: st.fix.off ? [s.strip[0], s.strip[2]] : st.graceSaved ? [s.mat[0], s.mat[2]] : [s.peg[0], s.peg[2]], done: () => { st.doneAt = st.t + 3; if (st.phase === 'saved') hud.result(big, small); } });
     }
     if (phase === 'miss') { sound.play('freeze'); if (!tower) hud.result(st.result, TEXT.again); }   // the tower says nothing here: it shows what happened
     if (phase === 'lost') sound.play('freeze');
