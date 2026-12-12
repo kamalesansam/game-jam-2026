@@ -11,7 +11,7 @@
 | 2d | Posture fix for the other 11 people | Video coming; goes in on Sam's yes. |
 | 2e | Design thread's two questions | Adding to the locked kitchen for Grace's round; what ships first if time runs short. |
 | 4 | Approve the full Grace-round spec when the design thread finishes it | Short plan is in file 10. |
-| 5 | Deploy | Supabase and Vercel were approved on 11 Dec but never set up. Co-op (room code) is unbuilt; with ~21 h left, recommend solo-only for the jam and say so to Sam. |
+| 5 | Deploy | Supabase and Vercel were approved on 11 Dec but never set up. Co-op (room code) is unbuilt; with under 20 h left, recommend solo-only for the jam and say so to Sam. |
 | 6 | Names consent | Sam and Tanu are real people's names (Rule 9). Make sure both agreed. |
 | 7 | What to say about AI use | Voices are ElevenLabs (t4nu); HAIRLINE NPC sheets were made with OpenAI ImageGen per the pack; code by Claude. `CREDITS.md` must list all of it before submission. |
 | 8 | Clean-up of unused downloads | Sam asked on 11 Dec 22:37 to delete unused downloaded assets (list first, keep the rooms for levels 3 to 6). Not confirmed done. Ask before deleting anything in `assets-src/`. |

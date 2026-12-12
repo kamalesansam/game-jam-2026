@@ -1,7 +1,7 @@
 # By a Thread: handoff pack
 
-Written 12 Dec 2026, 12:30 UTC (18:00 IST), **updated 14:05 UTC (19:35 IST)**, about 27 hours into the 48-hour Game Jam Hyderabad 2026.
-The jam ends about **15:00 IST on 13 Dec 2026** (09:30 UTC), so roughly 21 hours were left when this was written.
+Written 12 Dec 2026, 12:30 UTC (18:00 IST), **updated 14:05 UTC (19:35 IST)**, about 28.5 hours into the 48-hour Game Jam Hyderabad 2026.
+The jam ends about **15:00 IST on 13 Dec 2026** (09:30 UTC), so roughly 19.5 hours were left at the update.
 
 This pack is for a new Claude account (or a new person) taking over the project from the Claude project "Game Jam".
 Everything the old project knew is written down here. Nothing in it needs access to the old Claude project.
