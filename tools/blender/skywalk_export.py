@@ -20,7 +20,7 @@ from lib import ROOT, SRC, solid, emitter, light, render_env, setup_cycles, bake
 import skywalk_structure as structure  # noqa: E402
 import skywalk_ends as ends  # noqa: E402
 import skywalk_world as world  # noqa: E402
-from skywalk_structure import PX, SPAN0, SPAN1  # noqa: E402
+from skywalk_structure import PX, SPAN0, SPAN1, RAIL_Z  # noqa: E402
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 FAST = '--fast' in argv
@@ -65,9 +65,10 @@ def centre(faces):
     return c / max(1, n)
 
 
-def split(obj, pick, name, cuts=None):
+def split(obj, pick, name, cuts=None, caps=None):
     """Move the connected pieces of obj whose centre passes pick(centre) into a new object called name.
-    cuts: x positions to slice the mesh at first, so one long piece (a rail) can be taken in lengths."""
+    cuts: x positions to slice the mesh at first, so one long piece (a rail) can be taken in lengths.
+    caps: x positions where the new piece is open from such a cut: each open end there is closed with a face."""
     if cuts:
         bm = bmesh.new(); bm.from_mesh(obj.data)
         for x in cuts:
@@ -87,10 +88,27 @@ def split(obj, pick, name, cuts=None):
         b = bmesh.new(); b.from_mesh(me); b.faces.ensure_lookup_table()
         bmesh.ops.delete(b, geom=[f for f in b.faces if (f.index in take) != keep], context='FACES')
         b.to_mesh(me); b.free()
+    if caps: close_ends(me2, caps)
     o = bpy.data.objects.new(name, me2)
     for c in obj.users_collection: c.objects.link(o)
     o.matrix_world = obj.matrix_world.copy()
     return o
+
+
+def close_ends(me, xs):
+    """Close the open ends a cut left on a length of tube, so where it tore it shows solid steel, not a hollow
+    shell you can see through. Each new face looks away from the piece it closes."""
+    b = bmesh.new(); b.from_mesh(me)
+    rim = [e for e in b.edges if e.is_boundary and all(any(abs(v.co.x - x) < 1e-4 for x in xs) for v in e.verts)]
+    if rim:
+        made = bmesh.ops.holes_fill(b, edges=rim, sides=0)['faces']
+        b.normal_update()
+        for f in made:
+            x0 = f.calc_center_median().x
+            near = [g.calc_center_median().x for e in f.edges for g in e.link_faces if g is not f]
+            if near and f.normal.x * (x0 - sum(near) / len(near)) < 0: f.normal_flip()
+        log('closed', me.name, len(made), 'ends')
+    b.to_mesh(me); b.free()
 
 
 # ---------------------------------------------------------------- the pieces the chain moves, taken out before anything is baked
@@ -106,12 +124,13 @@ for side, k, nm in (('S', 1, 'brace_s'), ('N', 4, 'brace_n')):
     inside = lambda c, a=a, b=b: a < c.x < b
     o = split(OBJ[f'sw_truss_web_{side}'], inside, nm)
     if o: PARTS[nm] = o
-# Rosa's handrail: the south rail tube cut at every post into seven lengths
+# Rosa's handrail: the south rail tube cut at every post into seven lengths. Only the tube and its joint sleeves tear
+# away: the stems, the shoe plates and the clamps that hold the glass stay where they are bolted
 POSTS = [SPAN0 + 0.10] + [PX[k] + (PX[1] - PX[0]) / 2 for k in range(len(PX) - 1)] + [SPAN1 - 0.10]
 rail = OBJ['sw_rail_S']
 for i in range(len(POSTS) - 1):
     a, b = POSTS[i], POSTS[i + 1]
-    o = split(rail, lambda c, a=a, b=b: a <= c.x < b, f'rail_{i}', cuts=POSTS[1:-1] if i == 0 else None)
+    o = split(rail, lambda c, a=a, b=b: a <= c.x < b and c.z > RAIL_Z - 0.02, f'rail_{i}', cuts=POSTS[1:-1] if i == 0 else None, caps=POSTS[1:-1])
     if o: PARTS[f'rail_{i}'] = o
 # the east door: its glass in two leaves that slide apart
 door = OBJ['ends_door_glass']
@@ -129,8 +148,9 @@ for o in (plate_o, knob_o):
     if o: PARTS[o.name] = o
 log('parts', sorted(PARTS))
 
-# the crack and the pebble are their own parts too: the crack is revealed over time, the pebble is the first link
-for nm in ('sw_crack', 'sw_crack_edge', 'sw_pebble'):
+# the crack and the pebble are their own parts too: the crack is revealed over time, the pebble is the first link.
+# So is the bolt's head and washer: it shears, and its head flies (its clamp plate stays)
+for nm in ('sw_crack', 'sw_crack_edge', 'sw_pebble', 'sw_bolt'):
     if nm in OBJ: PARTS[nm] = OBJ[nm]
 
 # ---------------------------------------------------------------- 5. lighting: the lobby render's own rig
@@ -222,6 +242,32 @@ def join(names, name):
     return j
 
 
+def blank(path):
+    """True if a baked map came out black: nothing in it brighter than one step of eight bits."""
+    import numpy as np
+    img = bpy.data.images.load(path, check_existing=False)
+    px = np.empty(len(img.pixels), dtype=np.float32); img.pixels.foreach_get(px)
+    bpy.data.images.remove(img)
+    return float(px.reshape(-1, 4)[:, :3].max()) < 1.0 / 255
+
+
+def bake_checked(o, size, samples):
+    """Bake a group's light and roughness. Cycles on the GPU can run out of memory while other programs hold it; it then
+    writes black maps and carries on, and the game ships unlit steel (it did, on 12 December). So a black map is baked
+    again on the CPU, and a second black map stops the export."""
+    lit, rough, k = bake_group(o, size, WORK, samples=samples)
+    if blank(lit) or blank(rough):
+        log('black bake, again on the CPU', o.name)
+        scene.cycles.device = 'CPU'
+        try:
+            lit, rough, k = bake_group(o, size, WORK, samples=samples)
+        finally:
+            scene.cycles.device = 'GPU'
+        if blank(lit) or blank(rough):
+            raise RuntimeError('baked black twice: ' + o.name)
+    return lit, rough, k
+
+
 if ONLY in ('all', 'bake'):
     # the gravel along the drains is many small stones: thin it before it goes to the browser
     if 'ends_pebbles' in OBJ:
@@ -244,7 +290,7 @@ if ONLY in ('all', 'bake'):
     for g, names in groups.items():
         if g.endswith(('_glass', '_glow', '_metal')): continue
         o = join(names, 'shell_' + g)
-        lit, rough, k = bake_group(o, (size, size), WORK, samples=16 if FAST else 96)
+        lit, rough, k = bake_checked(o, (size, size), samples=16 if FAST else 96)
         set_material(o, baked_material('baked_' + g, lit, rough, k))
         exported_shell.append(o)
         log('baked', g)
@@ -280,6 +326,8 @@ if ONLY in ('all', 'bake'):
             col, st = emission_of(m0); new = emitter('glow_' + nm, col, min(st, 40.0))
         elif nm in LOOK:
             col, r, mt = LOOK[nm]; new = solid('x_' + nm, col, rough=r, metallic=mt)
+        elif nm == 'sw_bolt':
+            new = solid('x_steel_bolt', (0.55, 0.56, 0.58), rough=0.28, metallic=1.0)   # as it drew in the shell's metal
         else:
             continue
         o.data.materials.clear(); o.data.materials.append(new)

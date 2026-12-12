@@ -82,13 +82,69 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   span.updateMatrixWorld(true);
   const spanRestInv = span.matrixWorld.clone().invert();
   renderer.localClippingEnabled = true;
-  // the crack catches the light the way broken glass does: pale and silvery (Sam ruled out red guide lines)
-  for (const n of ['sw_crack', 'sw_crack_edge']) parts[n]?.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.clippingPlanes = [crackPlane, crackBack]; m.material.color?.set(0xe4ecef); m.material.emissive?.set(0x9aa6ab); m.material.emissiveIntensity = 0.12; m.material.roughness = 0.15; m.material.metalness = 0.3; } });
+  // The crack, as broken glass looks (Sam ruled out red guide lines). sw_crack is the fracture face, a sheet standing on
+  // edge inside the top ply; sw_crack_edge is the hairline where it meets the surface, with the chips at its start.
+  // A fracture face is clear: it shows only where its ridges catch the light, most where the face is seen at a glancing
+  // angle, and least a ply's depth down. So the face is a mirror whose opacity comes from a ridge pattern along it, the
+  // angle it is seen at and its depth; the hairline is a fine pale line.
+  const crackFace = (m) => {
+    const geo = m.geometry; geo.computeBoundingBox();
+    const top = geo.boundingBox.max.y, deep = Math.max(1e-6, top - geo.boundingBox.min.y), k = m.getWorldScale(new THREE.Vector3()).x;
+    const f = (x) => x.toFixed(6);
+    const mat = new THREE.MeshStandardMaterial({ name: 'crack_face', color: 0xffffff, metalness: 1, roughness: 0.07, envMapIntensity: 1.5, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCrack;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrack = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vCrack;
+        float crackHash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+        float crackNoise(float x) { float i = floor(x), u = fract(x); return mix(crackHash(i), crackHash(i + 1.0), u * u * (3.0 - 2.0 * u)); }`)
+        .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        // metres along the face: ridges (hackle) every few millimetres, in runs a few centimetres long
+        float along = (vCrack.x + vCrack.z) * ${f(k)};
+        float ridge = smoothstep(0.5, 0.92, crackNoise(along * 260.0)) * (0.3 + 0.7 * crackNoise(along * 23.0 + 5.0));
+        float depth = clamp((${f(top)} - vCrack.y) / ${f(deep)}, 0.0, 1.0);
+        float faceOn = abs(dot(normalize(vViewPosition), normal));
+        gl_FragColor.a *= (0.04 + 0.75 * ridge) * (1.0 - 0.8 * depth) * (0.3 + 0.7 * (1.0 - faceOn));`);
+    };
+    return mat;
+  };
+  parts.sw_crack?.traverse((m) => { if (m.isMesh) m.material = crackFace(m); });
+  parts.sw_crack_edge?.traverse((m) => { if (m.isMesh) m.material = new THREE.MeshStandardMaterial({ name: 'crack_line', color: 0xeef3f5, roughness: 0.35, metalness: 0, transparent: true, opacity: 0.6, depthWrite: false, emissive: 0x9aa6ab, emissiveIntensity: 0.05 }); });
+  for (const n of ['sw_crack', 'sw_crack_edge']) parts[n]?.traverse((m) => { if (m.isMesh) m.material.clippingPlanes = [crackPlane, crackBack]; });
 
   // the pebble comes in on the courier's shoe, pops out on the threshold plate and skitters into the glass joint by the
   // bolt cover (CHIP), where the gust's pane edge closes on it and chips the glass. The crack runs from that chip.
+  // It is a grain of gravel about 1.6 cm across, smaller than the bolt's head: the model is larger, and is scaled here.
   const POP = -7.0, CHIP = [d.crack[2][0], 0, d.crack[2][2]];
+  if (parts.sw_pebble) {
+    const size = new THREE.Box3().setFromObject(parts.sw_pebble, true).getSize(new THREE.Vector3());
+    parts.sw_pebble.scale.multiplyScalar(0.016 / Math.max(size.x, size.y, size.z)); parts.sw_pebble.updateMatrixWorld(true);
+  }
   const pebbleHalf = parts.sw_pebble ? new THREE.Box3().setFromObject(parts.sw_pebble, true).getSize(new THREE.Vector3()).y / 2 : 0.01;
+  // a shape for Jolt round a piece's mesh: the points of the mesh furthest out in 62 directions, in the world at rest
+  const hullOf = (obj) => {
+    const pts = [], v = new THREE.Vector3(), dir = new THREE.Vector3();
+    obj.updateMatrixWorld(true);
+    obj.traverse((m) => { if (m.isMesh) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) pts.push(v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).clone()); } });
+    const out = new Set(), c = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
+    for (let k = 0; k < 62; k++) {
+      const y = 1 - (2 * (k + 0.5)) / 62, r = Math.sqrt(1 - y * y), a = k * 2.399963;
+      dir.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      let best = null, bd = -Infinity;
+      for (const p of pts) { const dd = (p.x - c.x) * dir.x + (p.y - c.y) * dir.y + (p.z - c.z) * dir.z; if (dd > bd) { bd = dd; best = p; } }
+      out.add(best);
+    }
+    return [...out];
+  };
+  const pebbleHull = parts.sw_pebble ? hullOf(parts.sw_pebble) : null;
+  // the bolt's head and washer, split off the plate by the export so the shear can throw them: on a holder at their
+  // centre, which the collapse moves (it rides the span until the bolt goes)
+  const boltHead = parts.sw_bolt ? (() => {
+    const at = new THREE.Box3().setFromObject(parts.sw_bolt, true).getCenter(new THREE.Vector3()), hull = hullOf(parts.sw_bolt);
+    const holder = new THREE.Group(); holder.name = 'bolt_head'; holder.position.copy(at); span.parent.add(holder); holder.updateMatrixWorld(true);
+    holder.attach(parts.sw_bolt);
+    return { mesh: holder, at, hull };
+  })() : null;
   const pebblePivot = parts.sw_pebble ? pivotFor(parts.sw_pebble, parts.sw_pebble.getWorldPosition(new THREE.Vector3())) : null;
 
   // ------------------------------------------------------------ people
@@ -115,8 +171,12 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     { a: await mk('stranger_rib', 0, 0, null, 'stranger_technician'), x: 1.7, z: -0.7, v: 0.28, hit: 'rib' },
   ];
   const crowd = [...four.map((f) => f.a), ...strangers.map((s) => s.a)];
+  // the death card's portraits, one per look (the leads can trade looks at the start). level.warmCards() builds them
+  // behind the loading screen: built on first use each one froze the card for 0.15 to 0.7 s, and caught the person
+  // mid-fall. Each is taken in the person's standing pose (one update at no time step puts the idle on).
   const portraits = new Map();
-  const portrait = (a) => { if (!portraits.has(a)) portraits.set(a, portraitOf(renderer, a.look)); return portraits.get(a); };
+  const portrait = (a) => { if (!portraits.has(a.look)) portraits.set(a.look, portraitOf(renderer, a.look)); return portraits.get(a.look); };
+  const warmCards = () => { for (const a of [player, partner, ...strangers.map((s) => s.a)]) { a.update(0); portrait(a); } };
 
   // where the four are at chain time t: a slow walk east onto the glass, then back west and through the lobby door
   function fourAt(f, t, out) {
@@ -154,12 +214,12 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       brace: { pivot: brace.piv, box: restBox(parts.brace_s) },
       rib: { pivot: rib.piv, box: restBox(parts.brace_n) },
       rails: rails.map((r, i) => ({ pivot: r.piv, box: restBox(parts['rail_' + i]), xa: r.xa, xb: r.xb })),
-      pebble: pebblePivot ? { pivot: pebblePivot, box: restBox(parts.sw_pebble) } : null,
+      pebble: pebblePivot ? { pivot: pebblePivot, box: restBox(parts.sw_pebble), hull: pebbleHull } : null,
     },
     extra: {
       // the courier's right sole: the pebble rides in its tread, lifting a few centimetres with each step
       tread: (t) => strangerAt(strangers[1], t, new THREE.Vector3()).add(new THREE.Vector3(0.05, pebbleHalf + 0.035 * Math.abs(Math.sin(t * Math.PI * 1.9)), -0.09)),
-      pop: POP, chip: CHIP,
+      pop: POP, chip: CHIP, boltHead, crackAt: d.crack[0],
       bay: BAY, bayT: T.brace + 0.2, railFrom: BAY[0],
       phone: propOf(strangers[2].a, /^phone$/), phoneAt: [strangerAt(strangers[2], T.bolt, new THREE.Vector3()).x + 0.25, 0.06, strangerAt(strangers[2], T.bolt, new THREE.Vector3()).z - 0.2], phoneT: T.bearing + 0.05,
       bag: propOf(strangers[1].a, /^courier_bag$/), bagAt: [strangerAt(strangers[1], T.bolt, new THREE.Vector3()).x + 0.3, 0.16, strangerAt(strangers[1], T.bolt, new THREE.Vector3()).z - 0.25], bagT: T.bearing + 0.1,
@@ -171,20 +231,22 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const topOf = (o, inset) => { const b = new THREE.Box3().setFromObject(o, true); return [(b.min.x + b.max.x) / 2, b.max.y - inset, (b.min.z + b.max.z) / 2]; };
   const [S0, S1] = [d.strip.p0, d.strip.p1], clipY = S1[1] + 0.07, bTop = topOf(parts.brace_s, 0.12), rTop = topOf(parts.brace_n, 0.1);
   const sparks = makeSparks(span, [
-    { at: [d.bolt[0], d.bolt[1] + 0.02, d.bolt[2]], t: T.bolt, n: 46, speed: 2.6, up: 0.7 },
-    { at: [S0[0] + 0.12, clipY, S0[2]], t: T.strip - 0.1, n: 16, up: 0.2, bias: [0, -0.4, 0] },
-    { at: [(S0[0] + S1[0]) / 2, clipY, S0[2]], t: T.strip + 0.02, n: 16, up: 0.2, bias: [0, -0.4, 0] },
-    { at: [S1[0] - 0.06, clipY, S1[2]], t: T.stripLet, n: 20, up: 0.2, bias: [0, -0.4, 0] },
-    { at: [S1[0], S1[1], S1[2]], t: T.power - 0.04, n: 60, speed: 1.6, up: 0.3, spread: 0.12, life: 0.6 },   // its cable shorts: the power goes
-    { at: bTop, t: T.brace, n: 22, up: 0.3, bias: [0, 0, -0.6] },
-    ...[-0.09, 0, 0.09].map((dx, i) => ({ at: [rTop[0] + dx, rTop[1], rTop[2]], t: T.rib - 0.4 + i * 0.17, n: 18, up: 0.3, bias: [0, 0, 0.6] })),
+    { at: [d.bolt[0], d.bolt[1] + 0.02, d.bolt[2]], t: T.bolt, n: 46, speed: 2.6, up: 0.7, kind: 'shear' },
+    { at: [S0[0] + 0.12, clipY, S0[2]], t: T.strip - 0.1, n: 16, up: 0.2, bias: [0, -0.4, 0], kind: 'pop' },
+    { at: [(S0[0] + S1[0]) / 2, clipY, S0[2]], t: T.strip + 0.02, n: 16, up: 0.2, bias: [0, -0.4, 0], kind: 'pop' },
+    { at: [S1[0] - 0.06, clipY, S1[2]], t: T.stripLet, n: 20, up: 0.2, bias: [0, -0.4, 0], kind: 'pop' },
+    { at: [S1[0], S1[1], S1[2]], t: T.power - 0.04, n: 60, speed: 1.6, up: 0.3, spread: 0.12, life: 0.6, kind: 'arc' },   // its cable shorts: the power goes
+    { at: bTop, t: T.brace, n: 22, up: 0.3, bias: [0, 0, -0.6], kind: 'shear' },
+    ...[-0.09, 0, 0.09].map((dx, i) => ({ at: [rTop[0] + dx, rTop[1], rTop[2]], t: T.rib - 0.4 + i * 0.17, n: 18, up: 0.3, bias: [0, 0, 0.6], kind: 'shear' })),
     // the brace end through the wall bay, then the rail unzipping east from that bay, post by post
-    { at: [(BAY[0] + BAY[1]) / 2, d.rail.y, d.rail.z], t: T.brace + 0.2, n: 24, up: 0.4, bias: [0, 0, -0.5] },
-    ...rails.filter((r) => r.xb > BAY[0]).map((r) => ({ at: [r.xa, d.rail.y, d.rail.z], t: T.rail + (T.railEnd - T.rail) * Math.max(0, (r.xa - BAY[0]) / (x1 - BAY[0])), n: 14, up: 0.4, bias: [0, 0, -0.4] })),
+    { at: [(BAY[0] + BAY[1]) / 2, d.rail.y, d.rail.z], t: T.brace + 0.2, n: 24, up: 0.4, bias: [0, 0, -0.5], kind: 'shear' },
+    ...rails.filter((r) => r.xb > BAY[0]).map((r) => ({ at: [r.xa, d.rail.y, d.rail.z], t: T.rail + (T.railEnd - T.rail) * Math.max(0, (r.xa - BAY[0]) / (x1 - BAY[0])), n: 14, up: 0.4, bias: [0, 0, -0.4], kind: 'shear' })),
     // the west end drops and the deck swings down on its east bearing: steel on steel at the landing's edge plate,
     // where the tube meets the door, a shower at each side for as long as the hinge turns
-    ...[0, 0.2, 0.4, 0.65, 0.9].flatMap((dt) => [-0.9, 0.9].map((z) => ({ at: [x1 - 0.03, 0.01, z], t: T.bearing + 0.05 + dt, n: 34, speed: 2.8, up: 0.65, life: 0.6, bias: [-0.25, 0, 0] }))),
-  ]);
+    ...[0, 0.2, 0.4, 0.65, 0.9].flatMap((dt) => [-0.9, 0.9].map((z) => ({ at: [x1 - 0.03, 0.01, z], t: T.bearing + 0.05 + dt, n: 34, speed: 2.8, up: 0.65, life: 0.6, bias: [-0.25, 0, 0], kind: 'grind' }))),
+  // no light of their own: a dark point light still costs about half a millisecond a frame at 1080p, and its flash
+  // brightened the frame by a twentieth. The glow at each point carries the flash, through the bloom.
+  ], 23, { reduced, light: false });
 
   // ------------------------------------------------------------ hazards: does this piece reach someone standing at (x, z) at time t?
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
@@ -248,6 +310,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
     // the span and every loose piece, from the simulation
     fall.pose(t);
+    // slowed, a camera's 1/60 s shutter takes in less of the chain's time: short dashes, not long crawling smears
+    if (st.timeScale > 0) sparks.shutter = Math.min(st.timeScale, 1) / 60;
     sparks.pose(t);
     crackPlane.copy(crackFront).applyMatrix4(spanMove.copy(span.matrixWorld).multiply(spanRestInv)); crackBack.copy(crackRear).applyMatrix4(spanMove);
     // a stranger's phone and bag leave their hands as they fall (after the pose that shows the loose ones)
@@ -425,15 +489,22 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       h.set.copy(h.head.quaternion);
     }
   }
-  // the door's maglock lamp above the release: green while the building has power, red once the cut locks it
-  const lockLamp = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x2bd46a, emissiveIntensity: 3, roughness: 0.3 }));
+  // the door's maglock lamp above the release: green while the building has power, red once the cut locks it.
+  // A red bright enough to bloom comes out of the tone mapping orange, so the red lamp is kept at a level that stays red
+  // (about 1.1 before the tone mapping) and a faint halo of the same red stands in for its glow.
+  const LOCK_GREEN = new THREE.Color(0x2bd46a), LOCK_RED = new THREE.Color(0xff1a0d);
+  const lockLamp = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: LOCK_GREEN, emissiveIntensity: 3, roughness: 0.3 }));
   lockLamp.position.copy(btn).add(new THREE.Vector3(0, 0.13, 0));
-  const lockGlow = new THREE.PointLight(0x2bd46a, 0.04, 0.35, 2); lockGlow.castShadow = false; lockGlow.position.copy(lockLamp.position);
-  scene.add(lockLamp, lockGlow);
+  const lockGlow = new THREE.PointLight(LOCK_GREEN, 0.04, 0.35, 2); lockGlow.castShadow = false; lockGlow.position.copy(lockLamp.position);
+  const halo = document.createElement('canvas'); halo.width = halo.height = 64;
+  { const g = halo.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.2, 'rgba(255,255,255,0.4)'); r.addColorStop(0.5, 'rgba(255,255,255,0.08)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }
+  const lockHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(halo), color: LOCK_RED, opacity: 0.32, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  lockHalo.scale.setScalar(0.09); lockHalo.position.copy(lockLamp.position); lockHalo.visible = false;
+  scene.add(lockLamp, lockGlow, lockHalo);
   function lockLight() {
     const locked = st.t >= T.power && !st.jammed && st.phase !== 'title';
-    const c = locked ? 0xff2a1a : 0x2bd46a;
-    lockLamp.material.emissive.setHex(c); lockGlow.color.setHex(c);
+    lockLamp.material.emissive.copy(locked ? LOCK_RED : LOCK_GREEN); lockLamp.material.emissiveIntensity = locked ? 0.8 : 3;
+    lockGlow.color.copy(locked ? LOCK_RED : LOCK_GREEN); lockHalo.visible = locked;
   }
   // once a frame, after the people have moved: the dead lie down and ride the span
   const q = new THREE.Quaternion(), qy = new THREE.Quaternion(), qx = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
@@ -713,7 +784,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },
     restart() { st.paused = false; play.frozen = false; hud.card(null); enter('live'); },
-    step, frame, skip,
+    step, frame, skip, warmCards,
     skipTo(phase, t = 0) { enter(phase); st.t = t; pose(t); },
     // test hook, like play.push: the crowd where they are at chain time t, animated by one frame (frame-by-frame checks)
     debugPeople(t, dt = 1 / 30) {

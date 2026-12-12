@@ -25,7 +25,8 @@
   "hold_button",
   "sw_crack",
   "sw_crack_edge",
-  "sw_pebble"
+  "sw_pebble",
+  "sw_bolt"
  ],
  "span": {
   "x0": -4.6,
