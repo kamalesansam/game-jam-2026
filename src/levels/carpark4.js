@@ -80,6 +80,7 @@ export default {
     },
     miss: (p, q) => [[q, 'Too late. The sign came down.'], [p, 'Again. Smaller, sooner.']],
   },
+  nextName: 'the studio',
   next: '/level.html?room=studio&play',
 
   make(room, kit) {

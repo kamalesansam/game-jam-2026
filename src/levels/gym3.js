@@ -135,6 +135,7 @@ export default {
     },
     miss: (p, q) => [[q, 'Too late. The bar came down.'], [p, 'Again. Stop it small this time.']],
   },
+  nextName: 'the car park',
   next: '/level.html?room=carpark&play',
 
   make(room, kit) {

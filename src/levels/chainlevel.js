@@ -259,15 +259,15 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       sound.play('saved');
       const pay = !st.savedPaid, plus = pay ? ' +50 coins.' : '';
       const how = st.cut.root ? 'root' : (cfg.rule ? st.cut.a || st.cut.b : st.cut.a && st.cut.b) ? 'strands' : 'away';
-      hud.result(cfg.text.saved[how][0], cfg.text.saved[how][1] + plus);
+      // straight to the hand-off: you made it, and which level is next (the night you stopped has just played)
+      hud.result('You made it.', `${cfg.text.saved[how][0]} ${cfg.next ? `Next: level ${cfg.id + 1}, ${cfg.nextName}.` : 'That was the last floor.'}${plus}`);
       if (pay) { st.savedPaid = true; coins.add(50, `${cfg.name} saved`); }
       st.saved = true; drawPanel();
       try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const list = Array.isArray(v) ? v : []; if (!list.includes(cfg.id)) localStorage.setItem('bat.saved', JSON.stringify([...list, cfg.id])); } catch { /* no storage */ }
-      talk.say(cfg.say.saved[how](player, partner, who), { interrupt: true });
     }
     if (phase === 'miss') { chain.pose(-1, NONE); bursts.clear(); who.root.visible = false;   // behind the card: the empty place they never came back to
       hud.result(cfg.lost ? cfg.lost.title : cfg.text.miss, 'Press R to go back before it happened. Everything you did is undone.'); talk.say(cfg.say.miss(player, partner, who), { interrupt: true }); }
-    if (phase === 'done') { hud.result(null); st.doneT = 0; hud.tip(cfg.next ? 'The next floor opens in a moment. Enter goes now. M for the menu.' : 'That was the last of them. The menu opens in a moment.', 1e9); }
+    if (phase === 'done') { hud.result(null); st.doneT = 0; hud.tip('', 0.01); }
   }
 
   // the win moment: a still shot on the person who was saved, the two leads either side of them, the camera clear of
@@ -484,9 +484,9 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       return;
     }
     if (st.phase === 'live') return;
-    if (st.phase === 'saved') { stepWho(dt); stepPartner(dt); if (st.t >= 3.5) enter('done'); return; }
+    if (st.phase === 'saved') { stepWho(dt); stepPartner(dt); if (st.t >= 2.6 || play.input.hit('Enter') || play.input.hit('Space')) enter('done'); return; }
     if (st.phase === 'miss') { player.locked = true; if (input.hit('KeyR')) { player.locked = false; level.again(); } return; }
-    if (st.phase === 'done') { stepWho(dt); stepPartner(dt); st.doneT = (st.doneT || 0) + dt; if (st.doneT >= 5 && level.onDone) { const go = level.onDone; level.onDone = null; go(); } }   // on by itself, as Enter does
+    if (st.phase === 'done') { stepWho(dt); stepPartner(dt); st.doneT = (st.doneT || 0) + dt; if (st.doneT >= 0.2 && level.onDone) { const go = level.onDone; level.onDone = null; go(); } }   // on by itself, as Enter does
   }
 
   // what to tell the player now: one instruction at a time
