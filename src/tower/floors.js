@@ -107,6 +107,18 @@ export const FLOORS = {
   },
 };
 
+// Every floor is also a level on a page of its own (src/main.js): which level a floor's button opens, and the levels
+// that are live. A lift outside the tower hunt (the skywalk's lobby) only lights a button whose level is in BUILT.
+// When a level's page goes live, its number is added here.
+export const PAGES = { 15: 2, 21: 3, 3: 4, 29: 5 };
+export const BUILT = [2];
+// the address a floor's button opens, or null. co: { code, role, lead } on a two-laptop night
+export function pageOf(floor, co = null) {
+  const n = PAGES[floor];
+  if (!n || !BUILT.includes(n)) return null;
+  return `/?level=${n}&from=lift` + (co ? `&room=${co.code}&as=${co.role}&lead=${co.lead}` : '');
+}
+
 // 11:14:00 PM minus the seconds left, as the clock over the lift doors shows it
 export function clockText(left) {
   const end = ROUND.hour * 3600 + ROUND.minute * 60 + ROUND.second;
