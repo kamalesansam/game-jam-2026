@@ -21,8 +21,8 @@ export const DOORS = [
   { id: 'domino', kind: 'world', x: 27.5, side: -1, sign: 'DOMINO CITY', sub: 'TIP ONE', page: '/world.html?w=domino&from=city', name: 'Domino city', color: [0.95, 0.95, 0.95], tone: ['#f4f2ee', '#2a2a2c'] },
   { id: 'flood', kind: 'world', x: 31.5, side: -1, sign: 'LEAK TO FLOOD', sub: 'ONE DROP', page: '/world.html?w=flood&from=city', name: 'Leak to flood', color: [0.55, 0.75, 1.0], tone: ['#8cb8ff', '#0a1628'] },
   { id: 'fuse', kind: 'world', x: 35.5, side: -1, sign: 'SPARK AND FUSE', sub: 'ONE SPARK', page: '/world.html?w=fuse&from=city', name: 'Spark and fuse', color: [1.0, 0.55, 0.25], tone: ['#ffae5a', '#300a04'] },
-  { id: 'duel', kind: 'world', x: 28, side: 1, sign: 'DEFLECT DUEL', sub: 'ONE TOUCH', page: '/world.html?w=duel&from=city', name: 'Deflect duel', color: [1.0, 0.22, 0.2], tone: ['#ff4a40', '#1c0304'] },
-  { id: 'ragdoll', kind: 'world', x: 33.5, side: 1, sign: 'RAGDOLL LAB', sub: 'ONE PUSH', page: '/world.html?w=ragdoll&from=city', name: 'Ragdoll lab', color: [0.85, 0.87, 0.92], tone: ['#dfe2ea', '#22242a'] },
+  { id: 'duel', kind: 'world', x: 28, side: 1, sign: 'DEFLECT DUEL', sub: 'ONE TOUCH', page: '/duel.html?from=city', name: 'Deflect duel', color: [1.0, 0.22, 0.2], tone: ['#ff4a40', '#1c0304'] },
+  { id: 'ragdoll', kind: 'world', x: 33.5, side: 1, sign: 'RAGDOLL LAB', sub: 'ONE PUSH', page: '/lab.html?from=city', name: 'Ragdoll lab', color: [0.85, 0.87, 0.92], tone: ['#dfe2ea', '#22242a'] },
 ];
 for (const d of DOORS) d.kind ||= 'mystery';
 
