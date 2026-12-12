@@ -13,7 +13,7 @@ You are taking over **By a Thread**, a browser game for Game Jam Hyderabad 2026 
 - Raw assets (3.8 GB, not in git): `assets-src/` in that folder, including my HAIRLINE reference pack (look reference only).
 - Blender (with Blender MCP) is installed; rooms and characters are built by the Python scripts in `tools/blender/`.
 
-**Before anything else, rescue unpushed work** listed in `07-prs-branches-local-state.md`: the 2 local commits on `main` (6944cbe, 0fe15d8: rebuilt walks and hair), the 11 local commits on `claude/project-thread-i29xit` (skywalk fixes, in `.worktrees/skywalk`), and the uncommitted kitchen physics edits (`src/engine/loose.js`, `physics.js`, `sound.js`, `shatter.js`, `src/play.js`, `src/rooms/kitchen.js`). Look at each, tell me what it is, and push each to its own branch with a draft PR. Don't merge without my yes.
+**Before anything else, review the in-flight draft PRs** listed in `07-prs-branches-local-state.md`: PR 15 (skywalk fixes), PR 16 (rebuilt walks and hair), PR 17 (kitchen Jolt objects, work in progress) and PR 9 (opening recut). Check each against `main`, tell me what it is and whether it's ready, and don't merge without my yes.
 
 **My rules (all in file 05, these matter most):**
 1. Ultra realistic, real-life scenes, never cartoon. Never show me primitive boxes, flat mock-ups, store thumbnails or T-poses. Real free models only (Fab, Sketchfab, Poly Haven, Mixamo, Rocketbox, Renderpeople), through Blender with real textures.
@@ -25,7 +25,7 @@ You are taking over **By a Thread**, a browser game for Game Jam Hyderabad 2026 
 7. Close Chrome tabs when you're done with them. Never type my passwords. If something needs a Mac permission, give me the Terminal command.
 
 **What to do, in order (confirm the plan with me first, in a few lines):**
-1. Rescue the unpushed work (above).
+1. Review the draft PRs (above).
 2. Fix the leads' crouched walk (both Sam and Tanu walk in a deep squat in the game renderer; see `04-threads.md` D). Tell me exactly what was wrong for each of them.
 3. Finish the kitchen's Jolt objects, ragdolls, and the interaction keys (E use/take, F inspect, G drop/throw, C crouch, Tab notes, H recall hint).
 4. Build Grace's round of the tower hunt (`10-tower-hunt-design.md`): the hint film, the lift, floors 3/15/21/29 with Joel, Frank and Claire as suspects, the three ways to save Grace, the full chain replay on failure.

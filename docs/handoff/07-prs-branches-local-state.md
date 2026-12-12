@@ -4,6 +4,9 @@
 
 | # | State | Branch | Title |
 |---|---|---|---|
+| 17 | **open, draft** | `claude/kitchen-heavy-jolt` | Kitchen: loose things as real Jolt bodies (work in progress): `loose.js`, `physics.js`, `shatter.js`, `sound.js`, `play.js`, `kitchen.js` |
+| 16 | **open, draft** | `claude/walks-from-capture` | Walk tools from motion capture, and steadier hair (6944cbe, 0fe15d8) |
+| 15 | **open, draft** | `claude/project-thread-i29xit` | Skywalk: baked light fixed, warm loading, a real pebble, crack and bolt shear on Jolt (sparks and tower facades still being added) |
 | 13 | closed (Sam declined) | `claude/t4nu-leads-light` | Switch the leads to t4nu's lighter Sam and Sky |
 | 12 | **merged** 12 Dec 11:58 | `claude/t4nu-leads` | Leads become t4nu's HAIRLINE Sam and Sky, on our walks |
 | 11 | merged 12 Dec 10:31 | `claude/project-thread-i29xit` | Fainter maglock lamp glow at the skywalk door |
@@ -26,7 +29,9 @@ Most early work (before PR 3) was committed straight to `main` from Sam's checko
 | Branch | vs main | What |
 |---|---|---|
 | `main` | | 8901339, 153 commits |
-| `claude/project-thread-i29xit` | 0 ahead on GitHub | Skywalk thread's branch. **11 more commits exist only on Sam's Mac** (see below) |
+| `claude/project-thread-i29xit` | ahead | Skywalk thread's branch, now pushed as draft PR 15 |
+| `claude/walks-from-capture` | 2 ahead | Draft PR 16 (rebuilt walks, hair) |
+| `claude/kitchen-heavy-jolt` | ahead | Draft PR 17 (kitchen Jolt objects) |
 | `claude/project-thread-x079bl` | 6 ahead | PR 9 |
 | `claude/project-thread-l5at8a` | 1 ahead, 125 behind | PR 1 |
 | `frontend/skywalk-home` | 1 ahead, 133 behind | PR 2 |
@@ -36,20 +41,18 @@ Most early work (before PR 3) was committed straight to `main` from Sam's checko
 | `tx4nu-avatars` | 3 ahead | t4nu: 178ae83, 5d9ca13 (hair shaded as a mass, the source of PR 12), ffdefc1 (lighter leads, declined) |
 | `tx4nu-voice` | **33 ahead, 28 behind** | t4nu's big branch: voices (ElevenLabs, `public/voices/<who>/<line>.mp3`, `tools/voices.mjs`, 63 + 171 + 136 lines; chapter III missing 33), speech bubbles (`talk.js`), captions (`captions.js`, held 1.3 s + 0.05 s per character), chapter cards, failure beats (`failure.js`), hints (`hints.js`), kitchen minigames, coins, flick chains, big-push mini mission, levels 3 to 5 as mysteries (gym3/carpark4/studio5) with own mechanics, "vision" = premonition. **Take voices, captions, conversations; skip mini missions** (Sam). When merging t4nu's characters, keep `natural.js` off for files with `userData.gait` (or keep only its wrist/finger part). |
 
-## Only on Sam's Mac (`/Users/apple/Downloads/Game Jam`), checked 12:30 UTC
+## Only on Sam's Mac (`/Users/apple/Downloads/Game Jam`)
 
-**Push or hand these over before anything else, or they are lost to a new account.**
+**Update 12:36 UTC:** the work that was only on Sam's Mac at 12:30 has been pushed as draft PRs: the 11 skywalk commits (PR 15), the 2 local `main` commits 6944cbe and 0fe15d8 (PR 16, branch `claude/walks-from-capture`), and the uncommitted kitchen Jolt edits incl. `src/engine/shatter.js` (PR 17). The uncommitted `src/levels/skywalk1-shots.js` in Sam's checkout is identical to PR 9. Sam's local `main` may still show those 2 commits as ahead of origin until PR 16 merges; don't push them to `main` directly.
 
-| What | Where | Owner |
-|---|---|---|
-| 2 unpushed commits on `main`: 6944cbe "Rebuild people's walks from motion capture, with shoes on the floor, level bags and round elbows and knees"; 0fe15d8 "Let hair hang at a steady pace and stay on the scalp at a jog" | `main` (ahead of origin by 2) | Avatar thread (waiting on a final check before pushing) |
-| 11 unpushed commits on `claude/project-thread-i29xit` (re-bakes, black-bake guard, handrail, bolt head, warm-up and portraits, red lock lamp, Jolt pebble, crack as glass, bolt shear and spall, merges) | worktree `.worktrees/skywalk` | Skywalk thread |
-| Uncommitted edits: `src/engine/loose.js`, `physics.js`, `sound.js`, `src/levels/skywalk1-shots.js`, `src/play.js`, `src/rooms/kitchen.js`; new `src/engine/shatter.js` | working tree | Build thread (kitchen Jolt objects); `skywalk1-shots.js` is the design/skywalk thread's |
-| Untracked screenshots and videos (`docs/specs/screenshots/*.mp4|jpg`: walks, bags, skywalk, feet, kitchen film camera) | working tree | Various; copies are also in the old project's files |
-| `assets-src/` 3.8 GB raw downloads, incl. `reference/Hairline - Blender References/`, `walks/`, `t4nu/`, `mixamo/`, `fab/`, `sketchfab/`, `rocketbox/`, `blender/` scenes, `bake/` | ignored by git | All |
-| `Hairline - Blender References/` (unpacked reference pack, also at `assets-src/reference/`) and the zip `HAIRLINE - Blender reference library.zip` | top of the folder | Sam |
-| Worktrees `.claude/worktrees/wf_30d0bcd3-e42-1` and `-2` (locked, at 860acaa) | | Old review agents; safe to leave |
-| Local branch `frontend/menus` (at e4dd635, old) | | Home thread, superseded |
+Still only on Sam's Mac (not in git by design):
+
+| What | Where |
+|---|---|
+| Untracked screenshots and videos (`docs/specs/screenshots/*.mp4|jpg`) | working tree (copies also in the old project's files) |
+| `assets-src/` 3.8 GB raw downloads, incl. `reference/Hairline - Blender References/`, `walks/`, `t4nu/`, `mixamo/`, `fab/`, `sketchfab/`, `rocketbox/`, `blender/` scenes, `bake/` | ignored by git |
+| `Hairline - Blender References/` and `HAIRLINE - Blender reference library.zip` | top of the folder |
+| Worktrees `.claude/worktrees/wf_30d0bcd3-e42-1` and `-2` (locked), `.worktrees/skywalk`, `.worktrees/frontend` | old sessions' worktrees |
 
 Other things on Sam's Mac: Blender with Blender MCP, ACE-Step 1.5 (`~/Downloads/ACE-Step-1.5`), Claude-Code-Game-Studios (`~/Downloads`), 13 engine libraries (`~/Downloads/gamedev-libs`), Unity 6.7 + `~/Downloads/UnityTrial` (unused), Chrome signed in to Fab, Sketchfab and Mixamo.
 

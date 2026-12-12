@@ -9,14 +9,14 @@ In a new account you will probably run fewer, bigger sessions. Keep the **owners
 ### A. "Build By a Thread game" (the build thread)
 - **Owns:** the engine (`src/engine/*`), level 2 the kitchen (`src/missions/kitchen1*.js`, `src/rooms/kitchen.js`, `tools/blender/kitchen.py`), `main.js`, `play.js`, performance, physics shared code, interaction for the tower hunt.
 - **Done:** scaffold; asset pipeline and ~100 models; kitchen built in Blender with real models (several rebuilds; final to the HAIRLINE references, look locked); photoreal rain integration; mission 1 (now level 2) playable with 41-case spec and 33 automated checks; Rapier then **Jolt** physics and Recast navigation; kitchen chain on Jolt rigid bodies; shove-able crates/stools/bins; natural movement (`actor.js` gaits, staggered steps, lean), feet IK (`feet.js`); ozz-animation; film camera DOF and motion blur (`lens.js`); `warmScene` warm-up; audio on first click; kitchen chain and textures prepared behind the loader; measured character download/GPU cost; checked the 11 rebuilt walk files for the avatar thread.
-- **Doing:** heavy Jolt for every loose kitchen object (19 things, 33 pieces, knock sounds, shattering glass). Code is **uncommitted on Sam's Mac**: `src/engine/loose.js`, `physics.js`, `sound.js`, `src/play.js`, `src/rooms/kitchen.js`, new `src/engine/shatter.js`. Was fixing bins, extinguisher and east-shelf pots that shift while settling.
+- **Doing:** heavy Jolt for every loose kitchen object (19 things, 33 pieces, knock sounds, shattering glass). Pushed as draft **PR 17** (`claude/kitchen-heavy-jolt`): `src/engine/loose.js`, `physics.js`, `sound.js`, `src/play.js`, `src/rooms/kitchen.js`, new `src/engine/shatter.js`. Was fixing bins, extinguisher and east-shelf pots that shift while settling.
 - **Next:** shared ragdolls (skywalk will use them); interaction E use/take, F inspect, G drop/throw (hold to throw), C crouch, Tab notes, H recall hint; kitchen's new saves (pull plug, move strip, cup under the drip); videos to Sam.
 - **Waiting on Sam:** yes/no to shrinking character textures.
 
 ### B. "Build the skywalk escape level" (skywalk thread)
 - **Owns:** level 1: `src/levels/skywalk1*.js`, `src/rooms/skywalk.js`, `src/skywalk-main.js`, `tools/blender/skywalk*.py`, `public/rooms/skywalk/`, `tests/level1-skywalk-edge-cases.js`. Worktree `.worktrees/skywalk`, branch `claude/project-thread-i29xit`.
 - **Done (merged):** PRs 4, 5, 7, 8, 10, 11: level 1 playable, Jolt collapse, visible cause for every link, sparks, amber light, strangers' own models, door glass fix, film fixes, lock lamp glow.
-- **Done (local, 11 commits not pushed):** see 03-status.md "Level 1". All 39 checks pass with t4nu's new leads.
+- **Done (draft PR 15, pushed 12:36 UTC):** see 03-status.md "Level 1". All 39 checks pass with t4nu's new leads.
 - **Doing:** hot-streak sparks; real tower facades with lit floors (the title screen's wide view showed black boxes); verifying PR 9's close shots with the smaller pebble.
 - **Next:** merge those, re-shoot stills, independent review, open the PR; then ragdolls and interactables once the build thread ships them; a harder escape.
 
@@ -29,7 +29,7 @@ In a new account you will probably run fewer, bigger sessions. Keep the **owners
 
 ### D. "Show avatar options for Sam and Tanu" (avatar thread)
 - **Owns:** all characters: `public/characters/*`, `tools/blender/avatar/*`, walks, `assets-src/walks/`.
-- **Done:** many rounds of options (Rocketbox, scans, Fab); Tanu on Fab models (several passes, eye film, 56 face shapes, hair cards, swinging hair); Renderpeople Sam/Grace/Joel/Claire, Rocketbox Frank and strangers with props; source-size textures; glow fix; Mixamo walks, soles, creases, slow stroll; rebuilt walks for 11 people (committed locally on Sam's Mac, 6944cbe and 0fe15d8, not pushed); renders of the leads walking (`leads-walk-film-render.mp4`, `leads-walk-game-renderer.mp4`).
+- **Done:** many rounds of options (Rocketbox, scans, Fab); Tanu on Fab models (several passes, eye film, 56 face shapes, hair cards, swinging hair); Renderpeople Sam/Grace/Joel/Claire, Rocketbox Frank and strangers with props; source-size textures; glow fix; Mixamo walks, soles, creases, slow stroll; rebuilt walks for 11 people and steadier hair (draft PR 16, `claude/walks-from-capture`); renders of the leads walking (`leads-walk-film-render.mp4`, `leads-walk-game-renderer.mp4`).
 - **Doing (started 12:24 UTC):** Sam's question "what is wrong with each of their posture??": both leads walk in a deep crouch in the game renderer (knees bent, hips back and low, torso pitched, hands cupped at the hips). Likely a retarget fault between Mixamo and t4nu's Bip01-style rig (rest pose or hip height) or hip translation scale, plus a baked hand pose. Measuring knees/hips/back against the source capture, then fixing.
 - **Next:** independent check of the 11 rebuilt files, then replace them in the game and push; render the other people walking/jogging (~90 min); check the game on main loads everyone.
 
@@ -42,7 +42,8 @@ In a new account you will probably run fewer, bigger sessions. Keep the **owners
 ### F. "Design home screen and avatars" (home thread)
 - **Owns:** `src/ui/*`, `index.html` loader, `public/home/`, `public/cursor/`, the live lobby.
 - **Done:** logo variations and the mark; menus rebuilt to Sam's reference layout; responsive fixes; cursor; loader; live lobby with avatar; Start/hover bugs; full screen; simpler home (picture only on Continue). Ran as a Remote Control session on Sam's Mac, which went **offline at 12:03 UTC**. Marked done.
-- **Next (if reopened):** whatever Sam asks about menus; a Credits screen for submission.
+- **Doing at handoff (12:36 UTC):** Sam disliked the lobby's bloom; the lobby is switching back to the Blender-rendered background with smaller tiles.
+- **Next:** a Credits screen for submission.
 
 ## Finished or parked threads
 

@@ -28,4 +28,4 @@
 - **Story doc v3** (`2026-12-11-by-a-thread-story.md`) still describes thread sight, knots and two-laptop co-op; much of it is superseded by the levels doc and the tower plan.
 - `README.md` is one line. Needs how to play, controls, credits link, internet note.
 - No music. No credits screen confirmed.
-- The `.worktrees/frontend` and `.worktrees/skywalk` worktrees are marked prunable on Sam's Mac (their folders may be gone); `.worktrees/skywalk` holds the 11 unpushed skywalk commits on branch `claude/project-thread-i29xit` in the main repo's refs, so **push that branch before pruning anything**.
+- Draft PRs 15, 16 and 17 hold the in-flight skywalk, walks and kitchen work; review and merge them with Sam before building on top.

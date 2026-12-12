@@ -52,7 +52,7 @@ State of `main` at 8901339 (12 Dec 2026, 11:58 UTC, PR 12 merged). 153 commits.
 | `hairsway.js` | 137 | Spring chains on hair bones |
 | `input.js` | 47 | Keys and mouse (W A S D or arrows) |
 | `lens.js` | 478 | Film camera: DOF and motion blur, only during films |
-| `loose.js` | 43 | Knock-about rigid bodies (being expanded, uncommitted, by the build thread) |
+| `loose.js` | 43 | Knock-about rigid bodies (expanded in draft PR 17) |
 | `nav.js` | 38 | Recast navmesh paths |
 | `ozz.js`, `ozz/ozz_anim.mjs` | | ozz-animation WASM sampling (built by `tools/ozz/build.sh`) |
 | `people.js` | 27 | Reads `characters.json` |

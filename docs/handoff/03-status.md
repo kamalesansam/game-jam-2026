@@ -7,10 +7,10 @@ As of 12 Dec 2026, 12:30 UTC. "On main" = merged and pushed. "Local" = only on S
 | # | Part | Status |
 |---|---|---|
 | 1 | Loading screen | Done, on main. Real progress, themed animation. |
-| 2 | Home screen, live lobby, menus | Done, on main. Live skywalk behind the menu with the chosen lead breathing and shifting weight. Only the Continue tile has a picture (Sam's "simpler" ask, 11:03 UTC). Layout checked at 10 window sizes. Silver arrow cursor. Settings (typeface, grade, reduced motion, full screen on F). Pause screen. |
+| 2 | Home screen, live lobby, menus | Done, on main. **Being changed at handoff:** Sam disliked the bloom, so the lobby is switching back to the Blender-rendered background with smaller tiles. Live skywalk behind the menu with the chosen lead breathing and shifting weight. Only the Continue tile has a picture (Sam's "simpler" ask, 11:03 UTC). Layout checked at 10 window sizes. Silver arrow cursor. Settings (typeface, grade, reduced motion, full screen on F). Pause screen. |
 | 3 | Lead pick (Sam or Tanu) | Done. Shown from the HAIRLINE reference sheets. |
 | 4 | Opening premonition film (skywalk) | Playable on main as a **36-shot** cut. A **27-shot FD-style recut** is in draft **PR 9**, waiting for Sam to merge. Faces, not silhouettes (Sam's choice). |
-| 5 | Level 1, the skywalk escape | **Playable on main.** Jolt collapse, sparks, amber emergency light, red death cards, restart on death, 39 edge checks pass. More fixes on a local unpushed branch (see 04 and 07). |
+| 5 | Level 1, the skywalk escape | **Playable on main.** Jolt collapse, sparks, amber emergency light, red death cards, restart on death, 39 edge checks pass. More fixes in draft PR 15 (see 04 and 07). |
 | 6 | Aftermath walk, street, lift | **Not built.** |
 | 7 | Level 2, the cafe kitchen (Grace) | **Playable on main**, old rules: premonition, read, two knots cut within 1 s, miss and rewind. Look LOCKED. Chain on Jolt. 33 edge checks pass. Being reworked into the tower-hunt round (Grace first). |
 | 8 | Levels 3 to 5 (gym/Joel, car park/Frank, studio/Claire) | Rooms built and baked in Blender, previewable at `/room.html?room=...`; premonition previews at `/premo-room.html?room=...`. **No gameplay.** Parked by Sam (16:33 UTC 11 Dec: "only one mission"); the new tower design needs them back as floors 3, 21 and 29. Teammate t4nu built separate versions of levels 3 to 5 with mini-games on `tx4nu-voice`; Sam said skip the mini missions. |
@@ -27,7 +27,7 @@ As of 12 Dec 2026, 12:30 UTC. "On main" = merged and pushed. "Local" = only on S
 - The chain: gust, pebble (now 1.6 cm, 3 g, tumbling on Jolt as its own hull, from a shoe), hairline crack (now clear broken glass), bolt shears (head flies off on Jolt), strip, power cut and door lock (lamp turns true red), brace, handrail tears post by post, roof rib, span hinges down. Every link has a visible cause and sparks.
 - Play: hold the door button (E) between 2.0 and 3.0 s, both leads through by 5.4 s. Strangers can't be saved. Four named escape behind you.
 - Win: marks level 1 done (`bat.saved`), Enter goes to the kitchen.
-- **Local unpushed improvements** (branch `claude/project-thread-i29xit` in `.worktrees/skywalk`, 11 commits ahead of `origin/main`): re-baked roof steel and landings (they were black), a guard that stops black bakes shipping, handrail tears with closed ends, bolt head as its own piece, warm-up and prebuilt death-card portraits, true red lock lamp, 1.6 cm Jolt pebble, crack as broken glass, bolt head shearing and glass spall. In progress in that thread: hot-streak sparks, tower facades with lit floors, checking PR 9's close shots with the smaller pebble.
+- **Improvements in draft PR 15** (branch `claude/project-thread-i29xit`, pushed 12:36 UTC): re-baked roof steel and landings (they were black), a guard that stops black bakes shipping, handrail tears with closed ends, bolt head as its own piece, warm-up and prebuilt death-card portraits, true red lock lamp, 1.6 cm Jolt pebble, crack as broken glass, bolt head shearing and glass spall. In progress in that thread: hot-streak sparks, tower facades with lit floors, checking PR 9's close shots with the smaller pebble.
 - Waiting on the build thread: shared ragdolls and E/F/G interaction, so people fall as ragdolls and the escape has things to push/grab.
 
 ## Level 2, the cafe kitchen (detail)
@@ -36,7 +36,7 @@ As of 12 Dec 2026, 12:30 UTC. "On main" = merged and pushed. "Local" = only on S
 - The chain (on Jolt): a bead on the cold pipe over the island drips onto the power strip, then two strands (toaster, tray, skillet, steam lever, steam on the peg; and surge, stuck breaker, hood fan), either freeing the peg and the 31 kg pot rack over Grace.
 - Current rules (old design): two knots (steam lever catch 2.90 to 3.60 s, breaker 3.00 to 3.70 s) cut within 1 s; a miss freezes in clear air, R rewinds. One instruction at a time on screen (no red guide line).
 - Loading: textures, shaders, chain physics and audio prepared behind the loading screen; level-start freeze down from 0.95 s to 0.05 to 0.08 s. One 0.08 s freeze left when the death card draws Grace's portrait.
-- **In progress (uncommitted on Sam's Mac):** every loose thing in the kitchen as a real Jolt object you can knock, push, take and throw (19 things in 33 pieces: 4 wine bottles, tea set pieces, pots and lids...), each with a knock sound; the glass of water shatters into shards (`src/engine/shatter.js`, new). Files touched: `src/engine/loose.js`, `physics.js`, `sound.js`, `src/play.js`, `src/rooms/kitchen.js`.
+- **In progress (draft PR 17, `claude/kitchen-heavy-jolt`):** every loose thing in the kitchen as a real Jolt object you can knock, push, take and throw (19 things in 33 pieces: 4 wine bottles, tea set pieces, pots and lids...), each with a knock sound; the glass of water shatters into shards (`src/engine/shatter.js`, new). Files touched: `src/engine/loose.js`, `physics.js`, `sound.js`, `src/play.js`, `src/rooms/kitchen.js`.
 - **Next:** shared ragdolls; interaction keys (E use/take, F inspect, G drop/throw, C crouch, Tab notes, H recall hint); the new saves (pull the strip's plug, move the strip, cup under the drip); videos for Sam.
 
 ## Characters
@@ -51,7 +51,7 @@ As of 12 Dec 2026, 12:30 UTC. "On main" = merged and pushed. "Local" = only on S
 | Frank | `frank.glb` | Rocketbox Security_Male_01 (MIT) | On main |
 | 4 strangers, 2 crowd | `stranger_*.glb`, `crowd_*.glb` | Rocketbox (MIT), with props skinned to bones (courier bag, toolbag, phone, laptop bag, cleaning trolley) | On main |
 
-- Rebuilt walks for the other 11 people (motion-capture based, shoes on the floor, level bags, rounder elbows/knees) are committed **locally on Sam's Mac** (commits 6944cbe and 0fe15d8 on `main`, not pushed) and in the avatar thread; they replace the game files after one more independent check.
+- Rebuilt walks for the other 11 people (motion-capture based, shoes on the floor, level bags, rounder elbows/knees) are in draft **PR 16** (`claude/walks-from-capture`, commits 6944cbe and 0fe15d8); they replace the game files after one more independent check.
 - Sam's rules for characters: ship at **source texture size**, don't touch anything else on them; antialias on; show Sam each character before it goes in.
 
 ## Front end checklist
