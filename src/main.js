@@ -40,6 +40,7 @@ scene.add(kitchen.group);
 renderer.shadowMap.needsUpdate = true;
 
 const post = makePost(renderer, scene, camera, kitchen.look.post || {});
+let cinema = null, film = null;   // the premonition film, set up below once the mission exists
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   const dpr = Math.min(window.devicePixelRatio, 1.25);
@@ -48,6 +49,7 @@ function resize() {
   post.setSize(w, h, dpr);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  if (cinema) cinema.resize();
 }
 window.addEventListener('resize', resize);
 resize();
@@ -69,15 +71,32 @@ loadStep(loadTotal - 2, 'Setting the chain');
 const mission = await makeKitchenMission({ room: kitchen, play, scene, camera, renderer, cameras: kitchen.cameras });
 loadStep(loadTotal - 1, 'Almost there');
 let lastDt = 0;
-function walk() {
+// The level's premonition film (src/cinema, from the design thread). Loaded only if those files are present, so the
+// game still runs without them: the kitchen then opens straight on its title card.
+const filmFiles = import.meta.glob('./cinema/*.js');
+if (filmFiles['./cinema/cinema.js'] && filmFiles['./cinema/premo-kitchen.js']) {
+  const [{ makeCinema }, { kitchenPremonition }] = await Promise.all([filmFiles['./cinema/cinema.js'](), filmFiles['./cinema/premo-kitchen.js']()]);
+  cinema = makeCinema({ camera, canvas });
+  film = () => kitchenPremonition({ mission, renderer });
+}
+async function walk() {
   controls.enabled = false;
+  play.input.lock();   // inside the click that started the level, so the mouse is captured for after the film
+  hudView.textContent = ''; document.getElementById('hud-title').hidden = true;
+  if (cinema && film && !new URLSearchParams(location.search).has('nofilm')) {
+    // the film plays on the live room: Grace at her mat, the leads out of shot
+    mission.grace.root.visible = true; mission.player.root.visible = false; mission.partner.root.visible = false;
+    mission.grace.teleport(kitchen.data.spots.mat[0], kitchen.data.spots.mat[2]);
+    renderer.shadowMap.autoUpdate = true;
+    await cinema.play(film(), { pose: (t) => mission.pose(t, { lever: null, breaker: null }) });
+  }
   play.start();
   // People move, so shadows are drawn every frame. The room's own shadows are already baked into it,
   // so only the people are drawn into the shadow map: that keeps the extra pass tiny.
   kitchen.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
   renderer.shadowMap.autoUpdate = true;
   play.input.lock();
-  hudView.textContent = ''; hudStats.hidden = !new URLSearchParams(location.search).has('stats'); document.getElementById('hud-title').hidden = true;
+  hudStats.hidden = !new URLSearchParams(location.search).has('stats'); document.getElementById('hud-title').hidden = true;
   mission.start();
 }
 play.input.onLockLost = () => { if (play.active) mission.pause(true); };
@@ -85,6 +104,8 @@ window.addEventListener('blur', () => { if (play.active) mission.pause(true); })
 document.addEventListener('visibilitychange', () => { if (document.hidden && play.active) mission.pause(true); });
 const names = Object.keys(kitchen.cameras);
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'f' || e.key === 'F') return;   // full screen is the menu's (src/ui/menu.js), on every screen
+  if (cinema && cinema.active) { if (e.key === 'Escape') cinema.skip(); return; }
   if (e.key === 'Enter' && !play.active) return walk();
   if (play.active) {
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { const on = !mission.st.paused; mission.pause(on); if (!on) play.input.lock(); }
@@ -119,7 +140,8 @@ renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
   const t = clock.elapsedTime;
   kitchen.tick(t, camera);
-  if (play.active) { play.update(dt); mission.frame(dt, t); } else controls.update();
+  if (cinema && cinema.active) { cinema.tick(dt); mission.grace.update(dt); }
+  else if (play.active) { play.update(dt); mission.frame(dt, t); } else controls.update();
   renderer.info.reset();
   post.render(t);
   warm += dt;
