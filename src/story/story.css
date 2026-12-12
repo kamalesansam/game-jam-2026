@@ -108,18 +108,23 @@
 @media (prefers-reduced-motion: reduce) { #flick .big.pop { animation-duration: .01s; opacity: 1; } }
 
 /* the concept card before the first night */
-#intro { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-rows: 1fr auto auto auto; justify-items: center; gap: 28px; padding: 8vh 6vw 10vh;
+/* It always fits the window: the text, the row of blocks, the gaps and the edges shrink with the window's height, so the
+   "Press Enter to begin" line stays on screen (checked from 380 px tall up; shorter than that, the card scrolls). From
+   900 px tall up it is the size it always was. */
+#intro { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-rows: 1fr auto auto auto; justify-items: center; gap: clamp(8px, 3vh, 28px);
+  padding: clamp(12px, calc(20vh - 108px), 8vh) 6vw clamp(14px, calc(24vh - 126px), 10vh); box-sizing: border-box; overflow: hidden auto;
   background: radial-gradient(ellipse at 50% 70%, #2a1d12 0%, #0d0d10 60%); color: var(--page, #ece7dd); font-family: var(--font-ui, system-ui); transition: opacity .45s; }
 #intro.out { opacity: 0; }
-#intro .lines { display: grid; gap: 22px; align-content: end; max-width: 760px; text-align: center; }
+#intro .lines { display: grid; gap: clamp(8px, 2.4vh, 22px); align-content: end; max-width: 760px; text-align: center; }
 #intro section { opacity: 0; animation: intro-in .7s ease-out forwards; }
-#intro h2 { margin: 0 0 6px; font-size: clamp(26px, 3.4vw, 40px); font-weight: 800; letter-spacing: 0.01em; color: #ffd35a; }
-#intro p { margin: 0; font-size: clamp(16px, 1.6vw, 20px); line-height: 1.5; color: #d9d3c7; }
-#intro .row { display: flex; align-items: flex-end; height: 150px; }
+#intro h2 { margin: 0 0 clamp(2px, 0.8vh, 6px); font-size: clamp(18px, min(3.4vw, 5vh), 40px); font-weight: 800; letter-spacing: 0.01em; color: #ffd35a; }
+#intro p { margin: 0; font-size: clamp(12px, min(1.6vw, 2.7vh), 20px); line-height: 1.5; color: #d9d3c7; }
+/* the blocks are sized in em (src/story/intro.js), so this one font size scales the whole row: 150 px tall at most */
+#intro .row { display: flex; align-items: flex-end; font-size: clamp(4px, 1.13vh, 10px); height: 15em; }
 #intro .row i { display: block; flex: none; border-radius: 2px; background: linear-gradient(#f0c98a, #b37a3c); box-shadow: 0 0 18px rgba(255, 170, 70, 0.25);
   transform-origin: 100% 100%; animation: intro-tip .38s cubic-bezier(.5, 0, .9, .6) forwards; }
 #intro .row i:last-child { background: linear-gradient(#ffcf6b, #d0612a); }
-#intro .boom { font-size: clamp(36px, 5vw, 64px); font-weight: 900; color: #ffd35a; opacity: 0; text-shadow: 0 3px 0 #a2470c, 0 0 40px rgba(255, 140, 40, 0.9);
+#intro .boom { font-size: clamp(22px, min(5vw, 8vh), 64px); font-weight: 900; color: #ffd35a; opacity: 0; text-shadow: 0 3px 0 #a2470c, 0 0 40px rgba(255, 140, 40, 0.9);
   animation: intro-boom 1.2s cubic-bezier(.2, 1.6, .4, 1) forwards; }
 #intro .go { opacity: 0; font-weight: 700; color: #fff; animation: intro-in .6s ease-out forwards, intro-blink 1.6s ease-in-out infinite; }
 #intro.still section, #intro.still .go, #intro.still .boom { animation: none; opacity: 1; }

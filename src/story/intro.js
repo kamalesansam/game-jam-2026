@@ -20,7 +20,8 @@ export function showIntro() {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const el = document.createElement('div'); el.id = 'intro';
   const row = document.createElement('div'); row.className = 'row';
-  for (let i = 0; i < 8; i++) { const b = document.createElement('i'); const h = 10 * 1.42 ** i; b.style.height = `${h}px`; b.style.width = `${Math.max(3, h * 0.2)}px`; b.style.marginRight = `${h * 0.55}px`; b.style.animationDelay = `${0.9 + i * 0.32 * (1 - i * 0.04)}s`; row.append(b); }
+  // sized in em, so the row's font size (story.css, set from the window's height) scales every block together
+  for (let i = 0; i < 8; i++) { const b = document.createElement('i'); const h = 1.42 ** i; b.style.height = `${h.toFixed(3)}em`; b.style.width = `max(3px, ${(h * 0.2).toFixed(3)}em)`; b.style.marginRight = `${(h * 0.55).toFixed(3)}em`; b.style.animationDelay = `${0.9 + i * 0.32 * (1 - i * 0.04)}s`; row.append(b); }
   const boom = document.createElement('b'); boom.className = 'boom'; boom.textContent = 'BIG IMPACT'; boom.style.animationDelay = `${0.9 + 8 * 0.3}s`;
   const text = document.createElement('div'); text.className = 'lines';
   for (const [i, [h, p]] of LINES.entries()) { const d = document.createElement('section'); d.style.animationDelay = `${0.4 + i * 2.6}s`; const t = document.createElement('h2'); t.textContent = h; const q = document.createElement('p'); q.textContent = p; d.append(t, q); text.append(d); }
