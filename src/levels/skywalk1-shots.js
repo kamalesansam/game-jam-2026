@@ -1,34 +1,54 @@
-// The skywalk opening's shot list: where the camera is, shot by shot, while the collapse plays with nobody moving.
-// This file can be replaced wholesale to recut the opening; the level only reads what makeShots returns.
-//
-// Each shot: { to, cam(t) => { pos: [x,y,z], look: [x,y,z], fov }, slow?, cardFor? }
-//   to       chain time (s) the shot holds until. Shots play in order; the next starts when this one's `to` is passed.
-//   cam(t)   the camera for chain time t (world metres: +x east, +y up, north is -z). fov in degrees.
-//   slow     a stranger (kit.strangers[i]): the shot waits for that death, slows into it and cuts to the card.
-//            It moves on at to + 1.5 s if the death has not come.
-//   cardFor  'partner' or 'player': the shot slows and cuts to that lead's card 0.3 s before `to`. Keep a 'partner' shot
-//            followed by a 'player' shot at the end: after the player's card the film whites out to the title.
-//   from     on the first shot only: the chain time the opening starts at (default -0.6). The bolt goes at 0, so
-//            from: -6 gives six calm seconds of everyone walking on before anything fails.
-//
-// The kit: T (chain times: crack, bolt, strip, stripLet, power, brace, rail, railEnd, rib, bearing, partner, you, end),
-// d (room data: bolt, button, door, posts, span...), doorX, strangers[0..3] (strip, brace, rail, rib), four, player,
-// partner, span01(t, a, b) (0..1 ramp), railFront(t) (x the tearing handrail has reached), crackX() (how far the crack
-// has run), strangerX(s) (where a stranger stands when the bolt goes), P(x, y, z).
-// From outside: window.__game.level.setShots(makeShots) swaps them live.
+// The skywalk opening's shot list: the 36-shot film (design doc section 7.1, storyboard
+// docs/superpowers/specs/boards/storyboard-opening.jpg), cut to the chain clock the level plays.
+// The level only reads what makeShots returns; contract in the previous header:
+//   { to, cam(t) => { pos, look, fov }, slow?, cardFor? }, chain time in seconds from 11:10:51, +x east, +y up, north -z.
+// Lenses are given in mm (36 mm wide sensor) and turned into a vertical field of view for a 16:9 screen.
+const fov = (mm) => (2 * Math.atan(Math.tan(Math.atan(18 / mm)) / (16 / 9)) * 180) / Math.PI;
+
 export function makeShots(k) {
   const { T, d, doorX, strangers, span01, railFront, crackX, strangerX: wsx, P } = k;
+  const s = strangers, ease = (t, a, b) => { const u = span01(t, a, b); return u * u * (3 - 2 * u); };
   return [
-    { to: T.crack, cam: (t) => ({ pos: P(d.bolt[0] + 0.55, 0.16, d.bolt[2] + 0.5), look: P(d.bolt[0], 0.02, d.bolt[2]), fov: 30 }) },
-    { to: T.bolt, cam: (t) => { const x = crackX(); return { pos: P(x + 0.7 - 0.25 * span01(t, T.crack, T.bolt), 0.22, 0.85), look: P(x - 0.1, 0.0, 0.25), fov: 34 }; } },
-    { to: T.strip, cam: (t) => ({ pos: P(-4.9 + 0.4 * span01(t, T.bolt, T.strip), 2.55, 1.12), look: P(0.5, 0.8, -0.3), fov: 50 }) },   // high, over the four, as the span drops
-    { to: T.power, cam: (t) => ({ pos: P(wsx(strangers[0]) + 3.0 - 0.3 * span01(t, T.bolt, T.power), 1.1, 0.25), look: P(wsx(strangers[0]) - 0.3, 2.0 - 0.5 * span01(t, T.stripLet, T.power + 0.3), -1.1), fov: 52 }), slow: strangers[0] },
-    { to: T.brace, cam: (t) => ({ pos: P(5.2, 1.6, 0.9), look: P(doorX, 1.2, -0.2), fov: 44 }) },
-    { to: T.rail, cam: (t) => ({ pos: P(wsx(strangers[1]) + 1.9, 1.5, -0.9), look: P(wsx(strangers[1]) - 0.2, 1.4, 0.8), fov: 42 }), slow: strangers[1] },
-    { to: T.railEnd + 0.2, cam: (t) => { const f = railFront(t); return { pos: P(f + 1.2, 1.35, -0.75), look: P(f - 1.4, 1.05, 1.1), fov: 48 }; }, slow: strangers[2] },
-    { to: T.bearing, cam: (t) => ({ pos: P(3.9, 1.7, 0.9), look: P(2.2, 1.3, -1.0), fov: 44 }), slow: strangers[3] },
-    { to: T.partner, cam: (t) => ({ pos: P(-2 + 2 * span01(t, T.bearing, T.partner), 2.6, 18), look: P(0.5, 0.2, 0), fov: 34 }) },
-    { to: T.you, cam: () => ({ pos: P(doorX - 1.1, 1.55, 0.9), look: P(doorX - 0.1, 1.3, -0.7), fov: 40 }), cardFor: 'partner' },
-    { to: T.end, cam: () => ({ pos: P(doorX - 1.3, 1.6, -0.2), look: P(doorX - 0.1, 1.35, 0.6), fov: 38 }), cardFor: 'player' },
+    // 2. inside, the line walking east: long lens from the east door, everyone stacked. Slow pull back. Calm: nothing can fail yet.
+    { from: -6, to: -4.6, cam: (t) => ({ pos: P(doorX - 0.6 + 0.3 * span01(t, -6, -4.6), 1.6, 0.25), look: P(-3.0, 1.45, 0), fov: fov(85) }) },
+    // 3. the east door, its lock light green
+    { to: -3.6, cam: () => ({ pos: P(doorX - 0.35, 1.55, 0.55), look: P(doorX - 4.0, 1.5, -0.1), fov: fov(50) }) },
+    // 4. plants: the light strip's clips overhead, a slow drift
+    { to: -2.4, cam: (t) => ({ pos: P(wsx(s[0]) + 0.9 - 0.2 * span01(t, -3.6, -2.4), 2.2, 0.6), look: P(wsx(s[0]), 3.3, 1.3), fov: fov(85) }) },
+    // 5. the pebble by the bolt cover; feet pass it
+    { to: -1.2, cam: () => ({ pos: P(d.bolt[0] + 0.7, 0.12, d.bolt[2] + 0.55), look: P(d.bolt[0], 0.05, d.bolt[2]), fov: fov(85) }) },
+    // 6. from outside, through the wet glass: the whole line on the span. A slow track west to east.
+    { to: 0.0, cam: (t) => ({ pos: P(-3.2 + 1.6 * span01(t, -1.2, 0.0), 1.5, 4.2), look: P(0.0, 1.3, 0), fov: fov(35) }) },
+    // 7. macro: the pane edge comes down on the pebble. Ping.
+    { to: T.crack, cam: () => ({ pos: P(d.bolt[0] + 0.32, 0.09, d.bolt[2] + 0.3), look: P(d.bolt[0], 0.02, d.bolt[2]), fov: fov(100) }) },
+    // 8. floor level, looking west: the hairline creeps under the four's feet while they walk on. Slow push.
+    { to: T.bolt - 0.25, cam: (t) => { const x = crackX(); return { pos: P(x + 1.6 - 0.4 * span01(t, T.crack, T.bolt), 0.18, 0.75), look: P(x - 0.6, 0.35, 0.1), fov: fov(50) }; } },
+    // 9. Claire on the threshold looks down
+    { to: T.bolt, cam: () => ({ pos: P(d.bolt[0] + 1.1, 1.6, 0.9), look: P(d.bolt[0] - 0.4, 1.45, 0.2), fov: fov(50) }) },
+    // 10-11. the bolt shears; handheld from the west landing as the four scramble back toward camera
+    { to: T.strip, cam: (t) => ({ pos: P(d.bolt[0] - 1.2 + 0.6 * ease(t, T.bolt, T.strip), 1.35, -0.4), look: P(d.bolt[0] + 2.5, 1.2, 0.2), fov: fov(35) }) },
+    // 12-13. stranger 1 turning toward the bang, the strip swinging down above him. Slows into the card.
+    { to: T.power, cam: (t) => ({ pos: P(wsx(s[0]) + 2.2, 1.55, 0.55), look: P(wsx(s[0]), 1.7 + 0.4 * (1 - span01(t, T.strip, T.power)), -0.2), fov: fov(50) }), slow: s[0] },
+    // 15. blackout: the east door's lock light snaps from green to red
+    { to: T.brace, cam: () => ({ pos: P(doorX - 0.35, 1.55, -0.5), look: P(doorX - 3.5, 1.45, 0.2), fov: fov(35) }) },
+    // 16-17. low and wide: the brace springs across at chest height toward stranger 2
+    { to: T.rail - 0.6, cam: (t) => ({ pos: P(wsx(s[1]) + 1.6, 0.7, 0.6), look: P(wsx(s[1]) - 0.3, 1.5, -0.5), fov: fov(24) }), slow: s[1] },
+    // 19-20. you two at the east door, pushing it: locked
+    { to: T.rail, cam: () => ({ pos: P(doorX - 0.3, 1.6, 0.6), look: P(doorX - 2.6, 1.5, -0.1), fov: fov(50) }) },
+    // 22-23. long lens, compressed down the handrail as it rips out of its posts toward camera
+    { to: T.railEnd + 0.2, cam: (t) => { const f = railFront(t); return { pos: P(f + 3.2, 1.15, -1.2), look: P(f - 2.0, 1.05, -1.2), fov: fov(135) }; }, slow: s[2] },
+    // 21. held breath: the whole span, dark, wind through the open bay. Nothing moves.
+    { to: T.rib - 1.0, cam: () => ({ pos: P(-4.4, 2.9, 1.3), look: P(4.0, 0.7, -0.6), fov: fov(18) }) },
+    // 25-26. straight up at the rib splice, then her face
+    { to: T.rib - 0.6, cam: (t) => ({ pos: P(wsx(s[3]) - 0.2, 1.6, 0.0), look: P(wsx(s[3]), 3.4, -0.1), fov: fov(85) }) },
+    { to: T.bearing, cam: () => ({ pos: P(wsx(s[3]) + 1.3, 1.55, 0.6), look: P(wsx(s[3]), 1.6, -0.1), fov: fov(50) }), slow: s[3] },
+    // 28. floor level, looking west, as the floor tilts and everything loose slides past
+    { to: T.bearing + 0.5, cam: () => ({ pos: P(doorX - 2.6, 0.55, 0.3), look: P(-4.0, 0.5, 0), fov: fov(24) }) },
+    // 29. across the dark span: the four on the west landing, watching. Long lens.
+    { to: T.partner, cam: () => ({ pos: P(doorX - 2.2, 1.55, 0.6), look: P(-5.6, 1.5, 0), fov: fov(135) }) },
+    // 30. your partner reaching for you; their card
+    { to: T.you, cam: () => ({ pos: P(doorX - 1.1, 1.55, 0.9), look: P(doorX - 0.1, 1.3, -0.7), fov: fov(50) }), cardFor: 'partner' },
+    // 32. through your eyes: their hand, the red lock light rising away. Your card.
+    { to: T.end, cam: () => ({ pos: P(doorX - 1.3, 1.6, -0.2), look: P(doorX - 0.1, 1.35, 0.6), fov: fov(35) }), cardFor: 'player' },
   ];
 }

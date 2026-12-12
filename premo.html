@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>By a Thread: premonition preview</title>
+    <meta name="description" content="Grace's premonition, played live in the cafe kitchen." />
+    <link rel="stylesheet" href="/src/style.css" />
+    <style>
+      #premo-note { position: fixed; left: 16px; bottom: 16px; z-index: 40; margin: 0; font: 400 14px/1.4 var(--font-ui); color: var(--page); background: color-mix(in srgb, var(--dark) 80%, transparent); padding: 8px 12px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage" aria-label="Grace's premonition"></canvas>
+    <p id="premo-note">Loading the kitchen.</p>
+    <script type="module" src="/src/premo-main.js"></script>
+  </body>
+</html>
