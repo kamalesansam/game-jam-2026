@@ -97,6 +97,7 @@ Tools used: Claude (Anthropic), through Claude Code.
 | Reference images for the look of each room | Supplied by Sam as AI-generated concept images. They are references only and are not in the game. |
 | 3D models and textures | Not AI-generated. They are the third-party assets credited above. |
 | Scene layout, lighting and materials | Written as Blender and three.js code by Claude under Sam's direction. |
+| Character voices | Text to speech only. No one's voice is recorded. 199 lines use ElevenLabs premade voices, and 59 lines use Kokoro-82M, an open model run offline. The lines are written by the team. |
 
 This table is updated as the game grows. Music, voices and writing will be added here when they exist.
 
@@ -134,7 +135,32 @@ Credit line for the Oculus files: "Oculus Audio Pack 01" by Oculus VR, LLC (http
 
 Nothing is synthesized. Every sound in the game is one of the recordings listed above, played as it is or with a small change of pitch and level (src/engine/sound.js).
 
+## Offline voices (public/voices, 59 files)
+
+The lines ElevenLabs did not cover (skywalk and weigh, gym, and the four skywalk strangers) are text to speech made offline with Kokoro-82M, run through kokoro-onnx by tools/tts-offline.py. No one's voice is recorded. Each stand-in voice is the closest match, by gender, age and accent, to the ElevenLabs premade voice it replaces.
+
+| Speaker in the game | Kokoro voice | Closest ElevenLabs premade voice |
+|---|---|---|
+| Sam | am_liam | Liam |
+| Tanu | af_sarah | Sarah |
+| Grace | bf_lily | Lily |
+| Joel | am_michael | Chris |
+| Frank | am_onyx | Bill |
+| Claire | bf_alice | Alice |
+| Meera (stranger) | af_bella | Matilda |
+| Ravi (stranger) | am_adam | Brian |
+| Joseph (stranger) | bm_daniel | Daniel |
+| Ana (stranger) | af_river | Charlotte |
+
+| Part | Licence | Source |
+|---|---|---|
+| Kokoro-82M model (kokoro-v1.0.onnx) and voice file (voices-v1.0.bin) | Apache 2.0 | https://huggingface.co/hexgrad/Kokoro-82M |
+| kokoro-onnx 0.6.1, the Python runner | Not stated on its PyPI page. Check the repository. | https://github.com/thewh1teagle/kokoro-onnx |
+| ONNX Runtime | MIT | https://onnxruntime.ai |
+| espeak-ng, for phonemes (bundled through espeakng-loader) | GPL-3.0. Used while the lines are made, never shipped. | https://github.com/espeak-ng/espeak-ng |
+| FFmpeg, MP3 encoding (LAME) | LGPL or GPL, depending on the build. Used while the lines are made, never shipped. | https://ffmpeg.org |
+
 ## Made during the jam: small beginnings, story and sound (src/story, kitchen level)
 
 - The kitchen's small-beginning tasks (carry the jug, move the skillet, talk Grace away, the timed cut), coins, the Grace conversation, Sam and Tanu's lines, and the vision captions: designed with the team and written as code by Claude (Anthropic).
-- Character voices: AI-generated with ElevenLabs (text to speech, model eleven_multilingual_v2), from lines written for the game. Premade voices: Liam (Sam), Sarah (Tanu), Lily (Grace). Files in public/voices, made with voices.html / tools/voices.mjs from src/story/voice-lines.json.
+- Character voices, text to speech only (no one's voice is recorded). 199 lines are ElevenLabs premade voices (model eleven_multilingual_v2), made with voices.html and tools/voices.mjs from src/story/voice-lines.json. The other 59 lines are Kokoro-82M, made offline with tools/tts-offline.py: see "Offline voices" above.

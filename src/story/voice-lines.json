@@ -982,5 +982,53 @@
  {
   "speaker": "tanu",
   "text": "One step to the left. That was all it took."
+ },
+ {
+  "speaker": "stranger_strip",
+  "text": "Me? I was only looking at the view."
+ },
+ {
+  "speaker": "stranger_strip",
+  "text": "Fine, lead the way."
+ },
+ {
+  "speaker": "stranger_strip",
+  "text": "Here? All right."
+ },
+ {
+  "speaker": "stranger_brace",
+  "text": "Is something wrong with the floor?"
+ },
+ {
+  "speaker": "stranger_brace",
+  "text": "Okay, okay. I am coming."
+ },
+ {
+  "speaker": "stranger_brace",
+  "text": "Waiting."
+ },
+ {
+  "speaker": "stranger_rail",
+  "text": "You work here?"
+ },
+ {
+  "speaker": "stranger_rail",
+  "text": "Sure, why not."
+ },
+ {
+  "speaker": "stranger_rail",
+  "text": "Fine by me."
+ },
+ {
+  "speaker": "stranger_rib",
+  "text": "Sorry, am I in the way?"
+ },
+ {
+  "speaker": "stranger_rib",
+  "text": "Lead on."
+ },
+ {
+  "speaker": "stranger_rib",
+  "text": "I will stay here."
  }
 ]
