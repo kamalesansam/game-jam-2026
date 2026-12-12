@@ -8,6 +8,7 @@ import { makeChainPhysics } from './kitchen1-physics.js';
 import { coins } from '../story/coins.js';
 import { makeTalk } from '../story/talk.js';
 import { failure } from '../story/failure.js';
+import { waitUnpaused } from '../story/wait.js';
 import { makeMarks } from '../engine/interact-mark.js';
 import '../story/story.css';
 
@@ -576,13 +577,16 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (phase === 'done') {
       hud.result(null); hud.tip(TEXT.next, 6);
       // who was saved and from what, then the vision of what would have happened; when it ends, on to the gym.
-      // Without a film (or if the screen fails) the five-second count in step() moves on instead.
+      // Without a film (or if the screen fails) a five-second wait moves on instead. Both run on the wall clock
+      // (the film has its own time limit in main.js), so a background tab moves on too; a pause holds them.
+      const tok = st.doneTok = {};
+      const go = () => { if (st.doneTok === tok && st.phase === 'done' && !st.leaving) { st.leaving = true; location.assign(NEXT_ROOM); } };
+      const fallback = () => { if (st.doneTok !== tok) return; st.inVision = false; st.moveOn = waitUnpaused(NEXT_AFTER * 1000, () => st.paused); st.moveOn.promise.then((ok) => { if (ok) go(); }); };
       if (mission.vision) {
         st.inVision = true;
         failure.show({ who: { top: 'The cafe kitchen', name: WHO.won, line: WHO.wonLine }, vision: mission.vision })
-          .then((r) => { if (r.cancelled || st.phase !== 'done') { st.inVision = false; return; } if (!st.leaving) { st.leaving = true; location.assign(NEXT_ROOM); } })
-          .catch(() => { st.inVision = false; st.t = 0; });
-      }
+          .then((r) => { st.inVision = false; if (!r.cancelled) go(); }, fallback);
+      } else fallback();
     }
   }
 
@@ -639,7 +643,6 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     }
     if (st.phase === 'done') {
       stepGrace(dt, true); stepPartner(dt);
-      if (!st.inVision && st.t >= NEXT_AFTER && !st.leaving) { st.leaving = true; location.assign(NEXT_ROOM); }   // the thread moves on by itself
     }
   }
   st.rewind = false;
@@ -724,7 +727,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (lead !== player.id && lead === partner.id) player.swapLook(partner);
       for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('hum', true); st.paused = false; play.frozen = false; hud.show(true);
       st.intro = false; talk.show(true); coins.show(true); enter('card'); },
-    stop() { marks.show(false); closeChat(); hud.clearLabels(); if (st.inVision) { st.inVision = false; failure.cancel(); }
+    stop() { marks.show(false); closeChat(); hud.clearLabels(); st.doneTok = null; if (st.moveOn) { st.moveOn.cancel(); st.moveOn = null; } if (st.inVision) { st.inVision = false; failure.cancel(); }
       talk.show(false); coins.show(false); panel.hidden = true; for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on || !!st.failing; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
     restart() { st.paused = false; if (st.failing) { st.failing = null; failure.cancel(); } play.frozen = false; this.start(); },

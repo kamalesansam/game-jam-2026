@@ -5,6 +5,7 @@ import { buildKitchen } from './rooms/kitchen.js';
 import { makePlay } from './play.js';
 import { makeKitchenMission, NEXT_ROOM } from './missions/kitchen1.js';
 import { sound } from './engine/sound.js';
+import { waitUnpaused } from './story/wait.js';
 import { minigameOpen } from './story/minigames.js';
 import { showIntro, showChapter, introOpen, introDue } from './story/intro.js';
 let introSeen = false;
@@ -87,8 +88,13 @@ if (filmFiles['./cinema/cinema.js'] && filmFiles['./cinema/premo-kitchen.js']) {
     const fov = camera.fov, seen = [mission.player.root.visible, mission.partner.root.visible];
     mission.player.root.visible = false; mission.partner.root.visible = false;
     mission.grace.root.visible = true; mission.grace.teleport(kitchen.data.spots.mat[0], kitchen.data.spots.mat[2]);
-    try { await cinema.play(film(), { pose: (t) => mission.pose(t, { lever: null, breaker: null }) }); }
-    finally { mission.player.root.visible = seen[0]; mission.partner.root.visible = seen[1]; camera.fov = fov; camera.updateProjectionMatrix(); }
+    // the film is drawn on animation frames, which stop in a background tab: past its length plus two seconds
+    // (paused time not counted) it is skipped, so the round always moves on
+    const shots = film(), secs = shots.reduce((a, s) => a + (s.dur || (s.card ? 3.6 : 0)), 0);
+    const limit = waitUnpaused((secs + 2) * 1000, () => mission.st.paused);
+    limit.promise.then((up) => { if (up) cinema.skip(); });
+    try { await cinema.play(shots, { pose: (t) => mission.pose(t, { lever: null, breaker: null }) }); }
+    finally { limit.cancel(); mission.player.root.visible = seen[0]; mission.partner.root.visible = seen[1]; camera.fov = fov; camera.updateProjectionMatrix(); }
   };
 }
 // walk({ film: false }) opens the level without the film, as ?nofilm does: the edge checks use it, because with no film

@@ -5,6 +5,7 @@ import { makeHud } from '../missions/hud.js';
 import { sound } from '../engine/sound.js';
 import { makeDeathCard, portraitOf } from '../ui/deathcard.js';
 import { failure } from '../story/failure.js';
+import { waitUnpaused } from '../story/wait.js';
 import { HairSway } from '../engine/hairsway.js';
 import { makeShots } from './skywalk1-shots.js';
 import { captions } from '../story/captions.js';
@@ -438,7 +439,18 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       talk.say([[partner, 'We made it. All of us.'], [player, 'Because we saw the pebble first.']], { interrupt: true });
       sound.play('saved'); st.winT = 0; st.said = null; hud.tip('', 0.01); hud.unlabel('release'); }
     if (phase === 'done') {
-      st.doneT = 0; st.leaving = false; st.visionTried = false; st.inVision = false;   // the win card, then the vision, then the kitchen (five seconds if the vision cannot play)
+      // the win card for 2.5 s, then who was saved, the vision, and the kitchen. The waits run on the wall clock, so a
+      // background tab moves on too; a pause holds them. If the vision cannot play, the kitchen opens at once.
+      st.leaving = false; st.inVision = false;
+      const tok = st.doneTok = {};
+      const go = () => { if (st.doneTok === tok) level.leave('/?level=2'); };
+      if (st.moveOn) st.moveOn.cancel();
+      st.moveOn = waitUnpaused(2500, () => st.paused);
+      st.moveOn.promise.then((ok) => {
+        if (!ok || st.doneTok !== tok || st.phase !== 'done' || st.leaving) return;
+        st.inVision = true; hud.result(null);
+        winVision().then((r) => { st.inVision = false; if (!r.cancelled) go(); }, () => { st.inVision = false; go(); });
+      });
       if (st.held) {
         hud.result('The glass held.', 'One small step, and the pebble only pinged. ' + TEXT.winSmall);
         if (!st.paid) { st.paid = true; coins.add(50, 'the glass held'); }
@@ -551,13 +563,6 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (st.phase === 'done') {
       if (!st.held) stepThrough(dt);
       if (input.hit('KeyR')) { enter('weigh'); return; }
-      if (!st.leaving && !st.inVision) {   // a pause stops the count
-        st.doneT += dt;
-        if (st.doneT >= 2.5 && !st.visionTried) {
-          st.visionTried = true; st.inVision = true; hud.result(null);
-          winVision().then((r) => { st.inVision = false; if (!r.cancelled) level.leave('/?level=2'); }).catch(() => { st.inVision = false; st.phase = 'done'; });
-        } else if (st.doneT >= 5) level.leave('/?level=2');   // on to the kitchen, as Enter does
-      }
     }
   }
 
@@ -639,7 +644,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     play.cinema = { pos: clearOfPeople(c.pos), look: c.look };
     if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
   }
-  function skip() { if (st.phase !== 'premo' || performance.now() - (st.premoAt || 0) < 1000) return; clearOfPeople([0, 99, 0]); card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.timeScale = 1; white.style.opacity = '0'; premoEnd(); }
+  function skip(force = false) { if (st.phase !== 'premo' || (!force && performance.now() - (st.premoAt || 0) < 1000)) return; clearOfPeople([0, 99, 0]); card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.timeScale = 1; white.style.opacity = '0'; premoEnd(); }
   // the opening goes on to the title card; a vision replayed at the end of a round hands back to whoever asked for it
   function premoEnd() {
     const r = st.visionFor;
@@ -648,7 +653,21 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
   // play the opening film again (from the end of a round): resolves when it ends or Space skips it
   function replayVision() {
-    return new Promise((resolve) => { st.visionFor = resolve; st.doom = null; enter('premo'); hud.keys('Space skips the vision. Esc pauses it.', 4); });
+    return new Promise((resolve) => {
+      st.visionFor = resolve; st.doom = null; enter('premo'); hud.keys('Space skips the vision. Esc pauses it.', 4);
+      // the film runs on animation frames, which stop in a background tab: past its length plus two seconds
+      // (paused time not counted) it ends anyway
+      const limit = waitUnpaused((visionLength() + 2) * 1000, () => st.paused);
+      limit.promise.then((up) => { if (up && st.visionFor === resolve && st.phase === 'premo') skip(true); });
+      st.visionLimit = limit;
+    }).finally(() => { if (st.visionLimit) { st.visionLimit.cancel(); st.visionLimit = null; } });
+  }
+  // the opening's length in real seconds, generously: the chain time, each caption's reading time, the slow-motion
+  // deaths and their cards, and the white-out
+  function visionLength() {
+    let s = T.end - premoFrom() + 0.9;
+    for (const sh of SHOTS) s += (sh.caption ? 1.3 + sh.caption.length * 0.05 : 0) + (sh.slow ? RAMP + HOLD + card.duration('film') : 0) + (sh.cardFor ? card.duration('film') : 0);
+    return s;
   }
   // the wedge as it is, to put back after a replayed vision (the opening lays it on the floor again)
   function wedgeState(s) {
