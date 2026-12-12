@@ -252,12 +252,15 @@ function tile(cls, icon, img, name, help, fn) {
 }
 function home() {
   const saved = store.get('progress', null);
-  const m = MISSIONS.find((x) => x.id === (saved?.mission || 1));
+  // Continue opens the first open chapter that is not done yet, so a stale saved place never skips chapter 1
+  const todo = openLevels().find((l) => !doneLevels().includes(l.id));
+  const m = todo || MISSIONS.find((x) => x.id === (saved?.mission || 1));
+  const first = LEVELS.find((l) => l.id === firstLevel()) || LEVELS[0];
   const lead = LEADS.find((l) => l.id === state.lead);
   screen('home', [
     el('div', { class: 'hub' },
-      tile('banner', 'play', m.img, saved ? 'Continue' : 'Start the story', `Level ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, () => (saved ? start(m.id) : modePick())),
-      tile('', 'fresh', '/home/skywalk.jpg', 'New game', 'Play alone or with a partner', modePick),
+      tile('banner', 'play', m.img, saved ? 'Continue' : 'Start the story', `Chapter ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, () => (saved ? start(m.id) : modePick())),
+      tile('', 'fresh', '/home/skywalk.jpg', 'New game', `Chapter ${first.id}, ${first.name.toLowerCase()}. Play alone or with a partner`, modePick),
       tile('', 'together', '/home/tile-together.jpg', 'Play together', 'Two laptops, one room code', together),
       tile('', 'missions', '/home/tile-missions.jpg', 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions),
       tile('', 'howto', '/home/tile-howto.jpg', 'How to play', 'The keys and the thread', howTo),
@@ -647,6 +650,6 @@ const goNow = new URLSearchParams(location.search).has('go');
     live?.loaded.then(() => { if (state.tab === 'home' && !root.hidden && !root.classList.contains('behind')) { live.wanted = true; live.setLead(state.lead); live.start(); } });
   }
   const l = LEVELS.find((x) => x.id === goLevel && !x.page);
-  if (l && l.open && goNow && window.__game) { hide(); window.__game.walk({ go: true }); }   // the hand-off: straight in, the vision first
+  if (l && l.open && goNow && window.__game) { store.set('progress', { mission: l.id }); hide(); window.__game.walk({ go: true }); }   // the hand-off: straight in, the vision first
   else if (l && l.open) start(l.id);
 });
