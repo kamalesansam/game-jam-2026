@@ -1,5 +1,6 @@
-// Tanu (Rocketbox Female_Adult_08, as built by tools/blender/export_character.py at source texture size) with brown
-// 'baddie' make-up, warm brown skin and red hair highlights (baddie.py), then 1024 textures and alpha-tested hair.
+// Tanu (Rocketbox Female_Adult_08, as built by tools/blender/export_character.py at source texture size) with red
+// highlights in her hair (baddie.py), then 1024 textures and alpha-tested hair. Her face and skin stay as the model's
+// own. The brown 'baddie' make-up with a warmer skin tone is only painted when TANU_MAKEUP=1 (the team had it removed).
 //   IN=<exported f08.glb> OUT=public/characters/tanu.glb node tools/avatar/tanu_baddie.mjs
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';

@@ -16,7 +16,7 @@
     "file": "tanu.glb",
     "height": 1.73,
     "clips": "tanu.glb",
-    "note": "Tanu (12 Dec night): Microsoft Rocketbox Female_Adult_08 (MIT), exported with its own female idle, walk and run clips by tools/blender/export_character.py, textures at 1024 (tools/avatar/shrink_textures.mjs), hair alpha-tested (tools/avatar/rocketbox_hair_mask.mjs). Brown make-up, warm skin tone and red hair highlights painted on her textures by tools/avatar/tanu_baddie.mjs (baddie.py). Clips inside the GLB: idle, walk, jog, reach.",
+    "note": "Tanu (12 Dec night): Microsoft Rocketbox Female_Adult_08 (MIT), exported with its own female idle, walk and run clips by tools/blender/export_character.py, textures at 1024 (tools/avatar/shrink_textures.mjs), hair alpha-tested (tools/avatar/rocketbox_hair_mask.mjs). Red hair highlights painted on her hair textures by tools/avatar/tanu_baddie.mjs (baddie.py); her face and skin are the model's own (the make-up pass was removed). Clips inside the GLB: idle, walk, jog, reach.",
     "natural": true
   },
   "grace": {
