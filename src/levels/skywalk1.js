@@ -4,22 +4,23 @@ import { loadPerson } from '../engine/people.js';
 import { makeHud } from '../missions/hud.js';
 import { sound } from '../engine/sound.js';
 import { makeDeathCard, portraitOf } from '../ui/deathcard.js';
-import { HairSway } from '../engine/hairsway.js';
 import { makeShots } from './skywalk1-shots.js';
+import { makeSparks } from './skywalk1-sparks.js';
+import { makeCollapse } from './skywalk1-physics.js';
 
 // Level 1, the glass skywalk, 24 floors up. Design: docs/superpowers/specs (draft 5), section "Level 1".
-// The collapse is one continuous chain. Every moving thing is posed from the chain clock alone (pose(t)), with each
-// piece following a falling-body or hinged-rod curve worked out once at load. So the chain runs the same on every
-// machine, can be slowed for the cut-aways and wound back for the restart, and a death can be seen coming:
+// The collapse is one continuous chain on real physics (skywalk1-physics.js): the span, the strip, the braces, the rails,
+// the pebble, grit and glass are Jolt rigid bodies, simulated once at load and read back from the chain clock alone
+// (pose(t)). So the chain runs the same on every machine, can be slowed for the cut-aways and wound back for the restart, and a death can be seen coming:
 // a hazard is checked at t + LEAD, so the slow motion starts before contact and the card cuts in just before it.
 export const T = {
   crack: 0.4, bolt: 2.2, react: 2.5, strip: 2.6, stripLet: 2.78, holdFrom: 2.0, power: 3.0, brace: 3.4,
   rail: 4.8, railEnd: 5.4, rib: 6.2, bearing: 7.4, partner: 8.4, you: 9.0, end: 9.8,
 };
+const EMERGENCY = 1.1;           // candela of each amber battery lamp after the power cut
 const LEAD = 0.2;               // chain seconds between a death being certain and the contact
 const SLOW = 0.12, RAMP = 0.25, HOLD = 0.5;   // design doc 5.1: ramp to 0.12 speed over 0.25 s, hold half a second
 const REACH = 0.95, FACING = Math.PI / 3;
-const G = 9.81;
 const TEXT = {
   card1: '11:10:51 PM. The skywalk.', card2: 'It has not happened yet. Get off the glass.',
   send: 'Look at the button by the door and press Q. Your partner will hold it.',
@@ -34,15 +35,6 @@ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const span01 = (t, a, b) => clamp01((t - a) / (b - a));
 const ease = (k) => k * k * (3 - 2 * k);
 const V = (a) => new THREE.Vector3().fromArray(a);
-
-// A rod of length L hinged at one end, let go at angle a0 from upright (or, with fromLevel, a0 down from level):
-// theta'' = (3g / 2L) * sin(theta), starting at angular speed w0 (the kick of whatever let it go). Integrated once, read back as a table.
-function hingedRod(L, a0, until, stop = Math.PI / 2, w0 = 0, fromLevel = false) {
-  const dt = 1 / 600, k = (3 * G) / (2 * L), out = [a0];
-  let a = a0, w = w0;
-  for (let t = dt; t <= until; t += dt) { w += k * (fromLevel ? Math.cos(a) : Math.sin(a)) * dt; a = Math.min(stop, a + w * dt); out.push(a); }
-  return (tau) => (tau <= 0 ? a0 : out[Math.min(out.length - 1, Math.floor(tau / dt))]);
-}
 
 export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) {
   const d = room.data, hud = makeHud(camera), card = makeDeathCard();
@@ -62,7 +54,6 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     p.attach(obj); return p;
   };
   // light strip: hangs from its east hanger, swings down, then that hanger rips too
-  const stripL = d.strip.p1[0] - d.strip.p0[0];
   const stripPivot = pivotFor(parts.strip_w, V(d.strip.p1));
   if (parts.strip_w_glow) stripPivot.attach(parts.strip_w_glow);
   // the two web braces (south panel: the cross brace, north panel: the roof rib), each hinged at its bottom chord
@@ -79,39 +70,26 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     const at = new THREE.Vector3(d.posts[i + 1], d.rail.y, d.rail.z);
     rails.push({ piv: pivotFor(parts['rail_' + i], at), xa: d.posts[i], xb: d.posts[i + 1] });
   }
-  const railFront = (t) => x0 + (x1 - x0) * span01(t, T.rail, T.railEnd);
+  const braceMid = (brace.x[0] + brace.x[1]) / 2, bayI = Math.max(0, d.posts.findIndex((x, i) => x <= braceMid && d.posts[i + 1] > braceMid));
+  const BAY = [d.posts[bayI], d.posts[bayI + 1]];
+  // the rail tears east from the bay the brace burst
+  const railFront = (t) => BAY[0] + (x1 - BAY[0]) * span01(t, T.rail, T.railEnd);
   // the crack runs from the bolt along the floor glass: shown up to a moving plane
   const crackEnd = d.crack[d.crack.length - 1][0];
-  const crackPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), x0);
+  const crackPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), x0), crackBack = new THREE.Plane(new THREE.Vector3(1, 0, 0), -x0);
+  // where the crack has got to, in world terms with the span at rest; carried by the span's move since rest each pose
+  const crackFront = crackPlane.clone(), crackRear = crackBack.clone(), spanMove = new THREE.Matrix4();
+  span.updateMatrixWorld(true);
+  const spanRestInv = span.matrixWorld.clone().invert();
   renderer.localClippingEnabled = true;
-  // the pack's red glow in the crack, held under the lamps' brightness so it reads as light in the glass, not a mark on screen
-  for (const n of ['sw_crack', 'sw_crack_edge']) parts[n]?.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.clippingPlanes = [crackPlane]; m.material.emissiveIntensity = Math.min(m.material.emissiveIntensity ?? 1, 1) * 0.35; } });
-  const pebbleRest = parts.sw_pebble ? parts.sw_pebble.position.clone() : null;
+  // the crack catches the light the way broken glass does: pale and silvery (Sam ruled out red guide lines)
+  for (const n of ['sw_crack', 'sw_crack_edge']) parts[n]?.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.clippingPlanes = [crackPlane, crackBack]; m.material.color?.set(0xe4ecef); m.material.emissive?.set(0x9aa6ab); m.material.emissiveIntensity = 0.12; m.material.roughness = 0.15; m.material.metalness = 0.3; } });
 
-  // motion curves, once
-  const stripSwing = hingedRod(stripL, 0.0, 1.2, Math.PI / 2, 0, true);           // from level, about the east hanger
-  const braceFall = hingedRod(brace.h, 0.04, 2.0, Math.acos(Math.min(1, 1.6 / brace.h)), 1.1);   // sheared at the top, kicked in   // comes to rest across the tube
-  const ribFall = hingedRod(rib.h, 0.04, 2.0, Math.acos(Math.min(1, 1.6 / rib.h)), 1.1);
-  const spanFall = hingedRod(x1 - x0, 0.0055, 4.0, 1.35, 0.3);   // the bearing lets go with a lurch                    // about the east bearing, west end first
-  // the strip: swings down about its east hanger, that hanger rips while it swings, it falls turning, the low end
-  // lands, and the high end comes down after it until the strip lies on the walkway
-  const pv = d.span.pivot, yP = d.strip.p1[1], xP = d.strip.p1[0];
-  const sw1 = stripSwing(T.stripLet - T.strip), swW = (stripSwing(T.stripLet - T.strip + 0.01) - sw1) / 0.01;
-  const freeFall = (tau) => ({ a: Math.min(Math.PI / 2, sw1 + swW * tau), y: yP - 0.5 * G * tau * tau });
-  let landT = 1;
-  for (let tau = 0; tau < 2; tau += 0.001) { const f = freeFall(tau); if (f.y - stripL * Math.sin(f.a) < 0.03) { landT = tau; break; } }
-  const land = freeFall(landT), lowX = xP - stripL * Math.cos(land.a);
-  const stripAt = (t) => {   // where the east hanger end is (x, y) and the strip's angle down from level
-    if (t < T.strip) return { x: xP, y: yP, a: 0 };
-    if (t < T.stripLet) return { x: xP, y: yP, a: stripSwing(t - T.strip) };
-    const tau = t - T.stripLet;
-    if (tau < landT) { const f = freeFall(tau); return { x: xP, y: f.y, a: f.a }; }
-    const s2 = tau - landT, y = Math.max(0.04, land.y - G * landT * s2 - 0.5 * G * s2 * s2);
-    const a = Math.asin(clamp01((y - 0.03) / stripL));
-    return { x: lowX + stripL * Math.cos(a), y, a };
-  };
-  const stripRest = stripAt(T.stripLet + landT + 2);
-  const spanAngle = (t) => (t < T.bolt ? 0 : t < T.bearing ? 0.05 / (x1 - x0) : spanFall(t - T.bearing));
+  // the pebble comes in on the courier's shoe, pops out on the threshold plate and skitters into the glass joint by the
+  // bolt cover (CHIP), where the gust's pane edge closes on it and chips the glass. The crack runs from that chip.
+  const POP = -7.0, CHIP = [d.crack[2][0], 0, d.crack[2][2]];
+  const pebbleHalf = parts.sw_pebble ? new THREE.Box3().setFromObject(parts.sw_pebble, true).getSize(new THREE.Vector3()).y / 2 : 0.01;
+  const pebblePivot = parts.sw_pebble ? pivotFor(parts.sw_pebble, parts.sw_pebble.getWorldPosition(new THREE.Vector3())) : null;
 
   // ------------------------------------------------------------ people
   const player = play.player;
@@ -129,17 +107,14 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     { a: await mk('frank', -7.0, -0.1), x: -7.0, z: -0.1, delay: 0.35 },
     { a: await mk('claire', -6.0, 0.6), x: -6.0, z: 0.6, delay: 0.25 },
   ];
-  // the strangers on the span: each is where one link of the chain lands. They stand in on the temporary body,
-  // recoloured, until the four stranger models arrive.
+  // the strangers on the span: each is where one link of the chain lands. Each has their own model (characters.json).
   const strangers = [
-    { a: await mk('stranger_strip', 0, 0, 0x9c8f86, 'temp'), x: -4.0, z: -1.02, v: 0.26, hit: 'strip' },
-    { a: await mk('stranger_brace', 0, 0, 0x7f8a95, 'temp'), x: -2.75, z: 0.62, v: 0.25, hit: 'brace' },
-    { a: await mk('stranger_rail', 0, 0, 0xa0927e, 'temp'), x: 0.3, z: 0.86, v: 0.3, hit: 'rail' },
-    { a: await mk('stranger_rib', 0, 0, 0x8c9a9c, 'temp'), x: 1.7, z: -0.7, v: 0.28, hit: 'rib' },
+    { a: await mk('stranger_strip', 0, 0, null, 'stranger_cleaner'), x: -4.0, z: -1.02, v: 0.26, hit: 'strip' },
+    { a: await mk('stranger_brace', 0, 0, null, 'stranger_courier'), x: -2.75, z: 0.62, v: 0.25, hit: 'brace' },
+    { a: await mk('stranger_rail', 0, 0, null, 'stranger_office'), x: 0.3, z: 0.86, v: 0.3, hit: 'rail' },
+    { a: await mk('stranger_rib', 0, 0, null, 'stranger_technician'), x: 1.7, z: -0.7, v: 0.28, hit: 'rib' },
   ];
   const crowd = [...four.map((f) => f.a), ...strangers.map((s) => s.a)];
-  // long hair swings after the body has been posed (the avatar thread's hair bones; inert on a model without them)
-  const sways = [player, partner, ...crowd].map((a) => [a, new HairSway(a.look.model)]);
   const portraits = new Map();
   const portrait = (a) => { if (!portraits.has(a)) portraits.set(a, portraitOf(renderer, a.look)); return portraits.get(a); };
 
@@ -147,11 +122,68 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   function fourAt(f, t, out) {
     const turn = T.bolt + 0.3 + f.delay, walkTo = Math.max(-9.2, f.x + 0.42 * Math.min(t, turn));
     if (t < turn) return out.set(walkTo, 0, f.z);
-    const run = (t - turn) * 3.0, back = walkTo - run;
-    return out.set(Math.max(back, -9.5), 0, f.z * (back < -6.4 ? 0.4 : 1));
+    // from 0.42 m/s east to 3 m/s west with a quarter-second turn: v = -3 + 3.42 e^(-u/0.25), integrated
+    const u = t - turn, back = walkTo - 3.0 * u + 3.42 * 0.25 * (1 - Math.exp(-u / 0.25));
+    return out.set(Math.max(back, -9.5), 0, f.z * (1 - 0.6 * ease(span01(-back, 5.9, 6.9))));
   }
   // a stranger walks east until the bolt goes, then stands looking back at the noise
   const strangerAt = (s, t, out) => out.set(s.x + s.v * Math.min(t, T.bolt), 0, s.z);
+
+  // a loose prop out of a stranger's model (the office worker's phone, the courier's bag): a plain copy to fall and slide,
+  // with the one in their hand hidden once it has gone
+  const props = [];
+  function propOf(a, re) {
+    let src = null; a.look?.model.traverse((m) => { if (!src && m.isMesh && re.test(m.name)) src = m; });
+    if (!src) return null;
+    src.updateWorldMatrix(true, false);
+    const g = src.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().makeScale(...src.getWorldScale(new THREE.Vector3()).toArray()));
+    g.center();
+    const m = new THREE.Mesh(g, src.material); m.userData.mass = re.source.includes('phone') ? 0.18 : 1.6;
+    props.push([src, m]);
+    return m;
+  }
+  // the collapse, simulated once: every piece hands over its pivot and the box of its mesh at rest
+  span.updateMatrixWorld(true);
+  const restBox = (o) => new THREE.Box3().setFromObject(o, true);
+  let glassMaterial = null;
+  span.traverse((m) => { if (!glassMaterial && m.isMesh && /^sw_rail_glass/.test(m.name)) glassMaterial = m.material; });
+  const fall = makeCollapse({
+    d, T, span, debrisParent: span.parent, glassMaterial,
+    pieces: {
+      strip: { pivot: stripPivot, box: restBox(parts.strip_w) },
+      brace: { pivot: brace.piv, box: restBox(parts.brace_s) },
+      rib: { pivot: rib.piv, box: restBox(parts.brace_n) },
+      rails: rails.map((r, i) => ({ pivot: r.piv, box: restBox(parts['rail_' + i]), xa: r.xa, xb: r.xb })),
+      pebble: pebblePivot ? { pivot: pebblePivot, box: restBox(parts.sw_pebble) } : null,
+    },
+    extra: {
+      // the courier's right sole: the pebble rides in its tread, lifting a few centimetres with each step
+      tread: (t) => strangerAt(strangers[1], t, new THREE.Vector3()).add(new THREE.Vector3(0.05, pebbleHalf + 0.035 * Math.abs(Math.sin(t * Math.PI * 1.9)), -0.09)),
+      pop: POP, chip: CHIP,
+      bay: BAY, bayT: T.brace + 0.2, railFrom: BAY[0],
+      phone: propOf(strangers[2].a, /^phone$/), phoneAt: [strangerAt(strangers[2], T.bolt, new THREE.Vector3()).x + 0.25, 0.06, strangerAt(strangers[2], T.bolt, new THREE.Vector3()).z - 0.2], phoneT: T.bearing + 0.05,
+      bag: propOf(strangers[1].a, /^courier_bag$/), bagAt: [strangerAt(strangers[1], T.bolt, new THREE.Vector3()).x + 0.3, 0.16, strangerAt(strangers[1], T.bolt, new THREE.Vector3()).z - 0.25], bagT: T.bearing + 0.1,
+    },
+  });
+  const landT = fall.landT;
+  const stripRest = fall.centreOf('strip', T.stripLet + landT + 1);
+  // sparks at every point where steel lets go, so each cause reads from across the tube (skywalk1-sparks.js)
+  const topOf = (o, inset) => { const b = new THREE.Box3().setFromObject(o, true); return [(b.min.x + b.max.x) / 2, b.max.y - inset, (b.min.z + b.max.z) / 2]; };
+  const [S0, S1] = [d.strip.p0, d.strip.p1], clipY = S1[1] + 0.07, bTop = topOf(parts.brace_s, 0.12), rTop = topOf(parts.brace_n, 0.1);
+  const sparks = makeSparks(span, [
+    { at: [d.bolt[0], d.bolt[1] + 0.02, d.bolt[2]], t: T.bolt, n: 46, speed: 2.6, up: 0.7 },
+    { at: [S0[0] + 0.12, clipY, S0[2]], t: T.strip - 0.1, n: 16, up: 0.2, bias: [0, -0.4, 0] },
+    { at: [(S0[0] + S1[0]) / 2, clipY, S0[2]], t: T.strip + 0.02, n: 16, up: 0.2, bias: [0, -0.4, 0] },
+    { at: [S1[0] - 0.06, clipY, S1[2]], t: T.stripLet, n: 20, up: 0.2, bias: [0, -0.4, 0] },
+    { at: [S1[0], S1[1], S1[2]], t: T.power - 0.04, n: 60, speed: 1.6, up: 0.3, spread: 0.12, life: 0.6 },   // its cable shorts: the power goes
+    { at: bTop, t: T.brace, n: 22, up: 0.3, bias: [0, 0, -0.6] },
+    ...[-0.09, 0, 0.09].map((dx, i) => ({ at: [rTop[0] + dx, rTop[1], rTop[2]], t: T.rib - 0.4 + i * 0.17, n: 18, up: 0.3, bias: [0, 0, 0.6] })),
+    // the brace end through the wall bay, then the rail unzipping east from that bay, post by post
+    { at: [(BAY[0] + BAY[1]) / 2, d.rail.y, d.rail.z], t: T.brace + 0.2, n: 24, up: 0.4, bias: [0, 0, -0.5] },
+    ...rails.filter((r) => r.xb > BAY[0]).map((r) => ({ at: [r.xa, d.rail.y, d.rail.z], t: T.rail + (T.railEnd - T.rail) * Math.max(0, (r.xa - BAY[0]) / (x1 - BAY[0])), n: 14, up: 0.4, bias: [0, 0, -0.4] })),
+    // the east bearing walking out: the deck grinds against the landing's edge plate where the tube meets the door
+    ...[0, 0.3, 0.6].flatMap((dt) => [-0.9, 0.9].map((z) => ({ at: [x1 - 0.03, 0.01, z], t: T.bearing + 0.05 + dt, n: 12, speed: 1.8, up: 0.5, bias: [-0.3, 0, 0] }))),
+  ]);
 
   // ------------------------------------------------------------ hazards: does this piece reach someone standing at (x, z) at time t?
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
@@ -159,62 +191,87 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const hazards = {
     strip(x, z, t) {
       if (t < T.strip || z > -0.62) return false;
-      const s = stripAt(t), low = s.y - stripL * Math.sin(s.a), reachX = s.x - stripL * Math.cos(s.a);
-      return low < HEAD && s.y > 0.3 && x > reachX - R && x < s.x + R;
+      const [ex, ey, wx, wy] = fall.stripEnds(t);
+      return Math.min(ey, wy) < HEAD && Math.max(ey, wy) > 0.3 && x > Math.min(ex, wx) - R && x < Math.max(ex, wx) + R;
     },
-    brace: (x, z, t) => braceHits(brace, braceFall, T.brace, x, z, t),
-    rib: (x, z, t) => braceHits(rib, ribFall, T.rib, x, z, t),
-    rail: (x, z, t) => t >= T.rail && x > x0 && x < x1 && z > -0.25 && x < railFront(t) + R,
+    brace: (x, z, t) => braceHits(brace, 'brace', T.brace, x, z, t),
+    rib: (x, z, t) => braceHits(rib, 'rib', T.rib, x, z, t),
+    rail: (x, z, t) => t >= T.rail && x > BAY[0] - R && x < x1 && z > -0.25 && x < railFront(t) + R,
     door: (x, z, t, a) => !!a && !st.through[a.id] && (t >= T.railEnd + LEAD + 0.05 || (t >= T.railEnd && !(st.doorK > 0.7 && x > doorX - 1.0 && Math.abs(z) < 0.7))),
   };
-  function braceHits(b, fall, t0, x, z, t) {
+  function braceHits(b, name, t0, x, z, t) {
     if (t < t0 || x < b.x[0] - R || x > b.x[1] + R) return false;
-    const ang = fall(t - t0), across = b.south ? b.z - z : z - b.z;   // how far in from its wall
+    const ang = fall.angle(name, t), across = b.south ? b.z - z : z - b.z;   // how far in from its wall
     if (across < 0 || across > b.h * Math.sin(ang) + R) return false;
-    return across / Math.max(Math.tan(ang), 1e-3) < HEAD;   // the brace's height above this point is under a head
+    // the brace's height above the side of the body nearest the wall: a shoulder and head are in its way before the centre is
+    return Math.max(0, across - R) / Math.max(Math.tan(ang), 1e-3) < HEAD + 0.12;
   }
 
   // ------------------------------------------------------------ pose: every moving thing at chain time t
   const lamps = Object.entries(room.lights).filter(([n]) => n.startsWith('lamp_')).map(([, l]) => [l, l.intensity]);
+  const lampSway = lamps.map(([l, i0], i) => [l, i0, l.position.clone(), i * 1.3]);
+  // the star chip the pane edge leaves in the floor glass: fine radial cracks round a pale bruise
+  const chip = (() => {
+    const g = new THREE.BufferGeometry(), v = [], rnd = ((s) => () => (s = (s * 16807) % 2147483647) / 2147483647)(11);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + rnd() * 0.5, len = 0.012 + rnd() * 0.028, w = 0.0007 + rnd() * 0.0006;
+      const c = Math.cos(a), sn = Math.sin(a);
+      v.push(-sn * w, 0, c * w, c * len, 0, sn * len, sn * w, 0, -c * w);
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xdfe8ea, roughness: 0.2, metalness: 0, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
+    m.position.copy(span.worldToLocal(new THREE.Vector3(CHIP[0], 0.003, CHIP[2]))); m.visible = false; span.add(m);
+    return m;
+  })();
+  // emergency light: when the mains go, the battery lights the floor-level strips amber, low, so faces still read in
+  // the dark. Three lamps at ankle height along the walkway, on the span, and the rail light lines warmed to match.
+  const AMBER = new THREE.Color(0xff9a3c);
+  const emergency = [-3.1, 0, 3.1].map((x, i) => {
+    const l = new THREE.PointLight(AMBER, 0, 4.5, 2); l.castShadow = false;
+    l.position.copy(span.worldToLocal(new THREE.Vector3(x, 0.18, i === 1 ? 1.25 : -1.25))); span.add(l); return l;
+  });
+  const railLines = room.lampGlow.filter((m) => /rail_lights/.test(m.name)).map((m) => {
+    m.material = m.material.clone(); return [m, m.material.emissive.clone()];
+  });
   const doorLeaves = [[parts.door_n, -1], [parts.door_s, 1]].filter(([p]) => p).map(([p, s]) => [p, p.position.clone(), s]);
   const fallen = { strip: null, brace: null, rib: null };
   function pose(t) {
-    // pebble: drops from the roof seam, pings on the glass, skitters a hand's width
-    if (parts.sw_pebble && pebbleRest) {
-      const p = parts.sw_pebble.position.copy(pebbleRest);
-      if (t < 0) p.y += Math.min(0.9, 0.5 * G * t * t); else { const k = Math.min(t, 0.5); p.y += Math.abs(Math.sin(k * 14)) * 0.03 * Math.exp(-k * 8); p.x += 0.09 * (1 - Math.exp(-t * 5)); }
-    }
-    // crack: a hairline from the bolt, then running
-    const kc = ease(span01(t, T.crack, T.bolt));
-    crackPlane.constant = d.bolt[0] + (crackEnd - d.bolt[0]) * kc + (kc > 0 ? 0.02 : -0.05);
-    // the span: drops five centimetres at the bolt, then goes about the east bearing
-    span.rotation.z = spanAngle(t);
-    // strip
-    const s = stripAt(t);
-    stripPivot.position.set(s.x - pv[0], s.y - pv[1], d.strip.p1[2] - pv[2]);
-    stripPivot.rotation.z = s.a;
-    // the two braces
-    for (const [b, fall, t0] of [[brace, braceFall, T.brace], [rib, ribFall, T.rib]]) b.piv.rotation.x = (b.south ? -1 : 1) * (t < t0 ? 0 : fall(t - t0));
-    // the handrail tears free run by run, whips in across the tube and hangs there
-    for (const r of rails) {
-      const go = T.rail + (T.railEnd - T.rail) * ((r.xa - x0) / (x1 - x0)), tau = t - go;
-      // torn from its west post, it swings in about the east one like a gate thrown open, overshoots and hangs
-      const k = tau <= 0 ? 0 : 1.45 - 1.45 * Math.exp(-tau * 5) * Math.cos(tau * 11);
-      r.piv.rotation.set(0, -k, tau > 0 ? -0.35 * (1 - Math.exp(-tau * 3)) : 0);
-    }
+    // crack: from the chip, a hairline back to the bolt fitting and out along the glass, both there as the bolt goes
+    const kc = ease(span01(t, 0.05, T.bolt)), on = t >= 0.05;
+    crackFront.constant = on ? CHIP[0] + 0.01 + (crackEnd - CHIP[0]) * kc : x0 - 1;
+    crackRear.constant = on ? -(CHIP[0] - 0.01 - (CHIP[0] - d.bolt[0] + 0.02) * kc) : x0 - 1;
+    chip.visible = t >= 0;
+    // the gust before it: the lamps sway on their hangers from -1.5, and settle after
+    const gust = reduced.matches ? 0 : ease(span01(t, -1.5, -0.3)) * (1 - ease(span01(t, 0.4, 2.0)));
+    for (const [l, i0, home, ph] of lampSway) l.position.set(home.x + 0.035 * gust * Math.sin(t * 5.1 + ph), home.y, home.z + 0.02 * gust * Math.sin(t * 3.7 + ph));
+
+    // the span and every loose piece, from the simulation
+    fall.pose(t);
+    sparks.pose(t);
+    crackPlane.copy(crackFront).applyMatrix4(spanMove.copy(span.matrixWorld).multiply(spanRestInv)); crackBack.copy(crackRear).applyMatrix4(spanMove);
+    // a stranger's phone and bag leave their hands as they fall (after the pose that shows the loose ones)
+    for (const [src, copy] of props) src.visible = !copy.visible;
     // power: a dip at the bolt, a stutter as the strip goes, then dark at three seconds
     let p = 1;
-    if (t > T.bolt && t < T.bolt + 0.25) p = 0.4 + 0.6 * Math.abs(Math.sin((t - T.bolt) * 31));
-    if (t > T.strip && t < T.power) p = 0.25 + 0.75 * (Math.sin(t * 57) > 0.1 ? 1 : 0.15);
+    // at most three slow dips a second (WCAG 2.3.1), and none with reduced motion
+    const dip = (c, w) => Math.exp(-(((t - c) / w) ** 2));
+    if (!reduced.matches && t < T.power) p = 1 - 0.5 * dip(T.bolt + 0.1, 0.07) - 0.6 * dip(T.strip + 0.05, 0.06) - 0.7 * dip(T.strip + 0.32, 0.06);
     if (t >= T.power) p = 0;
     for (const [l, i0] of lamps) l.intensity = i0 * p;
     for (const m of room.lampGlow) m.material.emissiveIntensity = m.userData.glow * p;
+    // the battery takes over a moment after the dark, with a stutter as it comes in
+    const tb = t - T.power - 0.35;
+    const e = tb < 0 ? 0 : reduced.matches ? 1 : tb < 0.3 ? 0.35 : tb < 0.6 ? 0.35 + 0.65 * ease((tb - 0.3) / 0.3) : 1;   // two slow steps up, no strobe
+    for (const l of emergency) l.intensity = EMERGENCY * e;
+    for (const [m, c] of railLines) {
+      if (e > 0) { m.material.emissive.copy(AMBER); m.material.emissiveIntensity = m.userData.glow * 0.12 * e; } else m.material.emissive.copy(c);
+    }
     const lit = 0.3 + 0.7 * p;   // what is left without the lamps: the city through the glass
     for (const [mat, e, c] of room.spanBaked) { if (mat.emissiveIntensity !== undefined) mat.emissiveIntensity = e * lit; if (c && mat.isMeshBasicMaterial) mat.color.copy(c).multiplyScalar(lit); }
     // the door
     for (const [leaf, rest, side] of doorLeaves) leaf.position.set(rest.x, rest.y, rest.z + side * 0.88 * ease(st.doorK));
     // fallen pieces become things to walk round
-    block('strip', t > T.stripLet + landT, [(lowX + stripRest.x) / 2, 0.1, -1.05]);
+    block('strip', t > T.stripLet + landT, [stripRest.x, 0.1, -1.05]);
     block('brace', t > T.brace + 0.7, [(brace.x[0] + brace.x[1]) / 2, 0.5, 0.95]);
     block('rib', t > T.rib + 0.7, [(rib.x[0] + rib.x[1]) / 2, 0.5, -0.95]);
   }
@@ -230,7 +287,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
 
   // sounds fire once, when the chain clock crosses their moment
-  const CUES = [[0.0, 'drop'], [T.crack, 'freeze'], [T.bolt, 'bang'], [T.strip, 'spark'], [T.stripLet, 'tray'], [T.power, 'surge'], [T.brace, 'bang'], [T.rail, 'slide'], [T.rail + 0.3, 'peg'], [T.rib, 'bang'], [T.bearing, 'bang'], [T.bearing + 0.6, 'slide']];
+  const CUES = [[POP, 'drop'], [0.0, 'drop'], [T.crack, 'freeze'], [T.bolt, 'bang'], [T.strip, 'spark'], [T.stripLet, 'tray'], [T.power, 'surge'], [T.brace, 'bang'], [T.rail, 'slide'], [T.rail + 0.3, 'peg'], [T.rib, 'bang'], [T.bearing, 'bang'], [T.bearing + 0.6, 'slide']];
   function cues(t0, t1) {
     for (const [at, name] of CUES) if (t0 < at && t1 >= at) sound.play(name);
     if (t0 < T.power && t1 >= T.power && !st.jammed) sound.play('locked');
@@ -310,17 +367,53 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     a.locked = true; a.busy = false; say('dead ' + a.id + ' ' + how);
     if (!premo && a !== player && a !== partner) sound.play('freeze');
   }
+  // Claire hears the tick under her feet and looks down at about 1.6 s, until she turns to run. Turned on the head and
+  // neck bones after the clips have posed them, so it rides on whatever she is doing.
+  let claireHead = null;
+  four[3].a.look?.model.traverse((o) => { if (o.isBone && !claireHead && /(^|[^a-z])head$/i.test(o.name)) claireHead = o; });
+  const claireNeck = claireHead?.parent?.isBone ? claireHead.parent : null, nod = new THREE.Quaternion(), XL = new THREE.Vector3(1, 0, 0);
+  const nodded = { head: new THREE.Quaternion(), neck: new THREE.Quaternion(), was: [0, 0] };
+  function lookDown() {
+    if (!claireHead || !four[3].a.root.visible) return;
+    // frames with no play step leave the bones as we left them: take the last nod off before giving this one
+    if (claireHead.quaternion.equals(nodded.head)) {
+      claireHead.quaternion.multiply(nod.setFromAxisAngle(XL, -nodded.was[0]));
+      if (claireNeck) claireNeck.quaternion.multiply(nod.setFromAxisAngle(XL, -nodded.was[1]));
+    }
+    const t = st.t, turn = T.bolt + 0.3 + four[3].delay;
+    const k = st.phase !== 'title' ? ease(span01(t, 1.45, 1.85)) * (1 - ease(span01(t, turn - 0.1, turn + 0.25))) : 0;
+    nodded.was = [0.42 * k, 0.22 * k];
+    claireHead.quaternion.multiply(nod.setFromAxisAngle(XL, nodded.was[0]));
+    if (claireNeck) claireNeck.quaternion.multiply(nod.setFromAxisAngle(XL, nodded.was[1]));
+    nodded.head.copy(claireHead.quaternion);
+  }
   // once a frame, after the people have moved: the dead lie down and ride the span
   const q = new THREE.Quaternion(), qy = new THREE.Quaternion(), qx = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+  // How a struck body goes over: not an eased turn but a toppling body, a 1.7 m rod about its feet given a shove, so it is
+  // slow to start and fast to land (theta'' = 3g / 2L sin theta), then a small bounce off the floor and still. Worked out
+  // once at 120 Hz; the feet skid back a little as it lands.
+  const TOPPLE = (() => {
+    const out = [], g = 9.81, L = 1.7, land = Math.PI * 0.48, h = 1 / 120;
+    let th = 0.06, w = 0.9;
+    for (let i = 0; i < 240; i++) {
+      out.push(th);
+      w += (3 * g / (2 * L)) * Math.sin(th) * h; th += w * h;
+      if (th > land) { th = land; w = -w * 0.22; }
+      if (th >= land - 1e-3 && Math.abs(w) < 0.15) w = 0;
+    }
+    return out;
+  })();
+  const toppled = (u) => { const x = clamp01(u * 120 / (TOPPLE.length - 1)) * (TOPPLE.length - 1), i = Math.floor(x), j = Math.min(i + 1, TOPPLE.length - 1); return TOPPLE[i] + (TOPPLE[j] - TOPPLE[i]) * (x - i); };
   function layDead() {
     for (const a of [...crowd, player, partner]) {
       const k = st.dead[a.id];
       if (!k) continue;
-      const fall = ease(clamp01((st.t - k.t) / 0.55));
-      qy.setFromAxisAngle(Y, k.facing); qx.setFromAxisAngle(X, -fall * Math.PI * 0.48);
+      const th = toppled(Math.max(0, st.t - k.t)), fall = th / (Math.PI * 0.48);
+      qy.setFromAxisAngle(Y, k.facing); qx.setFromAxisAngle(X, -th);
       if (k.onSpan) { a.root.position.copy(span.localToWorld(tmp.copy(k.local))); a.root.quaternion.copy(span.quaternion).multiply(qy).multiply(qx); }
       else { a.root.position.copy(k.world); a.root.quaternion.copy(qy).multiply(qx); }
       a.root.position.y += 0.05 * fall;
+      a.root.position.x += Math.sin(k.facing) * 0.18 * fall * fall; a.root.position.z += Math.cos(k.facing) * 0.18 * fall * fall;   // the feet skid
     }
   }
 
@@ -364,7 +457,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   function enter(phase) {
     st.phase = phase; say('enter');
     if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
-    if (phase === 'title') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
+    if (phase === 'title') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; camera.position.set(-6.4, 1.5, 0.6); camera.lookAt(4.6, 1.25, 0); hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
     if (phase === 'live') {
       resetWorld(); place(false); st.t = -0.6; play.cinema = null; player.locked = false; partner.locked = false;
       camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('W A S D or the arrow keys to move. Mouse to look. Q sends your partner. E uses what is in front of you.', 6);
@@ -400,7 +493,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     }
     if (st.phase !== 'premo') return;
     if (st.cardOn) {
-      if (!card.tick(dt)) { card.hide(); st.cardOn = false; st.timeScale = 1; if (st.cardFor === 'player') { st.whiteT = 0; st.timeScale = 0; } }
+      if (!card.tick(dt)) {
+        // the frame the card goes must already be the next picture: the white for the player, else the next shot's camera
+        if (st.cardFor === 'player') { st.whiteT = 0.08; white.style.opacity = '1'; card.hide(); st.cardOn = false; st.timeScale = 0; return; }
+        card.hide(); st.cardOn = false; st.timeScale = 1; nextShot(); aim(); camera.position.fromArray(play.cinema.pos); camera.lookAt(...play.cinema.look);
+      }
       return;
     }
     if (st.whiteT !== null && st.whiteT !== undefined) {
@@ -410,13 +507,20 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     }
     if (st.slowing) {   // slow into a stranger's death; the card cuts in a few frames before the contact
       st.slowReal += dt;
-      st.timeScale = reduced.matches ? 1 : 1 + (SLOW - 1) * ease(clamp01(st.slowReal / RAMP));
+      const from = st.slowFrom ?? 1;
+      st.timeScale = reduced.matches ? 1 : from + (SLOW - from) * ease(clamp01(st.slowReal / RAMP));
       if (reduced.matches || st.slowReal > RAMP + HOLD) {
         const s = st.slowing; st.slowing = null; st.slowReal = 0; kill(s.a, s.hit, st.t, true);
         st.cardOn = true; st.timeScale = 0;
         card.show({ portrait: portrait(s.a), name: '', len: 'film', reduced: reduced.matches, seed: st.shot * 17 + 3 });
       }
     }
+    // a shot may ask the chain clock to run slow (speed: 0.4) so a small cause reads; ramped in and out over RAMP
+    if (st.slowing || st.cardOn) return;
+    const shot = SHOTS[st.shot];
+    if (!shot || (shot.cardFor && st.t > shot.to - 0.35)) return;
+    const want = reduced.matches ? 1 : shot.speed ?? 1;
+    st.timeScale += Math.sign(want - st.timeScale) * Math.min(Math.abs(want - st.timeScale), (dt / RAMP) * Math.abs(1 - SLOW));
   }
 
   function step(dt) {
@@ -465,7 +569,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (st.cardOn || st.slowing || st.whiteT != null) { if (st.slowing) { const t0 = st.t; st.t += dt; stepCrowd(dt, st.t, true, st.slowing); cues(t0, st.t); pose(st.t); aim(); } return; }
     if (shot.slow && !st.dead[shot.slow.a.id]) {
       strangerAt(shot.slow, st.t + LEAD, tmp);
-      if (hazards[shot.slow.hit](tmp.x, tmp.z, st.t + LEAD)) { st.slowing = shot.slow; st.slowReal = 0; }
+      if (hazards[shot.slow.hit](tmp.x, tmp.z, st.t + LEAD)) { st.slowing = shot.slow; st.slowReal = 0; st.slowFrom = st.timeScale; }
     }
     if (shot.cardFor) {
       const a = shot.cardFor === 'player' ? player : partner;
@@ -480,8 +584,12 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (st.t > T.end + 1.5 && !SHOTS.some((x) => x.cardFor === 'player')) { st.whiteT = 0; st.timeScale = 0; return; }   // a cut without the leads' cards still ends
     const t0 = st.t; st.t += dt;
     stepCrowd(dt, st.t, true, shot.slow); cues(t0, st.t); pose(st.t);
-    if (st.t >= shot.to && !shot.cardFor && (!shot.slow || st.dead[shot.slow.a.id] || st.t > shot.to + 1.5)) st.shot = Math.min(SHOTS.length - 1, st.shot + 1);
+    nextShot();
     aim();
+  }
+  function nextShot() {
+    const shot = SHOTS[st.shot];
+    if (st.t >= shot.to && !shot.cardFor && (!shot.slow || st.dead[shot.slow.a.id] || st.t > shot.to + 1.5)) st.shot = Math.min(SHOTS.length - 1, st.shot + 1);
   }
   function aim() {
     const c = SHOTS[st.shot].cam(st.t);
@@ -511,7 +619,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     realTime(dt);
     hud.tick(dt, tmp);
     layDead();
-    for (const [a, sw] of sways) if (a.root.visible) sw.update(dt * st.timeScale);
+    lookDown();
     fill.intensity = st.phase === 'off' ? 0 : st.phase === 'premo' ? 2.2 : 1.2;
     fill.position.copy(camera.position).y += 0.35;
     key.intensity = st.phase === 'premo' ? 8 : 0;
@@ -540,7 +648,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
 
   const level = {
-    st, T, hud, card, pose, player, partner, four, strangers, hazards, send, kill,
+    st, T, hud, card, pose, fall, player, partner, four, strangers, hazards, send, kill,
     get timeScale() { return st.timeScale; },
     start() {
       let lead = player.id;
@@ -555,7 +663,15 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     restart() { st.paused = false; play.frozen = false; hud.card(null); enter('live'); },
     step, frame, skip,
     skipTo(phase, t = 0) { enter(phase); st.t = t; pose(t); },
+    // test hook, like play.push: the crowd where they are at chain time t, animated by one frame (frame-by-frame checks)
+    debugPeople(t, dt = 1 / 30) {
+      st.t = t;
+      for (const a of crowd) a.root.visible = true;
+      stepCrowd(dt, t, true); for (const a of crowd) a.update(dt); layDead(); lookDown();
+    },
     // swap the opening's camera work: pass a function (kit) => shots, the same shape as skywalk1-shots.js makes
+    // a shot is { from?, to, cam(t), slow?, cardFor?, speed? }: speed (say 0.4) runs the chain clock that much slower
+    // for the shot, ramped in and out, so a small cause can be seen. The film may start as early as t = -9.
     setShots(make) { SHOTS = make(shotKit); st.shot = Math.min(st.shot, SHOTS.length - 1); },
     shots: () => SHOTS,
   };

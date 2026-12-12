@@ -5,16 +5,18 @@ import initJolt from 'jolt-physics/wasm-compat';
 // floor and are stopped by each other.
 let J = null;
 export const initPhysics = async () => { J ||= await initJolt(); };
+export const joltApi = () => J;   // for worlds that need Jolt's shapes and constraints directly (the skywalk collapse)
 
 const STATIC = 0, MOVING = 1, PROBE = 2, DYNAMIC = 3;   // object layers: the room, people, rays that only see the room, loose things
 
 export class Physics {
   // data: the room (size, colliders). walls: false leaves out the four walls, for a small world that only holds a few things.
-  constructor(data, { walls = true, skip = [] } = {}) {
+  // floor: false leaves out the floor too. apart: loose things pass through each other and only meet the room.
+  constructor(data, { walls = true, floor = true, apart = false, skip = [] } = {}) {
     const settings = new J.JoltSettings();
     const pairs = new J.ObjectLayerPairFilterTable(4);
     pairs.EnableCollision(STATIC, MOVING); pairs.EnableCollision(MOVING, MOVING); pairs.EnableCollision(PROBE, STATIC);
-    pairs.EnableCollision(DYNAMIC, STATIC); pairs.EnableCollision(DYNAMIC, DYNAMIC); pairs.EnableCollision(DYNAMIC, MOVING);
+    pairs.EnableCollision(DYNAMIC, STATIC); if (!apart) pairs.EnableCollision(DYNAMIC, DYNAMIC); pairs.EnableCollision(DYNAMIC, MOVING);
     const bp = new J.BroadPhaseLayerInterfaceTable(4, 2);
     const bpStatic = new J.BroadPhaseLayer(0), bpMoving = new J.BroadPhaseLayer(1);
     bp.MapObjectToBroadPhaseLayer(STATIC, bpStatic); bp.MapObjectToBroadPhaseLayer(MOVING, bpMoving); bp.MapObjectToBroadPhaseLayer(PROBE, bpMoving);
@@ -55,7 +57,8 @@ export class Physics {
     };
     const t = 0.5;
     this.fixed = fixed;
-    fixed(W, t, D, 0, -t, 0);                              // floor
+    this.layers = { STATIC, MOVING, PROBE, DYNAMIC };
+    if (floor) fixed(W, t, D, 0, -t, 0);                   // floor
     if (walls) {
       fixed(W / 2 + t, H, t, 0, H / 2, -D / 2 - t);          // north wall
       fixed(W / 2 + t, H, t, 0, H / 2, D / 2 + t);           // south wall
@@ -157,7 +160,12 @@ export class Physics {
 
   speed(b) { const v = this.bodies.GetLinearVelocity(b.id); return Math.hypot(v.GetX(), v.GetY(), v.GetZ()); }
 
-  free() { J.destroy(this.jolt); }
+  // the world first, then the helpers made for it, which live in Jolt's own memory and are not garbage collected
+  free() {
+    J.destroy(this.jolt);
+    for (const f of [this.fMove, this.fProbe]) { J.destroy(f.bp); J.destroy(f.obj); }
+    for (const o of [this.bodyFilter, this.shapeFilter, this.gravity, this.v, this.rv, this.update, this.ray_, this.raySettings, this.rayHit, this.versus, this.identity, this.q, this.w]) J.destroy(o);
+  }
 
   // Distance to the first solid thing along a ray, or null. Used to keep the camera out of walls. People are not seen.
   ray(origin, dir, max) {
