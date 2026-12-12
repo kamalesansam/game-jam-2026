@@ -2,6 +2,7 @@ import { makeTalk } from './talk.js';
 import { captionTrack } from './captions.js';
 import { deathTrack } from './death.js';
 import { afterVision } from './banter.js';
+import { forgetSkywalk } from './memory.js';
 
 // What the leads say on the skywalk (level 1), and the captions under its opening premonition. Lines, voices and
 // captions are teammate t4nu's (branch tx4nu-voice, src/levels/skywalk1.js and skywalk1-shots.js), fitted to this
@@ -60,6 +61,7 @@ export function makeSkywalkTalk({ camera, st, T, player, partner, seerIsMe = () 
       // In co-op the host's lead is the one who saw it, on both screens. A run sent back to the crack by a death does not.
       if (phase === 'before' && ['premo', 'title', 'wait'].includes(prev)) {
         const me = seerIsMe();
+        forgetSkywalk();   // a new night: nobody has met the leads yet (memory.js)
         afterVision(talk, { seer: me ? player : partner, partner: me ? partner : player, key: 'skywalk:premo' });
       }
       if (phase === 'live') {
