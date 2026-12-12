@@ -12,11 +12,9 @@
 @font-face { font-family: "IBM Plex Sans"; src: url("/fonts/ibm-plex-sans-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
 @font-face { font-family: "Barlow"; src: url("/fonts/barlow-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Barlow"; src: url("/fonts/barlow-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
-@font-face { font-family: "DM Serif Display"; src: url("/fonts/dm-serif-display-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 
 #home {
   --menu-font: "Barlow", var(--font-ui);
-  --title-font: "DM Serif Display", Georgia, serif;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   /* the scale: 1 px in a 1280 x 720 window, more in a larger one, never so small that the type drops under 12 px */
   --u: clamp(0.8px, min(100vw / 1280, 100svh / 720), 2.25px);
@@ -126,7 +124,9 @@
 #home .foot { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 24); box-sizing: content-box; height: calc(var(--u) * 46); padding: 0 var(--inset) calc(var(--u) * 22); }
 #home .mark { display: flex; align-items: center; gap: calc(var(--u) * 12); color: var(--page); }
 #home .mark .emblem svg { height: calc(var(--u) * 38); width: auto; }
-#home .mark b { font-family: var(--title-font); font-weight: 400; font-size: max(16px, calc(var(--u) * 20)); line-height: 1; letter-spacing: -0.01em; white-space: nowrap; }
+/* the name is the drawn lettering of the opening's title, on one line (emblem.js wordmark): a picture, not type */
+#home .mark .wordmark { display: block; line-height: 0; }
+#home .mark .wordmark svg { display: block; height: max(22px, calc(var(--u) * 29)); width: auto; }
 #home .keys { display: flex; gap: calc(var(--u) * 24); justify-content: flex-end; }
 #home .foot-r { display: flex; align-items: center; gap: calc(var(--u) * 24); }
 #home .fs { appearance: none; border: 0; background: none; color: var(--page); padding: 0; min-height: 44px; display: flex; align-items: center; gap: var(--s1); font: inherit; font-size: var(--t-sm); letter-spacing: 0.06em; text-transform: uppercase; }
@@ -145,7 +145,9 @@
 #home .hub > .tile.plain::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent); opacity: 0; }
 #home .hub > .tile.plain:focus::after { opacity: 1; }
 #home .wrap[data-screen="home"] { align-self: stretch; }
-#home .tile { appearance: none; position: relative; overflow: hidden; border: 0; margin: 0; padding: 0; min-width: 0; min-height: 0; background: var(--strip); color: var(--page); text-align: left; display: block; }
+#home .tile { appearance: none; position: relative; overflow: hidden; border: 0; margin: 0; padding: 0; min-width: 0; min-height: 0; background: var(--strip); color: var(--page); text-align: left; display: block; transform-origin: 0 50%; transition: transform 220ms var(--ease-standard); }
+/* selected (the pointer over it, or the arrow keys on it: both focus it), a tile grows a little, out from its left edge, over its neighbours */
+#home .tile:focus { transform: scale(1.04); z-index: 1; }
 #home .tile.banner { grid-column: 1; }
 #home .tile img { position: absolute; top: 0; right: 0; width: 72%; height: 100%; object-fit: cover; }
 #home .tile.banner img { width: 82%; }
@@ -156,14 +158,15 @@
 #home .tile.banner .slab .glyph svg { width: calc(var(--u) * 62); }
 #home .tile .name { position: absolute; left: 0; right: 0; bottom: 0; padding: calc(var(--u) * 5) var(--pad) calc(var(--u) * 4); background: var(--strip-soft); font-size: max(13px, calc(var(--u) * 16)); line-height: 1.2; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
 #home .tile.banner .name { font-size: max(14px, calc(var(--u) * 19)); }
-/* selected: the tile turns light, its glyph and name turn red, and a line of help sits along the bottom */
-#home .tile .sel { position: absolute; inset: 0; background: var(--page); color: var(--dark); display: grid; grid-template-rows: minmax(0, 1fr) auto; opacity: 0; transition: opacity 150ms var(--ease-standard); }
+/* selected: the tile turns light, its glyph and name turn red, and a line of help sits along the bottom.
+   The light face wipes in from the left edge to the right, and goes back the way it came, right to left, when the tile is left */
+#home .tile .sel { position: absolute; inset: 0; background: var(--page); color: var(--dark); display: grid; grid-template-rows: minmax(0, 1fr) auto; clip-path: inset(0 100% 0 0); transition: clip-path 260ms var(--ease-standard); }
 #home .tile .sel .big { display: flex; align-items: center; gap: calc(var(--u) * 16); min-width: 0; padding: 0 calc(var(--u) * 26); font-size: max(19px, calc(var(--u) * 26)); font-weight: 600; line-height: 1.1; letter-spacing: 0.02em; text-transform: uppercase; color: var(--accent); }
 #home .tile.banner .sel .big { gap: calc(var(--u) * 22); padding: 0 calc(var(--u) * 40); font-size: max(21px, calc(var(--u) * 31)); }
 #home .tile .sel .big .glyph svg { width: calc(var(--u) * 44); height: auto; stroke-width: 1.3; }
 #home .tile.banner .sel .big .glyph svg { width: calc(var(--u) * 54); }
 #home .tile .sel .help { background: color-mix(in srgb, var(--dark) 14%, var(--page)); color: var(--dark); font-size: var(--t-sm); line-height: 1.25; text-align: center; padding: calc(var(--u) * 5) var(--pad); }
-#home .tile:focus .sel { opacity: 1; }
+#home .tile:focus .sel { clip-path: inset(0); }
 /* plain tiles: a quiet panel, the icon and the name on one line; nothing behind them but the lobby */
 #home .tile.plain { background: color-mix(in srgb, var(--dark) 72%, transparent); }
 #home .tile.plain .slab { width: auto; right: auto; background: none; clip-path: none; padding: 0 0 0 var(--pad); place-items: center start; }
@@ -381,9 +384,9 @@
 #begin button:focus-visible { outline: 2px solid var(--page); outline-offset: 2px; }
 
 /* less motion, from the system or from Settings (menu.js sets .still): every change is a cut */
-#home.still .tile .sel, #home.still .tab, #home.still .face, #home.still .primary, #home.still .wheel .knob { transition: none; }
+#home.still .tile, #home.still .tile .sel, #home.still .tab, #home.still .face, #home.still .primary, #home.still .wheel .knob { transition: none; }
 @media (prefers-reduced-motion: reduce) {
-  #home .veil, #home .lobby .lead, #home .tile .sel, #home .tab, #home .face, #home .primary, #home .wheel .knob, #begin button { transition: none; }
+  #home .veil, #home .lobby .lead, #home .tile, #home .tile .sel, #home .tab, #home .face, #home .primary, #home .wheel .knob, #begin button { transition: none; }
 }
 
 /* ------------------------------------------------ under 900 px: one column. The game asks for a laptop here, but the menu holds together */
@@ -452,3 +455,8 @@
 #home.behind .lobby canvas.live { opacity: 0; }
 #home .lobby.live-on .lead { visibility: hidden; }
 #home.still .lobby canvas.live { transition: none; }
+
+/* your name and your save code (src/ui/menu.js nameScreen, codeScreen): typed as written, not as a room code */
+#home input#player-name { width: 100%; letter-spacing: 0.04em; text-transform: none; }
+#home input#save-code { width: 9.4em; letter-spacing: 0.22em; }
+#home .box .board .kv span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

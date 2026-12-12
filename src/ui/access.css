@@ -1,0 +1,51 @@
+/* Settings a player makes for their own eyes (src/ui/access.js puts them on <html>).
+   data-subs: the size of every word over play (captions, speech, answers, prompts). "m" is the game as designed.
+   data-safe: prompts that never lean on red against green: amber on dark, a wider bar and a mark in front. */
+:root[data-subs="s"] { --sub: 0.88; }
+:root[data-subs="l"] { --sub: 1.25; }
+:root[data-subs="xl"] { --sub: 1.5; }
+:root:root {
+  --play-t-xs: calc(max(12px, var(--pu) * 12.5) * var(--sub, 1));
+  --play-t-sm: calc(max(12px, var(--pu) * 13.5) * var(--sub, 1));
+  --play-t-md: calc(max(13px, var(--pu) * 15) * var(--sub, 1));
+  --play-t-row: calc(max(14px, var(--pu) * 16.5) * var(--sub, 1));
+}
+:root[data-subs] #talk .bubble { max-width: calc(var(--pu, 1px) * 300 * var(--sub, 1)); }
+:root[data-subs] :is(.play-kbd, #m-prompt .p-key, #m-choice li b, #choice kbd) { min-width: calc(max(20px, var(--pu) * 22) * var(--sub, 1)); height: calc(max(20px, var(--pu) * 22) * var(--sub, 1)); }
+:root[data-subs] #m-tip { max-width: calc(30rem * var(--sub, 1)); }
+
+:root[data-safe="on"] :is(#mission, #talk, #premo-cap, #choice, #m-choice, #m-controls) { --accent: #ffb000; }
+:root[data-safe="on"] :is(#m-prompt, #m-controls, #talk .bubble) { border-left-width: 6px; }
+:root[data-safe="on"] #m-prompt { outline: 1px solid var(--play-line); }
+:root[data-safe="on"] #m-prompt[data-close="true"] .p-name::before { content: "\25B8\00A0"; color: var(--accent); }
+:root[data-safe="on"] #m-prompt[data-close="false"] { border-left-style: dashed; outline-style: dashed; }
+:root[data-safe="on"] #m-prompt .p-key { background: var(--page); color: var(--dark); border-color: var(--page); }
+
+/* ---- in Settings: how the words over play look with the setting in focus (src/ui/menu.js, sampleEl) */
+#home .access-sample { display: none; flex: 1 1 0; min-height: 0; overflow: hidden; flex-direction: column; align-items: flex-start; justify-content: center; gap: calc(var(--pu) * 14); padding: var(--pad);
+  background: linear-gradient(color-mix(in srgb, var(--dark) 55%, transparent), color-mix(in srgb, var(--dark) 55%, transparent)), url("/home/tile-story.jpg") center / cover; font-family: var(--play-font); color: var(--page); }
+#home .box.sampling .access-sample { display: flex; }
+#home .box.sampling > .pic { display: none; }
+#home .access-sample p { margin: 0; }
+#home .as-bubble { max-width: 100%; padding: calc(var(--pu) * 7) calc(var(--pu) * 12) calc(var(--pu) * 8); background: var(--play-strip); border-left: 3px solid var(--accent); }
+#home .as-bubble b { display: block; font-size: var(--play-t-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--play-dim); }
+#home .as-bubble p { margin-top: calc(var(--pu) * 2); font-size: var(--play-t-md); line-height: 1.3; }
+#home .as-prompt { display: flex; align-items: center; flex-wrap: wrap; gap: calc(var(--pu) * 8); padding: calc(var(--pu) * 5) calc(var(--pu) * 10) calc(var(--pu) * 5) calc(var(--pu) * 12); border-left: 3px solid var(--accent); background: var(--play-strip); font-size: var(--play-t-sm); font-weight: 600; line-height: 1.25; }
+#home .as-prompt > span:last-child { font-weight: 400; }
+#home .as-prompt.far { border-left-color: color-mix(in srgb, var(--page) 34%, transparent); }
+#home .as-prompt.far > span:last-child { color: var(--play-dim); }
+:root[data-safe="on"] #home .access-sample { --accent: #ffb000; }
+:root[data-safe="on"] #home :is(.as-bubble, .as-prompt) { border-left-width: 6px; }
+:root[data-safe="on"] #home .as-prompt { outline: 1px solid var(--play-line); }
+:root[data-safe="on"] #home .as-prompt:not(.far) .p-name::before { content: "\25B8\00A0"; color: var(--accent); }
+:root[data-safe="on"] #home .as-prompt.far { border-left-style: dashed; outline-style: dashed; }
+:root[data-safe="on"] #home .as-prompt .play-kbd { background: var(--page); color: var(--dark); border-color: var(--page); }
+
+/* ---- Keys: the row that waits for its key, and a key that is not the built one */
+#home .row.listening .val { color: var(--accent); }
+#home .row.listening:focus .val { color: inherit; font-weight: 600; }
+#home .row.changed .val::after { content: " \2022"; }
+/* ---- Levels: a level that was beaten carries a tick, so the word is not the only sign */
+#home .tr[data-status="saved"] .status::before { content: "\2713\00A0"; }
+/* ---- Settings holds eleven rows now: a shorter row keeps them all on one screen */
+#home .wrap[data-screen="settings"] { --rowh: calc(var(--u) * 36); }

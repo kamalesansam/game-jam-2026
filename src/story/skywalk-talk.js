@@ -1,6 +1,8 @@
 import { makeTalk } from './talk.js';
 import { captionTrack } from './captions.js';
 import { deathTrack } from './death.js';
+import { afterVision } from './banter.js';
+import { forgetSkywalk } from './memory.js';
 
 // What the leads say on the skywalk (level 1), and the captions under its opening premonition. Lines, voices and
 // captions are teammate t4nu's (branch tx4nu-voice, src/levels/skywalk1.js and skywalk1-shots.js), fitted to this
@@ -50,11 +52,11 @@ const LINES = {
   won: (p, q) => [[q, 'We made it.'], [p, 'Because we saw the pebble first.']],
 };
 
-export function makeSkywalkTalk({ camera, st, T, player, partner, boy = null }) {
+export function makeSkywalkTalk({ camera, st, T, player, partner, seerIsMe = () => true, boy = null }) {
   const talk = makeTalk(camera);
   talk.show(false);
   const track = captionTrack(opening(T, boy)), deathSays = deathTrack(deathLines(T, boy));
-  let film = false, spoke = false, sent = false, held = false;
+  let film = false, spoke = false, sent = false, held = false, was = 'off';
   return {
     talk,
     lines: opening(T, boy),
@@ -62,9 +64,17 @@ export function makeSkywalkTalk({ camera, st, T, player, partner, boy = null }) 
     stop() { if (film) { track.stop(); deathSays.stop(); } film = false; talk.show(false); },
     // a phase of the level begins (after the level has set it up)
     enter(phase) {
+      const prev = was; was = phase;
       if (film && phase !== 'premo') { film = false; track.stop(); deathSays.stop(phase === 'title' ? 1.2 : 0.25); }
       if (phase === 'premo') { talk.stop(); film = true; track.start(st.t); deathSays.start(st.t); }
       if (phase === 'title') talk.stop();
+      // back at the crack after the premonition: the lead who saw it comes out of it shaken and tells the other (banter.js).
+      // In co-op the host's lead is the one who saw it, on both screens. A run sent back to the crack by a death does not.
+      if (phase === 'before' && ['premo', 'title', 'wait'].includes(prev)) {
+        const me = seerIsMe();
+        forgetSkywalk();   // a new night: nobody has met the leads yet (memory.js)
+        afterVision(talk, { seer: me ? player : partner, partner: me ? partner : player, key: 'skywalk:premo' });
+      }
       if (phase === 'live') {
         talk.stop(); sent = false;
         if (!spoke) { spoke = true; talk.say(LINES.live(player, partner)); }

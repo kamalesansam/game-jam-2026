@@ -42,6 +42,7 @@ export function makeTalk(camera) {
     b.classList.remove('in'); void b.offsetWidth; b.classList.add('in');
     b.hidden = false;
     log.push([item.actor.id, item.text]);
+    if (item.on) item.on(Math.max(2.5, item.secs));   // the line has begun: a face to go with it (banter.js)
     // the spoken line, if its file exists; the bubble stays up while it plays
     voice = new Audio(`/voices/${item.actor.id}/${voiceKey(item.text)}.mp3`);
     voice.volume = Math.min(1, Math.max(0, volume * 0.95));
@@ -72,11 +73,11 @@ export function makeTalk(camera) {
     log,
     get busy() { return !!now || queue.length > 0; },
     get line() { return now ? now.text : ''; },
-    // lines: [[actor, text, opts?], ...]
+    // lines: [[actor, text, opts?], ...]; opts: secs, name, on(secs) called as the line begins
     say(lines, { interrupt = false, next = false } = {}) {
       if (interrupt || next) queue = [];
       if (interrupt) end();
-      for (const [actor, text, o = {}] of lines) if (actor && text) queue.push({ actor, text, secs: o.secs || secsFor(text), name: o.name });
+      for (const [actor, text, o = {}] of lines) if (actor && text) queue.push({ actor, text, secs: o.secs || secsFor(text), name: o.name, on: o.on });
     },
     stop() { queue = []; end(); },
     // The line being said ends once it has been heard and read, instead of a long hold (a question left up for an

@@ -1,0 +1,87 @@
+// What the two leads say to each other the moment a vision lets go of one of them. The one who saw it comes out of it
+// shaken ("Oh my god... I just saw something."), the other asks, the one who saw it says what they saw, and the other
+// says where to look. Every level's visions and hints end with it: the skywalk premonition (level 1), the kitchen's
+// (level 2), each of the tower's visions and the hints of levels 3 to 5, keyed '<level>:<vision>'.
+//
+// afterVision(talk, { seer, partner, key }) queues the exchange on a talk from makeTalk (talk.js), so the words are the
+// same lobby-style bubbles as every other line, and each line plays its voice from public/voices/<sam|tanu>/<key>.mp3.
+// Both leads have every line in their own voice (tools/banter-voice/make.py), so either can be the one who saw it.
+// In co-op both screens run the same exchange: pass the host's lead as seer on both, so the same person is shaken on
+// each screen. The openers are picked by how many visions this page has shown, not at random, so the two screens agree.
+//
+// Each line also asks for a face: window event 'bat:react' { actor, expression, secs } (src/engine/react.js eases the
+// face into it and back to calm). Nothing listens yet on a page without faces, and nothing breaks.
+
+// the first vision of a level, then every one after it
+const OPEN = { seer: 'Oh my god... I just saw something.', partner: 'What? What did you see?' };
+const AGAIN = [
+  { seer: 'No, no, no. It is happening again.', partner: 'Okay, breathe. What was it this time?' },
+  { seer: 'Oh my god, I saw it again!', partner: 'Again? Tell me. What did you see?' },
+];
+
+// [what the one who saw it says they saw, where the other says to look]
+export const VISIONS = {
+  // level 1: the whole death, the skywalk coming down
+  'skywalk:premo': ['That kid\'s pebble cracks the glass. The bolt snaps, the span tilts, and everyone on it slides off.',
+    'Then we get them off the glass, now. Start with the people nearest the crack.'],
+  // level 2: the kitchen
+  'kitchen:premo': ['A drip off the cold pipe. Sparks by the counter. And the pot rack, straining right over Grace.',
+    'Then it starts with that drip. Look under the pipe, and at what is plugged in below it.'],
+  // the tower: Grace's round, one vision at a time, each showing more (src/tower-main.js visionShots)
+  'tower:bead': ['A drop of water, swelling on a pipe. And a clock. Eleven fourteen.',
+    'Somewhere with pipes. A kitchen, maybe. We check every floor.'],
+  'tower:hum': ['Sparks. At a grey box, low on a wall.', 'A grey box... a power strip? Look for one sitting near water.'],
+  'tower:steam': ['Steam, blasting out against copper.', 'Copper pots. That is a kitchen. The cafe, floor fifteen.'],
+  'tower:copper': ['Copper pans, swinging on a rack. Something is giving way.', 'A pot rack. Get to the cafe kitchen, and see who works under it.'],
+  'tower:strip': ['The drop! It lands right on a live power strip.', 'Then switch that strip off, or catch the drip before it falls.'],
+  'tower:room': ['It is Grace. In the kitchen, at her counter. She is the one!', 'Then we go to Grace. Get her away from that counter, now.'],
+  // level 3: the gym, Joel
+  'gym:pin': ['A pin, sliding out of the weight stack on the cable machine.', 'A weight stack. That is the gym. Check the machines.'],
+  'gym:tread': ['A treadmill, running with nobody on it.', 'Find that treadmill. Pull its red stop cord.'],
+  'gym:flask': ['A steel flask, shaking on a treadmill\'s console.', 'Get that flask off the console before it tips.'],
+  'gym:ring': ['A ring light on a thin tripod, its cable running to the wall.', 'Follow that cable to the east wall. Pull the plug.'],
+  'gym:rail': ['Dust falling from the light rail, right over the platform.', 'Someone is under that rail. Look at the lifting platform.'],
+  'gym:room': ['It is Joel. Lifting on the platform, right under it.', 'Then talk Joel off that platform. Now.'],
+  // level 4: the car park, Frank
+  'carpark:flask': ['A steel flask, rolling down concrete steps.', 'Concrete steps... the car park. Let\'s go down.'],
+  'carpark:trolley': ['A trolley at the bottom of the ramp, one wheel turned.', 'Wheel that trolley away from the ramp.'],
+  'carpark:valve': ['Water, sheeting across the floor from a red valve.', 'Find the red valve. Look where the water runs.'],
+  'carpark:chock': ['A wheel chock, skating out from under a van.', 'Check the van\'s tyre. Kick that chock back in square.'],
+  'carpark:arm': ['The barrier arm, snapping straight up.', 'The barrier has a manual lock by the booth. Throw it.'],
+  'carpark:sign': ['A steel PARK sign, swinging on one bracket.', 'Look up. Find the sign that is hanging loose.'],
+  'carpark:room': ['It is Frank. In his booth, writing his log.', 'Then get Frank out of that booth.'],
+  // level 5: the studio, Claire
+  'studio:coaster': ['A cork coaster, hanging half off the edge of the bar.', 'Check the bar. Take that coaster off before it falls.'],
+  'studio:panel': ['A floor panel by the bar, lighting up.', 'Something is live under the floor by the bar. Look there.'],
+  'studio:blinds': ['Five blinds, running down the glass.', 'The blinds. Pull the last one\'s stop cord.'],
+  'studio:steam': ['Boiling water, pouring over an ice bucket.', 'The boiling tap. Shut its lever off.'],
+  'studio:hook': ['A chain hoist hook with no latch, jumping on its eye.', 'What is under that hoist? Look up, then down.'],
+  'studio:room': ['It is Claire. At the low table, right under the hoist.', 'Then talk Claire away from that table.'],
+};
+
+// every line a lead can say here, for the voice maker (tools/banter-voice/make.py reads them with node)
+export const ALL_LINES = [OPEN.seer, OPEN.partner, ...AGAIN.flatMap((a) => [a.seer, a.partner]), ...Object.values(VISIONS).flat()];
+
+const shown = new Map();   // level -> visions this page has shown
+
+const react = (actor, expression, secs) => window.dispatchEvent(new CustomEvent('bat:react', { detail: { actor, expression, secs } }));
+
+// The exchange after a vision. key: '<level>:<vision>' (an unknown key still gets the shaken opener and the question).
+// pin: the words go to the bottom of the screen as subtitles instead of over heads (the tower, where the lead can walk
+// into another floor's scene mid-sentence, or is the camera in the lift). Returns false when there is nobody to say it.
+export function afterVision(talk, { seer, partner, key, pin = false }) {
+  if (!talk || !seer || !partner) return false;
+  const level = String(key).split(':')[0], n = shown.get(level) || 0;
+  shown.set(level, n + 1);
+  const o = n === 0 ? OPEN : AGAIN[(n - 1) % AGAIN.length], v = VISIONS[key];
+  const face = (actor, expression) => ({ on: (secs) => react(actor, expression, secs) });
+  // a speaker talk.js cannot place on screen is said as a subtitle: same name, same voice, no bubble over a head
+  const sub = (a) => (pin ? { id: a.id, root: { visible: false, position: a.root.position } } : a);
+  const S = sub(seer), P = sub(partner);
+  const lines = [[S, o.seer, face(seer, 'gasp')], [P, o.partner, face(partner, 'fear')]];
+  if (v) lines.push([S, v[0], face(seer, 'fear')], [P, v[1], face(partner, 'calm')]);
+  talk.say(lines, { interrupt: true });
+  return true;
+}
+// a new run of a level starts its openers from the top ("Oh my god... I just saw something.")
+export function resetVisions(level) { if (level) shown.delete(level); else shown.clear(); }

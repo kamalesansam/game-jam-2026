@@ -6,8 +6,10 @@ const beds = {};
 // few sine waves. Each is fetched and decoded once, when the audio starts; until then, or with no file, the built
 // sound of the same kind plays instead (the name after the colon).
 const FILES = { glass_crack: 'freeze', glass_tick_1: 'peg', glass_tick_2: 'peg', bolt_shear: 'bang', arc_1: 'spark', arc_2: 'spark', strip_land: 'tray', brace_hit: 'bang', rib_hit: 'bang',
-  metal_tear: 'slide', groan: 'slide', collapse: 'bang', tray_crash: 'tray', scrape: 'slide', pipe_burst: 'steam', peg_snap: 'peg' };
-const GAIN = { collapse: 1.0, bolt_shear: 0.9, brace_hit: 0.9, rib_hit: 0.9, pipe_burst: 0.7, tray_crash: 0.7, metal_tear: 0.7, groan: 0.7, glass_crack: 0.6, strip_land: 0.6, arc_1: 0.5, arc_2: 0.5, scrape: 0.45, peg_snap: 0.6, glass_tick_1: 0.3, glass_tick_2: 0.3 };
+  metal_tear: 'slide', groan: 'slide', collapse: 'bang', tray_crash: 'tray', scrape: 'slide', pipe_burst: 'steam', peg_snap: 'peg',
+  heartbeat: 'thump', thread_snap: 'cut', relief: 'saved',     // the save moment (src/ui/savebeat.js)
+  gust: 'none' };   // a gust of wind (level 6): a recording only, nothing built stands in for it
+const GAIN = { heartbeat: 0.9, thread_snap: 0.55, relief: 0.8, collapse: 1.0, bolt_shear: 0.9, brace_hit: 0.9, rib_hit: 0.9, pipe_burst: 0.7, tray_crash: 0.7, metal_tear: 0.7, groan: 0.7, glass_crack: 0.6, strip_land: 0.6, arc_1: 0.5, arc_2: 0.5, scrape: 0.45, peg_snap: 0.6, gust: 0.6, glass_tick_1: 0.3, glass_tick_2: 0.3 };
 const samples = {};
 // Footsteps: single recorded steps for each kind of floor (public/sfx/step_<kind><n>.mp3, tools/sfx/footsteps.py),
 // how many of each there are, and the level that sets them evenly loud. woodrun is the wood set's own running steps.
@@ -96,6 +98,7 @@ const SOUNDS = {
   freeze: () => { tone({ freq: 62, to: 38, attack: 0.01, hold: 0.2, release: 1.6, peak: 0.6 }); noise({ type: 'lowpass', freq: 220, hold: 0.1, release: 1.2, peak: 0.25 }); },
   cut: () => { tone({ freq: 240, to: 120, release: 0.08, peak: 0.5 }); noise({ freq: 2400, q: 2, hold: 0.008, release: 0.04, peak: 0.35 }); },
   early: () => tone({ freq: 180, to: 110, type: 'triangle', hold: 0.08, release: 0.25, peak: 0.3 }),
+  thump: () => tone({ freq: 58, to: 40, attack: 0.005, release: 0.22, peak: 0.6 }),
   saved: () => { tone({ freq: 392, release: 1.2, peak: 0.12 }); tone({ freq: 587, release: 1.4, peak: 0.1, at: 0.18 }); },
   rewind: () => noise({ freq: 400, q: 1.5, attack: 0.4, hold: 0.02, release: 0.08, peak: 0.3, sweep: 3200 }),
   send: () => tone({ freq: 660, release: 0.08, peak: 0.08 }),
