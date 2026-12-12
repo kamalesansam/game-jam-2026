@@ -510,7 +510,8 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
           else if (!on && st.done[id]) { st.done[id] = false; say('undone ' + id); }
         }
       }
-      if (st.read <= 0 || input.hit('KeyT') || input.hit('Enter')) { if (hands && hands.held) hands.drop(); enter('live'); }
+      // only T: Enter closes cards elsewhere, and used to set the night off by accident
+      if (st.read <= 0 || input.hit('KeyT')) { if (hands && hands.held) hands.drop(); enter('live'); }
       return;
     }
     if (st.phase === 'live') return;
