@@ -35,8 +35,9 @@ let camera;
 if (view === 'front' || view === 'side') {
   const a = innerWidth / innerHeight;
   camera = new THREE.OrthographicCamera(-half * a, half * a, half, -half, 0.01, 10);
-  if (view === 'front') camera.position.set(0, cy, 2); else camera.position.set(2, cy, 0);
-  camera.lookAt(view === 'front' ? 0 : 0, cy, 0);
+  const cx = +(q.get('cx') || 0);   // ?cx= moves the front view sideways (metres), to look at one eye
+  if (view === 'front') camera.position.set(cx, cy, 2); else camera.position.set(2, cy, 0);
+  camera.lookAt(view === 'front' ? cx : 0, cy, 0);
 } else {
   camera = new THREE.PerspectiveCamera(22, innerWidth / innerHeight, 0.01, 10);
   camera.position.set(0.35, cy + 0.03, 0.75); camera.lookAt(0, cy, hp.z + 0.05);
