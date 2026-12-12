@@ -11,6 +11,8 @@ import { letterbox } from '../story/letterbox.js';
 import { HairSway } from '../engine/hairsway.js';
 import { makeShots } from './skywalk1-shots.js';
 import { captions } from '../story/captions.js';
+import { deathTrack } from '../story/death.js';
+import { narrate } from '../story/narrate.js';
 import { coins } from '../story/coins.js';
 import { makeTalk } from '../story/talk.js';
 import '../story/story.css';
@@ -266,7 +268,10 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
 
   // sounds fire once, when the chain clock crosses their moment
-  const CUES = [[0.0, 'drop'], [T.crack, 'snap'], [T.bolt, 'bang'], [T.strip, 'spark'], [T.stripLet, 'tray'], [T.power, 'surge'], [T.brace, 'bang'], [T.rail, 'slide'], [T.rail + 0.3, 'peg'], [T.rib, 'bang'], [T.bearing, 'bang'], [T.bearing + 0.6, 'slide']];
+  // what breaks, when: the glass, the bolt, the strip arcing then landing, the brace and the rib letting go, the rail tearing, the span
+  const CUES = [[0.0, 'drop'], [T.crack, 'glass_crack'], [T.bolt, 'bolt_shear'], [T.strip, 'arc_1'], [T.stripLet, 'peg_snap'], [T.stripLet + landT, 'strip_land'], [T.power, 'surge'], [T.brace, 'peg_snap'], [T.brace + 0.5, 'brace_hit'], [T.rail, 'metal_tear'], [T.rib, 'peg_snap'], [T.rib + 0.5, 'rib_hit'], [T.bearing, 'groan'], [T.bearing + 0.6, 'collapse']];
+  // Death's whispers over the opening (src/story/death.js), each said at the moment the film gives it room
+  const deathSays = deathTrack([[-99, 'Ten past eleven. I am already here.'], [-2.4, 'One pebble. That is all I ever need.'], [T.rail - 0.6, 'No one leaves.'], [T.partner - 0.3, 'Your partner first.'], [T.you, 'Then you.']]);
   function cues(t0, t1) {
     for (const [at, name] of CUES) if (t0 < at && t1 >= at) sound.play(name);
   }
@@ -414,12 +419,13 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
   function enter(phase) {
     if (st.handOff && phase !== 'done') { st.handOff.cancel(); st.handOff = null; }
+    if (st.phase === 'premo' && phase !== 'premo') { deathSays.stop(0.25); narrate.stop(); }
     st.phase = phase; say('enter');
     marks.show(phase === 'weigh' || phase === 'live');   // the badges fade out when the chapter's play ends
     letterbox.set('scene', ['premo', 'title', 'held', 'won', 'done'].includes(phase), 'game');   // 2.39 bars for the vision and the cards
     clearOfPeople([0, 99, 0]);   // everyone is back in the lens; a phase that needs them out of it clears them again
     if (phase === 'premo' || phase === 'title' || phase === 'weigh') wedgeReset();   // a new night: the wedge lies by the door again
-    if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; st.lastShot = -1; st.premoAt = performance.now(); st.shotReal = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
+    if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; st.lastShot = -1; st.premoAt = performance.now(); st.shotReal = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); deathSays.start(st.t); narrate.stop(); st.narrCap = null; }
     if (phase === 'title') { clearOfPeople([0, 99, 0]); resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
     if (phase === 'weigh') {
       resetWorld(); place(false); st.t = -0.6; st.held = false; pose(-0.6); play.cinema = null; player.locked = false; partner.locked = false;
@@ -566,6 +572,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
 
   function stepPremo(dt, input) {
+    deathSays.tick(st.t);
     if (input.hit('Space')) { skip(); return; }
     const shot = SHOTS[st.shot];
     if (st.cardOn || st.slowing || st.whiteT != null) { if (st.slowing) { const t0 = st.t; st.t += dt; stepCrowd(dt, st.t, true, st.slowing); cues(t0, st.t); pose(st.t); aim(); } return; }
@@ -587,10 +594,10 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     // reading pace: a short shot plays in slow motion, and holds at its end, until its caption has been on long enough to read
     const read = readFor(shot), dur = Math.max(0.05, shot.to - (st.shot > 0 ? SHOTS[st.shot - 1].to : (shot.from ?? shot.to - 1)));
     const rate = reduced.matches ? 1 : Math.min(1, Math.max(0.12, dur / read));
-    const hold = st.t >= shot.to && st.shotReal < read && !shot.cardFor;
+    const hold = st.t >= shot.to && (st.shotReal < read || narrate.busy) && !shot.cardFor;
     const t0 = st.t; if (!hold) st.t += dt * rate;
     stepCrowd(dt, st.t, true, shot.slow); cues(t0, st.t); pose(st.t);
-    if (st.t >= shot.to && st.shotReal >= read && !shot.cardFor && (!shot.slow || st.dead[shot.slow.a.id] || st.t > shot.to + 1.5)) st.shot = Math.min(SHOTS.length - 1, st.shot + 1);
+    if (st.t >= shot.to && st.shotReal >= read && !narrate.busy && !shot.cardFor && (!shot.slow || st.dead[shot.slow.a.id] || st.t > shot.to + 1.5)) st.shot = Math.min(SHOTS.length - 1, st.shot + 1);
     aim();
   }
   // The opening's shots were framed for the older, smaller leads. Keep the camera out of everyone's head: someone
@@ -646,6 +653,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   function skip(force = false) { if (st.phase !== 'premo' || (!force && performance.now() - (st.premoAt || 0) < 1000)) return; clearOfPeople([0, 99, 0]); card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.timeScale = 1; white.style.opacity = '0'; premoEnd(); }
   // the opening goes on to the title card; a vision replayed at the end of a round hands back to whoever asked for it
   function premoEnd() {
+    deathSays.stop(0.25); narrate.stop();
     const r = st.visionFor;
     if (!r) { enter('title'); return; }
     st.visionFor = null; st.phase = 'replayed'; white.style.opacity = '0'; card.hide(); captions.show(''); r();
@@ -700,7 +708,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     hud.tick(dt, tmp);
     marks.update(dt, player.pos);
     weigh.frame(dt, time);
-    captions.show(st.phase === 'premo' && !st.paused && SHOTS[st.shot] ? SHOTS[st.shot].caption : '');
+    const capNow = st.phase === 'premo' && !st.paused && SHOTS[st.shot] ? SHOTS[st.shot].caption : '';
+    captions.show(capNow);
+    if (capNow !== st.narrCap) { st.narrCap = capNow; narrate.say(capNow); }
     if (!st.paused) talk.tick(dt);
     layDead();
     for (const [a, sw] of sways) if (a.root.visible) sw.update(dt * st.timeScale);

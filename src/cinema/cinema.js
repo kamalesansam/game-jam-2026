@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { sound } from '../engine/sound.js';
 import { makeDeathCard } from '../ui/deathcard.js';
 import { captions } from '../story/captions.js';
+import { death } from '../story/death.js';
+import { narrate } from '../story/narrate.js';
 import '../story/story.css';
 
 // Engine cinematics: a premonition is a list of shots played on the live scene, so any new avatar or room file is in
@@ -50,6 +52,8 @@ export function makeCinema({ camera, canvas }) {
     const s = run.shots[i]; run.i = i; run.local = 0;
     if (!s) return finish();
     if (s.caption !== undefined) captions.show(s.caption);
+    if (s.voice) death.say(s.voice);
+    narrate.say(s.caption);
     for (const n of s.sounds || []) sound.play(n);
     if (s.card) {
       card.show({ portrait: s.card.portrait ? s.card.portrait() : null, name: s.card.name || '', line: s.card.line || '', len: s.card.len || 'level', reduced: reduced.matches, seed: s.card.seed || 7 });
@@ -58,8 +62,9 @@ export function makeCinema({ camera, canvas }) {
     card.hide();
     if (s.lens) lens(s.lens);
   }
-  function finish() {
+  function finish(skipped = false) {
     card.hide(); letterbox(false); captions.hide();
+    if (skipped) { death.stop(); narrate.stop(); }   // a skipped film: its voices go with the picture
     const done = run.done; run = null; done();
   }
 
@@ -68,11 +73,13 @@ export function makeCinema({ camera, canvas }) {
     // play a list of shots; pose(t) puts the world at chain time t. Resolves when the last shot ends (or on skip).
     play(shots, { pose = () => {}, onFrame = () => {} } = {}) {
       return new Promise((done) => {
+        death.stop(0.1);   // a film played again starts clean
+        narrate.stop();
         run = { shots, pose, onFrame, done, i: 0, local: 0 };
         letterbox(true); begin(0);
       });
     },
-    skip() { if (run) finish(); },
+    skip() { if (run) finish(true); },
     // once a frame, real seconds
     tick(dt) {
       if (!run) return;
@@ -97,7 +104,7 @@ export function makeCinema({ camera, canvas }) {
       }
       camera.position.copy(tmp); camera.lookAt(look);
       run.onFrame(run.local, s);
-      if (run.local >= s.dur) begin(run.i + 1);
+      if (run.local >= s.dur) { if (narrate.busy) run.local = s.dur; else begin(run.i + 1); }   // the last frame holds until the line is read
     },
     resize() { if (run) letterbox(true); },
   };

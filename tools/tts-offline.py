@@ -45,6 +45,7 @@ VOICE = {
     'stranger_office': 'af_nicole', # Mira, an office worker in her 30s
     'stranger_cleaner': 'bf_emma',  # Ruth, an older night cleaner
     'driver': 'am_eric',            # the delivery driver, tired
+    'narrator': 'af_heart',         # the premonitions' narrator: a soft, warm woman's voice, read slowly
 }
 RELEASE = 'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/'
 MODEL_FILES = {
@@ -54,12 +55,14 @@ MODEL_FILES = {
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+SPEEDS = {'narrator': 0.8}   # a speaker's own speed, when it is not SPEED
+
 def voice_key(text):  # the same file name as voiceKey() in src/story/voice-key.js
     return re.sub(r'[^a-z0-9]+', '-', text.lower()).strip('-')[:60]
 
 
 def fingerprint(speaker, text):  # changes when the text, the voice or the speed changes
-    return hashlib.sha1(f'{speaker}|{VOICE[speaker]}|{SPEED}|{text}'.encode('utf-8')).hexdigest()
+    return hashlib.sha1(f'{speaker}|{VOICE[speaker]}|{SPEEDS.get(speaker, SPEED)}|{text}'.encode('utf-8')).hexdigest()
 
 
 def sha256(path):
@@ -112,7 +115,7 @@ def make_clip(kokoro, speaker, text, out):
     import soundfile as sf
     voice = VOICE[speaker]
     lang = 'en-gb' if voice.startswith('b') else 'en-us'
-    samples, rate = kokoro.create(text, voice=voice, speed=SPEED, lang=lang)
+    samples, rate = kokoro.create(text, voice=voice, speed=SPEEDS.get(speaker, SPEED), lang=lang)
     samples = np.asarray(samples, dtype=np.float32)
     seconds = len(samples) / rate
     peak = float(np.max(np.abs(samples))) if len(samples) else 0.0
