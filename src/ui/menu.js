@@ -882,7 +882,13 @@ window.addEventListener('keydown', (e) => {
   if (root.hidden) {
     if (document.getElementById('begin')) e.stopPropagation();
     // in a mission with the mouse already free, Esc opens the pause screen
-    else if (e.key === 'Escape' && window.__game?.play?.active && !document.pointerLockElement) { e.stopPropagation(); pause(); }
+    // (the level stops with it: with the mouse free it may still be running, and the wheel must never open over a
+    // night whose clock is counting down behind it. Resume takes the pause off again; Esc leaves the level's own card.)
+    else if (e.key === 'Escape' && window.__game?.play?.active && !document.pointerLockElement) {
+      e.stopPropagation();
+      try { const g = window.__game; (g.mission || g.level)?.pause?.(true); } catch { /* the wheel still opens */ }
+      pause();
+    }
     return;
   }
   e.stopPropagation();

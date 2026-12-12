@@ -32,7 +32,8 @@ export class Input {
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
-  lock() { if (!this.locked && this.canvas.requestPointerLock) this.canvas.requestPointerLock(); }
+  // (the browser may say no: asked too soon after Esc, or with no click yet. The next click asks again, so the refusal is not an error)
+  lock() { if (!this.locked && this.canvas.requestPointerLock) { try { this.canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* older browsers throw instead */ } } }
   unlock() { if (this.locked) document.exitPointerLock(); }
   down(code) { return this.keys.has(code); }
   hit(code) { return this.pressed.has(code); }
