@@ -137,7 +137,7 @@ function start() {
   // ---------------------------------------------------------------- the menu's first view: its faces and the lobby picture
   async function fonts() {
     const face = FACE[saved('settings', null)?.font] || FACE.barlow;
-    const wanted = [[face, 400], [face, 600], ['Big Shoulders Display', 300]];
+    const wanted = [[face, 400], [face, 600]];   // the title beside the mark is drawn lettering, not a face
     let n = 0;
     const lost = [];
     await Promise.all(wanted.map(async ([family, weight]) => {

@@ -4,7 +4,8 @@ The game's title, drawn as lettering, and the game's mark, both as outlines for 
   python3 tools/intro/title.py <folder with Cinzel_900.ttf and Cinzel_700.ttf> [out folder for stills]
 
 Writes src/intro/title.js (the pieces of the title and of the mark, as SVG path data, which
-src/intro/start.js hands to the engine) and, with an out folder, stills of both title drawings.
+src/intro/start.js hands to the engine), src/ui/wordmark.js (the chosen letters on one line, for
+the home screen) and, with an out folder, stills of both title drawings.
 
 The letters start from Cinzel (Natanael Gama, SIL Open Font License 1.1, from Google Fonts:
 the Black and Bold weights saved as Cinzel_900.ttf and Cinzel_700.ttf). Everything done to
@@ -103,7 +104,8 @@ def title_a(space=150, settle=True):
 # ---------------------------------------------------------------------------------------------
 # The second drawing.
 
-def title_b():
+def title_b(line=False):
+    """BY A over THREAD. With line=True: the same letters set on one line, for the small title on the home screen."""
     cond = 0.60
 
     def stems(g, cap, s):
@@ -146,6 +148,12 @@ def title_b():
             out.append([ch, g, x, w])
             x += w + track
         return out, x - track
+
+    if line:
+        # one line, no flourishes: at the size of a footer they would be specks. The T keeps a little of its height.
+        by, bw = row('BY A', 1.0, 96)
+        word, _ = row('THREAD', 1.0, 96, first=(1.16, -32))
+        return unary_union([g for _, g, _x, _w in by] + [place(g, dx=bw + 300) for _, g, _x, _w in word])
 
     main, xe = row('THREAD', 1.0, 74, first=(1.34, -70))
     tw = main[0][3]
@@ -220,6 +228,16 @@ def export():
             f.write("    { d: '%s'%s },\n" % (d, ", fill: '#ece7dd'" if n == 'thread' else ''))
         f.write('  ],\n  through: %d, // the third stroke\n};\n' % mnames.index('bar-3'))
     print('wrote', out, os.path.getsize(out), 'bytes;', len(paths_t), 'title pieces,', len(paths_m), 'mark pieces; title box', box_t)
+
+    # the same letters on one line, for the home screen's footer (src/ui/emblem.js draws it)
+    line = title_b(line=True)
+    lx0, ly0, lx1, ly1 = line.bounds
+    out = os.path.join(ROOT, 'src', 'ui', 'wordmark.js')
+    with open(out, 'w') as f:
+        f.write('// Written by tools/intro/title.py. Do not edit by hand: change the drawing there and run it again.\n')
+        f.write('// The name in the game\'s own lettering, on one line: the letters of the opening\'s title without its flourishes.\n\n')
+        f.write("export const WORDMARK = {\n  box: %s,\n  d: '%s',\n};\n" % (json.dumps([round(lx1 - lx0), round(ly1 - ly0)]), svg_path(place(line.simplify(2.0), dx=-lx0), flip_h=ly1)))
+    print('wrote', out, os.path.getsize(out), 'bytes')
 
     if len(sys.argv) > 2:
         folder = sys.argv[2]

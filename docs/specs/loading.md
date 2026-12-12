@@ -46,7 +46,7 @@ Signals, all real. No timer moves the number, and it never goes down.
 
 | Part | Signal | Share |
 |---|---|---|
-| Menu fonts | `document.fonts.load` for the chosen menu face at 400 and 600 and DM Serif Display 400, then each FontFace's `status` | 3 |
+| Menu fonts | `document.fonts.load` for the chosen menu face at 400 and 600, then each FontFace's `status` (the title beside the mark is drawn lettering, not a face) | 3 |
 | Lobby pictures | `/home/lobby/lobby.json`, then `lobby-empty-1680` and `lobby-<lead>-1680`, AVIF or JPEG as the browser picks | 4 |
 | The game's code | the first sign of `src/main.js` running: text in `#hud-view`, or the first `bat:load` | 8 |
 | Models | `n of total models` in `#hud-stats` | 35 |

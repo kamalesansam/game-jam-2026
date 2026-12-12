@@ -4,7 +4,7 @@ import { access, ACTIONS, canBind, keyName } from './access.js';   // first: the
 import './menu.css';
 import './cursor.js';
 import { boot } from './loader.js';
-import { emblem, glyph } from './emblem.js';
+import { emblem, glyph, wordmark } from './emblem.js';
 import { makeLiveLobby } from './lobby3d.js';
 import { openRoom, supabaseReady } from '../net/room.js';
 import { music } from '../engine/music.js';
@@ -169,7 +169,7 @@ root.append(
   el('header', { class: 'hud' }, el('div', { class: 'me' }, meName, meSub), tabsEl, el('div', { class: 'wallet' }, el('span', { class: 'lbl', text: 'Saved' }), wSaved, wClock)),
   el('div', { class: 'ticker' }, ticker), resumeBtn,
   stage,
-  el('footer', { class: 'foot' }, el('div', { class: 'mark' }, emblem({ size: 40 }), el('b', { text: 'By a Thread' })), el('div', { class: 'foot-r' }, keys, fsBtn)),
+  el('footer', { class: 'foot' }, el('div', { class: 'mark' }, emblem({ size: 40 }), wordmark()), el('div', { class: 'foot-r' }, keys, fsBtn)),
 );
 document.body.append(root);
 const cursor = { on() {}, off() {} };   // the pointer is a CSS cursor (src/ui/cursor.css): nothing to switch here
@@ -621,7 +621,7 @@ function credits() {
     el('div', { class: 'col' }, el('div', { class: 'hd', text: 'Credits' }),
       st('Made by', 'Sam Kamalesan, Tanushka V'), st('Engine', 'three.js, Vite'), st('Physics', 'Jolt Physics, Recast Navigation'), st('Scenes', 'Blender, rendered in Cycles'),
       st('Models', 'Poly Haven (CC0)'), st('Models', 'Sketchfab artists (CC BY 4.0)'), st('People', 'Microsoft Rocketbox (MIT)'),
-      st('Textures', 'Poly Haven, ambientCG (CC0)'), st('Type', 'Big Shoulders Display, Barlow, Archivo'), st('Type', 'IBM Plex Sans, DSEG7 (OFL)'),
+      st('Textures', 'Poly Haven, ambientCG (CC0)'), st('Type', 'Barlow, Archivo, Cinzel'), st('Type', 'IBM Plex Sans, DSEG7 (OFL)'),
       st('Code help', 'Claude'),
       el('div', { class: 'rank' }, el('span', { text: 'Every artist by name' }), el('span', { text: 'CREDITS.md' }))),
   );
