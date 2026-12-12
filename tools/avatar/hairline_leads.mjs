@@ -11,6 +11,8 @@
 // Writes public/characters/sam.glb and public/characters/tanu.glb.
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, KHRMaterialsSpecular } from '@gltf-transform/extensions';
+import { compactPrimitive, prune } from '@gltf-transform/functions';
+import { skyPolish } from './sky_polish.mjs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -66,6 +68,29 @@ function lowSpecular(doc, mat, f) {
   if (!spec) { spec = doc.createExtension(KHRMaterialsSpecular).createSpecular(); mat.setExtension('KHR_materials_specular', spec); }
   spec.setSpecularFactor(f);
 }
+// Lighter hair without spikes: keep a fixed share of whole strands (each strand is its own connected piece of mesh)
+// and drop the rest, instead of simplifying every strand, which collapses thin ribbons into spikes. The choice is
+// a hash of the strand, so every build drops the same ones.
+function thinHair(doc, prefix, keep) {
+  for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
+    if (!p.getMaterial()?.getName().startsWith(prefix)) continue;
+    const ind = p.getIndices(), idx = ind.getArray(), n = p.getAttribute('POSITION').getCount();
+    const par = new Int32Array(n).map((_, i) => i);
+    const find = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+    for (let t = 0; t < idx.length; t += 3) { const a = find(idx[t]); par[find(idx[t + 1])] = a; par[find(idx[t + 2])] = a; }
+    const size = new Map();
+    for (let t = 0; t < idx.length; t += 3) { const r = find(idx[t]); size.set(r, (size.get(r) || 0) + 1); }
+    const kept = [];
+    for (let t = 0; t < idx.length; t += 3) {
+      const r = find(idx[t]);
+      if (size.get(r) > 200) { kept.push(idx[t], idx[t + 1], idx[t + 2]); continue; }   // a cap or shell, not a strand
+      const h = (Math.imul(r ^ 0x9e3779b9, 0x85ebca6b) >>> 0) / 4294967296;
+      if (h < keep) kept.push(idx[t], idx[t + 1], idx[t + 2]);
+    }
+    ind.setArray(n > 65535 ? new Uint32Array(kept) : new Uint16Array(kept));
+    compactPrimitive(p);
+  }
+}
 const dump = (tex, name) => { const f = join(tmp, name); writeFileSync(f, tex.getImage()); return f; };
 
 // ---------------------------------------------------------------- Sam
@@ -84,7 +109,9 @@ const dump = (tex, name) => { const f = join(tmp, name); writeFileSync(f, tex.ge
   const base = dump(body.getBaseColorTexture(), 'sam-base.jpg');
   py('detail_normal.py', base, join(tmp, 'sam-base-n.jpg'), 2048, 2.2);
   addNormal(doc, body, join(tmp, 'sam-base-n.jpg'), 1);
+  thinHair(doc, 'sam_hair_', 0.5);     // 85k -> about 44k triangles; the scalp shell (one piece) is kept whole
   softHair(doc, 'sam_hair_', 0.8);
+  await doc.transform(prune());
   matBy(doc, 'sam_brows').setRoughnessFactor(0.75);
   await io.write(join(root, 'public', 'characters', 'sam.glb'), doc);
 }
@@ -93,7 +120,11 @@ const dump = (tex, name) => { const f = join(tmp, name); writeFileSync(f, tex.ge
 {
   const doc = await io.read(join(src, 'Sky.glb'));
   const body = matBy(doc, 'tanu');
-  const base = dump(body.getBaseColorTexture(), 'tanu-base.jpg');
+  const raw = dump(body.getBaseColorTexture(), 'tanu-raw.jpg');
+  // spread every island's edge out into the black padding, so no black bleeds in at the seams (it drew a jagged
+  // dark line round her face)
+  const base = join(tmp, 'tanu-base.jpg');
+  py('pad_islands.py', raw, base, 24);
   // her face is one small island near the top right of the 4096 atlas
   py('sharpen.py', base, join(tmp, 'tanu-base-final.jpg'), 3200, 180, 3480, 460, 0.35, 0);
   swapImage(body.getBaseColorTexture(), join(tmp, 'tanu-base-final.jpg'));
@@ -101,7 +132,10 @@ const dump = (tex, name) => { const f = join(tmp, name); writeFileSync(f, tex.ge
   addNormal(doc, body, join(tmp, 'tanu-base-n.jpg'), 1);
   body.setRoughnessFactor(0.8);
   lowSpecular(doc, body, 0.35);   // matte cloth and the hair cap: no grey sheen at grazing angles
+  thinHair(doc, 'tanu_hair_', 0.6);    // 291k -> about 175k triangles: a fuller head of hair, like her sheet
   softHair(doc, 'tanu_hair_', 0.75);
+  skyPolish(doc, tmp);   // her face at 4x, calmer painted hair, red-brown strands with copper highlights
+  await doc.transform(prune());
   await io.write(join(root, 'public', 'characters', 'tanu.glb'), doc);
 }
 console.log('wrote public/characters/sam.glb and tanu.glb');
