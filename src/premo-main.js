@@ -6,6 +6,7 @@ import { makeKitchenMission } from './missions/kitchen1.js';
 import { sound } from './engine/sound.js';
 import { makeCinema } from './cinema/cinema.js';
 import { kitchenPremonition } from './cinema/premo-kitchen.js';
+import { warmScene } from './engine/warm.js';
 
 // A preview page for the level premonitions: the built kitchen, Grace, and her premonition played live.
 // Click or Enter plays it again. F toggles full screen. ?once plays it once and stops (for recording).
@@ -46,10 +47,17 @@ g.teleport(s.mat[0], s.mat[2], Math.atan2(faceX - s.mat[0], faceZ - s.mat[2]));
 g.busy = true; g.play('reach'); if (g.current) g.current.timeScale = 0.45;
 renderer.shadowMap.autoUpdate = true;
 
+// every texture and shader the film draws goes to the GPU now, behind the loading line, not on the frame it first shows
+await warmScene(renderer, scene, camera);
+let ready = null;   // Grace's death card, built while the page waits for a click
+const frames = (n) => new Promise((go) => { const next = () => (--n <= 0 ? go() : requestAnimationFrame(next)); requestAnimationFrame(next); });
+
 const once = new URLSearchParams(location.search).has('once');
 async function run() {
   sound.unlock(); sound.bed('rain', true); sound.bed('hum', true);
   note.hidden = true;
+  await ready;
+  await frames(2);   // the audio starts on this click, 0.1 to 0.3 s on a Mac: let that land before the film's first frame
   await cinema.play(kitchenPremonition({ mission, renderer }), { pose: (t) => mission.pose(t, { lever: null, breaker: null }) });
   mission.pose(0, { lever: null, breaker: null });
   note.hidden = false; note.textContent = 'Click or press Enter to play it again. F for full screen.';
@@ -71,5 +79,7 @@ renderer.setAnimationLoop(() => {
   cinema.tick(dt);
   post.render(t);
 });
-window.__premo = { run, cinema, mission, camera, renderer, step: (dt) => { g.update(dt); cinema.tick(dt); kitchen.tick(clock.elapsedTime, camera); post.render(clock.elapsedTime); } };
+// a few frames in, Grace is posed: her card is built from that pose
+ready = frames(3).then(() => cinema.prepare(kitchenPremonition({ mission, renderer })));
+window.__premo = { run, cinema, mission, camera, renderer, ready, step: (dt) => { g.update(dt); cinema.tick(dt); kitchen.tick(clock.elapsedTime, camera); post.render(clock.elapsedTime); } };
 if (once) run();

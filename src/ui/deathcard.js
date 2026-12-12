@@ -10,7 +10,11 @@ const TIMES = {
   level: { asm: 0.70, hold: 0.40, x1: 0.50, x2: 0.40, gap: 0.10, text: 0.15, after: 1.70, out: 0.40 },
   film: { asm: 0.40, hold: 0.10, x1: 0.50, x2: 0.40, gap: 0.10, text: 0.05, after: 1.00, out: 0.30 },
 };
-const F = 'var(--font-ui, "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif)';
+// The UI face from the page's --font-ui token. A canvas font cannot hold var(): given one, it keeps its 10 px default,
+// so the token is read once from the page instead.
+const FONT_FALLBACK = '"Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
+let uiFace = null;
+const F = () => uiFace || (uiFace = getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim() || FONT_FALLBACK);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const sstep = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 const expo = (k) => (k >= 1 ? 1 : 1 - Math.pow(2, -10 * k));
@@ -66,7 +70,7 @@ export function portraitOf(renderer, actor) {
 
 // points and links sampled from a portrait, weighted to its edges and features
 function buildPerson(img, seed) {
-  const c = off(PW, PH), g = c.getContext('2d');
+  const c = off(PW, PH), g = c.getContext('2d', { willReadFrequently: true });
   if (img) g.drawImage(img, 0, 0, PW, PH);
   else {   // nobody to draw: a dark head and shoulders, so the card still reads as a person
     g.fillStyle = 'rgba(120,120,120,1)'; g.beginPath(); g.ellipse(PW / 2, PH * 0.36, 78, 100, 0, 0, 7); g.fill();
@@ -111,6 +115,16 @@ function buildPerson(img, seed) {
     }
   }
   return { duo, pts, links };
+}
+
+// A person turned into points, once per portrait and seed: building one takes about 50 ms of CPU, so a film builds its
+// cards ahead of time (prepare) instead of on the frame the card cuts in.
+const built = new WeakMap(), builtBlank = new Map();
+function personFor(img, seed) {
+  let bySeed = img ? built.get(img) : builtBlank;
+  if (!bySeed) { bySeed = new Map(); built.set(img, bySeed); }
+  if (!bySeed.has(seed)) bySeed.set(seed, buildPerson(img, seed));
+  return bySeed.get(seed);
 }
 
 export function makeDeathCard() {
@@ -182,7 +196,7 @@ export function makeDeathCard() {
   function words(t, P, k, name, line) {
     if (k <= 0 || t < P.text || (!name && !line)) return;
     const x0 = 56, y0 = 624;
-    ctx.font = `600 52px ${F}`; ctx.textBaseline = 'alphabetic';
+    ctx.font = `600 52px ${F()}`; ctx.textBaseline = 'alphabetic';
     let x = x0; const each = 0.06, rise = 0.28;
     for (let i = 0; i < name.length; i++) {
       const ch = name[i], w = ctx.measureText(ch).width, u = clamp((t - P.text - i * each) / rise);
@@ -201,7 +215,7 @@ export function makeDeathCard() {
       ctx.fillStyle = g; ctx.fillRect(x0, y0 + 14, lw, 3);
     }
     const su = sstep(lineStart + 0.2, lineStart + 0.45, t);
-    if (su > 0 && line) { ctx.globalAlpha = su * k; ctx.fillStyle = '#ece7dd'; ctx.font = `400 17px ${F}`; ctx.fillText(line, x0, (name ? y0 + 46 : y0) + 6 * (1 - su)); }
+    if (su > 0 && line) { ctx.globalAlpha = su * k; ctx.fillStyle = '#ece7dd'; ctx.font = `400 17px ${F()}`; ctx.fillText(line, x0, (name ? y0 + 46 : y0) + 6 * (1 - su)); }
     ctx.globalAlpha = 1;
   }
   function draw(t) {
@@ -222,14 +236,29 @@ export function makeDeathCard() {
     words(t, P, 1 - outK, name, line);
   }
 
+  let warmed = false;
   const card = {
     canvas: cv,
     get active() { return !!cur; },
-    // portrait: a canvas from portraitOf (or null). len: 'level' (about 3.3 s) or 'film' (about 2.3 s).
+    // Builds a person's points ahead of time and returns them for show({ person }). The first call also draws one
+    // finished card into the hidden canvas, so the blur filters and the face are ready before a card is ever shown.
+    prepare({ portrait = null, seed = 7 } = {}) {
+      const who = personFor(portrait, seed);
+      if (!warmed && !cur) {
+        const P = plan('level');
+        cur = { P, who, name: 'Aa', line: 'Aa', reduced: false, t: 0, end: P.end };   // a few letters, so the face loads too
+        draw(P.done + 0.4);
+        cur = null; warmed = true;
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      }
+      return who;
+    },
+    // person: from prepare (best), or portrait: a canvas from portraitOf (or null), built here if it was not prepared.
+    // len: 'level' (about 3.3 s) or 'film' (about 2.3 s).
     // The card runs on its own clock; tick(dt) advances it and returns true while it is showing.
-    show({ portrait = null, name = '', line = '', len = 'level', reduced = false, seed = 7 } = {}) {
+    show({ person = null, portrait = null, name = '', line = '', len = 'level', reduced = false, seed = 7 } = {}) {
       const P = plan(len);
-      cur = { P, who: buildPerson(portrait, seed), name, line, reduced, t: 0, end: reduced ? 1.2 : P.end };
+      cur = { P, who: person || personFor(portrait, seed), name, line, reduced, t: 0, end: reduced ? 1.2 : P.end };
       cv.setAttribute('aria-label', name ? `${name}. ${line}` : 'A stranger');
       cv.hidden = false; draw(0);
       return cur.end;

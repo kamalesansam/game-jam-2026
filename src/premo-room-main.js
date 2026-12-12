@@ -10,6 +10,7 @@ import { sound } from './engine/sound.js';
 import { makeCinema } from './cinema/cinema.js';
 import { portraitOf } from './ui/deathcard.js';
 import { ROOMS } from './cinema/premo-rooms.js';
+import { warmScene } from './engine/warm.js';
 
 // Preview of a level premonition in one of the built rooms: /premo-room.html?room=gym|carpark|studio.
 // Click or Enter plays it. F full screen. Esc skips.
@@ -39,8 +40,14 @@ function resize() { const w = innerWidth, h = innerHeight, dpr = Math.min(device
 addEventListener('resize', resize); resize();
 renderer.shadowMap.autoUpdate = true;
 const shots = () => [...film.shots, { card: { name: p.id ? p.id[0].toUpperCase() + p.id.slice(1) : cfg.person, line: cfg.time, len: 'level', seed: 23, portrait: () => { const f = who.facing; who.facing = 0; who.root.rotation.y = 0; who.root.updateMatrixWorld(true); const img = portraitOf(renderer, who); who.facing = f; who.root.rotation.y = f; return img; } } }, { ...film.shots[1], sounds: ['rewind'], chain: [0, 0] }];
+// every texture and shader the film draws goes to the GPU now, behind the loading line, not on the frame it first shows
+await warmScene(renderer, scene, camera);
+let ready = null;   // the death card, built while the page waits for a click
+const frames = (n) => new Promise((go) => { const next = () => (--n <= 0 ? go() : requestAnimationFrame(next)); requestAnimationFrame(next); });
 async function run() {
   sound.unlock(); note.hidden = true;
+  await ready;
+  await frames(2);   // the audio starts on this click, 0.1 to 0.3 s on a Mac: let that land before the film's first frame
   await cinema.play(shots(), { pose: (t) => film.pose(t) });
   film.pose(-1); note.hidden = false; note.textContent = 'Click or press Enter to play it again. F for full screen.';
 }
@@ -55,4 +62,6 @@ canvas.addEventListener('click', () => { if (!cinema.active) run(); });
 const clock = new THREE.Clock();
 function frame(dt, t) { fill.position.copy(camera.position).add(new THREE.Vector3(0, 0.25, 0)); fx.tick(t, camera); who.update(dt); cinema.tick(dt); post.render(t); }
 renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05); frame(dt, clock.elapsedTime); });
-window.__premo = { run, cinema, camera, renderer, step: (dt) => frame(dt, clock.elapsedTime) };
+// a few frames in, the person is posed: the card is built from that pose
+ready = frames(3).then(() => cinema.prepare(shots()));
+window.__premo = { run, cinema, camera, renderer, ready, step: (dt) => frame(dt, clock.elapsedTime) };
