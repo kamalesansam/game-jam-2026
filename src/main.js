@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makePost } from './engine/post.js';
+import { warmScene } from './engine/warm.js';
 import { buildKitchen } from './rooms/kitchen.js';
 import { makePlay } from './play.js';
 import { makeKitchenMission } from './missions/kitchen1.js';
@@ -81,6 +82,9 @@ if (filmFiles['./cinema/cinema.js'] && filmFiles['./cinema/premo-kitchen.js']) {
   // the film camera's shaders compile now, behind the loading screen, not on the film's opening shot
   if (!new URLSearchParams(location.search).has('nofilm')) post.warm();
 }
+// every texture and shader the film and the level draw goes to the GPU now, behind the loading screen, not on the frame
+// each person first appears (src/engine/warm.js)
+await warmScene(renderer, scene, camera);
 // walk({ film: false }) opens the level without the film, as ?nofilm does: the edge checks use it, because with no film
 // to wait for, the level is running by the time walk() returns.
 // Each walk() is a fresh start. One whose film was cut short by a newer walk() (a restart during the film) stops
