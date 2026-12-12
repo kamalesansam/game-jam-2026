@@ -100,6 +100,8 @@ export class Actor {
       // ground covered by one cycle of each gait, from the person's height (two steps to a cycle)
       stride: { walk: 1.42 * k, jog: 2.05 * k }, land: { walk: 0, jog: 0 }, lean: 0, bank: 0, lastSpeed: 0, lastFacing: this.facing,
     };
+    // the export writes the true stride of the walk and jog into the file's scene extras (metres a cycle, by gait)
+    const exported = model.userData.stride || {};
     // measure the real stride of each gait from its clip (falls back to the height rule if a clip has no clear steps)
     for (const g of ['walk', 'jog']) {
       if (!have[g]) continue;
@@ -109,6 +111,8 @@ export class Actor {
       };
       const m = measureGait(this.root, model, dur[g], poseAt);
       if (m) { this.look.stride[g] = m.stride; this.look.land[g] = m.land; }
+      // that figure wins over the one measured from the feet, which made the run play about 13% quick
+      if (exported[g] > 0.3) this.look.stride[g] = exported[g];
     }
     // never run faster than the jog clip can carry without its feet skating: at most a third over its own pace
     if (have.jog && have.jog !== have.walk) this.jogSpeed = Math.min(this.jogSpeed, (this.look.stride.jog / dur.jog) * 1.3);
