@@ -604,9 +604,9 @@
    "density": 0.02
   },
   "post": {
-   "bloom": 0.55,
-   "bloomRadius": 0.6,
-   "bloomThreshold": 0.85,
+   "bloom": 0.18,
+   "bloomRadius": 0.35,
+   "bloomThreshold": 1.6,
    "black": 0.0,
    "vignette": 0.5,
    "saturation": 1.0,
