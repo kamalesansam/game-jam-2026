@@ -4,9 +4,12 @@ import { GAMES } from './list.js';
 import { drawThumb } from './thumbs.js';
 
 const q = new URLSearchParams(location.search);
-const back = q.get('won') || q.get('from');
+// back from a game: ?won= / ?done= after a win, ?from= / ?left= when the player left
+const justWon = q.get('won') || q.get('done');
+const back = justWon || q.get('from') || q.get('left');
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const won = new Set(read('bat.worlds.won', []));
+if (justWon && !won.has(justWon)) { won.add(justWon); try { localStorage.setItem('bat.worlds.won', JSON.stringify([...won])); } catch { /* memory only */ } }
 const played = new Set(read('bat.games.played', []));
 document.getElementById('g-coins').textContent = String(read('bat.coins', 0));
 
@@ -35,7 +38,7 @@ async function go(game) {
   const cv = thumb(game, true); canvases[canvases.length - 1].live = true;
   ov.querySelector('.g-load-art').appendChild(cv);
   document.body.appendChild(ov);
-  requestAnimationFrame(() => ov.classList.add('on'));
+  void ov.offsetWidth; ov.classList.add('on');
   const bar = ov.querySelector('.g-bar i'), stateEl = ov.querySelector('.g-load-state');
   let shown = 0, real = 0;
   const tick = setInterval(() => { shown += (Math.max(real, shown + 0.004) - shown) * 0.25; bar.style.transform = `scaleX(${Math.min(1, shown)})`; }, 30);
@@ -67,10 +70,10 @@ const feat = GAMES.find((g) => g.id === back) || GAMES.find((g) => !won.has(g.id
 const fEl = document.getElementById('g-feature');
 fEl.innerHTML = `<div class="g-feature-art"></div><div class="g-feature-text">
   <p class="g-tag">${feat.tag}</p><h1>${feat.name}</h1><p class="g-pitch">${feat.pitch}</p>
-  <button class="g-play" type="button">${q.get('won') === feat.id ? 'Play again' : 'Play'}</button></div>`;
+  <button class="g-play" type="button">${justWon === feat.id ? 'Play again' : 'Play'}</button></div>`;
 fEl.querySelector('.g-feature-art').appendChild(thumb(feat, true));
 fEl.querySelector('.g-play').addEventListener('click', () => go(feat));
-if (q.get('won') === feat.id) fEl.classList.add('g-just-won');
+if (justWon === feat.id) fEl.classList.add('g-just-won');
 
 const grid = document.getElementById('g-grid');
 for (const game of GAMES) {

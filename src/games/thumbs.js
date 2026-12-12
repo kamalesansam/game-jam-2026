@@ -81,6 +81,28 @@ export const THUMBS = {
     g.fillRect(-16, -12, 11, 4); g.fillRect(5, -10, 12, 4); g.fillRect(-6, 8, 4, 13); g.fillRect(2, 8, 4, 13); g.restore();
     g.fillStyle = '#9aa0aa'; g.beginPath(); g.arc(w * 0.1 + ((t * 0.4) % 1) * w * 0.3, h * 0.34 + ((t * 0.4) % 1) * h * 0.25, 7, 0, 7); g.fill();
   },
+  snowball(g, w, h, t) {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0b1322'); gr.addColorStop(1, '#1a2538'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#e8eef8'; g.beginPath(); g.arc(w * 0.85, h * 0.18, 14, 0, 7); g.fill();
+    g.fillStyle = '#1c2638'; g.beginPath(); g.moveTo(0, h * 0.5); g.lineTo(w * 0.25, h * 0.25); g.lineTo(w * 0.5, h * 0.45); g.lineTo(w * 0.72, h * 0.3); g.lineTo(w, h * 0.5); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+    g.fillStyle = '#dfe7f3'; g.beginPath(); g.moveTo(0, h * 0.35); g.lineTo(w, h * 0.95); g.lineTo(0, h); g.fill();
+    const p = (t * 0.25) % 1, x = w * 0.08 + p * w * 0.8, y = h * 0.38 + p * h * 0.5, r = 4 + p * 30;
+    for (let i = 0; i < 9; i++) { const tx = w * (0.1 + i * 0.1), ty = h * 0.35 + (tx / w) * h * 0.6; if (tx > x + r) { g.fillStyle = '#163024'; g.beginPath(); g.moveTo(tx, ty - 22); g.lineTo(tx - 8, ty); g.lineTo(tx + 8, ty); g.fill(); } }
+    g.fillStyle = '#f4f7fd'; g.beginPath(); g.arc(x, y - r * 0.8, r, 0, 7); g.fill();
+    g.strokeStyle = '#c8231b'; g.lineWidth = 2; g.beginPath(); g.arc(x, y - r * 0.8, r, 0.3, 1.2); g.stroke();
+    g.fillStyle = '#9fd0ffcc'; g.fillRect(w * 0.82, h * 0.72, w * 0.14, h * 0.16);
+  },
+  whisper(g, w, h, t) {
+    sky(g, w, h, '#6a1a14');
+    let s = 3; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    const people = Array.from({ length: 22 }, () => [w * (0.06 + rnd() * 0.88), h * (0.6 + rnd() * 0.3)]);
+    const k = (t * 0.35) % 1.2;
+    for (const [x, y] of people) {
+      const d = Math.hypot(x - w * 0.3, y - h * 0.75) / w, lit = d < k * 0.9;
+      g.fillStyle = lit ? '#f2f2f5' : '#3a3d46'; g.beginPath(); g.arc(x, y - 16, 5, 0, 7); g.fill(); g.fillRect(x - 4, y - 11, 8, 14);
+    }
+    g.strokeStyle = '#c8231b'; g.lineWidth = 2; g.globalAlpha = Math.max(0, 1 - k); g.beginPath(); g.arc(w * 0.3, h * 0.72, k * w * 0.8, 0, 7); g.stroke(); g.globalAlpha = 1;
+  },
   story(g, w, h, t) {
     g.fillStyle = '#08080a'; g.fillRect(0, 0, w, h);
     const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * 0.55); r.addColorStop(0, '#2a0606'); r.addColorStop(1, '#08080a'); g.fillStyle = r; g.fillRect(0, 0, w, h);

@@ -15,3 +15,13 @@
 #w-card .w-big::after { content: ''; display: block; width: 56px; height: 3px; margin: 18px auto 0; background: #c8231b; }
 #w-card .w-small { font-size: 17px; line-height: 1.5; max-width: 36rem; color: #c3c6cf; }
 #w-card .w-cardkeys { font-size: 14px; font-weight: 600; color: #8e929c; letter-spacing: 0.04em; }
+/* a world's own gauge, top right under the coins (the snowball's size) */
+.w-meter { position: absolute; right: 24px; top: 72px; width: 220px; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 12px 14px; border-radius: 12px;
+  background: rgba(8,8,10,0.6); border: 1px solid #26272e; font-variant-numeric: tabular-nums; }
+.w-meter-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9a9ea8; }
+.w-meter-val { font-size: 18px; text-align: right; }
+.w-meter-need { grid-column: 1 / -1; font-size: 12px; color: #9a9ea8; }
+.w-meter-bar { grid-column: 1 / -1; display: block; height: 4px; background: #1d1e24; border-radius: 2px; overflow: hidden; }
+.w-meter-bar s { display: block; height: 100%; background: #c8231b; transform: scaleX(0); transform-origin: left; transition: transform 120ms linear; }
+.w-meter.ok .w-meter-bar s { background: #f2f2f5; }
+.w-meter.ok .w-meter-need { color: #f2f2f5; }

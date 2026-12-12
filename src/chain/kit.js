@@ -138,6 +138,7 @@ export class Particles {
     this.pos = new Float32Array(max * 3); this.vel = new Float32Array(max * 3); this.col = new Float32Array(max * 3);
     this.size = new Float32Array(max); this.alpha = new Float32Array(max); this.life = new Float32Array(max); this.age = new Float32Array(max);
     this.size0 = new Float32Array(max); this.grow = new Float32Array(max); this.grav = new Float32Array(max);
+    this.floor = 0.01;   // falling particles settle here; a world on a slope sets it far below
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aColor', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
@@ -183,7 +184,7 @@ export class Particles {
       this.vel[k + 1] += this.gravity * this.grav[i] * dt;
       this.vel[k] *= drag; this.vel[k + 1] *= drag; this.vel[k + 2] *= drag;
       this.pos[k] += this.vel[k] * dt; this.pos[k + 1] += this.vel[k + 1] * dt; this.pos[k + 2] += this.vel[k + 2] * dt;
-      if (this.pos[k + 1] < 0.01 && this.grav[i] > 0) { this.pos[k + 1] = 0.01; this.vel[k + 1] *= -0.3; this.vel[k] *= 0.6; this.vel[k + 2] *= 0.6; }
+      if (this.pos[k + 1] < this.floor && this.grav[i] > 0) { this.pos[k + 1] = this.floor; this.vel[k + 1] *= -0.3; this.vel[k] *= 0.6; this.vel[k + 2] *= 0.6; }
       const t = this.age[i] / this.life[i];
       this.alpha[i] = t < 0.1 ? t / 0.1 : 1 - (t - 0.1) / 0.9;
       this.size[i] = this.size0[i] * (1 + this.grow[i] * t);
@@ -342,6 +343,7 @@ export async function runWorld(def) {
   function showCard(big, small, k) { cardBig.textContent = big; cardSmall.textContent = small || ''; cardKeys.textContent = k; card.hidden = false; }
 
   function build() {
+    world?.dispose?.();
     if (group) { scene.remove(group); group.traverse((o) => { o.geometry?.dispose(); }); }
     if (phys) phys.free();
     loopFns.clear();
@@ -365,7 +367,10 @@ export async function runWorld(def) {
   // back to the game picker; it marks the game just played
   const leave = (done) => { location.assign('/games.html' + (done ? `?won=${def.id}` : `?from=${def.id}`)); };
 
+  addEventListener('keyup', (e) => world?.keysDown?.(e, false));
+  addEventListener('blur', () => world?.keysDown?.({ code: '*' }, false));
   addEventListener('keydown', (e) => {
+    world?.keysDown?.(e, true);
     if (e.repeat) return;
     sound.unlock();
     if (state.phase === 'card' && (e.key === 'Enter' || e.key === ' ')) { start(); return; }
