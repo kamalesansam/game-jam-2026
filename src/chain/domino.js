@@ -36,13 +36,12 @@ export default {
   id: 'domino', title: 'Domino city', short: 'Domino city',
   goal: 'Bring the loose billboard down onto the empty road, with the smallest domino.',
   story: 'The billboard over the bus stop has one bolt left. At eight tomorrow, the queue stands under it. Bring it down tonight, the small way.',
-  keys: 'Click a piece in the crate to pick it up. Click the line to set it down; wheel turns it. Click a set piece to lift it again. Space or a click on the smallest piece tips it. Right-drag looks around, wheel zooms. R restarts, M leaves.',
+  keys: 'Click a piece in the crate to pick it up. Click the line to set it down; wheel turns it. Click a set piece to lift it again. Space or a click on the smallest piece tips it. Right-drag looks around, wheel zooms. R restarts, M goes back to the games.',
   hints: [
     'A falling piece only knocks over the next one if it can reach it: no further away than its own height.',
     'A piece can push over one about one and a half times its own size, no bigger.',
     'Check each gap from both sides: the new piece has to fall far enough and be strong enough for the one after it.',
   ],
-  bed: 'rain',
   build(kit) {
     const { phys, group, camera, controls, sparks, mist, sound } = kit;
     camera.position.set(-8.5, 4.6, 10.5); controls.target.set(1.2, 1.4, 0.8);

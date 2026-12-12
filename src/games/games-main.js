@@ -1,0 +1,74 @@
+// The game picker (games.html): one featured game, then a grid of every game in list.js.
+// A game page comes back here with ?won=<id> after a win or ?from=<id> when the player leaves.
+import { GAMES } from './list.js';
+import { drawThumb } from './thumbs.js';
+
+const q = new URLSearchParams(location.search);
+const back = q.get('won') || q.get('from');
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const won = new Set(read('bat.worlds.won', []));
+const played = new Set(read('bat.games.played', []));
+document.getElementById('g-coins').textContent = String(read('bat.coins', 0));
+
+const W = 480, H = 270;
+const canvases = [];
+function thumb(game, big = false) {
+  const c = document.createElement('canvas');
+  c.width = big ? 960 : W; c.height = big ? 540 : H;
+  c.setAttribute('aria-hidden', 'true');
+  const ctx = c.getContext('2d');
+  const draw = (t) => { ctx.save(); ctx.scale(c.width / W, c.height / H); drawThumb(game.thumb, ctx, W, H, t); ctx.restore(); };
+  draw(0.9);
+  canvases.push({ c, draw, live: big });
+  return c;
+}
+function go(game) {
+  try { localStorage.setItem('bat.games.played', JSON.stringify([...new Set([...played, game.id])])); } catch { /* memory only */ }
+  location.assign(game.href);
+}
+function badge(game) {
+  if (won.has(game.id)) return '<span class="g-badge g-won">Solved</span>';
+  if (game.story) return '<span class="g-badge">Story</span>';
+  if (!played.has(game.id)) return '<span class="g-badge g-new">New</span>';
+  return '';
+}
+
+// the featured game: the one just won or left, else the first not solved yet
+const feat = GAMES.find((g) => g.id === back) || GAMES.find((g) => !won.has(g.id) && !g.story) || GAMES[0];
+const fEl = document.getElementById('g-feature');
+fEl.innerHTML = `<div class="g-feature-art"></div><div class="g-feature-text">
+  <p class="g-tag">${feat.tag}</p><h1>${feat.name}</h1><p class="g-pitch">${feat.pitch}</p>
+  <button class="g-play" type="button">${q.get('won') === feat.id ? 'Play again' : 'Play'}</button></div>`;
+fEl.querySelector('.g-feature-art').appendChild(thumb(feat, true));
+fEl.querySelector('.g-play').addEventListener('click', () => go(feat));
+if (q.get('won') === feat.id) fEl.classList.add('g-just-won');
+
+const grid = document.getElementById('g-grid');
+for (const game of GAMES) {
+  const li = document.createElement('li');
+  li.innerHTML = `<button class="g-tile" type="button" data-id="${game.id}"><span class="g-art"></span>
+    <span class="g-info"><span class="g-title">${game.name}</span>${badge(game)}<span class="g-line">${game.pitch}</span><span class="g-tag">${game.tag}</span></span></button>`;
+  const art = li.querySelector('.g-art'), cv = thumb(game);
+  art.appendChild(cv);
+  const btn = li.querySelector('.g-tile');
+  btn.addEventListener('click', () => go(game));
+  // a tile moves while it is hovered or focused
+  const rec = canvases[canvases.length - 1];
+  for (const [on, ev] of [[true, 'pointerenter'], [false, 'pointerleave'], [true, 'focus'], [false, 'blur']]) btn.addEventListener(ev, () => { rec.live = on; });
+  grid.appendChild(li);
+}
+// arrow keys move between tiles
+addEventListener('keydown', (e) => {
+  const tiles = [...document.querySelectorAll('.g-tile')], i = tiles.indexOf(document.activeElement);
+  const cols = Math.max(1, Math.round(grid.clientWidth / (tiles[0]?.offsetWidth || 1)));
+  const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
+  if (step) { e.preventDefault(); tiles[Math.max(0, Math.min(tiles.length - 1, i < 0 ? 0 : i + step))].focus(); }
+});
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const t0 = performance.now();
+function frame(now) {
+  if (!reduce) for (const r of canvases) if (r.live) r.draw((now - t0) / 1000);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

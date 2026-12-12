@@ -1,0 +1,40 @@
+/* The game picker. Red, black and silver; the face from src/style.css. */
+html, body.games { overflow: auto; height: auto; min-height: 100%; }
+body.games { background: #070709; color: #e9e9ee; font-family: var(--font-ui); margin: 0; }
+.games main { max-width: 1240px; margin: 0 auto; padding: 0 32px 64px; }
+.g-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; padding: 16px 32px;
+  background: rgba(7,7,9,0.92); backdrop-filter: blur(8px); border-bottom: 1px solid #1d1e24; }
+.g-brand { display: flex; align-items: center; gap: 12px; }
+.g-mark { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, #c8231b, #5a0c0a); box-shadow: inset 0 0 0 1px #ffffff22; position: relative; }
+.g-mark::after { content: ''; position: absolute; left: 6px; right: 6px; top: 14px; height: 2px; background: #e9e9ee; transform: rotate(-18deg); }
+.g-name { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.g-sub { margin: 0; font-size: 13px; color: #9a9ea8; }
+.g-wallet { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: #15161b; border: 1px solid #26272e; font-weight: 700; font-variant-numeric: tabular-nums; }
+.g-wallet .coin { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #f2f2f5, #8a8d96); }
+
+.g-feature { display: grid; grid-template-columns: 1.5fr 1fr; gap: 32px; align-items: center; margin: 28px 0 40px; padding: 20px; border-radius: 18px;
+  background: linear-gradient(120deg, #141418, #0b0b0d); border: 1px solid #222329; }
+.g-feature-art canvas { display: block; width: 100%; height: auto; border-radius: 12px; }
+.g-feature h1 { margin: 6px 0 10px; font-size: clamp(2rem, 1.4rem + 2vw, 3.2rem); line-height: 1.02; letter-spacing: -0.01em; }
+.g-feature .g-pitch { margin: 0 0 22px; font-size: 17px; line-height: 1.5; color: #c3c6cf; max-width: 32ch; }
+.g-play { font: inherit; font-size: 17px; font-weight: 700; color: #fff; background: #c8231b; border: 0; border-radius: 12px; padding: 14px 38px; cursor: pointer;
+  box-shadow: 0 6px 24px #c8231b44; transition: transform 160ms ease, background 160ms ease; }
+.g-play:hover, .g-play:focus-visible { background: #e02a20; transform: translateY(-2px); outline: none; }
+.g-just-won { border-color: #c8231b; }
+
+.g-row-title { font-size: 15px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9a9ea8; margin: 0 0 14px; }
+.g-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+.g-tile { all: unset; box-sizing: border-box; display: flex; flex-direction: column; width: 100%; height: 100%; cursor: pointer; border-radius: 14px; overflow: hidden;
+  background: #111216; border: 1px solid #1f2026; transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease; }
+.g-tile:hover, .g-tile:focus-visible { transform: translateY(-4px); border-color: #c8231b; box-shadow: 0 12px 32px #000a, 0 0 0 1px #c8231b; }
+.g-art canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.g-info { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 14px 16px 16px; }
+.g-title { font-size: 17px; font-weight: 700; }
+.g-line { grid-column: 1 / -1; font-size: 14px; line-height: 1.45; color: #b3b6bf; }
+.g-tag { grid-column: 1 / -1; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #7d818b; }
+.g-feature .g-tag { color: #c8231b; }
+.g-badge { align-self: start; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; background: #1d1e24; color: #c9ccd3; }
+.g-badge.g-new { background: #c8231b; color: #fff; }
+.g-badge.g-won { background: #e9e9ee; color: #0b0b0d; }
+@media (max-width: 760px) { .g-feature { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .g-tile, .g-play { transition: none; } }

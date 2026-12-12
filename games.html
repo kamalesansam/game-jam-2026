@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>By a Thread: Games</title>
+    <meta name="description" content="Pick a game. In every one, one small action sets something big in motion." />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/games/games.css" />
+  </head>
+  <body class="games">
+    <header class="g-top">
+      <div class="g-brand"><span class="g-mark" aria-hidden="true"></span><div><p class="g-name">By a Thread</p><p class="g-sub">Small beginnings. Pick a game.</p></div></div>
+      <div class="g-wallet" aria-label="Coins"><i class="coin" aria-hidden="true"></i><b id="g-coins">0</b></div>
+    </header>
+    <main>
+      <section class="g-feature" id="g-feature" aria-label="Featured game"></section>
+      <h2 class="g-row-title">All games</h2>
+      <ul class="g-grid" id="g-grid"></ul>
+    </main>
+    <script type="module" src="/src/games/games-main.js"></script>
+  </body>
+</html>

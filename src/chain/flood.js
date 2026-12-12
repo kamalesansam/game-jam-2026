@@ -25,13 +25,12 @@ export default {
   id: 'flood', title: 'Leak to flood', short: 'Leak to flood',
   goal: 'Get the alley turbine turning. All you have is a small tank with a cork in it.',
   story: 'The storm cut the power, and the laundry building\'s lift is stuck between floors with a family inside. The alley\'s old turbine could run the block, if enough water ever reached it.',
-  keys: 'Click the cork to pull it. Click the red valve wheel or the steel flap to turn them. Click a rust stain to put a clamp on it (you have two; click again to take one off). Right-drag looks around, wheel zooms. R restarts, M leaves.',
+  keys: 'Click the cork to pull it. Click the red valve wheel or the steel flap to turn them. Click a rust stain to put a clamp on it (you have two; click again to take one off). Right-drag looks around, wheel zooms. R restarts, M goes back to the games.',
   hints: [
     'Pull the cork early: the water shows you where the pipes leak. You can still turn valves and move clamps while it runs.',
     'Water dripping on the fuse box will short the whole street. That leak has to be clamped.',
     'Set the steel flap before the barrel opens: its water has to reach the hanging skip, not the pavement.',
   ],
-  bed: 'rain',
   exposure: 1.05,
   build(kit) {
     const { phys, group, camera, controls, sparks, mist, sound } = kit;

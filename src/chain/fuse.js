@@ -26,13 +26,12 @@ export default {
   id: 'fuse', title: 'Spark and fuse', short: 'Spark and fuse',
   goal: 'One match lights the whole show: red, white, silver, then the big one. Keep the flame away from the gas.',
   story: 'Loom Street\'s lights night. The fireworks crew went home and left the rack wired on the roof, with one match and a card: red, white, silver, then the big one.',
-  keys: 'Click a fuse to cut it (click again to mend it). Click a dashed gap to join it with a spare length; you have two. Click the matchbox or press Space to strike. Right-drag looks around, wheel zooms. R restarts, M leaves.',
+  keys: 'Click a fuse to cut it (click again to mend it). Click a dashed gap to join it with a spare length; you have two. Click the matchbox or press Space to strike. Right-drag looks around, wheel zooms. R restarts, M goes back to the games.',
   hints: [
     'Cut the fuse that runs to the gas canister before you strike.',
     'A fuse burns at the same speed everywhere. White is wired too close to the match: cut that short way and give it a longer one.',
     'A rocket\'s fuse carries on past it. Joining the gap from red to white makes white wait for red.',
   ],
-  bed: 'rain',
   fog: 0.012,
   build(kit) {
     const { group, camera, controls, sparks, mist, sound } = kit;

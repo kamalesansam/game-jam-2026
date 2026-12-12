@@ -244,7 +244,7 @@ export function skyline(scene, { radius = 38, count = 26, seed = 7 } = {}) {
 
 // ---------------------------------------------------------------- the shell: renderer, camera, cards
 const q = new URLSearchParams(location.search);
-const fromCity = q.has('from') ? q.get('from') === 'city' : true;
+const fromCity = true;   // every world goes back to the game picker (games.html)
 
 function el(tag, attrs = {}, parent = document.body) { const e = document.createElement(tag); Object.assign(e, attrs); parent.appendChild(e); return e; }
 
@@ -326,7 +326,7 @@ export async function runWorld(def) {
       if (first) { try { localStorage.setItem(WON, JSON.stringify([...won(), def.id])); } catch { /* memory only */ } }
       later(() => {
         coins.add(first ? 50 : 10, def.short || def.title);
-        showCard(big, small, fromCity ? 'Enter: back to Loom Street.  R: play again.' : 'R: play again.');
+        showCard(big, small, fromCity ? 'Enter: back to the games.  R: play again.' : 'R: play again.');
       }, delay);
     },
     // fail: hint is the one that fits what went wrong; without it the world's hints are given in turn
@@ -334,7 +334,7 @@ export async function runWorld(def) {
       if (state.phase !== 'live') return;
       state.phase = 'lost'; state.tries++;
       const h = hint || def.hints?.[Math.min(state.tries - 1, (def.hints?.length || 1) - 1)];
-      later(() => showCard(big, (small ? small + ' ' : '') + (h ? 'Hint: ' + h : ''), 'R: try again.  M: back to Loom Street.'), 1100);
+      later(() => showCard(big, (small ? small + ' ' : '') + (h ? 'Hint: ' + h : ''), 'R: try again.  M: back to the games.'), 1100);
     },
     get live() { return state.phase === 'live'; },
     later,
@@ -362,7 +362,8 @@ export async function runWorld(def) {
     world.start?.();
   }
   function restart() { card.hidden = true; state.phase = 'live'; build(); world.start?.(); }
-  const leave = (done) => { location.assign('/city.html' + (done ? `?done=${def.id}` : `?left=${def.id}`)); };
+  // back to the game picker; it marks the game just played
+  const leave = (done) => { location.assign('/games.html' + (done ? `?won=${def.id}` : `?from=${def.id}`)); };
 
   addEventListener('keydown', (e) => {
     if (e.repeat) return;
