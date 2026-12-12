@@ -5,6 +5,7 @@
 // Keys: the game reads W A S D, E, Q and R in many places, as e.code and as e.key. A key the player chose is turned
 // into the key the game expects before anything else sees it, so no level has to know. The menu keeps its own keys.
 import './access.css';
+import '../net/player.js';   // on every page: a named player's saves and times are copied online
 
 export const ACTIONS = [
   { id: 'fwd', label: 'Walk forward', code: 'KeyW', desc: 'Walk the way you are looking. The up arrow always works too.' },
@@ -79,6 +80,7 @@ window.addEventListener('keyup', remap, true);
 
 // ---- levels beaten. A level page calls beaten(id) when its person is saved; the menu opens the level select on it.
 export const beatenLevels = () => { try { const v = JSON.parse(localStorage.getItem('bat.saved')); return Array.isArray(v) ? v : []; } catch { return []; } };
-export function beaten(id) {
+export function beaten(id, secs) {
   try { const got = beatenLevels(); if (!got.includes(id)) localStorage.setItem('bat.saved', JSON.stringify([...got, id])); } catch { /* storage off: this visit only */ }
+  window.dispatchEvent(new CustomEvent('bat:beaten', { detail: { id, secs } }));   // src/net/player.js logs the save for a named player
 }
