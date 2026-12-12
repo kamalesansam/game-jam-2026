@@ -6,7 +6,9 @@
 //   3. Every cause is planted before it pays off: the courier's boot, the pebble out of its tread, the pebble at rest
 //      against the pane edge, and each person under the part that will kill them.
 //   4. The trigger is small and seen big: the pebble's pop, its chip in the glass and the bolt's shear, in close inserts
-//      run slow (speed 0.4).
+//      run slow (speed 0.4). Every later link gets a close insert of its own too: the strip's clips, the brace pin, the
+//      handrail tearing out of its post, the rib's bolts and the bearing. The two that land inside a victim's slow-down
+//      (the cable's short, the brace bursting the wall bay) are framed into that victim's shot instead.
 //   5. Cause cuts straight to effect: each insert ends on the moment that sets off the next link, and the next shot opens
 //      on that link moving.
 //   6. A victim and what kills them share one frame, face on; the card cuts in before contact.
@@ -128,8 +130,9 @@ export function makeShots(k) {
     { to: 2.45, speed: 0.4, cam: (t) => cam(t, [-4.0, 0.35, 0.75], [-4.5, 0.05, 0.27], 32, t > T.bolt ? 0.012 : 0.002) },
 
     // ------------------------------------------------------------------ CHAIN: each link cut straight into the next
-    // 14. The drop jerks the lamp strip: its three clips pop one after another, sparking.
-    { to: 2.82, cam: (t) => cam(t, [-3.2, 2.5, -0.8], [-3.85, 3.28, -1.42], 24, 0.01) },
+    // 14. The drop jerks the lamp strip: its three clips pop one after another, sparking, and the tube drops off its
+    // hooks. 45 mm, close enough that the hooks read against the lit tube.
+    { to: 2.82, cam: (t) => cam(t, [-3.2, 2.5, -0.8], [-3.85, 3.28, -1.42], 45, 0.006) },
     // 15. The cleaner, turned back toward the bang: her face, and above her the strip swinging loose and down at her.
     // Its cable shorts and the power dies. Slows into her card.
     { to: 2.95, cam: (t) => cam(t, [-4.3, 1.12, -0.08], [-3.45, 2.12, -1.15], 22, 0.012), slow: s[CLEANER] },
@@ -138,26 +141,29 @@ export function makeShots(k) {
     // 17. The courier, face on, looking back at the bolt; the brace comes away off the south wall over his shoulder and
     // bursts the wall bay beside him. Slows into his card.
     { to: 3.65, cam: (t) => cam(t, [-3.4, 1.3, 0.25], [-2.25, 2.0, 1.0], 24, 0.014), slow: s[COURIER] },
-    // 18. You, in the emergency light, closer; behind you the tube's lamps are going. Kept up and off the floor of the
-    // tube, so the courier is not seen after his card.
-    { to: 4.6, cam: (t) => you(t, 45, [doorX - 1.143, 1.634, -0.073], 0.006, 1.58) },
-    // 19. From the burst bay, east along the south rail: it tears out of its posts one after another, racing at the
+    // 18. You, turned toward the bang behind you, from beside your partner: your face, and by the door the lock lamp
+    // gone red, its glow on the frame. The power cut has locked you in. The tube is out of frame, so no one dead is seen.
+    { to: 4.6, cam: (t) => on('player', t, [doorX - 0.705, 1.58, -0.02], [doorX - 0.405, 1.53, -0.72], 30, 0.006) },
+    // 19. The handrail: inside the south rail, looking back at the burst bay. The run there tears out of its post in
+    // sparks and whips in. Slowed. It ends as the office worker's slow-down must begin, so her card still cuts in first.
+    { to: 4.88, speed: 0.4, cam: (t) => cam(t, [-1.0, 1.4, 1.0], [-2.3, 1.0, 1.44], 40, 0.006) },
+    // 20. From the burst bay, east along the south rail: it tears out of its posts one after another, racing at the
     // office worker, who is looking back this way. Slows into her card.
     { to: 5.0, cam: (t) => cam(t, [-1.45, 1.42, 0.45], [0.96, 1.35, 1.1], 28, 0.014), slow: s[OFFICE] },
-    // 20. Your partner, beside you, hearing it come: close, the tube behind her, the cleaner kept out of frame.
+    // 21. Your partner, beside you, hearing it come: close, the tube behind her, the cleaner kept out of frame.
     { to: 5.75, cam: (t) => mate(t, 45, [doorX - 1.043, 1.607, -0.034], 0.006, 1.5) },
-    // 21. With the south side gone, the tube twists onto the north rib: its splice bolts shear, one, two, three. Slowed.
-    { to: 6.2, speed: 0.4, cam: (t) => cam(t, [1.5, 2.5, -0.8], [2.3, 3.18, -1.55], 28, 0.008) },
-    // 22. The technician, face on, looking back; the rib folds down off the north wall onto him. Slows into his card.
+    // 22. With the south side gone, the tube twists onto the north rib: its splice bolts shear, one, two, three. Slowed.
+    { to: 6.2, speed: 0.4, cam: (t) => cam(t, [1.5, 2.5, -0.8], [2.3, 3.18, -1.55], 40, 0.006) },
+    // 23. The technician, face on, looking back; the rib folds down off the north wall onto him. Slows into his card.
     { to: 6.45, cam: (t) => cam(t, [1.12, 1.35, -0.45], [2.3, 2.0, -1.15], 22, 0.014), slow: s[TECH] },
-    // 23. The held beat: your face, close, and the quiet before the last of it.
+    // 24. The held beat: your face, close, and the quiet before the last of it.
     { to: 7.3, cam: (t) => you(t, 50, [doorX - 0.62, 1.66, -0.72], 0.004, 1.5) },
-    // 24. The span lets go: low on the east landing by the north wall, along the joint. Its west end has come off its
+    // 25. The span lets go: low on the east landing by the north wall, along the joint. Its west end has come off its
     // seat, and it swings down on its east bearing, the floor grinding on the landing's edge plate in sparks.
     { to: 8.1, cam: (t) => cam(t, [5.05, 0.32, -1.3], [4.6, -0.02, 0.45], 32, 0.014) },
-    // 25. Your partner. Their card.
-    { to: T.you, cam: (t) => mate(t, 40, [doorX - 1.49, 1.6, -0.22], 0.012, 1.48), cardFor: 'partner' },
-    // 26. You, alone now, through the glass of the locked door, from 3 m back in the lobby. The camera pushes in and
+    // 26. Your partner, turned toward the last bang, from beside you: her face. Their card.
+    { to: T.you, cam: (t) => on('partner', t, [doorX - 0.345, 1.56, -0.32], [doorX - 0.55, 1.5, 0.4], 40, 0.01), cardFor: 'partner' },
+    // 27. You, alone now, through the glass of the locked door, from 3 m back in the lobby. The camera pushes in and
     // the lens closes from 100 to 150 mm: from you at the door with the dark tube behind you, to your face. Your
     // partner, already gone, is outside this frame. Your card, then white. The level rides its fill light on the
     // camera and hangs its key between the camera and the look point, and either one on the lobby side lights the door
