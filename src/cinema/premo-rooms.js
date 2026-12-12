@@ -53,7 +53,7 @@ export const ROOMS = {
       return { T, pose, shots: [
         { dur: 0.7, lens: 24, chain: [-0.2, 0.1], cam: { pos: [-3.0, 1.6, 3.6], look: [0.6, 1.2, -1.2] }, shake: 0.02, sounds: ['surge'] },
         { dur: 1.2, lens: 50, chain: [0.1, 0.3], cam: { pos: [1.9, 1.6, -1.6], look: [1.2, 1.45, -0.1] }, to: { pos: [1.8, 1.6, -1.45], look: [1.2, 1.45, -0.1] } },
-        { dur: 1.0, lens: 85, chain: [-0.1, T.stack + 0.1], ease: 'ramp', cam: { pos: [-3.2, 1.0, 0.9], look: [-4.0, 0.9, 0.6] }, sounds: ['drop', 'bang'] },
+        { dur: 1.0, lens: 85, chain: [-0.1, T.stack + 0.1], ease: 'ramp', cam: { pos: [-3.2, 1.0, 0.9], look: [-4.0, 0.9, 0.6] }, sounds: ['tray', 'bang'] },
         { dur: 0.8, lens: 35, chain: [T.ball, T.tread + 0.2], cam: { pos: [-1.4, 0.6, -0.4], look: [-2.8, 0.3, -1.6] }, sounds: ['slide'] },
         { dur: 0.6, lens: 50, chain: [T.tread + 0.3, T.flask + 0.4], cam: { pos: [-1.2, 1.3, -2.0], look: [-2.4, 1.0, -3.2] }, sounds: ['tray'] },
         { dur: 1.0, lens: 135, chain: [T.flask + 0.6, T.tripod], cam: { pos: [4.6, 0.25, -3.2], look: [-2.0, 0.1, -3.35] }, sounds: ['slide'] },
@@ -90,7 +90,7 @@ export const ROOMS = {
       return { T, pose, shots: [
         { dur: 0.7, lens: 24, chain: [-0.3, 0.0], cam: { pos: [6.0, 1.7, -2.4], look: [-6.0, 1.0, 1.0] }, shake: 0.02, sounds: ['bang'] },
         { dur: 1.2, lens: 50, chain: [0, 0.3], cam: { pos: [8.7, 1.6, 2.3], look: [9.2, 1.55, 0.8] }, to: { pos: [8.75, 1.6, 2.2], look: [9.2, 1.55, 0.8] } },
-        { dur: 1.4, lens: 35, chain: [T.flask, T.trolley], cam: { pos: [-12.0, 0.4, -1.0], look: [-15.0, 0.6, -1.6] }, to: { pos: [-11.5, 0.4, -0.6], look: [-11.5, 0.2, 0.4] }, sounds: ['drop'] },
+        { dur: 1.4, lens: 35, chain: [T.flask, T.trolley], cam: { pos: [-12.0, 0.4, -1.0], look: [-15.0, 0.6, -1.6] }, to: { pos: [-11.5, 0.4, -0.6], look: [-11.5, 0.2, 0.4] }, sounds: ['slide'] },
         { dur: 0.8, lens: 50, chain: [T.trolley, T.valve + 0.2], cam: { pos: [-5.6, 1.0, 1.4], look: [-7.2, 0.6, 2.4] }, sounds: ['slide', 'spark'] },
         { dur: 0.7, lens: 85, chain: [T.chock - 0.5, T.chock + 0.1], cam: { pos: [-0.6, 0.35, 0.3], look: [-1.52, 0.1, -0.67] } },
         { dur: 1.0, lens: 24, chain: [T.van, T.van + 1.4], cam: { pos: [3.0, 1.0, -2.4], look: [-3.0, 1.0, -1.25] }, sounds: ['slide'] },
@@ -121,7 +121,7 @@ export const ROOMS = {
       return { T, pose, shots: [
         { dur: 0.7, lens: 24, chain: [-0.3, 0], cam: { pos: [-4.4, 1.55, 3.6], look: [0.6, 1.8, -1.6] }, shake: 0.015, sounds: ['bang'] },
         { dur: 1.2, lens: 50, chain: [0, 0.2], cam: { pos: [0.4, 1.55, -2.0], look: [0.4, 1.3, -0.15] }, to: { pos: [0.4, 1.55, -1.9], look: [0.4, 1.3, -0.15] } },
-        { dur: 1.2, lens: 85, chain: [T.coaster, T.panel], ease: 'ramp', cam: { pos: [-1.7, 1.05, 0.2], look: [-2.35, 0.7, -0.2] }, sounds: ['drop'] },
+        { dur: 1.2, lens: 85, chain: [T.coaster, T.panel], ease: 'ramp', cam: { pos: [-1.7, 1.05, 0.2], look: [-2.35, 0.7, -0.2] }, sounds: ['box'] },
         { dur: 1.0, lens: 35, chain: [T.blinds, T.blinds + 1.2], cam: { pos: [0.0, 1.6, 1.0], look: [5.0, 1.8, -1.6] }, sounds: ['slide'] },
         { dur: 0.7, lens: 50, chain: [T.tap, T.bucket + 0.4], cam: { pos: [-2.6, 1.5, 0.3], look: [-4.1, 1.1, -1.05] }, sounds: ['steam'] },
         { dur: 0.7, lens: 50, chain: [T.cord - 0.4, T.cord], cam: { pos: [3.8, 1.5, -2.6], look: [5.3, 1.45, -4.1] } },
