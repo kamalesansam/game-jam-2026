@@ -351,7 +351,7 @@ function inspect(th) {
   at3.fromArray(th.at);
   const dir = new THREE.Vector3(p.x, 1.55, p.z).sub(at3), far = dir.length(); dir.normalize();
   const d = Math.min(Math.max(0.55, th.size * 2.2), Math.max(0.5, far * 0.85));
-  insp = { th, at: at3.clone(), dir, d, yaw: f.play.follow.yaw, pitch: f.play.follow.pitch, fov: THREE.MathUtils.radToDeg(2 * Math.atan(th.size / (1.2 * d))), flash: 0 };
+  insp = { th, at: at3.clone(), dir, d, yaw: f.play.follow.yaw, pitch: f.play.follow.pitch, fov: THREE.MathUtils.radToDeg(2 * Math.atan(th.size / (1.2 * d))), flash: 0, gain: th.gain || 1 };
   mode = 'inspect'; hold = true;
   ui.dot(null); ui.tip(''); ui.see(textOf(th), keysOf(th));
   post.film.begin();
@@ -369,6 +369,8 @@ function stepInspect(dt) {
   v.multiplyScalar(insp.d).add(insp.at);
   f.play.cinema = { pos: [v.x, Math.max(0.12, v.y), v.z], look: insp.at.toArray() };
   camera.fov += (insp.fov - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix();
+  // the eye opens up on something in a dark corner
+  renderer.toneMappingExposure += (f.exposure * insp.gain - renderer.toneMappingExposure) * Math.min(1, dt * 4);
   post.lens.focus = insp.d; post.lens.fstop = 2.4; post.lens.mm = 0; post.lens.shutter = 0;
   if (insp.flash > 0) {
     insp.flash -= dt;
@@ -381,6 +383,7 @@ function endInspect() {
   f.play.follow.yaw = insp.yaw; f.play.follow.pitch = insp.pitch;
   f.play.cinema = null; f.play.player.locked = false;
   camera.fov = 55; camera.updateProjectionMatrix();
+  renderer.toneMappingExposure = f.exposure;
   post.film.end();
   insp = null; hold = false; mode = 'walk';
   ui.see(null);
