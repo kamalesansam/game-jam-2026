@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makePost } from './engine/post.js';
 import { buildKitchen } from './rooms/kitchen.js';
 import { makePlay } from './play.js';
-import { makeKitchenMission } from './missions/kitchen1.js';
+import { makeKitchenMission, NEXT_ROOM } from './missions/kitchen1.js';
 import { sound } from './engine/sound.js';
 import { minigameOpen } from './story/minigames.js';
 import { showIntro, showChapter, introOpen, introDue } from './story/intro.js';
@@ -122,6 +122,8 @@ window.addEventListener('keydown', (e) => {
   if (play.active) {
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { const on = !mission.st.paused; mission.pause(on); if (!on) play.input.lock(); }
     else if (mission.st.paused && (e.key === 'r' || e.key === 'R')) { mission.restart(); play.input.lock(); }
+    // after a win: Enter follows the thread on to level 3, the gym, at once (it goes by itself after 5 s; then the car park and the studio, which ends at the menu)
+    else if (mission.st.phase === 'done' && !mission.st.paused && e.key === 'Enter' && !mission.st.leaving) { mission.st.leaving = true; location.assign(NEXT_ROOM); }
     else if ((mission.st.paused || mission.st.phase === 'done' || mission.st.phase === 'lost') && (e.key === 'm' || e.key === 'M')) { if (window.__home) window.__home.show(); }
     return;
   }
