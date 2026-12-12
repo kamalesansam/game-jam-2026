@@ -88,8 +88,9 @@ function about(delay) {
 
 if (!wanted()) {
   lobby('no intro');
-  // no intro because the player's system asks for less motion: the note still shows, once, standing still
-  if (!['noboot', 'level', 'still'].some((k) => q.has(k)) && matchMedia('(prefers-reduced-motion: reduce)').matches) about(0);
+  // no intro this time (it has played in this tab already, or the player's system asks for less motion): the note
+  // still shows if this visit has not had it yet
+  about(0);
 } else {
   try { start(); } catch (e) {   // the intro could not be set up: the home screen shows without it
     console.error('[title intro]', e);
