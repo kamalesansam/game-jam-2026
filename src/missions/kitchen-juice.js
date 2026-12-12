@@ -1,19 +1,24 @@
 import { juice } from '../engine/juice.js';
 
 // The kitchen's game feel that the sound cues alone cannot give (src/engine/juice.js has the rest): the heartbeat as
-// the reading time runs out and through the chain, and the slow fall of the rack when nothing stopped it. It only
-// watches the mission; the mission does not know it is there.
+// the reading time runs out and through the chain, a beat of warm light when the strip is made safe before the drop,
+// and the slow fall of the rack when nothing stopped it. It only watches the mission; the mission does not know it
+// is there.
 //   const feel = kitchenJuice(mission); each frame: feel();
 export function kitchenJuice(mission) {
-  let was = null, slow = false;
+  let was = null, slow = false, fixed = false;
   return () => {
     const st = mission.st, T = mission.T, ph = st.phase, t = st.t;
     if (ph !== was) {
       if (slow) { juice.slowmo(null); slow = false; }
-      if (ph === 'read' || ph === 'card' || ph === 'off') juice.reset();
+      if (ph === 'read' || ph === 'off') juice.reset();
       was = ph;
     }
     if (st.paused || st.menu) return;
+    // what you did before the drop has made the strip safe: the night's first win
+    const safe = !!(st.fix && st.fix.off);
+    if (safe && !fixed && ph === 'read') juice.level(3, { k: 1, glow: 'warm' });
+    fixed = safe;
     // the last ten seconds before the drop falls: the heart starts to be heard
     if (ph === 'read' && T.read - t < 10) juice.danger(0.5 * (1 - (T.read - t) / 10));
     if (ph === 'live') {

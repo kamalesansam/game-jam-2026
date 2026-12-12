@@ -187,14 +187,31 @@ The smaller sounds (clicks, hum) are made live in the browser by `src/engine/sou
 
 Licence: https://creativecommons.org/publicdomain/zero/1.0/
 
-The sounds of the game feel (`src/engine/juice.js`): the heartbeat that quickens as danger nears, the held breath when time slows, the low hit of a death, and the clicks of the prompt. Cut and levelled with ffmpeg from these recordings. Nothing is synthesised.
+The sounds of the game feel (`src/engine/juice.js`): the heartbeat that quickens as danger nears, the breath in when time slows, the low hit of a death, the clicks of the prompt, and the sound of each thing you use, knock or walk into. Cut and levelled with ffmpeg from these recordings, several takes of each where the recording has them, so no two are quite alike. Nothing is synthesised.
 
 | Sound | Recording | Author | Source | Used for |
 |---|---|---|---|---|
 | `heartbeat.mp3` | Single Heartbeat Clean HQ_BeatSmith.wav | Lunardrive | https://freesound.org/people/Lunardrive/sounds/22440/ | the heartbeat as danger nears |
 | `impact.mp3` | Very low frequency impact.wav (field recording) | AudioPapkin | https://freesound.org/people/AudioPapkin/sounds/541029/ | the low hit under the heaviest breaks and under a death |
 | `whoosh.mp3` | Woosh (stick swung in the air) | Dalesome | https://freesound.org/people/Dalesome/sounds/352719/ | the held breath as time slows (played at half speed) |
-| `ui_tick.mp3`, `ui_press.mp3` | Computer Mouse Clicks - Single, Double and Soft Clicks | ApeinCave | https://freesound.org/people/ApeinCave/sounds/855467/ | a prompt appearing, a key pressed on it |
+| `ui_tick.mp3`, `ui_tick2.mp3`, `ui_tick3.mp3`, `ui_press.mp3`, `ui_press2.mp3` | Computer Mouse Clicks - Single, Double and Soft Clicks | ApeinCave | https://freesound.org/people/ApeinCave/sounds/855467/ | a prompt appearing, a key pressed on it, an answer picked, a hint changing |
+| `impact2.mp3` | Closing large metal door-003 (field recording) | AudioPapkin | https://freesound.org/people/AudioPapkin/sounds/814881/ | a second low hit, so two heavy breaks in a row do not sound alike |
+| `gasp.mp3` | slow deep breath and sharp intake of breath (breathing).wav | Tac_333 | https://freesound.org/people/Tac_333/sounds/511256/ | the sharp breath in as time slows |
+| `cloth.mp3`, `cloth2.mp3`, `cloth3.mp3` | Shirt Clothing Movement | leonelmail | https://freesound.org/people/leonelmail/sounds/429080/ | someone turning to come with you, pulling up short from a jog |
+| `bump.mp3`, `knock_wood2.mp3` | Wall Bump 1.wav | Osiruswaltz | https://freesound.org/people/Osiruswaltz/sounds/457741/ | walking into something |
+| `switch.mp3`, `switch2.mp3` | Light Switch ON / OFF | FillSoko | https://freesound.org/people/FillSoko/sounds/257958/ | switching something off, calling the lift |
+| `pickup.mp3`, `setdown.mp3` | pot kettle metal pickup put down on iron stove | kyles | https://freesound.org/people/kyles/sounds/635615/ | picking the steel jug up, setting it down |
+| `cut.mp3` | Circuit Breaker 3 DP.wav | sribubba | https://freesound.org/people/sribubba/sounds/130154/ | a knot cut, the door release taking hold (it replaced a built tone) |
+| `early.mp3` | Locked_Door_Handle_Rattle_multiple.wav | jcdecha | https://freesound.org/people/jcdecha/sounds/235473/ | a cut made too soon, a door that is locked (it replaced two built tones) |
+| `door_slide.mp3` | Glass door, sliding | OroborosNZ | https://freesound.org/people/OroborosNZ/sounds/273651/ | the skywalk door starting to open |
+| `rewind.mp3` | Automatic tapedeck rewind, fastforward, play | stecman | https://freesound.org/people/stecman/sounds/376058/ | the night running backwards after a death (it replaced a built tone) |
+| `drop.mp3` | Water Drip Free | AardsReal | https://freesound.org/people/AardsReal/sounds/842164/ | the drop that starts a chain (it replaced a built tone) |
+| `toaster.mp3` | Toaster Pop.wav | MTJohnson | https://freesound.org/people/MTJohnson/sounds/444430/ | the toaster in the kitchen's chain (it replaced a built tone) |
+| `surge.mp3` | electrical_hum_01.wav | joedeshon | https://freesound.org/people/joedeshon/sounds/320871/ | the power surging (it replaced a built tone) |
+| `knock_metal1.mp3`, `knock_metal2.mp3` | Pots and Pans Clatter 1 | OwlStorm | https://freesound.org/people/OwlStorm/sounds/209002/ | a pan, tray or jug knocked (they replaced a built ring) |
+| `knock_wood1.mp3` | SingleKnock_Wood | NoisyRedFox | https://freesound.org/people/NoisyRedFox/sounds/742356/ | a wooden thing knocked |
+| `knock_glass1.mp3` to `knock_glass3.mp3` | Bottle Hits | SeanPorio | https://freesound.org/people/SeanPorio/sounds/519260/ | a glass or bottle knocked |
+| `knock_ceramic1.mp3` to `knock_ceramic3.mp3` | Plate Plastic Ceramic Dropped On Floor Pack.wav | ralph.whitehead | https://freesound.org/people/ralph.whitehead/sounds/565728/ | a plate or cup knocked |
 
 ## Characters and animation
 

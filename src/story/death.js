@@ -1,7 +1,9 @@
 import { voiceKey } from './voice-key.js';
+import { captions } from './captions.js';
 
-// Death's voice. In a premonition Death itself speaks, as the villain: a few short lines whispered over the film, while
-// the captions under the picture (captions.js) carry the narration in silence. It is a haunted whisper, breath with no
+// Death's voice. In a premonition Death itself speaks, as the villain: a few short lines whispered over the film. The
+// strip under the picture (captions.js) carries the narration in silence between them, and Death's own words while it
+// speaks: one or the other, never both (owner, 13 Dec). It is a haunted whisper, breath with no
 // voice in it. The files are public/voices/death/<key>.mp3, made by tools/premonition-voice from the "death" lines of
 // voice-lines.json. Each one starts on its first word and rings on in a dark room after its last, so a new line may
 // start over the last one's echo but never over its words: it waits its turn.
@@ -17,6 +19,7 @@ let now = null, waiting = [], timer = null, watch = null, aloud = false;
 function tell(on) {
   if (on === aloud) return;
   aloud = on;
+  if (!on) captions.speak(null);   // the strip under the film goes back to the narration
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bat:death', { detail: { speaking: on } }));
   clearInterval(watch); watch = null;
   if (on) watch = setInterval(() => { if (spoken() && !waiting.length) tell(false); }, 100);
@@ -36,20 +39,27 @@ function fade(a, secs) {
 function spoken() {
   if (!now) return true;
   const a = now.audio;
-  if (a.error || a.ended || now.failed) return true;
+  if (a.ended) return true;
+  // no file, or no sound yet: the line is still read on the strip, for about as long as it would have taken to say
+  if (a.error || now.failed) return performance.now() - now.at > guess(now.text) * 1000;
   return Number.isFinite(a.duration) && a.currentTime >= a.duration - TAIL;
 }
+// How long the words of a line take, before its file has said so: about 15 letters a second, as the whisper goes.
+const guess = (text) => 0.5 + text.length / 15;
 function start(text) {
   const audio = new Audio(`/voices/death/${voiceKey(text)}.mp3`);
   audio.volume = Math.min(1, Math.max(0, volume));
-  const item = { text, audio, failed: false };
+  const item = { text, audio, failed: false, at: performance.now() };
   now = item; log.push(text); tell(true);
+  // what Death says is on the strip while it says it, typed at the speed of the words; the narration waits (captions.js)
+  captions.speak(text, guess(text) * 0.8);
   audio.play().catch(() => { item.failed = true; });   // no file, or no sound yet: the film goes on without the line
 }
 function pump() {
   clearTimeout(timer); timer = null;
   if (!waiting.length) return;
-  if (spoken()) start(waiting.shift());
+  // one voice at a time, and never over a narration line that has only just gone up: Death waits for it to be read
+  if (spoken() && captions.yield()) start(waiting.shift());
   if (waiting.length) timer = setTimeout(pump, 80);
 }
 

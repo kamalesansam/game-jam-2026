@@ -1,35 +1,82 @@
 import './story.css';
 // Captions under a premonition: one line at a time, saying what is happening, in the bottom letterbox bar so they
 // never cover the picture. From teammate t4nu's captions (branch tx4nu-voice), where they were called the vision's.
-let el = null, current = '';
+//
+// The strip holds one thing at a time (owner, 13 Dec): either the narration (silent, tagged "Premonition") or what
+// Death is saying aloud (src/story/death.js, tagged "Death"), never both. While Death speaks, a narration line that
+// comes due waits and goes up when the words end; Death in turn does not start over a narration line that has only
+// just gone up (captions.yield). Every line arrives the same way: the box opens from the left, then the words type on.
+let el = null, current = '', shownAt = 0, voice = null;
+const MIN_UP = 1.6;   // seconds a narration line is left alone before Death may speak over it
 
 function make() {
   el = document.createElement('div');
   el.id = 'premo-cap';
   el.setAttribute('role', 'status');
   el.setAttribute('aria-live', 'polite');
-  el.innerHTML = '<span class="tag">Premonition</span><p></p>';
+  el.innerHTML = '<span class="tag">Premonition</span><span class="who" hidden>Death</span><p></p>';
   el.hidden = true;
   document.body.appendChild(el);
   return el;
 }
+// the words, letter by letter (kept in their words, so a line breaks where it always did); typed over `secs`
+function type(text, secs) {
+  const p = el.querySelector('p'), n = text.length;
+  p.setAttribute('aria-label', text);
+  let i = 0;
+  p.replaceChildren(...text.split(' ').flatMap((w, wi) => {
+    const word = document.createElement('span'); word.className = 'w'; word.setAttribute('aria-hidden', 'true');
+    for (const ch of w) { const l = document.createElement('i'); l.style.setProperty('--i', i++); l.textContent = ch; word.appendChild(l); }
+    i++;
+    return wi ? [' ', word] : [word];
+  }));
+  el.style.setProperty('--type', `${(secs / Math.max(1, n)).toFixed(4)}s`);
+}
+// put a line in the strip (or clear it): who is 'death' for a spoken line
+function draw(text, who = '', secs = 0) {
+  if (!el) make();
+  const away = el.hidden;
+  el.classList.remove('in', 'open');
+  el.classList.toggle('death', who === 'death');
+  el.querySelector('.who').hidden = who !== 'death';
+  if (text) type(text, secs || Math.min(0.9, 0.2 + text.length * 0.016)); else el.querySelector('p').replaceChildren();
+  el.hidden = !text;
+  if (text) { void el.offsetWidth; el.classList.add('in'); if (away) el.classList.add('open'); }
+}
 
 export const captions = {
   get text() { return current; },
+  // Death is speaking: the narration waits (its reading time does not run)
+  get busy() { return !!voice; },
   // text: the line, or '' / null to clear. Repeats of the same line do nothing, so this can be called every frame.
   show(text) {
     if (!el) make();
     text = text || '';
     if (text === current) return;
     current = text;
-    el.classList.remove('in');
-    el.querySelector('p').textContent = text;
-    el.hidden = !text;
-    if (text) { void el.offsetWidth; el.classList.add('in'); }
+    if (voice) return;   // it goes up when Death has finished
+    shownAt = performance.now();
+    draw(text);
   },
   hide() { captions.show(''); },
   // something is over the whole picture (the white flash): the line waits under it, out of sight
   cover(on) { if (!el) make(); el.classList.toggle('covered', !!on); },
+  // Death starts a line (text, typed over about as long as the words take), or has finished (null): the strip is
+  // Death's while it speaks, and the narration comes back after
+  speak(text, secs = 0) {
+    if (!el) make();
+    if (text) { voice = text; draw(text, 'death', secs); return; }
+    if (!voice) return;
+    voice = null; shownAt = performance.now();
+    draw(current);
+  },
+  // may Death speak now? Not over a narration line that has only just gone up. One that has had its time is taken down.
+  yield() {
+    if (voice || !current) return true;
+    if ((performance.now() - shownAt) / 1000 < Math.min(readFor(current), MIN_UP)) return false;
+    current = ''; draw('');
+    return true;
+  },
 };
 
 // how long a line needs on screen to be read, in real seconds
@@ -51,7 +98,7 @@ export function captionPacer() {
     // real seconds; covered: the line is out of sight, so its reading time does not run
     tick(dt, covered = false) {
       captions.cover(covered);
-      if (covered) return;
+      if (covered || captions.busy) return;   // out of sight, or Death has the strip: the line's reading time waits
       up += dt;
       if (up < readFor(captions.text)) return;
       if (waiting !== null) { put(waiting); waiting = null; } else if (clear) { clear = false; put(''); }

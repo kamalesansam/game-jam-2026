@@ -1,4 +1,5 @@
 // Words on screen for a mission: clock, key line, tips, labels over places in the room, the card and the result.
+import { dress, keycaps } from '../ui/bigcard.js';
 export function makeHud(camera) {
   const root = document.createElement('div');
   root.id = 'mission';
@@ -16,12 +17,14 @@ export function makeHud(camera) {
   const hud = {
     root,
     clock(text) { $('#m-clock').textContent = text; },
-    keys(text, seconds = 10) { $('#m-keys').textContent = text; keysUntil = now + seconds; $('#m-keys').classList.remove('gone'); },
-    tip(text, seconds = 4) { $('#m-tip').textContent = text; tipUntil = now + seconds; },
-    card(big, small) { const c = $('#m-card'); c.hidden = !big; if (big) { c.children[0].textContent = big; c.children[1].textContent = small || ''; } },
-    result(big, small, dark = false) {
-      const c = $('#m-result'); c.hidden = !big; c.classList.toggle('dark', dark);
-      if (big) { c.children[0].textContent = big; c.children[1].textContent = small || ''; }
+    keys(text, seconds = 10) { keycaps($('#m-keys'), text); keysUntil = now + seconds; $('#m-keys').classList.remove('gone'); },
+    tip(text, seconds = 4) { keycaps($('#m-tip'), text); tipUntil = now + seconds; },   // (key names in it are drawn as keys)
+    // a card and a result are dressed by src/ui/bigcard.js: the big line slams in, the thread runs under it. tone is
+    // 'title' | 'fail' | 'plain' | 'calm'; left out, it is read from the words (a time first is a title, "again" a miss).
+    card(big, small, tone) { const c = $('#m-card'); if (big && c.children[0].textContent !== big) c.children[0].textContent = big; dress(c, big, small || '', tone); },
+    result(big, small, dark = false, tone) {
+      const c = $('#m-result'); if (big) { c.classList.toggle('dark', dark); if (c.children[0].textContent !== big) c.children[0].textContent = big; }
+      dress(c, big, small || '', tone);   // (shows it, or sends it away and then hides it)
     },
     // a label pinned to a point in the room
     label(id, text, pos, kind = '') {
@@ -33,7 +36,7 @@ export function makeHud(camera) {
     clearLabels() { for (const el of labels.values()) el.hidden = true; },
     tick(dt, v) {
       now += dt;
-      if (tipUntil && now > tipUntil) { $('#m-tip').textContent = ''; tipUntil = 0; }
+      if (tipUntil && now > tipUntil) { keycaps($('#m-tip'), ''); tipUntil = 0; }
       if (keysUntil && now > keysUntil) { $('#m-keys').classList.add('gone'); keysUntil = 0; }
       const w = window.innerWidth, h = window.innerHeight;
       for (const el of labels.values()) {
