@@ -10,6 +10,7 @@ import { sound } from './engine/sound.js';
 import { preloadPeople } from './engine/people.js';
 import { makeFloorLevel } from './levels/floor-level.js';
 import { contactShadows, faceLight, applyLook } from './levels/look.js';
+import { inHunt, liftPage, byFloor, markSaved, load as loadHunt } from './hunt/hunt.js';
 
 // Levels 3 to 6, each built on the page that plays it: /?level=3 the gym, 4 the car park, 5 the studio, 6 the west
 // landing (src/main.js sends them here). The page is the home page's, so the loading screen, the begin card and the
@@ -24,7 +25,10 @@ const cfg = (await LEVELS[id]()).default;
 // if the ending's page is in this build too (it is looked for when the game is built, never loaded here).
 const ENDING = Object.keys(import.meta.glob('/ending.html', { query: '?raw', import: 'default' })).length ? '/ending.html?play' : null;
 if (cfg.next && !LEVELS[new URLSearchParams(cfg.next.split('?')[1] || '').get('level')]) { cfg.next = ENDING; cfg.last = !!ENDING; }
-document.title = `By a Thread: level ${cfg.id}, ${cfg.place}`;
+// the hunt (src/hunt/hunt.js): this floor was picked in the lift. Saved, the leads go back to the lift for whoever is next.
+const hunted = inHunt(q) && !!byFloor(cfg.floor) && byFloor(cfg.floor).level === cfg.id;
+if (hunted) { cfg.next = liftPage(cfg.floor, q); cfg.last = false; cfg.hunt = true; cfg.onSaved = () => markSaved(cfg.floor); }
+document.title = hunted ? `By a Thread: ${cfg.place}` : `By a Thread: level ${cfg.id}, ${cfg.place}`;
 preloadPeople(['sam', 'tanu', ...(cfg.who ? [cfg.who.id] : [])]);
 
 const canvas = document.getElementById('stage');
@@ -120,7 +124,9 @@ async function walk(opts = {}) {
   room.group.traverse((m) => { if (m.isMesh && !m.userData.keepShadow) m.castShadow = false; });   // the light is baked in: only people cast live shadows
   renderer.shadowMap.autoUpdate = true;
   play.input.lock();
-  await level.start({ film: opts.film !== false && !q.has('nofilm') });
+  // in the hunt the lift has already shown this floor's visions: the room picks up from the next one
+  await level.start({ film: opts.film !== false && !q.has('nofilm') && !hunted });
+  if (hunted) level.st.hint = Math.max(level.st.hint, Math.min((loadHunt().seen || {})[cfg.floor] || 0, 99));
   if (mine !== walks) return;
 }
 play.input.onLockLost = () => { if (play.active && !level.filming) level.pause(true, true); };

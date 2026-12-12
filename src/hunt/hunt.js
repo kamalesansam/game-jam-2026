@@ -1,0 +1,50 @@
+// The hunt (owner, 13 Dec: "there's no level at all, all of these floors are one level"). After the skywalk the tower is
+// one night: a hint vision in the lift shows a little of what is coming for the next person to die, never who or where,
+// the player picks the floor, and the right floor is that person's save. Saved, back in the lift, the next vision, until
+// everyone is safe. The order is the night's own: whoever dies first is next.
+//
+// What the hunt knows lives in localStorage, so it outlives each page (one page per floor, see src/main.js):
+//   { saved: [floor ids], seen: { floor: hints seen }, tries: { floor: wrong floors tried } }
+// The lift page (src/lift-main.js) reads and writes it; a floor's page only marks its person saved.
+
+// whoever dies first, first: the floor, its page's level, the person and the minute (each level file's own clock)
+export const ORDER = [
+  { floor: 15, level: 2, who: 'grace', name: 'Grace', at: [23, 14, 0] },
+  { floor: 21, level: 3, who: 'joel', name: 'Joel', at: [23, 16, 0] },
+  { floor: 3, level: 4, who: 'frank', name: 'Frank', at: [23, 18, 0] },
+  { floor: 29, level: 5, who: 'claire', name: 'Claire', at: [23, 20, 0] },
+];
+export const LEAD_TIME = 75;   // seconds on the lift's clock from the vision to the minute it happens
+
+const KEY = 'bat.hunt';
+const blank = () => ({ saved: [], seen: {}, tries: {} });
+export function load() {
+  try { return { ...blank(), ...(JSON.parse(localStorage.getItem(KEY) || 'null') || {}) }; } catch { return blank(); }
+}
+export function store(h) { try { localStorage.setItem(KEY, JSON.stringify(h)); } catch { /* private window: the hunt lives on this page only */ } }
+// a new night: the skywalk was just survived
+export function reset() { const h = blank(); store(h); return h; }
+// the next person whose minute is coming, or null once everyone is safe
+export const next = (h = load()) => ORDER.find((o) => !h.saved.includes(o.floor)) || null;
+export const byFloor = (floor) => ORDER.find((o) => o.floor === floor) || null;
+export function markSaved(floor) {
+  const h = load();
+  if (!h.saved.includes(floor)) h.saved.push(floor);
+  store(h);
+  return h;
+}
+
+// is this page part of the hunt (it came from the hunt's lift)?
+export const inHunt = (q = new URLSearchParams(location.search)) => q.has('hunt');
+// the lift, with the leads in it, at `from`. Two laptops carry their room along.
+export function liftPage(from, q = new URLSearchParams(location.search)) {
+  const to = new URLSearchParams({ from: String(from) });
+  for (const k of ['room', 'as', 'lead', 'local']) if (q.has(k)) to.set(k, q.get(k));
+  return '/lift.html?' + to;
+}
+// a floor's page, as the hunt opens it
+export function floorPage(o, extra = new URLSearchParams()) {
+  const to = new URLSearchParams({ level: String(o.level), from: 'lift', hunt: '1' });
+  for (const [k, v] of extra) to.set(k, v);
+  return '/?' + to;
+}
