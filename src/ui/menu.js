@@ -71,7 +71,9 @@ const TABS = [
   ['settings', 'Settings', () => settingsScreen()], ['howto', 'How to play', () => howTo()], ['credits', 'Credits', () => credits()],
 ];
 // ------------------------------------------------------------------ the lobby
-// Blender renders of the skywalk from one camera: the empty span, and the same frame with a lead standing in it.
+// Pictures of the skywalk from the lobby's camera: the empty span, and the same frame with a lead standing in it. They
+// are frames of the live lobby itself (lobby3d.js), so the picture and the live lobby are one view: the picture stands
+// in where the live lobby cannot run (no WebGL, a slow machine, less motion) and behind the other screens.
 // public/home/lobby/lobby.json says which leads have a picture, where each one stands in it, and which widths were
 // rendered. The values below stand in until that file arrives, and stay if it never does.
 const LOBBY = { dir: '/home/lobby/', frame: [1680, 720], sizes: [1680], leads: { sam: { x: 0.762, box: [0.7146, 0.2769, 0.8094, 0.88] } }, lost: new Set() };

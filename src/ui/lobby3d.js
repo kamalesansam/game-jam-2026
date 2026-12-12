@@ -3,9 +3,9 @@
 // the idle clip, breathing, a weight shift from one leg to the other, and the head turning to look around,
 // with a new idle pose picked at random every few seconds. Tanu's hair swings (HairSway).
 //
-// It draws into a canvas inside the lobby box (.lobby), which menu.js sizes to a 21:9 frame and slides sideways,
-// so the camera here matches the Blender lobby pictures exactly and those pictures stay underneath as the poster
-// and the fallback (no WebGL, slow machine, less motion). It only runs while the home screen is showing.
+// It draws into a canvas inside the lobby box (.lobby), which menu.js sizes to a 21:9 frame and slides sideways.
+// The lobby pictures underneath (public/home/lobby/) are frames of this same view, taken at rest, and stay as the
+// fallback (no WebGL, slow machine, less motion). It only runs while the home screen is showing.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildSkywalk, SKY_TURN } from '../rooms/skywalk.js';
@@ -17,7 +17,7 @@ import { makeContactShadow, LAYER as SHADOW_LAYER } from './contact-shadow.js';
 const CAM = new THREE.Vector3(-5.0, 0.95, -0.3);
 const LEAD = new THREE.Vector3(-1.0, 0.0, 0.6);
 const FOV = 40, ASPECT = 21 / 9;
-const SCREEN_X = 0.704;   // aims so the live lead lands where the lobby pictures put theirs (0.752 of the frame): the live model stands a little right of its mark
+const SCREEN_X = 0.704;   // how far across the frame the lead stands. The lobby pictures are frames of this view: change it and they must be taken again
 
 export function makeLiveLobby(box, { reduced = () => false } = {}) {
   const canvas = document.createElement('canvas');
