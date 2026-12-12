@@ -1,0 +1,15 @@
+/* The controls panel: red, black and silver, like the rest of the game. */
+#controls { position: fixed; right: 14px; bottom: 14px; z-index: 45; font: 14px/1.45 "IBM Plex Sans", "Barlow", system-ui, sans-serif; color: #e6e6ea; }
+#controls button { font: inherit; color: inherit; background: #16161b; border: 1px solid #5b5b63; border-radius: 4px; padding: 7px 12px; cursor: pointer; }
+#controls button:hover, #controls button:focus-visible { border-color: #c0282d; outline: none; }
+#controls button:disabled { opacity: 0.5; cursor: default; border-color: #3a3a42; }
+#controls .ctl-open { min-width: 96px; }
+#controls .ctl-panel { position: absolute; right: 0; bottom: 48px; width: min(344px, 92vw); padding: 16px 18px 14px; background: #0c0c0f; border: 1px solid #3a3a42; border-top: 3px solid #c0282d; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); }
+#controls .ctl-panel[hidden] { display: none; }
+#controls h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #f2f2f4; }
+#controls dl { display: grid; grid-template-columns: 78px 1fr; gap: 6px 10px; margin: 0 0 12px; }
+#controls dt { color: #c0282d; font-weight: 600; }
+#controls dd { margin: 0; color: #cfd0d6; }
+#controls .ctl-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+#controls .ctl-note { min-height: 1.45em; margin: 8px 0 4px; color: #b8b9c0; }
+#controls .ctl-close { float: right; margin-top: 4px; }

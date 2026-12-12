@@ -4,6 +4,7 @@ import { makePost } from './engine/post.js';
 import { buildSkywalk, SKY_TURN } from './rooms/skywalk.js';
 import { makePlay } from './play.js';
 import { makeSkywalkLevel } from './levels/skywalk1.js';
+import { mountControls } from './ui/controls.js';
 import { sound } from './engine/sound.js';
 import { showChapter, showIntro, introDue } from './story/intro.js';
 
@@ -136,6 +137,12 @@ renderer.setAnimationLoop(() => {
 });
 
 window.__game = { scene, renderer, camera, controls, room, post, show, play, level, begin, mission: level };
+// the controls panel: reset reloads the chapter from its first card; skip ends it (10 coins, once the play has started)
+mountControls({
+  reset: () => location.reload(),
+  canSkip: () => ['title', 'weigh', 'held', 'live', 'won'].includes(level.st.phase),
+  skip: () => level.finish(),
+});
 loadStep(loadTotal, 'Ready');
 if (q.has('view')) show(q.get('view') || 'hero'); else show('hero');
 // the waiting view says how to start; the menu's Begin skips it (?play)

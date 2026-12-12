@@ -761,6 +761,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },
     restart() { st.paused = false; play.frozen = false; hud.card(null); enter(st.phase === 'live' && st.wedged ? 'live' : 'weigh'); },
     step, frame, skip,
+    // the chapter ends now, as the win does (the controls panel's skip, which costs coins); from the start of the play to the win
+    finish() { if (!['title', 'weigh', 'held', 'live', 'won'].includes(st.phase)) return; enter('done'); },
     // leave the page, once: the countdown and the Enter, M and Esc keys all come through here
     leave(url) { if (st.leaving) return; st.leaving = true; say('leave ' + url); location.assign(url); },
     skipTo(phase, t = 0) { enter(phase); st.t = t; pose(t); },

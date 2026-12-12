@@ -1,0 +1,86 @@
+// The controls panel: the keys in plain words, zoom, reset, and skip for 10 coins. A chapter passes three hooks:
+// reset() starts the chapter again, canSkip() says whether skipping works right now, and skip() ends the chapter.
+// The panel charges the coins only after canSkip() says yes, then calls skip().
+import { coins } from '../story/coins.js';
+import './controls.css';
+
+const SKIP_COST = 10;
+
+export function mountControls(hooks = {}) {
+  if (document.getElementById('controls')) return;
+  const wrap = document.createElement('div');
+  wrap.id = 'controls';
+  wrap.innerHTML = `
+    <button type="button" class="ctl-open" aria-expanded="false" aria-controls="ctl-panel">Controls</button>
+    <section id="ctl-panel" class="ctl-panel" role="dialog" aria-label="Controls" hidden>
+      <h2>Controls</h2>
+      <dl>
+        <dt>Walk</dt><dd>W A S D, or the arrow keys</dd>
+        <dt>Look</dt><dd>Drag with the mouse. Once the mouse is captured, move it.</dd>
+        <dt>Zoom</dt><dd>The mouse wheel, or + and &minus;</dd>
+        <dt>Interact</dt><dd>E, or click the thing, or hold the mouse on it</dd>
+        <dt>Menu</dt><dd>M</dd>
+        <dt>Panel</dt><dd>C opens and closes this panel</dd>
+      </dl>
+      <div class="ctl-row">
+        <button type="button" data-act="zoom-in">Zoom in</button>
+        <button type="button" data-act="zoom-out">Zoom out</button>
+      </div>
+      <div class="ctl-row">
+        <button type="button" data-act="reset">Reset the chapter</button>
+        <button type="button" data-act="skip">Skip for ${SKIP_COST} coins</button>
+      </div>
+      <p class="ctl-note" aria-live="polite"></p>
+      <button type="button" class="ctl-close">Close</button>
+    </section>`;
+  document.body.append(wrap);
+
+  const openBtn = wrap.querySelector('.ctl-open');
+  const panel = wrap.querySelector('.ctl-panel');
+  const note = wrap.querySelector('.ctl-note');
+  const resetBtn = wrap.querySelector('[data-act="reset"]');
+  const skipBtn = wrap.querySelector('[data-act="skip"]');
+  let armed = false;   // the reset asks for a second click
+
+  const canSkip = () => (hooks.canSkip ? !!hooks.canSkip() : true);
+  function refresh() {
+    const have = coins.total;
+    skipBtn.disabled = have < SKIP_COST || !canSkip();
+    if (panel.hidden) return;
+    note.textContent = have < SKIP_COST ? `Skipping costs ${SKIP_COST} coins. You have ${have}.`
+      : canSkip() ? '' : 'Skipping is not open at this point in the chapter.';
+  }
+  function setOpen(on) {
+    panel.hidden = !on;
+    openBtn.setAttribute('aria-expanded', String(on));
+    armed = false; resetBtn.textContent = 'Reset the chapter'; note.textContent = '';
+    // with the mouse captured by the game, the page cannot reach these buttons: open the panel free of the capture
+    if (on && document.pointerLockElement) document.exitPointerLock();
+    if (on) { refresh(); panel.querySelector('button').focus(); } else openBtn.blur();
+  }
+  // the zoom keys are the game's own: a + or - key press, as the keyboard sends them
+  function zoom(code) {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code === 'Equal' ? '=' : '-' }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { code }));
+  }
+
+  openBtn.addEventListener('click', () => { setOpen(panel.hidden); openBtn.blur(); });
+  wrap.querySelector('.ctl-close').addEventListener('click', () => setOpen(false));
+  wrap.querySelector('[data-act="zoom-in"]').addEventListener('click', () => zoom('Equal'));
+  wrap.querySelector('[data-act="zoom-out"]').addEventListener('click', () => zoom('Minus'));
+  resetBtn.addEventListener('click', () => {
+    if (!armed) { armed = true; resetBtn.textContent = 'Click again to reset'; note.textContent = 'This starts the chapter again. Progress in it is lost.'; return; }
+    setOpen(false); hooks.reset?.();
+  });
+  skipBtn.addEventListener('click', () => {
+    if (skipBtn.disabled || !canSkip()) return refresh();
+    if (!coins.spend(SKIP_COST, 'Skip')) return refresh();
+    setOpen(false); hooks.skip?.();
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !panel.hidden) { e.stopPropagation(); setOpen(false); return; }
+    if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && document.getElementById('begin') === null) setOpen(panel.hidden);
+  }, true);
+  coins.on(() => refresh());
+  refresh();
+}

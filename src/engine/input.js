@@ -23,6 +23,21 @@ export class Input {
       if (was && !this.locked && this.onLockLost) this.onLockLost();
     });
     canvas.addEventListener('mousedown', () => { this.dragging = true; });
+    // a click on the canvas, or a press held still for a moment, is E: the thing under the pointer is the one E is for
+    let press = null;
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!this.enabled || e.button !== 0) return;
+      clearTimeout(press?.timer);
+      press = { t: performance.now(), moved: 0, fired: false, timer: 0 };
+      press.timer = setTimeout(() => { if (press && !press.fired && press.moved < 8) { press.fired = true; this.pressed.add('KeyE'); } }, 380);
+    });
+    window.addEventListener('pointermove', (e) => { if (press) press.moved += Math.hypot(e.movementX || 0, e.movementY || 0); });
+    window.addEventListener('pointerup', (e) => {
+      if (!press || e.button !== 0) return;
+      clearTimeout(press.timer);
+      if (!press.fired && press.moved < 8 && performance.now() - press.t < 380) this.pressed.add('KeyE');
+      press = null;
+    });
     window.addEventListener('mouseup', () => { this.dragging = false; });
     window.addEventListener('mousemove', (e) => {
       if (!this.enabled) return;

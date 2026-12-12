@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makePost } from './engine/post.js';
+import { mountControls } from './ui/controls.js';
 import { buildKitchen } from './rooms/kitchen.js';
 import { makePlay } from './play.js';
 import { makeKitchenMission, NEXT_ROOM } from './missions/kitchen1.js';
@@ -199,5 +200,11 @@ renderer.setAnimationLoop(() => {
 });
 
 window.__game = { scene, renderer, camera, controls, kitchen, post, show, play, walk, mission, cinema };
+// the controls panel: reset starts the chapter again without the vision; skip ends it (10 coins, while it is live)
+mountControls({
+  reset: () => { mission.stop(); walk({ film: false }); },
+  canSkip: () => mission.st.phase === 'live',
+  skip: () => mission.finish(),
+});
 loadStep(loadTotal, 'Ready');
 canvas.addEventListener('click', () => { if (!play.active) return; if (mission.st.paused) mission.pause(false); play.input.lock(); });

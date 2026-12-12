@@ -679,6 +679,14 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     stop() { marks.show(false); letterbox.release('scene'); closeChat(); hud.clearLabels(); st.doneTok = null; if (st.moveOn) { st.moveOn.cancel(); st.moveOn = null; } if (st.inVision) { st.inVision = false; failure.cancel(); }
       talk.show(false); coins.show(false); panel.hidden = true; for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on || !!st.failing; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
+    // the chapter ends now, as if every task were done (the controls panel's skip, which costs coins); only while it is live
+    finish() {
+      if (st.phase !== 'live') return;
+      for (const id of Object.keys(FIXES)) st.fixed[id] = true;
+      st.root = true; st.cut.root = true; drawPanel();
+      st.savedPaid = true;   // a skip is not a rescue: the 50 coins for Grace are not paid
+      enter('saved');
+    },
     restart() { st.paused = false; if (st.failing) { st.failing = null; failure.cancel(); } play.frozen = false; this.start(); },
     step, frame,
     // for tests: jump the clock
