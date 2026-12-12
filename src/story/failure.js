@@ -11,6 +11,7 @@
 // Space, Enter or Escape ends the wait showing now (Space also skips the vision, in the film player).
 // The screen is clear again when the promise resolves. Callers that pass only title, cause and steps work as before.
 import { sound } from '../engine/sound.js';
+import { letterbox } from './letterbox.js';
 
 const CSS = `
 #fail-fade{position:fixed;inset:0;background:#060607;opacity:0;transition:opacity .9s ease;pointer-events:none;z-index:70}
@@ -75,7 +76,7 @@ export const failure = {
       d.title.textContent = title;
       d.step.textContent = '';
       d.cause.hidden = true;
-      d.fade.classList.add('dark');
+      d.fade.classList.add('dark'); letterbox.hold('failure', 'screen');
       await pause(900);
       if (!alive()) return { cancelled: true };
       if (snd) sound.play(snd);
@@ -100,9 +101,10 @@ export const failure = {
       }
       d.step.textContent = '';
       if (vision) {   // the film plays on a clear screen
-        d.fade.classList.remove('dark');
+        d.fade.classList.remove('dark'); letterbox.release('failure');   // the film draws its own bars, under its captions
         try { await vision(); } catch (err) { console.warn('the vision could not play', err); }
         if (!alive()) return { cancelled: true };
+        letterbox.hold('failure', 'screen');
         if (steps.length || cause) { d.fade.classList.add('dark'); await pause(700); if (!alive()) return { cancelled: true }; }
       }
       for (let i = 0; i < steps.length; i++) {
@@ -133,7 +135,7 @@ export const failure = {
       return { cancelled: !alive() };
     } finally {
       window.removeEventListener('keydown', onKey, true);
-      if (alive()) { wake = null; now = null; d.box.classList.remove('on'); d.who.classList.remove('on'); d.fade.classList.remove('dark'); }
+      if (alive()) { letterbox.release('failure'); wake = null; now = null; d.box.classList.remove('on'); d.who.classList.remove('on'); d.fade.classList.remove('dark'); }
     }
   },
   // end the screen now, if one is showing
@@ -141,7 +143,7 @@ export const failure = {
     if (!wake) return;
     gen += 1;
     const w = wake; wake = null; w();
-    now = null;
+    now = null; letterbox.release('failure');
     if (els) { els.box.classList.remove('on'); els.who.classList.remove('on'); els.fade.classList.remove('dark'); }
   },
 };

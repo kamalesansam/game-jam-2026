@@ -6,6 +6,7 @@ import { sound } from '../engine/sound.js';
 import { makeDeathCard, portraitOf } from '../ui/deathcard.js';
 import { failure } from '../story/failure.js';
 import { waitUnpaused } from '../story/wait.js';
+import { letterbox } from '../story/letterbox.js';
 import { HairSway } from '../engine/hairsway.js';
 import { makeShots } from './skywalk1-shots.js';
 import { captions } from '../story/captions.js';
@@ -413,6 +414,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   function enter(phase) {
     st.phase = phase; say('enter');
     marks.show(phase === 'weigh' || phase === 'live');   // the badges fade out when the chapter's play ends
+    letterbox.set('scene', ['premo', 'title', 'held', 'won', 'done'].includes(phase), 'game');   // 2.39 bars for the vision and the cards
     clearOfPeople([0, 99, 0]);   // everyone is back in the lens; a phase that needs them out of it clears them again
     if (phase === 'premo' || phase === 'title' || phase === 'weigh') wedgeReset();   // a new night: the wedge lies by the door again
     if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; st.lastShot = -1; st.premoAt = performance.now(); st.shotReal = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }

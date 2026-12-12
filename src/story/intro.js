@@ -2,6 +2,7 @@
 // A row of blocks, each bigger than the last, topples from the smallest while three short lines explain the game.
 // showIntro() resolves when the player presses Enter, Space or a mouse button (or after the last line, plus a pause).
 import './story.css';
+import { letterbox } from './letterbox.js';
 
 const LINES = [
   ['Small beginnings', 'A drop of water. A skillet on the edge. A rope that creaks. Every disaster starts as something tiny.'],
@@ -52,7 +53,7 @@ export function showChapter({ n, title, vision = true }) {
   const rule = document.createElement('div'); rule.className = 'rule';
   const sign = document.createElement('p'); sign.className = 'sign'; sign.textContent = 'By a thread';
   const sheet = document.createElement('div'); sheet.className = 'sheet'; sheet.append(h, t, rule, lead, q, sign);
-  el.append(sheet, go); document.body.append(el); open = true;
+  el.append(sheet, go); document.body.append(el); open = true; letterbox.hold('chapter', 'card');
   return new Promise((resolve) => {
     const t0 = performance.now();
     const done = (e) => {
@@ -62,6 +63,7 @@ export function showChapter({ n, title, vision = true }) {
       window.removeEventListener('keydown', done, true); window.removeEventListener('mousedown', done, true);
       // Space and Escape skip the vision the card leads into; Enter and a click watch it
       const skip = !vision || (!!e && e.type === 'keydown' && (e.key === ' ' || e.key === 'Escape'));
+      letterbox.release('chapter');
       el.classList.add('out'); setTimeout(() => { el.remove(); open = false; resolve({ skip }); }, 350);
     };
     window.addEventListener('keydown', done, true); window.addEventListener('mousedown', done, true);

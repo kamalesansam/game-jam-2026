@@ -9,6 +9,7 @@ import { coins } from '../story/coins.js';
 import { makeTalk } from '../story/talk.js';
 import { failure } from '../story/failure.js';
 import { waitUnpaused } from '../story/wait.js';
+import { letterbox } from '../story/letterbox.js';
 import { makeMarks } from '../engine/interact-mark.js';
 import '../story/story.css';
 
@@ -544,7 +545,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   function enter(phase) {
     st.phase = phase; st.t = 0; say('enter'); st.said = null; hud.tip('', 0.01);
     if (phase === 'card') { resetWorld(); place(); graceU = graceWant = 0; hud.card(TEXT.card1, TEXT.card2); hud.clock(''); play.cinema = cameras.hero; }
-    marks.show(phase === 'card' || phase === 'read' || phase === 'live');   // the badges fade out when the night ends
+    marks.show(phase === 'card' || phase === 'read' || phase === 'live');
+    letterbox.set('scene', ['card', 'saved', 'miss', 'done'].includes(phase), 'game');   // 2.39 bars for the title, win and miss cards   // the badges fade out when the night ends
     if (phase === 'read') {
       resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; play.input.release(); sound.bed('hum', true);
       if (!st.intro) { st.intro = true; hud.keys(TEXT.keys, 10); talk.say(SAY.intro(player, partner), { interrupt: true }); }
@@ -727,7 +729,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (lead !== player.id && lead === partner.id) player.swapLook(partner);
       for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('hum', true); st.paused = false; play.frozen = false; hud.show(true);
       st.intro = false; talk.show(true); coins.show(true); enter('card'); },
-    stop() { marks.show(false); closeChat(); hud.clearLabels(); st.doneTok = null; if (st.moveOn) { st.moveOn.cancel(); st.moveOn = null; } if (st.inVision) { st.inVision = false; failure.cancel(); }
+    stop() { marks.show(false); letterbox.release('scene'); closeChat(); hud.clearLabels(); st.doneTok = null; if (st.moveOn) { st.moveOn.cancel(); st.moveOn = null; } if (st.inVision) { st.inVision = false; failure.cancel(); }
       talk.show(false); coins.show(false); panel.hidden = true; for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on || !!st.failing; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
     restart() { st.paused = false; if (st.failing) { st.failing = null; failure.cancel(); } play.frozen = false; this.start(); },
