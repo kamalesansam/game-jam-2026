@@ -255,6 +255,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     }
     if (phase === 'live') runNight();
     if (phase === 'saved') {
+      winShot();
       sound.play('saved');
       const pay = !st.savedPaid, plus = pay ? ' +50 coins.' : '';
       const how = st.cut.root ? 'root' : (cfg.rule ? st.cut.a || st.cut.b : st.cut.a && st.cut.b) ? 'strands' : 'away';
@@ -267,6 +268,39 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     if (phase === 'miss') { chain.pose(-1, NONE); bursts.clear(); who.root.visible = false;   // behind the card: the empty place they never came back to
       hud.result(cfg.lost ? cfg.lost.title : cfg.text.miss, 'Press R to go back before it happened. Everything you did is undone.'); talk.say(cfg.say.miss(player, partner, who), { interrupt: true }); }
     if (phase === 'done') { hud.result(null); st.doneT = 0; hud.tip(cfg.next ? 'The next floor opens in a moment. Enter goes now. M for the menu.' : 'That was the last of them. The menu opens in a moment.', 1e9); }
+  }
+
+  // the win moment: a still shot on the person who was saved, the two leads either side of them, the camera clear of
+  // everyone and of the walls (it tries a few angles round the person and keeps the one with the most room)
+  function winShot() {
+    const W = who.pos;
+    // aim at the person's upper body, wherever it is (Joel lies on a bench)
+    let hb = null; who.root.traverse((o) => { if (!hb && /Bip01_Spine2$|Bip01_Neck$/.test(o.name)) hb = o; });
+    const head = hb ? hb.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(W.x, W.y + 1.2, W.z);
+    // the baked walls have no colliders: the room's own box is the limit, then the furniture's boxes
+    const [sxR, , szR] = room.data.size || [10, 3, 8], hx = sxR / 2 - 0.45, hz = szR / 2 - 0.45;
+    const roomTo = (a) => { const dx = Math.sin(a), dz = Math.cos(a); let t = 9; if (dx) t = Math.min(t, ((dx > 0 ? hx : -hx) - head.x) / dx); if (dz) t = Math.min(t, ((dz > 0 ? hz : -hz) - head.z) / dz); return t; };
+    const base = Math.atan2(player.pos.x - W.x, player.pos.z - W.z);
+    let best = null;
+    for (const da of [0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, Math.PI]) {
+      const a = base + da;
+      let d = Math.min(2.6, roomTo(a));
+      // step in until the camera stands on clear floor
+      while (d > 1.6 && !clearFloor(head.x + Math.sin(a) * d, head.z + Math.cos(a) * d, 0.3)) d -= 0.2;
+      if (!clearFloor(head.x + Math.sin(a) * d, head.z + Math.cos(a) * d, 0.3)) continue;
+      if (!best || d > best.d + 0.3) best = { a, d };
+    }
+    if (!best) best = { a: base, d: 2.4 };
+    const d = best.d;
+    const cam = [head.x + Math.sin(best.a) * d, Math.max(1.35, head.y + 0.35 + 0.1 * d), head.z + Math.cos(best.a) * d];
+    // the leads stand either side of the person, a step back from the camera, when that floor is clear
+    const sx = Math.cos(best.a), sz = -Math.sin(best.a);
+    for (const [a, k] of [[player, 1], [partner, -1]]) {
+      const x = W.x + sx * 1.1 * k - Math.sin(best.a) * 0.35, z = W.z + sz * 1.1 * k - Math.cos(best.a) * 0.35;   // a step behind the person, so they never block them
+      if (clearFloor(x, z, 0.25)) { a.teleport(x, z, Math.atan2(W.x - x, W.z - z)); a.root.visible = true; } else a.root.visible = false;
+    }
+    play.cinema = { pos: cam, look: [head.x, head.y - 0.1, head.z] };
+    camera.fov = 50; camera.updateProjectionMatrix();   // a film shot before this may have left a long lens on
   }
 
   async function runNight() {
