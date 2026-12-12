@@ -98,7 +98,7 @@ for (const [i, id] of ORDER.entries()) {
   const play = await makePlay({ canvas, camera, room, scene });
   const f = floors[id] = { id, cfg, scene, room, tick, look, exposure, play, partner: null, who: null, mission: null };
   if (cfg.room === 'kitchen') {
-    f.mission = await makeKitchenMission({ room, play, scene, camera, renderer, cameras: room.cameras, tower: { left: () => round.left } });
+    f.mission = await makeKitchenMission({ room, play, scene, camera, renderer, cameras: room.cameras, tower: { left: () => round.left, held: () => hold || mode !== 'walk' || cur !== floors[15] } });
     f.partner = f.mission.partner;
   } else {
     const L = cfg.lift, yaw = Math.atan2(L.out[0] - L.door[0], L.out[2] - L.door[2]);
@@ -117,6 +117,7 @@ for (const [i, id] of ORDER.entries()) {
   play.input.onLockLost = () => { if (cur === f && (mode === 'walk' || mode === 'inspect') && !round.over) pause(true); };
 }
 const mission = floors[15].mission;
+const jug = floors[15].room.props.metal_jug, jugRest = jug && { p: jug.position.clone(), q: jug.quaternion.clone() };
 progress(ORDER.length / LOADS, 'The lift');
 const car = floors.lift = await makeLift({ renderer, canvas, camera, portal, sound: liftSound, person, onProgress: (n, total) => progress((ORDER.length + 0.7 * n / total) / LOADS, 'The lift') });
 car.play.hooks.push(() => { if (hold && cur === car) car.play.player.locked = true; });
@@ -181,18 +182,26 @@ function still() {
   return stillCv.toDataURL('image/jpeg', 0.82);
 }
 // the kitchen as a film set: the room as it was at the start, the leads out of shot, Grace at her mat or not there at all
-function stage(withGrace) {
+// keep: the room stays as the leads left it (a jug under the pipe, the strip dark, the skillet pushed back)
+function stage(withGrace, keep = false) {
   closeAll();
   car.halt();
   draw(15);
   cur.play.active = false; cur.play.input.enabled = false; cur.play.cinema = null;
-  mission.stop();
+  if (keep) { mission.story.stop(); mission.hud.show(false); sound.quiet(); for (const a of [mission.player, mission.partner]) a.root.visible = false; }
+  else mission.stop();
   const g = mission.grace, mat = cur.room.data.spots.mat;
   g.root.visible = withGrace;
   if (withGrace) g.teleport(mat[0], mat[2]);
 }
 // the words under a film carry a tag (src/story/captions.js): the level's films are premonitions, these are not
 function tag(text) { captions.show(''); const el = document.querySelector('#premo-cap .tag'); if (el) { el.textContent = text; el.hidden = !text; } }
+// a film that was skipped still ends on its last picture
+function restOn(s) {
+  const c = s.to || s.cam, hfov = 2 * Math.atan(18 / (s.lens || 35));
+  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(hfov / 2) / Math.min(camera.aspect, 2.39))); camera.updateProjectionMatrix();
+  camera.position.fromArray(c.pos); camera.lookAt(c.look[0], c.look[1], c.look[2]);
+}
 async function film(shots, opts = {}) {
   mode = 'film'; ui.film(true);
   await post.film.play(cinema, shots, { ...opts, reduced: () => !!mission.st.calm });
@@ -207,7 +216,7 @@ function visionShots() {
   return [
     frag('bead', { dur: 1.6, chain: [0.1, 0.5], cam: { pos: [-0.2, 2.85, 1.4], look: [-0.85, 3.3, 0.47] }, to: { pos: [-0.25, 2.88, 1.32], look: [-0.85, 3.3, 0.47] } }),
     frag('hum', { dur: 1.2, lens: 50, chain: [T.surge + 0.15, T.surge + 0.95], cam: { pos: [2.5, 1.55, 2.8], look: [1.95, 1.47, 3.78] }, sounds: ['surge'] }),
-    frag('steam', { dur: 1.2, chain: [T.lever + 0.05, T.lever + 0.7], cam: { pos: [0.75, 1.4, 1.55], look: [1.45, 1.3, 0.65] }, sounds: ['steam'] }),
+    frag('steam', { dur: 1.2, chain: [T.lever + 0.05, T.lever + 0.7], cam: { pos: [0.75, 1.4, 1.55], look: [1.45, 1.3, 0.65] }, sounds: ['pipe_burst'] }),
     frag('copper', { dur: 1.4, chain: [T.breaker + 0.35, T.peg - 0.25], cam: { pos: [1.75, 1.95, 1.55], look: [0.66, 2.2, 0.5] }, to: { pos: [1.68, 1.95, 1.6], look: [0.66, 2.2, 0.5] }, sounds: ['slide'] }),
     frag('strip', { dur: 1.5, lens: 35, fstop: 2.8, chain: [T.strip - 0.6, T.strip + 0.4], cam: { pos: [0.4, 1.6, 1.6], look: [-0.8, 1.0, 0.45] }, to: { pos: [0.32, 1.52, 1.52], look: [-0.8, 1.0, 0.45] }, sounds: ['drop'] }),
     frag('room', { dur: 2.2, lens: 35, fstop: 5.6, grace: true, chain: [0.1, 0.5], cam: { pos: [1.7, 1.75, 2.1], look: [0.25, 1.3, -0.7] }, to: { pos: [1.6, 1.75, 2.0], look: [0.25, 1.3, -0.7] } }),
@@ -222,9 +231,9 @@ async function playHint() {
   book.hint = true; book.vision = Math.max(book.vision, 1);
   say('Someone in this tower dies at 11:14.', 'Find them.', 3.4, newRound);
 }
-// The lead is getting somewhere: the strip is safe, or they are on Grace's floor and have looked closely at the pipe
-// or the strip. Until then the visions keep coming.
-const near = () => mission.st.fix.off || (cur.id === 15 && !!(book.seen['15:strip'] || book.seen['15:pipe']));
+// The lead is getting somewhere: the drop has nowhere to go, Grace has been sent to the door, the jug is in their hand,
+// or they are on Grace's floor and have looked closely at the pipe or the strip. Until then the visions keep coming.
+const near = () => mission.st.fix.off || mission.kitchenSaves.graceAway || mission.kitchenSaves.S.carrying || (cur.id === 15 && !!(book.seen['15:strip'] || book.seen['15:pipe']));
 let visionIn = 0;   // seconds of walking until the next vision
 const nextVision = () => { visionIn = 16 + Math.random() * 14; };
 // a vision in the middle of the round: it cuts in wherever the lead is, and the clock holds for it
@@ -245,7 +254,7 @@ async function vision() {
   ui.cut(0.085);
   await film([shot], { pose: (t) => mission.pose(t, NONE), onFrame: stillOf() });
   // the kitchen as it was, with its bead still on the pipe
-  mission.pose(0, NONE);
+  mission.pose(0, NONE); mission.kitchenSaves.hold();
   k.room.beadBusy = false; k.room.props.bead.visible = true; k.room.props.bead.position.fromArray(k.room.data.bead);
   people.forEach((o, i) => { o.visible = was[i]; });
   if (shot.grace) g.teleport(stood[0], stood[1], stood[2]);
@@ -261,6 +270,7 @@ async function vision() {
 // the chain, whole, when nobody stopped it: the level's own premonition without its last shot, which takes it back
 async function failFilm() {
   stage(true);
+  if (music) music.floor(15);
   const shots = kitchenPremonition({ mission, renderer }).slice(0, -1);
   tag('11:14 PM');
   shots[0] = { ...shots[0], caption: 'Floor 15, the cafe kitchen.' };
@@ -278,36 +288,46 @@ async function cardFilm() {
   await film([{ caption: '', card: { name: 'Grace', line: 'Floor 15, 11:14 PM', len: 'level', seed: 19, portrait: () => portraitOf(renderer, g) } }]);
   missed();
 }
-// the strip was dead and the leads were somewhere else: the drop falls, lands, and Grace goes on wiping the counter
+// the drop had nowhere to go and the leads were somewhere else: it falls, lands on a dead strip or in the jug, and
+// Grace goes on wiping the counter (or is at the front door, if she was sent there too)
 async function savedFilm() {
-  stage(true);
+  const sv = mission.kitchenSaves, into = mission.st.fix.how === 'jug';
+  stage(!sv.graceAway, true);
+  if (music) music.play('kitchen');
+  if (sv.S.carrying && jug) { sv.S.carrying = false; jug.position.copy(jugRest.p); jug.quaternion.copy(jugRest.q); }   // nobody is there to hold it
   tag('11:14 PM');
   const T = mission.T, g = mission.grace, bead = cur.room.props.bead, dead = T.strip - 0.001;
   g.facing = Math.atan2(0.2 - g.pos.x, 0.3 - g.pos.z); g.root.rotation.y = g.facing;
   g.busy = true; g.play('reach'); if (g.current) g.current.timeScale = 0.45;
   const shots = [
     { caption: 'Floor 15, the cafe kitchen.', dur: 1.1, lens: 50, chain: [0.1, 0.45], cam: { pos: [-0.2, 2.85, 1.4], look: [-0.85, 3.3, 0.47] }, to: { pos: [-0.25, 2.88, 1.32], look: [-0.85, 3.3, 0.47] } },
-    { dur: 1.3, lens: 24, chain: [T.strip - 0.7, dead], cam: { pos: [-0.15, 1.12, 1.4], look: [-0.85, 2.0, 0.45] }, to: { pos: [-0.15, 1.1, 1.4], look: [-0.85, 1.4, 0.45] }, sounds: ['drop'] },
+    { caption: '', dur: 1.3, lens: 24, chain: [T.strip - 0.7, dead], cam: { pos: [-0.15, 1.12, 1.4], look: [-0.85, 2.0, 0.45] }, to: { pos: [-0.15, 1.1, 1.4], look: [-0.85, 1.4, 0.45] }, sounds: ['drop'] },
     { dur: 1.5, lens: 35, chain: [dead, dead], cam: { pos: [0.4, 1.6, 1.6], look: [-0.8, 1.0, 0.45] }, sounds: ['drop'] },
     // the room as it stays: the strip and the skillet on the marble, the copper still on its peg, Grace at her counter
-    { caption: 'The drop fell on a dead strip.', dur: 3, lens: 35, fstop: 5.6, chain: [dead, dead], cam: { pos: [1.7, 1.75, 2.1], look: [0.25, 1.3, -0.7] }, to: { pos: [1.6, 1.75, 2.0], look: [0.25, 1.3, -0.7] } },
+    { caption: into ? 'The drop fell into a steel jug.' : 'The drop fell on a dead strip.', dur: 3, lens: 35, fstop: 5.6, chain: [dead, dead], cam: { pos: [1.7, 1.75, 2.1], look: [0.25, 1.3, -0.7] }, to: { pos: [1.6, 1.75, 2.0], look: [0.25, 1.3, -0.7] } },
   ];
-  await film(shots, { pose: (t, s) => { mission.pose(t, NONE); if (s !== shots[0] && s !== shots[1]) bead.visible = false; } });
+  await film(shots, { pose: (t, s) => { mission.pose(t, NONE); sv.hold(); if ((s !== shots[0] && s !== shots[1]) || (into && bead.position.y < sv.jugTop())) bead.visible = false; } });
+  mission.pose(dead, NONE); sv.hold(); bead.visible = false; restOn(shots[shots.length - 1]);
   end();
 }
-
-// the strip's red light is on while the strip is, and goes out with its switch
-let led = null;
-function stripLight() {
-  if (!led) {
-    const m = floors[15].scene.getObjectByName('strip_switch');
-    if (!m || !m.material) { led = { none: true }; return; }
-    m.material = m.material.clone();   // its own, so nothing else that glows red goes dark with it
-    led = { mat: m.material, full: m.material.emissiveIntensity, on: true };
-  }
-  if (led.none) return;
-  const on = !mission.st.fix.off;
-  if (on !== led.on) { led.on = on; led.mat.emissiveIntensity = on ? led.full : 0; }
+// Grace was sent to the front door and the leads were somewhere else: the chain runs whole, and the rack comes down
+// on an empty mat (the shots are the level's own, without her)
+async function awayFilm() {
+  stage(false);
+  if (music) music.floor(15);
+  tag('11:14 PM');
+  const T = mission.T;
+  const shots = [
+    { caption: 'Floor 15, the cafe kitchen.', dur: 1.3, lens: 24, chain: [T.strip - 0.7, T.strip], cam: { pos: [-0.15, 1.12, 1.4], look: [-0.85, 2.0, 0.45] }, to: { pos: [-0.15, 1.1, 1.4], look: [-0.85, 1.4, 0.45] }, sounds: ['drop'] },
+    { caption: '', dur: 0.8, lens: 35, chain: [T.strip, T.toaster + 0.1], cam: { pos: [0.4, 1.6, 1.6], look: [-0.8, 1.0, 0.45] }, sounds: ['arc_2'] },
+    { dur: 0.6, lens: 50, chain: [T.lever - 0.3, T.lever + 0.1], cam: { pos: [0.3, 1.6, 1.9], look: [1.45, 1.3, 0.65] }, sounds: ['pipe_burst'] },
+    { dur: 1.0, lens: 50, chain: [T.lever, T.breaker + 0.2], cam: { pos: [-0.6, 1.55, -1.9], look: [1.9, 1.4, 3.7] }, sounds: ['surge'] },
+    { dur: 1.6, lens: 24, chain: [T.peg - 0.1, T.freeze], cam: { pos: [-0.4, 0.6, -2.2], look: [0.1, 1.6, 0.1] }, to: { pos: [-0.4, 0.6, -2.2], look: [0.1, 1.0, 0.1] }, sounds: ['peg_snap'] },
+    { caption: 'The rack came down on an empty mat.', dur: 2.8, lens: 35, fstop: 5.6, chain: [T.freeze, T.freeze], cam: { pos: [1.7, 1.75, 2.1], look: [0.25, 1.0, -0.7] }, to: { pos: [1.6, 1.75, 2.0], look: [0.25, 1.0, -0.7] }, sounds: ['tray_crash'] },
+  ];
+  await film(shots, { pose: (t) => mission.pose(t, NONE) });
+  mission.pose(T.freeze, NONE); restOn(shots[shots.length - 1]);
+  end('away');
 }
 
 // ------------------------------------------------------------ a line on its own
@@ -333,17 +353,17 @@ function newRound() {
   if (round.n > 1) { ui.tip('It has not happened yet. It is 11:11 again.', 5); tipHold = 5; }
 }
 function missed() { round.misses += 1; newRound(); }
-function end() {
+function end(how) {
   mode = 'end'; hold = true;
   mission.hud.show(false); mission.story.talk.stop();
   ui.dot(null); ui.tip(''); ui.floor(15);
-  ui.say('Grace is alive.', 'She will never know why. Press R to play the round again, or M for the menu.', false, true);
+  ui.say('Grace is alive.', `${how === 'away' ? 'She was at the front door when it fell.' : 'She will never know why.'} Press R to play the round again, or M for the menu.`, false, true);
 }
 // 11:14:00 PM
 function zero() {
   if (cur.id === 15 && mode !== 'film') { closeAll(); mode = 'walk'; return; }   // the lead is in the kitchen: it happens in front of them
   car.halt();
-  if (mission.st.fix.off) savedFilm(); else failFilm();
+  if (mission.st.fix.off) savedFilm(); else if (mission.kitchenSaves.graceAway) awayFilm(); else failFilm();
 }
 
 // ------------------------------------------------------------ the lift
@@ -480,8 +500,9 @@ function aim() {
   if (!round.over) test(cur.cfg.lift.door, 1.3, 2.6, { lift: true });
   return best;
 }
-const textOf = (th) => (th.use === 'strip' && mission.st.fix.off ? 'The power strip on the marble. Its switch is off now.' : th.text);
-const keysOf = (th) => (th.use === 'strip' && !mission.st.fix.off ? 'E switches it off. F steps back.' : 'F steps back.');
+const stripOff = () => mission.kitchenSaves.S.strip;
+const textOf = (th) => (th.use === 'strip' && stripOff() ? 'The power strip on the marble. Its switch is off now.' : th.text);
+const keysOf = (th) => (th.use === 'strip' && !stripOff() ? 'E switches it off. F steps back.' : 'F steps back.');
 const FRAG_SOUND = { copper: 'slide', hum: 'surge', steam: 'steam', bead: 'drop', strip: 'drop' };
 let insp = null;
 function inspect(th) {
@@ -527,15 +548,12 @@ function endInspect() {
   ui.see(null);
   if (!told.notes) { told.notes = true; ui.tip('Tab opens your notes.', 6); }
 }
-// E on a thing that can be worked
+// E on a thing that can be worked, while it is looked at closely: the same save its prompt makes (mission.saves)
 function use(th) {
   if (!th || !th.use) return;
-  const p = cur.play.player;
+  const p = cur.play.player, sv = mission.saves.find((x) => x.id === th.use);
   if (Math.hypot(th.at[0] - p.pos.x, th.at[2] - p.pos.z) > 1.7) { ui.tip('Too far to reach.', 2); return; }
-  if (th.use === 'strip' && mission.fix('strip')) {
-    sound.play('locked'); p.play('reach', { once: true });
-    if (insp) ui.see(textOf(th), keysOf(th)); else ui.tip('The strip is off.', 3);
-  }
+  if (sv && sv.when()) { sv.use(p); p.play('reach', { once: true }); if (insp) ui.see(textOf(th), keysOf(th)); }
 }
 function notes(on) {
   if (on) { mode = 'notes'; hold = true; ui.dot(null); ui.tip(''); ui.notes.show(true, book); told.notes = true; }
@@ -572,11 +590,12 @@ window.addEventListener('keydown', (e) => {
   if (mode !== 'walk') return;
   if (c === 'Escape' || c === 'KeyP') { if (!round.over) pause(true); }
   else if (round.over) return;   // the chain is running: nothing to open now
+  else if (cur.id === 15 && mission.story.open) return;   // talking to Grace: E and 1 to 3 are hers
   else if (c === 'Tab' || c === 'KeyH') notes(true);
   else if (c === 'KeyF' && target && target.thing) inspect(target.thing);
+  else if (c === 'KeyE' && cur.id === 15 && mission.st.prompt) return;   // a save in reach takes E (the kitchen's own prompt)
   else if (c === 'KeyE' && target && target.lift) callLift();
   else if (c === 'KeyE' && target && target.button) pressButton(target);
-  else if (c === 'KeyE' && target && target.thing) use(target.thing);
 });
 window.addEventListener('click', () => { if (mode === 'load') return; if (mode === 'ready') return begin(); if (paused) pause(false); lock(); });
 window.addEventListener('blur', () => { if (mode === 'walk' && !round.over) pause(true); });
@@ -620,18 +639,17 @@ renderer.setAnimationLoop(() => {
         if (cur === car && !told.button && !car.busy && tipHold <= 0) ui.tip('Look at a floor button and press E.', 0.3);
         if (!round.over) thresholds();
         // no nearer to stopping it: the next vision is on its way
-        if (mode === 'walk' && !round.over && !car.busy && round.left > 14 && book.vision < 6 && !near()) { visionIn -= dt; if (visionIn <= 0) vision(); }
+        if (mode === 'walk' && !round.over && !car.busy && round.left > 14 && book.vision < 6 && !near() && !mission.story.open) { visionIn -= dt; if (visionIn <= 0) vision(); }
         if (round.over && cur.id === 15) {   // the chain is running in front of the lead
           const ph = mission.st.phase;
           if (ph === 'miss') { mode = 'hold'; holdT = 1.2; ui.dot(null); }
-          else if (ph === 'done' && !mission.story.talk.busy) end();   // once they have said what they say after a save
+          else if (ph === 'done' && !mission.story.talk.busy) end(mission.st.graceSaved ? 'away' : '');   // once they have said what they say after a save
         }
       } else if (mode === 'hold') { holdT -= dt; if (holdT <= 0) cardFilm(); }
     }
     else if (mode === 'end') mission.grace.update(dt);   // after the film of a save: she goes on wiping the counter
     ui.clock(round.left, mode !== 'end');
   }
-  if (mode !== 'load') stripLight();
   doorway(t);
   post.render(t, dt);
   if (grab) { book.shots[grab] = still(); grab = null; }

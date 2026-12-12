@@ -3,9 +3,13 @@ import { Actor } from '../engine/actor.js';
 import { loadPerson } from '../engine/people.js';
 import { makeHud } from './hud.js';
 import { sound } from '../engine/sound.js';
+import { music } from '../engine/music.js';
 import { initNav, makeNav } from '../engine/nav.js';
 import { makeChainPhysics } from './kitchen1-physics.js';
 import { makeKitchenTalk } from '../story/kitchen-talk.js';
+import { makeKitchenSaves } from './kitchen-saves.js';
+import { makePrompts } from '../ui/prompt.js';
+import { openRoom, roomFromAddress } from '../net/room.js';
 
 // Mission 1, the cafe kitchen. Spec: docs/specs/mission-1-kitchen.md.
 // The chain is real physics (kitchen1-physics.js), simulated from its first frame for each set of cuts, so every pose
@@ -22,7 +26,16 @@ const TEXT = {
   stepWait: 'Stay here. When the ring pulses, press E.', stepNow: 'Press E when the ring pulses.', stepCut: 'Cut. Hold still.',
   saved: 'Grace never looked up.', dead: 'The drop fell on a dead strip.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
   nobody: 'Nobody was at the knots.', again: 'Press R to try again.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
+  fixed: { strip: ['Grace never knew.', 'The drop landed on a dead strip. Nothing sparked.'], jug: ['Grace never knew.', 'The drop landed in a steel jug. Nothing sparked.'] },
+  graceAway: ['The rack came down on an empty mat.', 'Grace was at the front door.'],
+  rootTip: 'The drop has nowhere to go now. Wait for it.',
   next: 'The thread has not stopped. Follow it. Press M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
+  // two laptops
+  wait: 'Waiting for your partner.', waitSmall: 'They are still loading the kitchen.', gone: 'Your partner dropped out.', goneSmall: 'Waiting for them to come back.',
+  goneSolo: 'Waiting for them to come back. Press C to carry on alone.', theyPaused: 'Your partner paused.', theyPausedSmall: 'The night waits for them.',
+  coopSplit: 'Split up. One of you takes the steam lever on the coffee machine, the other the breaker box by the door.',
+  coopGo: (theirs, mine) => `Your partner is at the ${theirs}. Walk to the ${mine} and face it.`,
+  coopWait: 'Stay here. When the ring pulses, both of you press E.', coopNow: 'Press E now. Your partner has to cut within a second of you.',
 };
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const span = (t, a, b) => clamp01((t - a) / (b - a));
@@ -59,7 +72,88 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const grace = await mk('grace', s.mat);
   grace.ghost = true;
   // what people say, and talking to Grace while you plan (teammate t4nu's voices and lines: src/story)
-  const story = makeKitchenTalk({ camera, hud, player, partner, grace });
+  const story = makeKitchenTalk({ camera, hud, player, partner, grace, onGood: () => (leads() ? saves.sendGrace() : coop.room.send('use', { id: 'grace' })) });
+
+  // ------------------------------------------------------------ two laptops (src/net/room.js)
+  // The host runs the level: its phase, its clock, every cut. The guest walks its own lead, sends each press of E with
+  // its moment on the chain clock, and plays the same scripted chain from the host's clock. Each sees the other as the
+  // partner. If either drops out, both wait; after ten seconds the one left can carry on alone with the companion.
+  let coop = null;
+  const link = roomFromAddress();
+  if (link) {
+    try {
+      const room = await openRoom(link.code, link.role);
+      coop = { ...link, room, host: link.role === 'host', solo: false, remote: null, keys: new Set(), goneAt: 0, sentAt: 0 };
+      room.hello({ lead: player.id, level: 2 });
+      room.on('p', (m) => { coop.remote = m; if (!coop.host && m.s) applyHost(m.s); });
+      room.on('key', (k) => coop.keys.add(k));
+      room.on('cut', (m) => { if (coop.host && !coop.solo && st.phase === 'live') { partner.play('reach', { once: true }); tryCut(partner, m.id, Math.min(m.t, st.t)); } });
+      room.on('reach', () => partner.play('reach', { once: true }));
+      // a save the guest made (kitchen-saves.js): the host does it, as the guest's lead, and its snapshot carries the result
+      room.on('use', (m) => {
+        if (!coop.host || coop.solo || st.phase !== 'read') return;
+        if (m.id === 'grace') { saves.sendGrace(); return; }
+        const it = saves.saves.find((x) => x.id === m.id);
+        if (it && (!it.when || it.when())) it.use(partner);
+      });
+      window.addEventListener('keydown', (e) => { if ((e.key === 'c' || e.key === 'C') && coop && !coop.solo && coop.goneAt && performance.now() - coop.goneAt > 10000) goSolo(); });
+    } catch (err) { console.warn('co-op room could not open, playing solo', err); }
+  }
+  const together = () => !!coop && !coop.solo;
+  const leads = () => !together() || coop.host;   // this laptop decides what happens next
+  // a key press here, or (on the host) the same key pressed on the guest's laptop
+  const hit = (code) => play.input.hit(code) || (together() && coop.host && coop.keys.delete(code));
+  function goSolo() { coop.solo = true; coop.goneAt = 0; errand.path = []; errand.knot = null; play.frozen = !!st.paused; hud.card(st.paused ? TEXT.paused : null, st.paused ? TEXT.pausedSmall : ''); say('solo'); }
+  // the partner on the other laptop: walk to where they stand, as a person would, never slide through the room
+  function driveRemote(dt) {
+    const m = coop.remote;
+    if (!m || partner.busy) { partner.walk(0, 0, dt); return; }
+    const dx = m.x - partner.pos.x, dz = m.z - partner.pos.z, d = Math.hypot(dx, dz);
+    if (d > 2.5) { partner.teleport(m.x, m.z, m.f); return; }
+    if (d > 0.12) partner.walk(dx / d, dz / d, dt, { cap: Math.max(0.3, d * 3.5) });
+    else { partner.walk(0, 0, dt); let k = m.f - partner.facing; k = Math.atan2(Math.sin(k), Math.cos(k)); partner.facing += k * Math.min(1, dt * 8); }
+  }
+  // the guest follows the host's level: its phase, clock and cuts
+  function applyHost(h) {
+    if (st.phase === 'off' || coop.solo) return;
+    const before = { ...st.cut }, burned = { ...st.burned };
+    if (h.ph !== st.phase) { st.cut = { ...h.cut }; st.result = h.result; enter(h.ph); st.t = h.t; }
+    else if (Math.abs(h.t - st.t) > 0.25) st.t = h.t; else st.t += (h.t - st.t) * 0.3;
+    st.cut = { ...h.cut }; st.burned = { ...h.burned }; st.held = h.held; st.slipped = h.slipped; st.late = h.late; st.near = h.near; st.result = h.result;
+    st.rewind = h.rw; st.rewindT = h.rwT;
+    if (h.ph === st.phase && Math.abs(graceU - h.gU) > 0.3) { graceU = h.gU; graceWant = h.gW; }
+    saves.applyNetState(h.sv); st.graceSaved = !!h.gS;
+    if (h.ph === 'live') {
+      for (const id of Object.keys(st.cut)) if (before[id] === null && st.cut[id] !== null) sound.play('cut');
+      for (const id of Object.keys(st.burned)) if (!burned[id]) sound.play('early');
+    }
+  }
+  function coopSend() {
+    const now = performance.now();
+    if (!together() || now - coop.sentAt < 120) return;   // about eight a second each: Supabase's free tier allows 100 messages a second for the whole project
+    coop.sentAt = now;
+    const m = { x: +player.pos.x.toFixed(3), z: +player.pos.z.toFixed(3), f: +player.facing.toFixed(3), ph: st.phase, paused: !!st.paused };
+    if (coop.host) m.s = { ph: st.phase, t: st.t, cut: st.cut, burned: st.burned, held: st.held, slipped: !!st.slipped, late: st.late, near: st.near, result: st.result, rw: !!st.rewind, rwT: st.rewindT || 0, gU: graceU, gW: graceWant, sv: saves.netState(), gS: st.graceSaved ? 1 : 0 };
+    coop.room.send('p', m);
+  }
+  // the partner dropped out or paused: both laptops wait
+  function coopHold() {
+    if (!together() || st.phase === 'off') return;
+    const gone = !coop.room.here, theirPause = !gone && coop.remote && coop.remote.paused && coop.remote.ph !== 'off';
+    if (gone && !coop.goneAt) coop.goneAt = performance.now();
+    if (!gone) coop.goneAt = 0;
+    const hold = gone || theirPause;
+    if (st.paused) return;
+    if (hold) {
+      play.frozen = true;
+      const late = gone && performance.now() - coop.goneAt > 10000;
+      hud.card(gone ? TEXT.gone : TEXT.theyPaused, gone ? (late ? TEXT.goneSolo : TEXT.goneSmall) : TEXT.theyPausedSmall);
+      coop.holding = true;
+    } else if (coop.holding) {
+      coop.holding = false; play.frozen = false;
+      hud.card(st.phase === 'card' ? TEXT.card1 : st.phase === 'wait' ? TEXT.wait : null, st.phase === 'card' ? TEXT.card2 : st.phase === 'wait' ? TEXT.waitSmall : '');
+    }
+  }
 
   // ------------------------------------------------------------ things the chain moves
   const P = room.props, parts = room.parts;
@@ -160,13 +254,13 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   mat.position.set(s.mat[0], 0.014, s.mat[2]); mat.renderOrder = 3; room.group.add(mat);
 
   // sounds fire once, when the chain clock crosses their moment
-  const CUES = [[0.02, 'drop'], [T.strip, 'spark'], [T.toaster, 'toaster'], [T.skillet - 0.12, 'tray'], [T.skillet, 'slide'], [T.surge, 'surge']];
+  const CUES = [[0.02, 'drop'], [T.strip, 'arc_2'], [T.toaster, 'toaster'], [T.skillet - 0.12, 'tray_crash'], [T.skillet, 'scrape'], [T.surge, 'surge']];
   function cues(t0, t1, cut) {
     for (const [at, name] of CUES) if (t0 < at && t1 >= at) sound.play(name);
     const leverCut = cut.lever !== null, breakerCut = cut.breaker !== null;
-    if (t0 < T.lever && t1 >= T.lever) { sound.play(leverCut ? 'locked' : 'bang'); if (!leverCut) sound.play('steam'); }
+    if (t0 < T.lever && t1 >= T.lever) sound.play(leverCut ? 'locked' : 'pipe_burst');
     if (t0 < T.breaker && t1 >= T.breaker && !breakerCut) sound.play('surge');
-    if (t0 < T.peg && t1 >= T.peg && !(leverCut && breakerCut)) sound.play('peg');
+    if (t0 < T.peg && t1 >= T.peg && !(leverCut && breakerCut)) sound.play('peg_snap');
   }
 
   // ------------------------------------------------------------ rings on the floor: where to stand
@@ -232,6 +326,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     // in the tower her round keeps the round's time, so she is twelve seconds in when the bead lets go, however long
     // the leads were on other floors
     if (tower && !live && st.phase === 'read') graceWant = 12 - tower.left(); else graceWant += dt;
+    if (saves.stepGrace(dt)) return;   // sent to the front door
     gracePos(graceU + 0.25, tmp);
     const blocked = !live && [player, partner].some((a) => Math.hypot(a.pos.x - tmp.x, a.pos.z - tmp.z) < 0.62 && Math.hypot(a.pos.x - grace.pos.x, a.pos.z - grace.pos.z) < 0.9);
     if (!blocked) graceU = Math.min(graceWant, graceU + dt * (graceU < graceWant - 0.05 ? 1.7 : 1));
@@ -248,11 +343,31 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   // ------------------------------------------------------------ state
   const st = { phase: 'off', t: 0, tries: 2, cut: { lever: null, breaker: null }, burned: {}, late: null, near: false, said: null,
-    paused: false, arrows: false, result: null, log: [], fix: { off: false, how: '' } };
+    paused: false, arrows: false, result: null, log: [], fix: { off: false }, fixed: {} };
+  // the saves you can make before the drop falls (kitchen-saves.js), each with a prompt over it (src/ui/prompt.js)
+  const saves = makeKitchenSaves({ room, camera, hud, player, partner, grace, st, stripAt, route });
+  const prompts = makePrompts(camera);
+  prompts.set([...saves.saves, { id: 'grace', name: 'Grace', action: 'Talk', reach: 1.6, at: () => tmp2.set(grace.pos.x, grace.height + 0.15, grace.pos.z),
+    when: () => st.phase === 'read' && !story.open && !saves.graceAway, use: () => {} }]);
+  // Where the room's loose things are rigid bodies (kitchen physics: play.loose), the jug is one, and each step puts
+  // it back where its body is. So its body goes where a save puts the jug: out of the way while it is carried,
+  // under the drip once it is set down, and back to rest, free again, when the night starts over.
+  const jugIt = play.loose && play.loose.items.find((it) => it.name === 'metal_jug' && it.view === it.o);
+  const parked = new THREE.Vector3();
+  function jugFollows() {
+    if (!jugIt) return;
+    const S = saves.S, ph = play.physics;
+    if (S.carrying || S.jug) {
+      if (!jugIt.kept) { jugIt.kept = true; ph.hold(jugIt.body); }
+      if (S.jug) { saves.hold(); ph.put(jugIt.body, P.metal_jug.position, P.metal_jug.quaternion); }
+      else ph.put(jugIt.body, parked.copy(jugIt.rest.p).setY(-20), jugIt.rest.q);
+    } else if (jugIt.kept) { jugIt.kept = false; ph.release(jugIt.body); ph.put(jugIt.body, jugIt.rest.p, jugIt.rest.q); ph.sleep(jugIt.body); }
+  }
   const exposure = renderer.toneMappingExposure;
   const say = (e) => { st.log.push([+(st.t.toFixed(3)), st.phase, e]); };
 
   function resetWorld() {
+    saves.reset(); st.fixed = {}; st.graceSaved = false;
     st.cut = { lever: null, breaker: null }; st.burned = {}; st.late = null; st.near = false; st.result = null; st.slipped = false; st.held = null;
     st.fix = { off: false, how: '' };
     pose(0, st.cut); room.beadBusy = false; P.bead.visible = true; P.bead.position.fromArray(room.data.bead);
@@ -261,21 +376,33 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     hud.result(null); hud.card(null);
   }
   function place() {
-    player.teleport(s.start_a[0], s.start_a[2], Math.PI); partner.teleport(s.start_b[0], s.start_b[2], Math.PI);
+    const [mine, theirs] = coop && !coop.host ? [s.start_b, s.start_a] : [s.start_a, s.start_b];
+    player.teleport(mine[0], mine[2], Math.PI); partner.teleport(theirs[0], theirs[2], Math.PI);
     grace.teleport(s.mat[0], s.mat[2], Math.PI); errand.path = []; errand.knot = null; marker.visible = false;
-    play.follow.yaw = Math.atan2(isl.x - s.start_a[0], isl.z - s.start_a[2]); play.follow.pitch = -0.08;
+    play.follow.yaw = Math.atan2(isl.x - mine[0], isl.z - mine[2]); play.follow.pitch = -0.08;
   }
   function enter(phase) {
     st.phase = phase; st.t = 0; say('enter'); st.said = null; hud.tip('', 0.01);
+    music.dread('chain', phase === 'live' || phase === 'miss' || phase === 'lost');   // the chain is running, or it won
+    if (phase === 'wait') { resetWorld(); place(); graceU = graceWant = 0; hud.card(TEXT.wait, TEXT.waitSmall); hud.clock(''); play.cinema = cameras.hero; }
     if (phase === 'card') { resetWorld(); place(); graceU = graceWant = 0; hud.card(TEXT.card1, TEXT.card2); hud.clock(''); play.cinema = cameras.hero; }
     if (phase === 'read') { resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; play.input.release(); sound.bed('rain', true); sound.bed('hum', true); }
-    if (phase === 'live') { hud.clock(''); graceU = graceWant = 12; }
-    if (phase === 'saved') { sound.play('saved'); const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); hud.result(TEXT.saved, st.fix.off ? TEXT.dead : `Cut with ${spare.toFixed(2)} s to spare.`); }
+    if (phase === 'live') {
+      hud.clock(''); graceU = graceWant = 12; prompts.hide();
+      if (saves.S.carrying) saves.reset();   // a jug still in your hand when the drop falls is a jug that caught nothing
+      if (saves.skilletOut) { st.cut.lever = 0; st.fixed.lever = true; }   // nothing can knock the lever now
+    }
+    if (phase === 'saved') {
+      sound.play('saved');
+      if (st.fix.off) hud.result(...TEXT.fixed[st.fix.how] || TEXT.fixed.strip);
+      else if (st.graceSaved) hud.result(...TEXT.graceAway);
+      else { const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); hud.result(TEXT.saved, st.fixed.lever ? 'The skillet was out of the way, and the breaker was cut in time.' : `Cut with ${spare.toFixed(2)} s to spare.`); }
+    }
     if (phase === 'miss') { sound.play('freeze'); if (!tower) hud.result(st.result, TEXT.again); }   // the tower says nothing here: it shows what happened
     if (phase === 'lost') sound.play('freeze');
     if (phase === 'lost') hud.result(TEXT.lost, TEXT.lostSmall, true);
     if (phase === 'done') { hud.result(null); if (!tower) hud.tip(TEXT.next, 6); }
-    story.enter(phase);
+    story.enter(phase === 'saved' && st.graceSaved ? 'savedLoud' : phase);
     if (tower && phase === 'live') story.talk.stop();   // nobody was sent anywhere: the clock ran out, so nobody says "Go!"
   }
 
@@ -309,41 +436,61 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     const input = play.input;
     if (st.phase === 'off' || st.paused) return;
     st.t += dt;
+    if (together()) driveRemote(dt);
+    if (st.phase === 'wait') {
+      player.locked = true;
+      // the host starts the level once the guest's kitchen is up too; the guest waits for the host's word
+      if (coop.host && coop.room.here && coop.remote && coop.remote.ph && coop.remote.ph !== 'off') { player.locked = false; enter('card'); }
+      return;
+    }
     for (const a of [player, partner]) if (a.locked && st.phase !== 'live') { a.locked = false; a.busy = false; }
     if (st.phase === 'card') {
       pose(0, { lever: null, breaker: null });   // just the title card: the premonition is now the film before it
       grace.glide(s.mat[0], s.mat[2], dt); grace.face(counter()[0], counter()[1], dt);
       player.locked = true;
-      if (st.t >= T.card || input.hit('Space') || input.hit('Enter')) { player.locked = false; enter('read'); }
+      if (leads() && (st.t >= T.card || input.hit('Space') || input.hit('Enter'))) { player.locked = false; enter('read'); }
+      else if (!leads() && st.t >= T.card) player.locked = false;
       return;
     }
     if (st.phase === 'read') {
-      stepGrace(dt, false); stepPartner(dt);
+      stepGrace(dt, false); if (!together()) stepPartner(dt);
       if (tower) st.t = T.read - tower.left();   // the round's clock, not the level's forty seconds
       else hud.clock((T.read - st.t).toFixed(1));
-      if (!tower && input.hit('KeyR')) { enter('read'); return; }
-      if (input.hit('KeyQ')) command();
-      story.step(input, st.phase);
-      if (st.t >= T.read) enter('live');
+      if (leads() && !tower && hit('KeyR')) { enter('read'); return; }
+      if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR');
+      if (input.hit('KeyQ') && !together()) command();
+      const idle = !!tower && tower.held();   // the tower has a panel open, or the leads are not on this floor: E is not for the room
+      st.prompt = story.open || idle ? null : prompts.update(player.pos);
+      // E does what the prompt on screen says: it talks to Grace only when the prompt is hers (or the talk is open)
+      const hers = story.open || (st.prompt && st.prompt.id === 'grace');
+      if (!idle && !(hers && story.step(input, st.phase)) && input.hit('KeyE') && !player.locked && st.prompt) useSave(st.prompt);
+      if (leads() && st.t >= T.read) enter('live');
+      return;
+    }
+    if (st.phase === 'live' && st.fix.off) {   // the strip is off or the jug is under the pipe: the drop falls, and that is all
+      const t = st.t, nothing = { lever: null, breaker: null };
+      stepGrace(dt, true); stepPartner(dt);
+      if (t - dt < 0.02 && t >= 0.02) sound.play('drop');
+      pose(Math.min(t, T.strip - 0.001), nothing); saves.hold();
+      if (t >= T.strip || (st.fix.how === 'jug' && P.bead.position.y < saves.jugTop())) P.bead.visible = false;
+      if (leads() && t >= T.strip + 1.6) enter('saved');
       return;
     }
     if (st.phase === 'live') {
       const t = st.t;
-      stepGrace(dt, true); stepPartner(dt);
-      if (st.fix.off) {   // the strip is dead: the bead falls, lands, and nothing follows it
-        if (t - dt < 0.02 && t >= 0.02) sound.play('drop');
-        if (t - dt < T.strip && t >= T.strip) sound.play('drop');
-        pose(Math.min(t, T.strip - 0.001), st.cut); if (t >= T.strip) P.bead.visible = false;
-        if (t >= T.strip + 1.2) enter('saved');
-        return;
-      }
+      stepGrace(dt, true); if (!together()) stepPartner(dt);
       for (const a of [player, partner]) if (a.locked && t >= a.lockUntil) { a.locked = false; a.busy = false; }
       for (const id of Object.keys(knots)) if (t >= knots[id].open && t <= knots[id].close && (inReach(player, id) || inReach(partner, id))) st.near = true;
-      if (input.hit('KeyQ')) command();
+      if (input.hit('KeyQ') && !together()) command();
       if (input.hit('KeyE') && !player.locked) {
         const id = knotFor(player);
-        if (id && tryCut(player, id, t)) st.partnerAt = t + T.partnerDelay;
+        if (id && together()) coop.room.send('reach');
+        if (id && !leads()) {   // the guest's press is judged at its own moment on the chain clock, by the host
+          player.busy = true; player.locked = true; player.lockUntil = t + T.cutHold; player.play('reach', { once: true });
+          coop.room.send('cut', { id, t });
+        } else if (id && tryCut(player, id, t) && !together()) st.partnerAt = t + T.partnerDelay;
       }
+      if (!leads()) { cues(t - dt, t, st.cut); pose(t, st.cut); return; }
       if (st.partnerAt && t >= st.partnerAt) {   // the partner follows your lead, if already in place
         st.partnerAt = null;
         const id = knotFor(partner);
@@ -351,29 +498,43 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       }
       // a cut holds for one second. If the other strand is not cut by then, the knot ties itself again.
       for (const [id, other] of [['lever', 'breaker'], ['breaker', 'lever']]) {
+        if (st.fixed[id] || st.fixed[other]) continue;   // a strand taken out before the night is out for good
         if (st.cut[id] !== null && t - st.cut[id] > T.together && (st.cut[other] === null || st.cut[other] - st.cut[id] > T.together)) { st.cut[id] = null; st.slipped = true; st.held = id; say('slipped ' + id); }
       }
       cues(t - dt, t, st.cut);
-      const { falls } = pose(t, st.cut);
+      const { falls } = pose(t, st.cut); saves.hold();
       if (t >= T.peg && !falls && st.phase === 'live') { enter('saved'); return; }
+      if (t >= T.peg + 0.4 && falls && saves.graceAway && Math.hypot(grace.pos.x - s.mat[0], grace.pos.z - s.mat[2]) > 1.5) { st.graceSaved = true; enter('saved'); return; }
       if (t >= T.freeze) { st.result = outcome() || TEXT.one; enter('miss'); }   // every miss restarts the level: there is no limit on tries
       return;
     }
-    if (st.phase === 'saved') { stepGrace(dt, true); stepPartner(dt); if (st.fix.off) { pose(T.strip - 0.001, st.cut); P.bead.visible = false; } else pose(T.peg + st.t, st.cut); if (st.t >= 3) enter('done'); return; }
+    if (st.phase === 'saved') {
+      stepGrace(dt, true); if (!together()) stepPartner(dt);
+      if (st.fix.off) pose(T.strip - 0.001, { lever: null, breaker: null }); else pose((st.graceSaved ? T.peg + 0.4 : T.peg) + st.t, st.cut);
+      saves.hold(); if (leads() && st.t >= 3) enter('done'); return;
+    }
     if (st.phase === 'miss') {
       player.locked = true;
       if (tower) return;   // the tower shows what happened and starts the round again
       if (st.rewind) {   // the room runs backwards
+        if (!st.rewound) { st.rewound = true; hud.result(null); if (!leads()) sound.play('rewind'); }
         st.rewindT -= dt * (T.freeze / (reduced.matches ? 0.001 : 0.5));
         pose(Math.max(0, st.rewindT), { lever: null, breaker: null });
-        if (st.rewindT <= 0) { st.rewind = false; player.locked = false; enter('read'); }
-      } else if (input.hit('KeyR')) { st.rewind = true; st.rewindT = T.freeze; hud.result(null); sound.play('rewind'); }
+        if (leads() && st.rewindT <= 0) { st.rewind = false; st.rewound = false; player.locked = false; enter('read'); }
+      } else if (leads() && hit('KeyR')) { st.rewind = true; st.rewound = true; st.rewindT = T.freeze; hud.result(null); sound.play('rewind'); }
+      else if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR');
       return;
     }
     if (st.phase === 'lost') { player.locked = true; if (input.hit('KeyR')) { st.tries = 2; st.arrows = false; player.locked = false; enter('card'); } return; }
-    if (st.phase === 'done') { stepGrace(dt, true); stepPartner(dt); }
+    if (st.phase === 'done') { stepGrace(dt, true); if (!together()) stepPartner(dt); }
   }
   st.partnerAt = null; st.rewind = false;
+
+  // E on a save: done here, or on two laptops asked of the host, which does it as this player's lead
+  function useSave(it) {
+    if (leads()) it.use(player);
+    else { coop.room.send('use', { id: it.id }); player.play('reach', { once: true }); }
+  }
 
   // Q: send the partner to the knot you are looking at, or to the spot on the floor under the crosshair
   function command() {
@@ -390,6 +551,14 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   // What to tell the player now. One instruction at a time: the next one appears when this one is done.
   function guide(live) {
+    if (together()) {   // two laptops: nobody sends anybody, you split up and cut together
+      const id = knotFor(player);
+      if (id && live && st.cut[id] !== null) return { text: TEXT.stepCut, mine: id };
+      if (id) return { text: live ? TEXT.coopNow : TEXT.coopWait, mine: id };
+      const theirs = knotFor(partner);
+      if (theirs) { const mine = theirs === 'lever' ? 'breaker' : 'lever'; return { text: TEXT.coopGo(knots[theirs].where, knots[mine].where), mine }; }
+      return { text: TEXT.coopSplit, mine: 'both' };
+    }
     const sent = errand.knot;
     if (!sent) return { text: TEXT.stepSend, mine: null };
     const mine = sent === 'breaker' ? 'lever' : 'breaker';
@@ -400,15 +569,18 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   // once a frame: what only needs to look right
   function frame(dt, time) {
+    coopSend(); coopHold();
     hud.tick(dt, tmp);
     story.frame(dt, st.phase, st.paused);
     const read = st.phase === 'read', live = st.phase === 'live';
-    const g = !tower && (read || live) ? guide(live) : null;
+    saves.frame(dt); jugFollows();
+    st.prompt = read && !story.open && !(tower && tower.held()) ? prompts.update(player.pos) : (prompts.hide(), null);
+    const g = !tower && (read || live) ? (st.fix.off ? { text: TEXT.rootTip, mine: null } : guide(live)) : null;   // the tower tells the lead nothing
     if (g && g.text !== st.said) { st.said = g.text; hud.tip(g.text, 1e9); sound.play('send'); }
     for (const id of Object.keys(knots)) {
       const k = knots[id], open = live && st.t >= k.open && st.t <= k.close && st.cut[id] === null && !st.burned[id];
       if (!tower && (read || live)) hud.label(id, k.name, k.at.toArray(), 'knot'); else hud.unlabel(id);
-      k.ring.visible = !!g && (g.mine === id || open);
+      k.ring.visible = !!g && (g.mine === id || g.mine === 'both' || open);
       k.ring.scale.setScalar(open ? 0.75 + 0.1 * Math.sin(time * 30) : 1);
     }
     marker.visible = false;
@@ -416,24 +588,27 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   }
 
   const mission = {
-    st, T, knots, hud, pose, player, partner, grace, send, chain, story,
+    st, T, knots, hud, pose, player, partner, grace, send, chain, story, prompts, kitchenSaves: saves, get coop() { return coop; },
+    // the saves before the drop, for the tower's round: [{ id, name, action, key, reach, at(), when(), use() }]
+    get saves() { return saves.saves; },
     // make the strip safe before the bead falls (the tower's first way to save Grace): how says what was done
     fix(how) { if (st.phase !== 'read' || st.fix.off) return false; st.fix = { off: true, how }; say('fix ' + how); return true; },
-    unfix() { st.fix = { off: false, how: '' }; },
+    unfix() { st.fix = { off: false }; },
     // the leads step out of the lift again (the tower: they left this floor and came back). Grace and the room stay as they are.
     arrive() {
       player.teleport(s.start_a[0], s.start_a[2], Math.PI); partner.teleport(s.start_b[0], s.start_b[2], Math.PI);
       errand.path = []; errand.knot = null; marker.visible = false; player.locked = false;
-      if (tower && st.phase === 'read') { graceU = graceWant = 12 - tower.left(); gracePos(graceU, tmp); grace.teleport(tmp.x, tmp.z); }   // where her round has taken her meanwhile
+      if (tower && st.phase === 'read' && !saves.graceAway) { graceU = graceWant = 12 - tower.left(); gracePos(graceU, tmp); grace.teleport(tmp.x, tmp.z); }   // where her round has taken her meanwhile
       play.follow.yaw = Math.atan2(isl.x - s.start_a[0], isl.z - s.start_a[2]); play.follow.pitch = -0.08;
     },
     start() {
       // the lead picked on the home screen plays; the other one is the partner
       let lead = player.id;
       try { lead = JSON.parse(localStorage.getItem('bat.lead') || 'null') || lead; } catch { /* keep */ }
+      if (coop && ['sam', 'tanu'].includes(new URLSearchParams(location.search).get('lead'))) lead = new URLSearchParams(location.search).get('lead');   // co-op: the lead the room gave you
       if (lead !== player.id && lead === partner.id) player.swapLook(partner);
-      for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); story.start(); enter('card'); },
-    stop() { story.stop(); for (const k of Object.values(knots)) k.ring.visible = false; marker.visible = false; hud.clearLabels(); for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
+      for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); music.play('kitchen'); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); story.start(); enter(together() ? 'wait' : 'card'); },
+    stop() { story.stop(); for (const k of Object.values(knots)) k.ring.visible = false; marker.visible = false; hud.clearLabels(); for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); music.stop(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; story.pause(on); hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
     restart() { st.paused = false; play.frozen = false; story.pause(false); this.start(); },
     step, frame,
@@ -445,6 +620,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   // the chain with nothing cut (what the film shows, and every run until a cut) is worked out now, behind the loading
   // screen: finding the skillet's push and simulating the chain took half a second on the frame the level started
   chain.framesFor({ lever: null, breaker: null });
+  chain.framesFor({ lever: 0, breaker: null });   // the skillet pushed back: the lever never goes
   play.hooks.push(step);
   return mission;
 }
