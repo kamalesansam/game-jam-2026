@@ -4,6 +4,7 @@ import { loadPerson } from '../engine/people.js';
 import { makeHud } from '../missions/hud.js';
 import { sound } from '../engine/sound.js';
 import { makeDeathCard, portraitOf } from '../ui/deathcard.js';
+import { failure } from '../story/failure.js';
 import { HairSway } from '../engine/hairsway.js';
 import { makeShots } from './skywalk1-shots.js';
 import { captions } from '../story/captions.js';
@@ -417,7 +418,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     const k = st.doom;
     if (k) {
       if (k.card) {
-        if (!card.tick(dt)) { card.hide(); st.doom = null; st.rewind = 1; st.timeScale = 1; sound.play('rewind'); }
+        if (!card.tick(dt)) { card.hide(); if (!k.failing) { k.failing = true; skywalkFailure(k.how).then(() => { if (st.doom === k) { st.doom = null; st.rewind = 1; st.timeScale = 1; sound.play('rewind'); } }); } }
         return;
       }
       k.real += dt;
@@ -661,4 +662,19 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   pose(-0.6);
   play.hooks.push(step);
   return level;
+}
+
+// How the skywalk ends when someone dies: the small thing first, then what was missed.
+function skywalkFailure(how) {
+  return failure.show({
+    title: 'How it ends',
+    cause: 'The pebble started it. The bolt pane was carrying too much weight, and nobody got off it in time.',
+    steps: [
+      { text: 'One pebble lands on the glass by the bolt.' },
+      { text: 'The pane takes the crowd, and the bolt shears.' },
+      { text: 'The power cuts, and the east door locks.' },
+      { text: TEXT.dead[how] || 'The span goes.' },
+    ],
+    sound: 'freeze',
+  });
 }

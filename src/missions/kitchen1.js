@@ -7,6 +7,7 @@ import { initNav, makeNav } from '../engine/nav.js';
 import { makeChainPhysics } from './kitchen1-physics.js';
 import { coins } from '../story/coins.js';
 import { makeTalk } from '../story/talk.js';
+import { failure } from '../story/failure.js';
 import { makeFlick } from '../story/flick.js';
 import '../story/story.css';
 
@@ -404,7 +405,10 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (!st.root && !st.graceSaved) { st.ideaDone = true; drawPanel(); }
       talk.say((st.root ? SAY.savedRoot : st.graceSaved ? SAY.savedGrace : SAY.saved)(player, partner, grace), { interrupt: true });
     }
-    if (phase === 'miss') { sound.play('freeze'); hud.result(st.result, TEXT.again); talk.say(SAY.miss(player, partner), { interrupt: true }); }
+    if (phase === 'miss') {
+      sound.play('freeze'); talk.say(SAY.miss(player, partner), { interrupt: true }); play.frozen = true;
+      kitchenFailure(st).then(() => { if (st.phase === 'miss') { play.frozen = false; hud.result(st.result || TEXT.lost, TEXT.lostSmall); } });
+    }
     if (phase === 'lost') sound.play('freeze');
     if (phase === 'lost') hud.result(TEXT.lost, TEXT.lostSmall, true);
     if (phase === 'done') { hud.result(null); hud.tip(TEXT.next, 6); }
@@ -633,4 +637,26 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   for (const a of [player, partner, grace]) a.root.visible = false;   // nobody stands in the room until a mission starts
   play.hooks.push(step);
   return mission;
+}
+
+// The miss: how the thread got through, and the one small thing that was missed first.
+function kitchenFailure(st) {
+  const missed = !st.fixed.drip ? 'drip' : !st.fixed.skillet ? 'skillet' : !st.fixed.grace ? 'grace' : '';
+  const cause = {
+    drip: 'Nobody covered the power strip. One drop from the cold pipe was all the chain needed.',
+    skillet: 'The skillet stayed on the edge. It knocked the steam lever open, and the surge found the breaker.',
+    grace: 'Grace stayed under the rack. Nobody talked her off the mat in time.',
+  }[missed] || 'Every small link was left running, and the chain reached the end.';
+  return failure.show({
+    title: 'The thread reached Grace',
+    cause,
+    steps: [
+      { text: 'One drop fell from the cold pipe onto the power strip.' },
+      { text: 'A spark jumped, and the toaster jumped.' },
+      { text: 'The skillet slid, and the steam lever opened.' },
+      { text: 'The surge ran along the wall to the breaker box.' },
+      { text: 'The pot rack came down on Grace.' },
+    ],
+    sound: 'freeze',
+  });
 }
