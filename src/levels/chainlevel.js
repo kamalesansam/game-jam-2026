@@ -208,7 +208,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
 
   function cutNow() {
     const cut = { root: false, a: false, b: false, away: false, moved: new Set() };
-    for (const t of tasks) if (st.done[t.id]) { if (t.kills) cut[t.kills] = true; if (t.type === 'carry') cut.moved.add(t.prop); }
+    for (const t of tasks) if (st.done[t.id]) { if (t.kills) cut[t.kills] = true; if (t.type === 'carry') cut.moved.add(t.prop); if (t.type === 'grab') cut.moved.add(t.item); }
     return cut;
   }
   const isSaved = (cut) => (cfg.rule ? cfg.rule(cut) : cut.root || (cut.a && cut.b) || cut.away);
@@ -393,7 +393,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     }
     if (hands && hands.held) { const it = hands.drop(); say('drop ' + it.id); return; }
     let t = nearTask(), toy = nearToy();
-    if (t && !facing(t.type === 'carry' && t.o ? [t.o.position.x, 0, t.o.position.z] : spotOf(t))) t = null;
+    if (t && !facing(t.type === 'carry' && t.o ? [t.o.position.x, 0, t.o.position.z] : t.type === 'talk' ? [who.pos.x, 0, who.pos.z] : t.at || spotOf(t))) t = null;   // face the thing itself, not the spot to stand on
     if (toy && !facing(toy.at)) toy = null;
     const it = hands && hands.near(facing);
     if (it) {
@@ -404,7 +404,8 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     if (!t) return;
     if (t.type === 'adjust') {   // a thing with settings (safety arms, a lever): each E moves it one notch
       player.face(t.at[0], t.at[2], 1); player.play('reach', { once: true }); player.locked = true; player.lockUntil = st.t + 0.35;
-      const good = chain.adjust[t.id](kit); say('adjust ' + t.id + ' ' + good);
+      const r = chain.adjust[t.id](kit), good = r === true || !!(r && r.good); say('adjust ' + t.id + ' ' + good);
+      if (r && r.line) talk.say([[partner, r.line]], { interrupt: true });   // what the thing did, said out loud
       if (good && !st.done[t.id]) done(t); else if (!good && st.done[t.id]) { st.done[t.id] = false; hints.progress(); }
       return;
     }
@@ -522,7 +523,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     if (st.carry) { const t = tasks.find((x) => x.id === st.carry); return `Carrying the ${t.what}. Press E to set it down.`; }
     if (hands && hands.held) { const n = chain.hands.items[hands.held.id].name || 'it'; return `Holding ${n}. E sets it down, click throws it.`; }
     let t = nearTask(), toy = nearToy();
-    if (t && !facing(t.type === 'carry' && t.o ? [t.o.position.x, 0, t.o.position.z] : spotOf(t))) t = null;
+    if (t && !facing(t.type === 'carry' && t.o ? [t.o.position.x, 0, t.o.position.z] : t.type === 'talk' ? [who.pos.x, 0, who.pos.z] : t.at || spotOf(t))) t = null;   // face the thing itself, not the spot to stand on
     if (toy && !facing(toy.at)) toy = null;
     const it = hands && hands.near(facing);
     if (it) { const c = hands.centreOf(it), d = Math.hypot(c.x - player.pos.x, c.z - player.pos.z); if ((!t || d < flat(player.pos, spotOf(t))) && (!toy || d < flat(player.pos, toy.at))) return `Press E to pick up ${chain.hands.items[it.id].name || 'it'}.`; }

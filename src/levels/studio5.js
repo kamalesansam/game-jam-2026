@@ -34,26 +34,27 @@ export default {
   ],
   colliders: [],
   text: {
-    panel: 'A coaster starts it. Each small thing you do is +20 coins. Enter lets the night run.',
+    panel: 'A coaster starts it. Each small thing you do is +20 coins. T lets the night run.',
     rescue: 'Claire walks out into the night',
     hint: 'Look for the glowing labels: the coaster on the bar, the tap, the blind cord and Claire.',
     back: 'Snap back. 11:20 PM. It has not happened yet.',
     miss: 'The hoist came down on Claire.',
     saved: {
-      root: ['Claire never looked up.', 'The pipes knocked. The coaster was already in the ice bucket.'],
+      root: ['Claire never looked up.', 'The pipes knocked. The coaster was not there to fall.'],
       strands: ['Claire thought it was the wind.', 'The blinds came down. Nothing else did.'],
       away: ['Claire was by the lift.', 'The hoist came down on an empty table.'],
     },
   },
   clues: [
-    { id: 'route', texts: ['Something on the bar is about to fall.', 'The coaster on the edge of the bar drops onto the floor panel that runs the night scene.', 'Turn the spoon, straw and stirrer so the coaster rolls into the ice bucket.'] },
+    { id: 'route', texts: ['Something on the bar is about to fall.', 'The coaster on the edge of the bar drops onto the floor panel that runs the night scene.', 'Pick up the coaster and put it somewhere safe, like the ice bucket. Not on the floor panel.'] },
     { id: 'tap', texts: ['Somebody left something running.', 'The boiling tap is on. Its steam will reach the smoke sensor.', 'Shut the boiling tap.'] },
     { id: 'cord', texts: ['When the blinds come down, they all come down together.', 'The last blind drags the roof vent\'s pull cord.', 'Tie off the blind cord by the window.'] },
     { id: 'claire', texts: ['Claire is sitting right under the hoist.', 'Find a reason to get Claire away from the table.', 'Talk to Claire.'] },
   ],
   lost: { title: 'Claire never walked out into the night.', cause: 'A coaster, one millimetre over the edge of the bar.' },
   tasks: {
-    route: { type: 'skill', kind: 'The small push', name: 'Route the coaster into the ice bucket', short: 'the coaster', label: 'Coaster on the bar', what: 'turn the spoon, straw and stirrer so the coaster rolls into the ice', at: [-3.2, 1.0, -0.8], stand: [-3.2, 0, 0.35], reach: 1.8, kills: 'root' },
+    // the first link: pick the coaster up off the edge of the bar and put it anywhere it cannot fall onto the floor panel
+    route: { type: 'grab', item: 'coaster', kind: 'An object', name: 'Take the coaster off the edge of the bar', short: 'the coaster', label: 'Coaster on the bar', what: 'move the coaster', at: [-2.4, 0.95, -0.43], kills: 'root', sounds: ['tray'] },
     tap: { type: 'press', kind: 'An action', name: 'Shut the boiling tap', short: 'the tap', label: 'Boiling tap', what: 'shut the tap\'s lever', at: [-4.35, 1.4, -1.15], stand: [-4.75, 0, -0.15], reach: 1.5, kills: 'b', sounds: ['valve'] },
     cord: { type: 'press', kind: 'An action', name: 'Tie off the blind cord', short: 'the cord', label: 'Blind cord', what: 'tie off the blinds\' stop cord', at: [5.34, 1.45, -3.9], stand: [4.5, 0, -3.0], reach: 1.6, kills: 'a', sounds: ['switch'] },
     claire: { type: 'talk', kind: 'A character', name: 'Talk Claire away from the table', short: 'Claire', label: 'Claire', kills: 'away' },
@@ -100,8 +101,8 @@ export default {
     const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(0.018, 0.005, 32, 6), cordM.material); knot.position.set(5.34, 1.47, -3.85); knot.visible = false; room.group.add(knot);
     function pose(t, cut) {
       knot.visible = !!cut.a;
-      if (cut.root) { const c = reset('coaster'), b = rest.ice_bucket; if (c && b) c.position.set(b.p.x, b.p.y + 0.1, b.p.z); }
-      else if (!cut.moved.has('coaster')) {
+      if (cut.root || cut.moved.has('coaster')) { /* the coaster is wherever the player put it */ }
+      else {
         const c = reset('coaster');
         if (c && t > T.coaster) { const k = span(t, T.coaster, T.panel); c.position.set(-2.4 + 0.1 * k, 0.95 * (1 - fall(k)) + 0.01, -0.43 + 0.73 * k); tilt(c, X, k * 6); }
       }
@@ -141,7 +142,7 @@ export default {
     ];
     function live(cut) {
       const F = falls(cut), s = [];
-      s.push({ dur: 1.6, lens: 35, chain: [-0.2, T.panel + 0.1], cam: { pos: [-1.3, 1.4, 0.9], look: [-2.4, 0.8, -0.3] }, to: { pos: [-1.3, 1.4, 0.9], look: [-2.35, 0.4, 0.0] }, sounds: ['bang'], caption: cut.root ? 'The pipes knock. The coaster is already in the ice bucket, where you sent it.' : 'The pipes knock. The coaster drops onto the floor panel.' });
+      s.push({ dur: 1.6, lens: 35, chain: [-0.2, T.panel + 0.1], cam: { pos: [-1.3, 1.4, 0.9], look: [-2.4, 0.8, -0.3] }, to: { pos: [-1.3, 1.4, 0.9], look: [-2.35, 0.4, 0.0] }, sounds: ['bang'], caption: cut.root ? 'The pipes knock. The edge of the bar is empty. Nothing falls.' : 'The pipes knock. The coaster drops onto the floor panel.' });
       if (cut.root) {
         s.push({ dur: 2.4, lens: 50, chain: [T.panel + 0.1, T.panel + 0.3], cam: { pos: [0.4, 1.55, -2.0], look: [0.4, 1.3, -0.15] }, caption: 'The panel never wakes. Claire turns a page.' });
         return s;
@@ -268,6 +269,16 @@ export default {
       { text: 'The night scene ran. Every blind came down.', t: T.blinds + 0.6, cam: { pos: [0.0, 1.6, 1.0], look: [5.0, 1.8, -1.6] } },
       { text: 'It began with a coaster, one millimetre over the edge of the bar.', t: 0.2, cam: { pos: [-1.3, 1.4, 0.9], look: [-2.4, 0.8, -0.3] } },
     ];
-    return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), film, live, events, skills: { route }, frame, failure };
+    // hands on: the coaster is a real thing. Safe anywhere except back on the edge or down on the floor panel
+    const PANEL = V([-2.3, 0, 0.3]);
+    const hands = {
+      items: P.coaster ? { coaster: { o: P.coaster, mass: 0.05, name: 'the coaster', hold: 0.15, high: 1.0, knock: 'box', still: true } } : {},
+      judge(h) {
+        const c = h.byId.coaster; if (!c) return {};
+        const at = h.centreOf(c), onPanel = at.y < 0.3 && Math.hypot(at.x - PANEL.x, at.z - PANEL.z) < 0.6;
+        return { route: h.held === c || (at.distanceTo(c.c0) > 0.25 && !onPanel) };
+      },
+    };
+    return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), film, live, events, skills: { route }, frame, failure, hands };
   },
 };

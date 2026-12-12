@@ -17,13 +17,15 @@ export function makeGrab({ physics, player, follow, camera }) {
   const p = new THREE.Vector3(), q = new THREE.Quaternion(), tmp = new THREE.Vector3(), fwd = new THREE.Vector3();
   let held = null, lastHold = new THREE.Vector3(), holdV = new THREE.Vector3();
 
-  function add(id, o, { mass = 1, friction = 0.6, restitution = 0.2, hold = 0.55, high = 1.0, knock = 'tray' } = {}) {
+  function add(id, o, { mass = 1, friction = 0.6, restitution = 0.2, hold = 0.55, high = 1.0, knock = 'tray', still = false } = {}) {
     o.updateMatrixWorld(true);
     const b = boxOf(o);
     const wp = o.getWorldPosition(new THREE.Vector3()), wq = o.getWorldQuaternion(new THREE.Quaternion());
     const centre = b.offset.clone().applyQuaternion(wq).add(wp).add(new THREE.Vector3(0, 0.003, 0));
     const body = physics.addBody(b.half, centre.toArray(), [wq.x, wq.y, wq.z, wq.w], { mass, friction, restitution, damping: 0.25, spin: 0.35 });
-    const it = { id, o, body, offset: b.offset, half: b.half, c0: centre, q0: wq.clone(), hold, high, knock, mass, pinned: false, speed: 0, touched: false };
+    // still: it stays put where it was set (on a ledge the physics cannot see) until someone picks it up
+    const it = { id, o, body, offset: b.offset, half: b.half, c0: centre, q0: wq.clone(), hold, high, knock, mass, still, pinned: false, speed: 0, touched: false };
+    if (still) physics.hold(body);
     items.push(it); byId[id] = it;
     return it;
   }
@@ -44,7 +46,9 @@ export function makeGrab({ physics, player, follow, camera }) {
   function drop() {
     if (!held) return null;
     const it = held; held = null;
-    physics.release(it.body, [holdV.x * 0.6, Math.max(holdV.y, 0), holdV.z * 0.6], [0, 0, 0]);
+    // set down, not dropped: only a little of the walking speed goes with it, so a tall thing stays standing
+    const k = Math.min(0.25, 0.4 / Math.max(0.01, holdV.length()));
+    physics.release(it.body, [holdV.x * k, 0, holdV.z * k], [0, 0, 0]);
     return it;
   }
   function toss() {
@@ -93,7 +97,7 @@ export function makeGrab({ physics, player, follow, camera }) {
   }
   function reset() {
     held = null;
-    for (const it of items) { it.pinned = false; it.touched = false; it.speed = 0; physics.put(it.body, it.c0, it.q0); physics.release(it.body); }
+    for (const it of items) { it.pinned = false; it.touched = false; it.speed = 0; physics.put(it.body, it.c0, it.q0); if (it.still) physics.hold(it.body); else physics.release(it.body); }
     step();
   }
   return { add, step, near, grab, drop, throw: toss, pin, reset, centreOf, items, byId, get held() { return held; } };
