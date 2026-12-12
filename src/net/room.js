@@ -1,0 +1,79 @@
+// Two laptops in one room, joined by a four-letter code. Spec: docs/superpowers/specs/2026-12-11-by-a-thread-story.md,
+// section 7. Because every chain is scripted, the laptops share only a little: where each lead stands a few times a
+// second, each press of E with its moment on the chain clock, and (from the host) the level's phase and clock.
+//
+// The messages go over a Supabase Realtime channel (Sam's choice, 11 Dec): no tables, no server of our own. With no
+// Supabase project set (src/net/config.js), or with ?local in the address, a BroadcastChannel stands in: two tabs of
+// the same browser on one laptop can then play together, which is how the co-op is tested.
+import { SUPABASE } from './config.js';
+
+const GONE_AFTER = 3.5;   // seconds without a word from the partner before they count as gone
+
+export const supabaseReady = () => !!(SUPABASE.url && SUPABASE.key);
+
+// role: 'host' or 'guest'. Returns { send(type, data), on(type, fn), onPartner(fn), here, close() }.
+// onPartner(fn) is called with true when the partner arrives and false when they leave.
+export async function openRoom(code, role) {
+  const local = !supabaseReady() || new URLSearchParams(location.search).has('local');
+  const handlers = new Map(), partnerFns = new Set();
+  const room = {
+    code, role, local, here: false, lastHeard: 0, partner: null,
+    on(type, fn) { if (!handlers.has(type)) handlers.set(type, new Set()); handlers.get(type).add(fn); return () => handlers.get(type).delete(fn); },
+    onPartner(fn) { partnerFns.add(fn); return () => partnerFns.delete(fn); },
+    send() {}, close() {},
+  };
+  const me = role, other = role === 'host' ? 'guest' : 'host';
+  const setHere = (on, info) => {
+    if (on) room.lastHeard = performance.now();
+    if (info) room.partner = info;
+    if (room.here === on) return;
+    room.here = on;
+    for (const fn of partnerFns) fn(on);
+  };
+  const deliver = (msg) => {
+    if (!msg || msg.from !== other) return;
+    setHere(true, msg.type === 'hi' ? msg.data : null);
+    const fns = handlers.get(msg.type);
+    if (fns) for (const fn of fns) fn(msg.data);
+  };
+  // a hello every second: it says I am still here, and who I am playing
+  let hello = {};
+  room.hello = (info) => { hello = { ...hello, ...info }; room.send('hi', hello); };
+  const beat = setInterval(() => {
+    room.send('hi', hello);
+    if (room.here && performance.now() - room.lastHeard > GONE_AFTER * 1000) setHere(false);
+  }, 1000);
+
+  if (local) {
+    const ch = new BroadcastChannel('bat-room-' + code);
+    ch.onmessage = (e) => deliver(e.data);
+    room.send = (type, data) => ch.postMessage({ from: me, type, data });
+    room.close = () => { clearInterval(beat); room.send('bye'); ch.close(); };
+  } else {
+    const { createClient } = await import('@supabase/supabase-js');
+    const client = createClient(SUPABASE.url, SUPABASE.key, { realtime: { params: { eventsPerSecond: 30 } }, auth: { persistSession: false } });
+    const ch = client.channel('bat-room-' + code, { config: { broadcast: { self: false, ack: false } } });
+    ch.on('broadcast', { event: 'm' }, ({ payload }) => deliver(payload));
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('timeout')), 10000);
+      ch.subscribe((status) => {
+        if (status === 'SUBSCRIBED') { clearTimeout(t); resolve(); }
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') { clearTimeout(t); reject(new Error(status)); }
+      });
+    });
+    room.send = (type, data) => { ch.send({ type: 'broadcast', event: 'm', payload: { from: me, type, data } }); };
+    room.close = () => { clearInterval(beat); try { room.send('bye'); } catch { /* gone already */ } client.removeChannel(ch); };
+  }
+  room.on('bye', () => setHere(false));
+  window.addEventListener('pagehide', () => room.close(), { once: true });
+  room.send('hi', hello);
+  return room;
+}
+
+// The room this page was opened for: /?level=2&room=ABCD&as=host (or as=guest). Null when playing solo.
+export function roomFromAddress() {
+  const q = new URLSearchParams(location.search);
+  const code = (q.get('room') || '').toUpperCase(), role = q.get('as');
+  if (!/^[A-Z]{4}$/.test(code) || !['host', 'guest'].includes(role)) return null;
+  return { code, role };
+}

@@ -5,6 +5,7 @@ import './cursor.js';
 import { boot } from './loader.js';
 import { emblem, glyph } from './emblem.js';
 import { makeLiveLobby } from './lobby3d.js';
+import { openRoom, supabaseReady } from '../net/room.js';
 
 // one mission in six levels, in the order the four would have died. A level opens when the one before it is done:
 // a level page records that by adding its id to localStorage 'bat.saved' (a JSON array). ?all opens every built level.
@@ -204,6 +205,7 @@ function drawHud() {
 function setKeys(list) { keys.replaceChildren(...list.map(([k, t]) => el('span', { class: 'key' }, kbd(k), t))); }
 function screen(name, kids, { backTo = null, hints = [['Enter', 'OK']], tab = state.tab, say = 'It is 11:10 at night. Four strangers are about to cross the skywalk.', lobby = false } = {}) {
   state.backTo = backTo; state.tab = tab;
+  if (name !== 'host' && name !== 'join') leaveRoom();   // leaving the room screens leaves the room
   root.classList.toggle('behind', !lobby); setLobby(state.lead);
   if (live) { live.wanted = lobby && !root.hidden; if (live.wanted) { live.setLead(state.lead); live.start(); } else live.stop(); }
   ticker.textContent = say;
@@ -309,17 +311,27 @@ function leadPick() {
 }
 
 // ------------------------------------------------------------------ play together
+// Two laptops, one room code (src/net/room.js). The host keeps the lead they chose; the guest plays the other one.
+// Co-op starts in the cafe kitchen, the level built for two: both open /?level=2&room=CODE&as=host|guest.
+let lobbyRoom = null;
+const leaveRoom = () => { if (lobbyRoom) { lobbyRoom.close(); lobbyRoom = null; } };
+const serverText = () => (supabaseReady() ? 'Online' : 'This laptop only');
+const otherLead = (id) => (id === 'tanu' ? 'sam' : 'tanu');
+const leadName = (id) => LEADS.find((l) => l.id === id)?.name || id;
+function playRoom(code, role) { hide(); location.assign(`/?level=2&room=${code}&as=${role}&lead=${state.lead}`); }
 function together() {
+  leaveRoom();
   const d = { host: 'You get a four-letter code. Read it out to your partner.', join: 'Type the four-letter code your partner reads out.' };
   const desc = box('Description', { text: [d.host], pic: '/home/tile-together.jpg', alt: 'Two people in the kitchen with the thread of light between them.' });
   const showD = (k) => () => { desc.querySelector('.tx p').textContent = d[k]; };
   screen('together', [el('div', { class: 'cols' },
     listCol([['Home', home], ['Play together', together]], 'Room', [row('Host a room', host, { first: true, onFocus: showD('host') }), row('Join a room', join, { onFocus: showD('join') })]),
     desc,
-    box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), kv('Here', '1'), subStrip('Roles'), kv('The seer', 'Sees the thread'), kv('The other', 'Walks with a map'), subStrip('Server'), kv('Status', 'Being set up')] }),
+    box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), kv('Here', '1'), subStrip('Level'), kv('Plays', 'The cafe kitchen'), subStrip('Server'), kv('Status', serverText())] }),
   )], { backTo: home, tab: 'together', say: 'Play together. Each of you opens the game on your own laptop.' });
 }
 function host() {
+  leaveRoom();
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   const code = Array.from({ length: 4 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
   const copy = row('Copy the code', async () => {
@@ -327,13 +339,27 @@ function host() {
     try { await navigator.clipboard.writeText(code); lab.textContent = 'Copied'; } catch { lab.textContent = 'Select the code to copy it'; }
     setTimeout(() => { lab.textContent = 'Copy the code'; }, 2000);
   }, { first: true, chev: false });
+  const begin = row('Start the kitchen together', () => { if (!lobbyRoom?.here) return; store.set('lead', state.lead); lobbyRoom.send('go', { code }); setTimeout(() => playRoom(code, 'host'), 250); }, { disabled: true });
+  const status = el('p', { class: 'room-status', 'aria-live': 'polite', text: 'Waiting for your partner to type the code.' });
+  const here = kv('Here', '1', true), you = kv('You', leadName(state.lead)), them = kv('Partner', leadName(otherLead(state.lead)));
   screen('host', [el('div', { class: 'cols' },
-    listCol([['Home', home], ['Play together', together], ['Host', host]], 'Your room', [copy, row('Start without them', () => { state.mode = 'solo'; leadPick(); })]),
-    box('Room code', { text: [el('p', { class: 'code', text: code, 'aria-label': `Room code ${code.split('').join(' ')}` }), 'The room server is still being set up, so for now this code works only on this laptop.'] }),
-    box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), kv('Here', '1', true), subStrip('Server'), kv('Status', 'Being set up')] }),
-  )], { backTo: together, tab: 'together', say: 'Waiting for your partner.' });
+    listCol([['Home', home], ['Play together', together], ['Host', host]], 'Your room', [copy, begin, row('Start without them', () => { leaveRoom(); state.mode = 'solo'; leadPick(); })]),
+    box('Room code', { text: [el('p', { class: 'code', text: code, 'aria-label': `Room code ${code.split('').join(' ')}` }), status] }),
+    box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), here, you, them, subStrip('Server'), kv('Status', serverText())] }),
+  )], { backTo: () => { leaveRoom(); together(); }, tab: 'together', say: 'Waiting for your partner.' });
+  const setHere = (on) => {
+    here.querySelector('b, strong, span:last-child').textContent = on ? '2' : '1';
+    begin.disabled = !on;
+    status.textContent = on ? 'Your partner is in. Start when you are both ready.' : 'Waiting for your partner to type the code.';
+    if (on) begin.focus();
+  };
+  openRoom(code, 'host').then((r) => {
+    lobbyRoom = r; r.hello({ lead: state.lead, code });
+    r.onPartner(setHere);
+  }).catch(() => { status.textContent = 'Could not reach the room server. Check the internet, or play solo.'; });
 }
 function join() {
+  leaveRoom();
   const input = el('input', { type: 'text', id: 'room-code', maxlength: '4', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'data-first': true });
   const msg = el('p', { class: 'error', 'aria-live': 'polite' });
   const check = () => {
@@ -342,12 +368,33 @@ function join() {
     msg.textContent = ''; return true;
   };
   input.addEventListener('blur', () => { if (input.value) check(); });
-  const go = (e) => { e?.preventDefault(); if (check()) msg.replaceChildren(el('b', { text: 'Could not reach the room server.' }), ' It is still being set up. Try again later, or play solo.'); };
+  let trying = 0;
+  const go = (e) => {
+    e?.preventDefault();
+    if (!check()) return;
+    const code = input.value.trim().toUpperCase(), mine = ++trying;
+    leaveRoom();
+    msg.replaceChildren(el('b', { text: 'Looking for the room.' }));
+    openRoom(code, 'guest').then((r) => {
+      if (mine !== trying) { r.close(); return; }
+      lobbyRoom = r; r.hello({ joined: true });
+      const lost = setTimeout(() => { if (!r.here) msg.replaceChildren(el('b', { text: 'No room with that code.' }), ' Check the four letters with your partner.'); }, 6000);
+      r.on('hi', (h) => {
+        if (!h?.lead) return;
+        clearTimeout(lost);
+        // the host keeps their lead, you play the other one
+        state.lead = otherLead(h.lead); store.set('lead', state.lead);
+        msg.replaceChildren(el('b', { text: `In the room. You are ${leadName(state.lead)}.` }), ` Your partner plays ${leadName(h.lead)} and starts the level.`);
+      });
+      r.onPartner((on) => { if (!on) msg.replaceChildren(el('b', { text: 'Your partner left the room.' }), ' Wait for them, or play solo.'); });
+      r.on('go', () => playRoom(code, 'guest'));
+    }).catch(() => { msg.replaceChildren(el('b', { text: 'Could not reach the room server.' }), ' Check the internet, or play solo.'); });
+  };
   screen('join', [el('div', { class: 'cols' },
-    listCol([['Home', home], ['Play together', together], ['Join', join]], 'Join a room', [row('Join', go, { chev: true }), row('Play solo instead', () => { state.mode = 'solo'; leadPick(); })]),
+    listCol([['Home', home], ['Play together', together], ['Join', join]], 'Join a room', [row('Join', go, { chev: true }), row('Play solo instead', () => { leaveRoom(); state.mode = 'solo'; leadPick(); })]),
     box('Room code', { text: [el('form', { on: { submit: go }, novalidate: true }, el('label', { class: 'lbl', for: 'room-code' }, 'Type the four letters', input)), msg] }),
-    box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), kv('Here', '1'), subStrip('Server'), kv('Status', 'Being set up')] }),
-  )], { backTo: together, tab: 'together', hints: [['Enter', 'Join']], say: 'Join a room with the code your partner gives you.' });
+    box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), subStrip('Server'), kv('Status', serverText())] }),
+  )], { backTo: () => { leaveRoom(); together(); }, tab: 'together', hints: [['Enter', 'Join']], say: 'Join a room with the code your partner gives you.' });
 }
 
 // ------------------------------------------------------------------ missions: a table, and the facts of the one in focus
@@ -568,7 +615,9 @@ function start(id) {
   store.set('progress', { mission: id });
   const level = LEVELS.find((l) => l.id === id);
   // each level loads on its own page (finished levels are freed); on that page already, it is the start card below
-  const here = level?.page && new URL(level.page, location.href).search === location.search && new URL(level.page, location.href).pathname === location.pathname;
+  // (a co-op page carries its room code too: /?level=2&room=ABCD&as=host still counts as the kitchen's page)
+  const pageUrl = level?.page && new URL(level.page, location.href);
+  const here = pageUrl && pageUrl.pathname === location.pathname && pageUrl.searchParams.get('level') === new URLSearchParams(location.search).get('level');
   if (level?.page && !here) { hide(); location.assign(level.page); return; }
   hide();
   // walk() captures the mouse, so it has to run inside a click or key press
