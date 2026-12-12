@@ -123,7 +123,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
   const st = { skill: null, phase: 'off', t: 0, read: cfg.read || 75, done: {}, paid: {}, carry: null, chat: null, said: null, paused: false, saved: false, savedPaid: false, intro: false, cut: NONE, talkI: 0, awayPath: null, calm: false, log: [] };
   const say = (e) => st.log.push([+st.t.toFixed(2), st.phase, e]);
   const flat = (a, b) => Math.hypot(a.x - b[0], a.z - b[2]);
-  const spotOf = (t) => (t.type === 'talk' ? [who.pos.x, 0, who.pos.z] : t.stand || t.at);
+  const spotOf = (t) => (t.type === 'talk' && !t.stand ? [who.pos.x, 0, who.pos.z] : t.stand || t.at);
   const near = (t) => flat(player.pos, spotOf(t)) < (t.reach || (t.type === 'talk' ? 1.7 : 1.25));
   const nearTask = () => tasks.filter((t) => !st.done[t.id] && t.type !== 'carry' && near(t)).sort((x, y) => flat(player.pos, spotOf(x)) - flat(player.pos, spotOf(y)))[0]
     || tasks.find((t) => t.type === 'carry' && !st.done[t.id] && st.carry !== t.id && t.o && Math.hypot(t.o.position.x - player.pos.x, t.o.position.z - player.pos.z) < 1.1);
@@ -144,10 +144,12 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     for (const a of [player, partner, who]) { a.busy = false; a.locked = false; }
     hud.result(null); hud.card(null); drawPanel();
   }
+  const besideOf = (x, z, f) => [x + Math.sin(f) * 0.35 - Math.cos(f) * 1.0, z + Math.cos(f) * 0.35 + Math.sin(f) * 1.0];
   function place() {
     const look = cfg.start.look;
     player.teleport(cfg.start.a[0], cfg.start.a[1], Math.atan2(look[0] - cfg.start.a[0], look[1] - cfg.start.a[1]));
-    partner.teleport(cfg.start.b[0], cfg.start.b[1], Math.atan2(look[0] - cfg.start.b[0], look[1] - cfg.start.b[1]));
+    const fa = Math.atan2(look[0] - cfg.start.a[0], look[1] - cfg.start.a[1]), [pbx, pbz] = besideOf(cfg.start.a[0], cfg.start.a[1], fa);
+    partner.teleport(pbx, pbz, fa);
     who.teleport(cfg.at[0], cfg.at[1], faceAt); who.busy = true; who.play(cfg.clip || 'reach'); if (who.current) who.current.timeScale = 0.45;
     play.follow.yaw = Math.atan2(look[0] - cfg.start.a[0], look[1] - cfg.start.a[1]); play.follow.pitch = -0.08;
   }
@@ -284,7 +286,8 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
 
   // the partner keeps near you, a step behind
   function stepPartner(dt) {
-    const bx = player.pos.x - Math.sin(player.facing) * 1.1 + Math.cos(player.facing) * 0.6, bz = player.pos.z - Math.cos(player.facing) * 1.1 - Math.sin(player.facing) * 0.6;
+    // beside the player and a little ahead, out of the follow camera's line (behind, it filled the middle of the screen)
+    const [bx, bz] = besideOf(player.pos.x, player.pos.z, player.facing);
     const dx = bx - partner.pos.x, dz = bz - partner.pos.z, d = Math.hypot(dx, dz);
     if (d > 1.0) partner.walk(dx / d, dz / d, dt, { cap: Math.max(0.4, d * 1.6) }); else { partner.walk(0, 0, dt); partner.face(player.pos.x, player.pos.z, dt); }
   }
@@ -344,7 +347,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     return cfg.text.hint;
   }
 
-  const tmpEye = new THREE.Vector3();
+  const tmpEye = new THREE.Vector3(), tmpF = new THREE.Vector3();
   function frame(dt, time) {
     hud.tick(dt, tmp);
     bursts.update(dt * (cinema.active ? 1 : play.timeScale));
@@ -352,14 +355,27 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     for (const sk of Object.values(chain.skills || {})) if (sk.frame) sk.frame(dt, time, st.skill && st.skill.sk === sk);
     if (chain.frame) chain.frame(dt, time, { phase: st.phase, done: st.done, who, skill: !!st.skill });
     // a lead standing right on the camera fills the screen: hide them while they are that close
-    if (st.phase !== 'film' && st.phase !== 'off') for (const a of [player, partner]) { const d = camera.position.distanceTo(tmpEye.set(a.pos.x, a.pos.y + 1.0, a.pos.z)); a.root.visible = d > 1.0; }
+    if (st.phase !== 'film' && st.phase !== 'off') {
+      camera.getWorldDirection(tmpF);
+      const dp = camera.position.distanceTo(tmpEye.set(player.pos.x, player.pos.y + 1.0, player.pos.z));
+      for (const a of [player, partner]) {
+        const d = camera.position.distanceTo(tmpEye.set(a.pos.x, a.pos.y + 1.0, a.pos.z));
+        let vis = d > (cinema.active ? 1.0 : 0.6);
+        // the partner never stands between you and what you are looking at
+        if (vis && a === partner && !cinema.active) {
+          if (st.skill && !st.skill.sk.walk) vis = false;
+          else if (d < dp + 0.4 && tmpEye.sub(camera.position).normalize().dot(tmpF) > 0.9) vis = false;
+        }
+        a.root.visible = vis;
+      }
+    }
     if (!st.paused) talk.tick(dt);
     if (cinema.active) return;
     const read = st.phase === 'read';
     for (const t of tasks) {
       const on = read && !st.done[t.id] && !st.skill;
       if (t.ghost) { t.ghost.visible = on && st.carry === t.id; t.ghost.userData.mat.opacity = 0.18 + 0.14 * Math.sin(time * 4); }
-      const at = t.type === 'carry' && t.o ? [t.o.position.x, t.o.position.y + 0.35, t.o.position.z] : t.type === 'talk' ? [who.pos.x, (who.height || 1.75) + 0.15, who.pos.z] : [t.at[0], t.at[1] + 0.3, t.at[2]];
+      const at = t.type === 'carry' && t.o ? [t.o.position.x, t.o.position.y + 0.35, t.o.position.z] : t.type === 'talk' && !t.at ? [who.pos.x, (who.height || 1.75) + 0.15, who.pos.z] : [t.at[0], t.at[1] + 0.3, t.at[2]];
       if (on && st.carry !== t.id) hud.label('task-' + t.id, `${t.label}  +20`, at, 'knot'); else hud.unlabel('task-' + t.id);
       t.ring.visible = on && t.type !== 'carry' && t.type !== 'talk' && flat(player.pos, spotOf(t)) < 4;
       if (t.type === 'talk') t.ring.position.set(who.pos.x, 0.02, who.pos.z);

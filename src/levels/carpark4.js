@@ -18,7 +18,8 @@ const V = (a) => new THREE.Vector3().fromArray(a);
 export default {
   id: 4, room: 'carpark', place: 'the car park', person: 'frank', name: 'Frank', clip: 'reach',
   at: [9.2, 0.8], face: [9.0, 4.2], away: [3.0, 3.4],
-  start: { a: [-1.6, 5.3], b: [-0.4, 5.0], look: [0.5, 0] },
+  start: { a: [-0.8, 3.2], b: [-1.6, 3.5], look: [-0.2, -1.0] },
+  light: { fill: 3.2, reach: 7, ambient: 0.6 },
   cardCam: { pos: [6.0, 1.7, -2.4], look: [-6.0, 1.0, 1.0] },
   card: ['11:18 PM. The car park, basement.', 'Frank is writing up his log in the booth. Water drips somewhere in the dark.'],
   cardLine: 'Level 4, 11:18 PM',
@@ -40,8 +41,8 @@ export default {
   tasks: {
     lever: { type: 'skill', kind: 'The small push', name: 'Lever the van up so the chock goes in', short: 'the lever', label: 'Steel pipe', what: 'lever the van up', at: [0.3, 0.3, -1.05], stand: [1.5, 0, -0.35], reach: 1.4, kills: 'a' },
     sign: { type: 'carry', kind: 'An object', name: 'Stand the wet-floor sign by the valve', short: 'the sign', label: 'Wet-floor sign', what: 'wet-floor sign', prop: 'wet_sign', to: [-7.55, 0, 2.15], kills: 'root', sound: 'slide' },
-    lock: { type: 'press', kind: 'An action', name: 'Throw the barrier\'s manual lock', short: 'the lock', label: 'Barrier lock', what: 'throw the barrier\'s lock', at: [7.4, 1.0, 3.35], stand: [8.0, 0, 3.95], kills: 'b', sounds: ['switch', 'locked'] },
-    frank: { type: 'talk', kind: 'A character', name: 'Get Frank out of the booth', short: 'Frank', label: 'Frank', kills: 'away' },
+    lock: { type: 'press', kind: 'An action', name: 'Throw the barrier\'s manual lock', short: 'the lock', label: 'Barrier lock', what: 'throw the barrier\'s lock', at: [7.4, 1.0, 3.35], stand: [7.4, 0, 2.3], reach: 1.6, kills: 'b', sounds: ['switch', 'locked'] },
+    frank: { type: 'talk', kind: 'A character', name: 'Get Frank out of the booth', short: 'Frank', label: 'Frank', at: [9.2, 1.75, 0.8], stand: [8.9, 0, 2.3], kills: 'away' },
   },
   talk: {
     open: ['Residents only after eleven. Oh, it is you two.', 'That van has been parked on a slope with one click of handbrake all week.', 'Barrier arm sticks. I keep telling them.', 'Somebody left a trolley at the bottom of the ramp again.'],
@@ -70,9 +71,41 @@ export default {
     for (const n of ['trolley', 'van', 'wheel_chock', 'park_sign', 'barrier', 'sprinkler_main_7', 'sprinkler_main_8', 'sprinkler_3']) if (P[n]) rest[n] = { p: P[n].position.clone(), q: P[n].quaternion.clone() };
     const reset = (n) => { const o = P[n], r = rest[n]; if (o && r) { o.position.copy(r.p); o.quaternion.copy(r.q); } return o; };
     const tilt = (o, axis, a) => { if (o) o.rotateOnWorldAxis(axis, a); };
+    // the barrier model is one mesh: split its arm off (the slim strip beside the cabinet) so the arm itself swings up
+    const arm = (() => {
+      const bar = P.barrier; let body = null;
+      if (!bar) return null;
+      bar.traverse((o) => { if (o.isMesh && /pCube1/.test(o.name)) body = o; });
+      if (!body) return null;
+      room.group.updateMatrixWorld(true);
+      const src = body.geometry.index ? body.geometry.toNonIndexed() : body.geometry.clone();
+      const m = body.matrixWorld, v = new THREE.Vector3(), pos = src.attributes.position, keep = [[], []];
+      for (let i = 0; i < pos.count; i += 3) {
+        let isArm = true;
+        for (let k = 0; k < 3 && isArm; k++) { v.fromBufferAttribute(pos, i + k).applyMatrix4(m); isArm = v.x > 7.59 && v.y > 0.85 && v.y < 1.1; }
+        keep[isArm ? 1 : 0].push(i);
+      }
+      if (!keep[1].length) return null;
+      const part = (tris) => {
+        const g = new THREE.BufferGeometry();
+        for (const [name, a] of Object.entries(src.attributes)) {
+          // read through getX/Y/Z/W so quantized or interleaved glTF data comes out as plain floats
+          const n = a.itemSize, get = [a.getX, a.getY, a.getZ, a.getW], out = new Float32Array(tris.length * 3 * n);
+          tris.forEach((i, j) => { for (let q = 0; q < 3; q++) for (let k = 0; k < n; k++) out[(j * 3 + q) * n + k] = get[k].call(a, i + q); });
+          g.setAttribute(name, new THREE.BufferAttribute(out, n));
+        }
+        return g;
+      };
+      body.geometry = part(keep[0]);
+      const hinge = new THREE.Vector3(7.6, 0.98, 4.41);
+      const g = part(keep[1]); g.applyMatrix4(m); g.translate(-hinge.x, -hinge.y, -hinge.z);
+      const mesh = new THREE.Mesh(g, body.material); mesh.castShadow = true; mesh.receiveShadow = true;
+      const pivot = new THREE.Group(); pivot.position.copy(hinge); pivot.add(mesh); room.group.add(pivot);
+      return pivot;
+    })();
     const T = { flask: 0, trolley: 2.4, valve: 3.6, chock: 5.0, van: 5.2, barrier: 5.6, arm: 5.8, hanger: 7.6, sign: 7.8, freeze: 8.3 };
     // the flask (Joel's, from the level before), the test valve on the first column, and the sheet of water
-    const flask = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.24, 16), new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 1, roughness: 0.3 }));
+    const flask = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.28, 20), new THREE.MeshStandardMaterial({ color: 0xc8ccd2, metalness: 0.6, roughness: 0.25 }));
     flask.castShadow = true; room.group.add(flask);
     const valve = new THREE.Group();
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.9, 12), new THREE.MeshStandardMaterial({ color: 0x8e1d1a, roughness: 0.5, metalness: 0.4 }));
@@ -88,7 +121,7 @@ export default {
     function pose(t, cut) {
       const k = span(t, T.flask, T.trolley);
       flask.visible = t >= 0;
-      flask.position.set(-16 + 5 * k, 0.04 + 0.95 * (1 - k) * (1 - k), -2.1 + 2.0 * k); flask.rotation.set(0, 0, Math.PI / 2); flask.rotateX(k * 40);
+      const fx = -16 + 6.2 * k; flask.position.set(fx, 0.045 + 0.185 * Math.max(0, -11 - fx), -2.1 + 2.7 * k); flask.rotation.set(Math.PI / 2, 0, 0); flask.rotateY(-k * 45);
       const tr = reset('trolley');
       if (tr && t > T.trolley) {
         const a = span(t, T.trolley, T.valve), b = span(t, T.valve, T.barrier);
@@ -103,9 +136,10 @@ export default {
       const ch = reset('wheel_chock'); if (ch && !cut.root && !cut.a && t > T.chock - 0.4) ch.position.x += 0.6 * ease(span(t, T.chock - 0.4, T.chock));
       const van = reset('van'); if (van && !cut.root && !cut.a && t > T.van) van.position.x += 7.5 * fall(span(t, T.van, T.hanger + 0.6));
       const bar = reset('barrier');
+      if (arm) arm.rotation.x = 0;
       if (bar && !cut.root && t > T.barrier) {
         if (cut.b) bar.position.y += Math.sin(t * 60) * 0.006 * (1 - span(t, T.barrier, T.barrier + 0.4));
-        else { bar.position.y += Math.sin(t * 60) * 0.01 * (1 - span(t, T.barrier, T.arm + 0.4)); tilt(bar, X, -0.25 * ease(span(t, T.barrier, T.arm))); }
+        else { bar.position.y += Math.sin(t * 60) * 0.01 * (1 - span(t, T.barrier, T.arm + 0.4)); if (arm) { const k = span(t, T.barrier, T.arm + 0.3); arm.rotation.x = 0.62 * (k < 0.7 ? ease(k / 0.7) * 1.08 : 1.08 - 0.08 * ease((k - 0.7) / 0.3)); } }
       }
       for (const n of ['sprinkler_main_7', 'sprinkler_main_8', 'sprinkler_3']) {
         const o = reset(n); if (!o || !falls(cut) || t < T.sign - 0.2) continue;
@@ -130,26 +164,26 @@ export default {
     const film = [
       { dur: 1.2, lens: 24, chain: [-0.3, 0.0], cam: { pos: [6.0, 1.7, -2.4], look: [-6.0, 1.0, 1.0] }, shake: 0.02, sounds: ['bang'], caption: 'A vision. 11:18 PM, the car park in the basement.' },
       { dur: 1.8, lens: 50, chain: [0, 0.3], cam: { pos: [8.7, 1.6, 2.3], look: [9.2, 1.55, 0.8] }, to: { pos: [8.75, 1.6, 2.2], look: [9.2, 1.55, 0.8] }, caption: 'Frank, at the booth, writing up his log. Back to the aisle.' },
-      { dur: 2.2, lens: 35, chain: [T.flask, T.trolley], cam: { pos: [-12.0, 0.4, -1.0], look: [-15.0, 0.6, -1.6] }, to: { pos: [-11.5, 0.4, -0.6], look: [-11.5, 0.2, 0.4] }, sounds: ['drop'], caption: 'It starts with Joel\'s flask, rolling down the ramp from the stairs.' },
-      { dur: 1.4, lens: 50, chain: [T.trolley, T.valve + 0.3], cam: { pos: [-5.6, 1.0, 1.4], look: [-7.2, 0.6, 2.4] }, sounds: ['slide'], caption: 'It knocks a trolley loose. The trolley clips the sprinkler test valve open.' },
-      { dur: 1.2, lens: 85, chain: [T.chock - 0.5, T.chock + 0.1], cam: { pos: [-0.6, 0.35, 0.3], look: [-1.52, 0.1, -0.67] }, caption: 'One: the water floats the chock out from under the van\'s wheel.' },
+      { dur: 2.2, lens: 35, chain: [T.flask, T.trolley], cam: { pos: [-11.2, 0.5, -0.4], look: [-14.6, 0.7, -1.6] }, to: { pos: [-10.9, 0.6, -0.6], look: [-9.6, 0.2, 0.8] }, sounds: ['drop'], caption: 'It starts with Joel\'s flask, rolling down the ramp from the stairs.' },
+      { dur: 1.4, lens: 28, chain: [T.trolley, T.valve + 0.3], cam: { pos: [-6.0, 1.6, -0.4], look: [-8.2, 0.4, 1.8] }, sounds: ['slide'], caption: 'It knocks a trolley loose. The trolley clips the sprinkler test valve open.' },
+      { dur: 1.2, lens: 35, chain: [T.chock - 0.5, T.chock + 0.1], cam: { pos: [0.2, 1.1, 1.2], look: [-1.6, 0.2, -0.7] }, caption: 'One: the water floats the chock out from under the van\'s wheel.' },
       { dur: 1.5, lens: 24, chain: [T.van, T.van + 1.4], cam: { pos: [3.0, 1.0, -2.4], look: [-3.0, 1.0, -1.25] }, sounds: ['slide'], caption: 'The van starts to roll.' },
-      { dur: 1.2, lens: 50, chain: [T.barrier - 0.3, T.arm + 0.2], cam: { pos: [5.4, 1.2, 1.2], look: [7.4, 1.0, 3.0] }, sounds: ['bang'], caption: 'Two: the trolley hits the barrier. The arm flies up into the sprinkler main.' },
-      { dur: 1.3, lens: 85, chain: [T.arm + 0.5, T.hanger], cam: { pos: [2.0, 1.5, 1.8], look: [9.0, 1.8, 0.6] }, caption: 'The main shakes loose of its hangers.' },
+      { dur: 1.2, lens: 28, chain: [T.barrier - 0.3, T.arm + 0.4], cam: { pos: [4.6, 1.5, 0.6], look: [7.4, 1.4, 3.0] }, sounds: ['bang'], caption: 'Two: the trolley hits the barrier. The arm flies up into the sprinkler main.' },
+      { dur: 1.3, lens: 28, chain: [T.arm + 0.5, T.hanger], cam: { pos: [5.5, 1.3, 2.6], look: [8.5, 2.5, 0.2] }, caption: 'The main shakes loose of its hangers.' },
       { dur: 1.9, lens: 24, chain: [T.sign - 0.1, T.sign + 0.35], ease: 'ramp', cam: { pos: [8.4, 0.6, -0.6], look: [9.2, 1.9, 0.6] }, sounds: ['peg'], caption: 'The PARK sign swings off its hook, over Frank.' },
       { dur: 0.6, lens: 50, chain: [T.sign + 0.35, T.sign + 0.45], cam: { pos: [8.8, 1.6, 2.0], look: [9.2, 1.6, 0.8] }, caption: '' },
     ];
     function live(cut) {
       const F = falls(cut), s = [];
-      s.push({ dur: 2.4, lens: 35, chain: [0, T.trolley], cam: { pos: [-12.0, 0.5, -0.6], look: [-13.5, 0.4, -1.4] }, to: { pos: [-11.5, 0.5, -0.2], look: [-10.8, 0.2, 0.6] }, caption: 'The flask comes down the ramp.' });
-      s.push({ dur: 1.4, lens: 35, chain: [T.trolley, T.valve + 0.2], cam: { pos: [-5.4, 1.1, 0.4], look: [-7.4, 0.6, 2.2] }, caption: cut.root ? 'The trolley rolls, and glances off your wet-floor sign.' : 'The trolley rolls and clips the valve open.' });
+      s.push({ dur: 2.4, lens: 35, chain: [0, T.trolley], cam: { pos: [-11.2, 0.5, -0.4], look: [-14.6, 0.7, -1.6] }, to: { pos: [-10.9, 0.6, -0.6], look: [-9.6, 0.2, 0.8] }, caption: 'The flask comes down the ramp.' });
+      s.push({ dur: 1.4, lens: 28, chain: [T.trolley, T.valve + 0.2], cam: { pos: [-6.0, 1.6, -0.4], look: [-8.2, 0.4, 1.8] }, caption: cut.root ? 'The trolley rolls, and glances off your wet-floor sign.' : 'The trolley rolls and clips the valve open.' });
       if (cut.root) {
-        s.push({ dur: 2.2, lens: 35, chain: [T.valve + 0.2, T.valve + 1.6], cam: { pos: [-5.4, 1.1, 0.4], look: [-7.8, 0.5, 2.0] }, caption: 'The valve never opens. No water. Nothing else moves.' });
+        s.push({ dur: 2.2, lens: 35, chain: [T.valve + 0.2, T.valve + 1.6], cam: { pos: [-6.0, 1.6, -0.4], look: [-8.0, 0.4, 1.9] }, caption: 'The valve never opens. No water. Nothing else moves.' });
         s.push({ dur: 2.4, lens: 50, chain: [T.valve + 1.6, T.valve + 1.8], cam: { pos: [8.7, 1.6, 2.3], look: [9.2, 1.55, 0.8] }, caption: 'Frank turns a page.' });
         return s;
       }
       s.push({ dur: 1.5, lens: 50, chain: [T.chock - 0.6, T.van + 0.4], cam: { pos: [-0.2, 0.6, 1.2], look: [-1.8, 0.3, -0.6] }, caption: cut.a ? 'The water reaches the van, but its wheel is held. It stays put.' : 'The chock skates out. The van starts to roll.' });
-      s.push({ dur: 1.3, lens: 35, chain: [T.barrier - 0.4, T.arm + 0.3], cam: { pos: [5.0, 1.2, 1.0], look: [7.4, 1.0, 3.0] }, caption: cut.b ? 'The trolley hits the barrier, but the arm is locked down.' : 'The trolley hits the barrier. The arm flies up into the main.' });
+      s.push({ dur: 1.3, lens: 28, chain: [T.barrier - 0.4, T.arm + 0.4], cam: { pos: [4.6, 1.5, 0.6], look: [7.4, 1.4, 3.0] }, caption: cut.b ? 'The trolley hits the barrier, but the arm is locked down.' : 'The trolley hits the barrier. The arm flies up into the main.' });
       if (!F) {
         s.push({ dur: 2.4, lens: 50, chain: [T.arm + 0.3, T.arm + 0.5], cam: { pos: [8.7, 1.6, 2.3], look: [9.2, 1.55, 0.8] }, caption: 'The main holds. Frank looks up at the noise, then back at his log.' });
         return s;

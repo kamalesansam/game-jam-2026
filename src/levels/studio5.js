@@ -20,6 +20,7 @@ export default {
   id: 5, room: 'studio', place: 'the studio', person: 'claire', name: 'Claire', clip: 'reach',
   at: [0.4, -0.15], face: [0.4, -0.75], away: [2.6, 2.3],
   start: { a: [3.1, 3.2], b: [3.9, 2.8], look: [0.4, -0.2] },
+  light: { fill: 4.5, reach: 8, ambient: 1.0 },
   cardCam: { pos: [-4.4, 1.55, 3.6], look: [0.6, 1.8, -1.6] },
   card: ['11:20 PM. The studio, top floor.', 'Claire is going over her notes at the low table. The storm leans on the glass.'],
   cardLine: 'Level 5, 11:20 PM',
@@ -40,8 +41,8 @@ export default {
   },
   tasks: {
     route: { type: 'skill', kind: 'The small push', name: 'Route the coaster into the ice bucket', short: 'the coaster', label: 'Coaster on the bar', what: 'turn the spoon, straw and stirrer so the coaster rolls into the ice', at: [-3.2, 1.0, -0.8], stand: [-3.2, 0, 0.35], reach: 1.8, kills: 'root' },
-    tap: { type: 'press', kind: 'An action', name: 'Shut the boiling tap', short: 'the tap', label: 'Boiling tap', what: 'shut the tap\'s lever', at: [-4.35, 1.1, -1.15], stand: [-4.75, 0, -0.15], reach: 1.5, kills: 'b', sounds: ['valve'] },
-    cord: { type: 'press', kind: 'An action', name: 'Tie off the blind cord', short: 'the cord', label: 'Blind cord', what: 'tie off the blinds\' stop cord', at: [5.34, 1.45, -3.9], stand: [5.0, 0, -2.7], reach: 1.6, kills: 'a', sounds: ['switch'] },
+    tap: { type: 'press', kind: 'An action', name: 'Shut the boiling tap', short: 'the tap', label: 'Boiling tap', what: 'shut the tap\'s lever', at: [-4.35, 1.4, -1.15], stand: [-4.75, 0, -0.15], reach: 1.5, kills: 'b', sounds: ['valve'] },
+    cord: { type: 'press', kind: 'An action', name: 'Tie off the blind cord', short: 'the cord', label: 'Blind cord', what: 'tie off the blinds\' stop cord', at: [5.34, 1.45, -3.9], stand: [4.5, 0, -3.0], reach: 1.6, kills: 'a', sounds: ['switch'] },
     claire: { type: 'talk', kind: 'A character', name: 'Talk Claire away from the table', short: 'Claire', label: 'Claire', kills: 'away' },
   },
   talk: {
@@ -77,7 +78,15 @@ export default {
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshStandardMaterial({ color: 0x15171b, emissive: new THREE.Color(0.2, 0.6, 1.0), emissiveIntensity: 0.05, roughness: 0.3 }));
     panel.rotation.x = -Math.PI / 2; panel.position.set(-2.3, 0.004, 0.3); room.group.add(panel);
     const falls = (cut) => !cut.root && !(cut.a && cut.b);
+    // the blinds' stop cord by the glass, and the cleat it gets tied off on
+    const cordM = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 1.6, 8), new THREE.MeshStandardMaterial({ color: 0xf2ede2, roughness: 0.7 }));
+    cordM.position.set(5.34, 1.65, -3.88); room.group.add(cordM);
+    const pull = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.06, 12), new THREE.MeshStandardMaterial({ color: 0xb8b0a0, roughness: 0.5 })); pull.position.set(5.34, 0.82, -3.88); room.group.add(pull);
+    const cleat = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.03), new THREE.MeshStandardMaterial({ color: 0xb8bcc2, metalness: 1, roughness: 0.3 }));
+    cleat.position.set(5.34, 1.45, -3.86); room.group.add(cleat);
+    const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(0.018, 0.005, 32, 6), cordM.material); knot.position.set(5.34, 1.47, -3.85); knot.visible = false; room.group.add(knot);
     function pose(t, cut) {
+      knot.visible = !!cut.a;
       if (cut.root) { const c = reset('coaster'), b = rest.ice_bucket; if (c && b) c.position.set(b.p.x, b.p.y + 0.1, b.p.z); }
       else if (!cut.moved.has('coaster')) {
         const c = reset('coaster');
@@ -109,7 +118,7 @@ export default {
     const film = [
       { dur: 1.2, lens: 28, chain: [-0.3, 0], cam: { pos: [-1.2, 1.7, 3.0], look: [0.4, 1.4, -1.2] }, to: { pos: [-1.0, 1.7, 2.8], look: [0.4, 1.4, -1.2] }, sounds: ['bang'], caption: 'A vision. 11:20 PM, the studio on the top floor.' },
       { dur: 1.8, lens: 50, chain: [0, 0.2], cam: { pos: [0.4, 1.55, -2.0], look: [0.4, 1.3, -0.15] }, to: { pos: [0.4, 1.55, -1.9], look: [0.4, 1.3, -0.15] }, caption: 'Claire, bent over her notes at the low table.' },
-      { dur: 2.2, lens: 85, chain: [T.coaster, T.panel], ease: 'ramp', cam: { pos: [-1.7, 1.05, 0.2], look: [-2.35, 0.7, -0.2] }, sounds: ['drop'], caption: 'It starts with a coaster, one millimetre over the edge of the bar. The pipes knock.' },
+      { dur: 2.2, lens: 35, chain: [T.coaster, T.panel], ease: 'ramp', cam: { pos: [-1.3, 1.4, 0.9], look: [-2.4, 0.8, -0.3] }, to: { pos: [-1.3, 1.4, 0.9], look: [-2.35, 0.4, 0.0] }, sounds: ['drop'], caption: 'It starts with a coaster, one millimetre over the edge of the bar. The pipes knock.' },
       { dur: 1.6, lens: 35, chain: [T.blinds, T.blinds + 1.2], cam: { pos: [0.0, 1.6, 1.0], look: [5.0, 1.8, -1.6] }, sounds: ['slide'], caption: 'It lands on the floor panel. The night scene runs: every blind comes down.' },
       { dur: 1.3, lens: 50, chain: [T.tap, T.bucket + 0.4], cam: { pos: [-2.6, 1.5, 0.3], look: [-4.1, 1.1, -1.05] }, sounds: ['steam'], caption: 'And the water comes back on through the boiling tap Claire left open.' },
       { dur: 1.2, lens: 50, chain: [T.cord - 0.4, T.cord], cam: { pos: [3.8, 1.5, -2.6], look: [5.3, 1.45, -4.1] }, caption: 'One: the last blind drags the roof vent\'s pull cord.' },
@@ -119,7 +128,7 @@ export default {
     ];
     function live(cut) {
       const F = falls(cut), s = [];
-      s.push({ dur: 1.6, lens: 50, chain: [-0.2, T.panel + 0.1], cam: { pos: [-1.6, 1.15, 0.6], look: [-2.4, 0.6, -0.2] }, sounds: ['bang'], caption: cut.root ? 'The pipes knock. The coaster is already in the ice bucket, where you sent it.' : 'The pipes knock. The coaster drops onto the floor panel.' });
+      s.push({ dur: 1.6, lens: 35, chain: [-0.2, T.panel + 0.1], cam: { pos: [-1.3, 1.4, 0.9], look: [-2.4, 0.8, -0.3] }, to: { pos: [-1.3, 1.4, 0.9], look: [-2.35, 0.4, 0.0] }, sounds: ['bang'], caption: cut.root ? 'The pipes knock. The coaster is already in the ice bucket, where you sent it.' : 'The pipes knock. The coaster drops onto the floor panel.' });
       if (cut.root) {
         s.push({ dur: 2.4, lens: 50, chain: [T.panel + 0.1, T.panel + 0.3], cam: { pos: [0.4, 1.55, -2.0], look: [0.4, 1.3, -0.15] }, caption: 'The panel never wakes. Claire turns a page.' });
         return s;
@@ -235,6 +244,7 @@ export default {
       frame() {},
     };
     route.reset();
-    return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), film, live, events, skills: { route } };
+    const frame = (dt, time, c) => { if (c.phase === 'read' || c.phase === 'card') knot.visible = !!c.done.cord; };
+    return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), film, live, events, skills: { route }, frame };
   },
 };

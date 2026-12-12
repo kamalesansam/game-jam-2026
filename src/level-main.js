@@ -58,7 +58,9 @@ loadStep(loadTotal - 2, 'Setting the chain');
 const level = await makeChainLevel({ cfg, room, play, scene, camera, renderer, cinema });
 loadStep(loadTotal - 1, 'Almost there');
 // a soft fill riding with the camera, the way a crew lights faces in a dark room; it reaches only a few metres
-const fill = new THREE.PointLight(0xdfe6ff, 1.4, 4.5, 2); scene.add(fill);
+const lit = cfg.light || {};
+const fill = new THREE.PointLight(0xdfe6ff, lit.fill ?? 1.4, lit.reach ?? 4.5, 2); scene.add(fill);
+if (lit.ambient) scene.add(new THREE.HemisphereLight(0xc8d4ff, 0x2a2622, lit.ambient));
 
 // the waiting view, before Enter
 const wait = room.cameras.hero || Object.values(room.cameras)[0];
@@ -74,8 +76,9 @@ async function begin() {
   room.group.traverse((m) => { if (m.isMesh && !m.userData.keepShadow) m.castShadow = false; });   // the light is baked in: only people and loose things cast live shadows
   renderer.shadowMap.autoUpdate = true;
   play.input.lock();
-  if (!q.has('nofilm')) await showChapter(CHAPTERS[name]);
-  level.start({ film: !q.has('nofilm') });
+  // Space or Escape on the chapter card skips the vision, the same as the other chapters
+  const card = q.has('nofilm') ? null : await showChapter(CHAPTERS[name]);
+  level.start({ film: !q.has('nofilm') && !(card && card.skip) });
 }
 play.input.onLockLost = () => { if (play.active && !level.st.skill) level.pause(true); };
 addEventListener('blur', () => { if (play.active) level.pause(true); });

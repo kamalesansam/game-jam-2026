@@ -21,11 +21,11 @@ const lerp = THREE.MathUtils.lerp;
 // The bench station (flat_bench at -0.5, 0, 2.55 carries its own uprights). Heights are bar centres.
 const B = {
   x: -0.47, z: 2.24,          // the bar's centre over Joel's chest
-  hooks: 0.81, top: 1.16, chest: 0.68, throat: 0.53,
+  hooks: 0.81, top: 1.16, chest: 0.68, throat: 0.61,   // throat: the bar resting on his neck, not through it
   pad: 0.47,                  // the bench pad's top
   half: 1.1, sleeve: 0.66,    // half the bar's length; where the sleeves start
   pinX: 0.58, pinZ: [1.86, 2.7], holes: Array.from({ length: 18 }, (_, i) => 0.26 + i * 0.04),
-  pinOk: [0.55, 0.665],       // where the top of a safety arm has to be: under the rep, over his throat
+  pinOk: [0.6, 0.665],        // where the top of a safety arm has to be: under the rep, over his throat
 };
 const pinTop = (h) => h + 0.025;
 const pinGood = (h) => pinTop(h) >= B.pinOk[0] && pinTop(h) <= B.pinOk[1];
@@ -74,7 +74,8 @@ function rebuildRack(room) {
 export default {
   id: 3, room: 'gym', place: 'the gym', person: 'joel', name: 'Joel', clip: 'idle',
   at: [B.x, B.z + 1.35], face: [B.x, B.z + 3], away: [-2.6, 3.4],
-  start: { a: [2.9, 2.9], b: [3.8, 2.5], look: [B.x, B.z] },
+  start: { a: [2.6, 0.0], b: [3.2, -0.35], look: [B.x, B.z] },
+  light: { fill: 4.0, reach: 7, ambient: 0.9 },   // the gym is dark: a little more light rides with the camera
   cardCam: { pos: [1.6, 1.5, 0.6], look: [B.x, 0.7, B.z] },
   card: ['11:16 PM. The gym, ninth floor.', 'Joel is benching alone. Earbuds in, no spotter.'],
   cardLine: 'Level 3, 11:16 PM',
@@ -95,10 +96,10 @@ export default {
     },
   },
   tasks: {
-    collar: { type: 'press', kind: 'An object', name: 'Clip the collar back on the bar', short: 'the collar', label: 'Spring collar', what: 'clip the collar onto the bar', at: [B.x - 0.78, B.hooks, B.z], stand: [B.x - 0.95, 0, B.z + 0.75], reach: 1.5, kills: 'root', sounds: ['locked'] },
-    phone: { type: 'press', kind: 'An object', name: 'Turn Joel\'s phone face down', short: 'the phone', label: 'Joel\'s phone', what: 'turn the phone face down', at: [B.x + 0.92, 0.02, 1.72], stand: [B.x + 1.35, 0, 1.4], reach: 1.4, kills: 'a', sounds: ['tray'] },
-    pins: { type: 'skill', kind: 'The small push', name: 'Set the safety arms', short: 'the safety arms', label: 'Safety arms', what: 'set the safety arms at the right height', at: [B.x + B.pinX, 0.5, B.z + 0.2], stand: [B.x + 1.15, 0, B.z + 0.55], reach: 1.5, kills: 'b' },
-    joel: { type: 'talk', kind: 'A character', name: 'Talk Joel off the bench', short: 'Joel', label: 'Joel', kills: 'away' },
+    collar: { type: 'press', kind: 'An object', name: 'Clip the collar back on the bar', short: 'the collar', label: 'Spring collar', what: 'clip the collar onto the bar', at: [B.x - 0.78, B.hooks, B.z], stand: [-1.9, 0, 1.5], reach: 1.5, kills: 'root', sounds: ['locked'] },
+    phone: { type: 'press', kind: 'An object', name: 'Turn Joel\'s phone face down', short: 'the phone', label: 'Joel\'s phone', what: 'turn the phone face down', at: [B.x + 1.12, 0.02, 1.6], stand: [1.4, 0, 1.6], reach: 1.4, kills: 'a', sounds: ['tray'] },
+    pins: { type: 'skill', kind: 'The small push', name: 'Set the safety arms', short: 'the safety arms', label: 'Safety arms', what: 'set the safety arms at the right height', at: [B.x + B.pinX, 0.5, B.z + 0.2], stand: [1.0, 0, 1.25], reach: 1.5, kills: 'b' },
+    joel: { type: 'talk', kind: 'A character', name: 'Talk Joel off the bench', short: 'Joel', label: 'Joel', at: [B.x, 0.95, B.z - 0.45], stand: [B.x + 0.75, 0, B.z + 0.55], kills: 'away' },
   },
   talk: {
     open: ['One more set. I am going for a new best.', 'Spotter? Nah, I do this every night.', 'Do not touch the music, it is my zone.', 'If my phone goes, ignore it.'],
@@ -150,7 +151,7 @@ export default {
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.142), new THREE.MeshBasicMaterial({ color: 0x0b0d10, fog: false }));
     screen.rotation.x = -Math.PI / 2; screen.position.y = 0.0051; phone.add(screen);
     const glow = new THREE.PointLight(0x9cc8ff, 0, 1.6, 2); glow.position.y = 0.15; phone.add(glow);
-    phone.position.fromArray([B.x + 0.92, 0.005, 1.72]); phone.rotation.y = 0.4;
+    phone.position.fromArray([B.x + 1.12, 0.005, 1.6]); phone.rotation.y = 0.4;
 
     // the safety arms: two steel arms either side of the bench on uprights with a row of holes
     const arms = [], ARM_LEN = B.pinZ[1] - B.pinZ[0];
@@ -170,10 +171,10 @@ export default {
 
     // ------------------------------------------------------------ the night, as a pure function of chain time
     const T = { lift: 0, rep0: 0.4, rep: 2.2, phone: 7.0, turn: 7.1, dip: 7.5, slide: 7.65, off: 8.0, tip: 8.05, drop: 8.45, freeze: 9.3 };
-    const S = { y: B.hooks, tilt: 0, dz: 0, creep: 0, slide: 0, drop: 0, head: 0, lit: 0, down: false, collar: false, pin: B.holes[0], joel: true };
+    const S = { y: B.hooks, tilt: 0, dz: 0, creep: 0, slide: 0, drop: 0, grab: 0, head: 0, lit: 0, down: false, collar: false, pin: B.holes[0], joel: true };
     const skillPin = { h: B.holes[0] };
     function compute(t, cut) {
-      Object.assign(S, { y: B.hooks, tilt: 0, dz: 0, creep: 0, slide: 0, drop: 0, head: 0, lit: 0, down: !!cut.a, collar: !!cut.root, pin: cut.b ? skillPin.h : B.holes[0], joel: !cut.away });
+      Object.assign(S, { y: B.hooks, tilt: 0, dz: 0, creep: 0, slide: 0, drop: 0, grab: 0, head: 0, lit: 0, down: !!cut.a, collar: !!cut.root, pin: cut.b ? skillPin.h : B.holes[0], joel: !cut.away });
       if (t < 0 || cut.away) return;
       S.y = lerp(B.hooks, B.top, ease(span(t, 0, T.rep0)));
       if (t >= T.rep0) { const n = (t - T.rep0) / T.rep, u = n % 1; S.y = B.top - (B.top - B.chest) * Math.sin(Math.PI * u) ** 2; if (!cut.root) S.creep = 0.012 * Math.min(n, 3.3); }
@@ -193,7 +194,9 @@ export default {
         const k = span(t, T.tip, T.drop), floor = cut.b ? pinTop(skillPin.h) + 0.016 : B.throat;
         S.tilt = lerp(0.14, cut.b ? -0.12 : -0.34, ease(k));
         S.y = lerp(B.chest + 0.02, floor, fall(k));
-        S.dz = (cut.b ? -0.04 : -0.14) * ease(k);
+        S.dz = (cut.b ? -0.04 : -0.2) * ease(k);
+        S.grab = ease(k);                                     // his hands close in on the bar to push it off
+        S.head = lerp(0.9, 0.25, ease(k));                    // and his face comes back round from the phone
       }
     }
     const tmp = new THREE.Vector3(), q = new THREE.Quaternion();
@@ -250,7 +253,7 @@ export default {
       for (const [s, side] of [['L', 1], ['R', -1]]) {
         const b = bones[s];
         // hands on the bar a shoulder-and-a-half apart; elbows out and down
-        const grip = W().set(side * 0.42, 0, 0).applyMatrix4(bar.matrixWorld);
+        const grip = W().set(side * (0.42 - 0.18 * S.grab), 0.03 * S.grab, 0).applyMatrix4(bar.matrixWorld);
         ik(b.upper, b.fore, b.hand, grip, W().set(side * 0.7, -0.7, 0.1));
         // feet planted on the floor either side of the bench, knees up
         ik(b.thigh, b.calf, b.foot, W().set(B.x + side * 0.3, 0.09, B.z + 0.95), W().set(side * 0.2, 1, 0.4));
@@ -266,12 +269,12 @@ export default {
       wide: { pos: [1.6, 1.65, 3.6], look: [B.x, 0.6, B.z] },
       joel: { pos: [B.x + 1.5, 1.2, B.z + 0.9], look: [B.x, 0.75, B.z + 0.3] },
       collar: { pos: [B.x - 1.35, 0.32, B.z + 0.5], look: [B.x - 0.95, 0.04, B.z - 0.05] },
-      plates: { pos: [B.x - 1.9, 1.15, B.z + 0.7], look: [B.x - 0.85, 1.0, B.z] },
+      plates: { pos: [B.x - 1.6, 1.5, B.z + 1.4], look: [B.x - 0.8, 1.0, B.z] },
       arms: { pos: [B.x + 1.35, 0.38, B.z + 0.7], look: [B.x + B.pinX, 0.28, B.z] },
-      phone: { pos: [B.x + 1.9, 1.0, 1.1], look: [B.x + 0.4, 0.22, 1.72] },
+      phone: { pos: [B.x + 0.9, 1.9, B.z + 0.6], look: [B.x + 0.65, 0.2, 1.7] },   // from above his knees: his face, the bar and the phone
       slide: { pos: [B.x - 0.1, 1.6, B.z + 1.6], look: [B.x - 0.9, 0.6, B.z] },
       drop: { pos: [B.x + 1.6, 1.0, B.z + 0.7], look: [B.x, 0.6, B.z - 0.1] },
-      wide2: { pos: [1.6, 1.65, 3.6], look: [B.x, 0.45, B.z] },
+      wide2: { pos: [B.x + 0.9, 2.3, B.z + 1.2], look: [B.x, 0.5, B.z - 0.2] },   // high, so no upright crosses him
       pinned: { pos: [B.x + 1.1, 0.85, B.z - 0.2], look: [B.x, 0.6, B.z] },
     };
     // a work light over the bench, so the vision can be read
@@ -292,9 +295,9 @@ export default {
       { dur: 1.1, lens: 24, chain: [-0.3, -0.1], cam: CAM.wide, shake: 0.02, sounds: ['surge'], caption: 'A vision. 11:16 PM, the gym on the ninth floor.' },
       { dur: 2.2, lens: 35, chain: [0, T.rep0 + T.rep], cam: CAM.joel, caption: 'Joel, benching alone. Earbuds in. No spotter.' },
       { dur: 1.8, lens: 50, chain: [T.rep0 + T.rep, T.rep0 + T.rep * 1.5], cam: CAM.collar, caption: 'It starts with a spring collar. A 30-gram clip, on the floor where it fell.' },
-      { dur: 2.0, lens: 85, chain: [T.rep0 + T.rep * 1.5, T.phone - 0.1], cam: CAM.plates, caption: 'Without it, the plates on the left creep out a little with every rep.' },
+      { dur: 2.0, lens: 35, chain: [T.rep0 + T.rep * 1.5, T.phone - 0.1], cam: CAM.plates, caption: 'Without it, the plates on the left creep out a little with every rep.' },
       { dur: 1.6, lens: 35, chain: [T.phone - 0.1, T.phone - 0.1], cam: CAM.arms, caption: 'The safety arms are in the lowest hole, where he left them after squats.' },
-      { dur: 1.4, lens: 50, chain: [T.phone - 0.1, T.turn + 0.3], cam: CAM.phone, sounds: ['switch'], caption: 'Rep eight. His phone lights up beside his head. He turns to look.' },
+      { dur: 1.4, lens: 35, chain: [T.phone - 0.1, T.turn + 0.3], cam: CAM.phone, sounds: ['switch'], caption: 'Rep eight. His phone lights up beside his head. He turns to look.' },
       { dur: 1.3, lens: 28, chain: [T.turn + 0.3, T.off + 0.2], ease: 'ramp', cam: CAM.slide, sounds: ['slide'], caption: 'The bar dips to the left. The loose plates slide off.' },
       { dur: 1.6, lens: 24, chain: [T.off + 0.2, T.drop + 0.1], ease: 'ramp', cam: CAM.drop, shake: 0.02, caption: 'The bar see-saws, and the heavy side comes down on his throat.' },
       { dur: 1.8, lens: 35, chain: [T.drop + 0.1, T.freeze], cam: CAM.wide2, caption: 'Earbuds in, the gym empty. Nobody hears.' },
@@ -307,13 +310,13 @@ export default {
         return s;
       }
       s.push({ dur: 2.0, lens: 35, chain: [0, T.rep0 + T.rep], cam: CAM.joel, caption: 'Joel starts his set.' });
-      s.push({ dur: 1.6, lens: 85, chain: [T.rep0 + T.rep, T.phone - 0.1], cam: CAM.plates, caption: cut.root ? 'The collar holds the plates tight.' : 'The left plates creep out with every rep.' });
+      s.push({ dur: 1.6, lens: 35, chain: [T.rep0 + T.rep, T.phone - 0.1], cam: CAM.plates, caption: cut.root ? 'The collar holds the plates tight.' : 'The left plates creep out with every rep.' });
       if (cut.root || cut.a) {
-        s.push({ dur: 1.8, lens: 50, chain: [T.phone - 0.1, T.dip + 0.8], cam: CAM.phone, caption: cut.a ? 'His phone buzzes face down. He never looks.' : 'His phone lights up. He turns, the bar wobbles, and he steadies it.' });
+        s.push({ dur: 1.8, lens: 35, chain: [T.phone - 0.1, T.dip + 0.8], cam: CAM.phone, caption: cut.a ? 'His phone buzzes face down. He never looks.' : 'His phone lights up. He turns, the bar wobbles, and he steadies it.' });
         s.push({ dur: 2.4, lens: 35, chain: [T.dip + 0.8, T.freeze], cam: CAM.joel, caption: 'He finishes the set and racks the bar.' });
         return s;
       }
-      s.push({ dur: 1.3, lens: 50, chain: [T.phone - 0.1, T.turn + 0.3], cam: CAM.phone, caption: 'His phone lights up. He turns to look.' });
+      s.push({ dur: 1.3, lens: 35, chain: [T.phone - 0.1, T.turn + 0.3], cam: CAM.phone, caption: 'His phone lights up. He turns to look.' });
       s.push({ dur: 1.3, lens: 28, chain: [T.turn + 0.3, T.off + 0.2], ease: 'ramp', cam: CAM.slide, caption: 'The bar dips. The loose plates slide off.' });
       s.push({ dur: 1.6, lens: 24, chain: [T.off + 0.2, T.drop + 0.1], ease: 'ramp', cam: CAM.drop, shake: 0.015, caption: cut.b ? 'The bar comes down, onto the safety arms.' : 'The bar comes down.' });
       if (cut.b) s.push({ dur: 2.4, lens: 50, chain: [T.drop + 0.1, T.freeze], cam: CAM.pinned, caption: 'It stops a hand\'s width above his throat. Joel slides out from under it.' });
