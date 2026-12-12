@@ -12,7 +12,7 @@ import { coins } from '../story/coins.js';
 import { makeTalk } from '../story/talk.js';
 import '../story/story.css';
 import { makeWeigh } from './weigh.js';
-import { makeMarks, markLoose } from '../engine/interact-mark.js';
+import { makeMarks } from '../engine/interact-mark.js';
 
 // Level 1, the glass skywalk, 24 floors up. Design: docs/superpowers/specs (draft 5), section "Level 1".
 // The collapse is one continuous chain. Every moving thing is posed from the chain clock alone (pose(t)), with each
@@ -164,11 +164,10 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // long hair swings after the body has been posed (the avatar thread's hair bones; inert on a model without them)
   const sways = [player, partner, ...crowd].map((a) => [a, new HairSway(a.look.model)]);
   // ------------------------------------------------------------ E badges over everything you can use
-  const marks = makeMarks(scene);
+  const marks = makeMarks(scene, camera);
   const weighing = () => st.phase === 'weigh' && weigh.active && !weigh.ended;
   for (const s of strangers) marks.add('w-' + s.a.id, { at: () => s.a.pos, lift: 2.1, when: weighing, near: () => weigh.following === s.a || (!weigh.following && weigh.nearest() === s.a) });
-  if (parts.sw_pebble) marks.add('pebble', { at: parts.sw_pebble, lift: -0.16, when: () => weighing() && !weigh.following, near: pebbleAimed, size: 0.15 });
-  markLoose(marks, play, () => st.phase === 'weigh' || st.phase === 'live');
+  if (parts.sw_pebble) marks.add('pebble', { at: parts.sw_pebble, lift: -0.16, when: () => weighing() && !weigh.following, near: pebbleAimed, range: 2.6, size: 0.15 });
   const portraits = new Map();
   const portrait = (a) => { if (!portraits.has(a)) portraits.set(a, portraitOf(renderer, a.look)); return portraits.get(a); };
 

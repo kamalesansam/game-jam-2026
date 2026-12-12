@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 
 // The E badge: a small key cap that floats over everything the player can use.
-// It is always there while its object can be used, dim from afar and bright once the player is within reach,
-// so the room says what can be touched without a word on screen. It fades out with the chapter.
+// It shows only on things that do something when used, and only when the player is close (range, 1.6 m by default)
+// and looking its way (within 35 degrees of the view). It is dim until the thing is in reach, then bright.
+// It fades out with the chapter.
 //
-//   const marks = makeMarks(scene);
+//   const marks = makeMarks(scene, camera);
 //   marks.add('grace', { at: () => grace.pos, lift: 2.05, reach: 1.6, when: () => st.phase === 'read' });
 //   marks.update(dt, player.pos);     // once a frame
 //   marks.show(false);                // the chapter ends: everything fades
 //
 // at: a Vector3, an Object3D (its world position) or a function returning a Vector3. lift: metres above that point.
-// reach: how near the player must be for the badge to light up, or near: () => bool for a custom test (aiming, say).
+// range: how near (metres, on the floor) before it shows at all. reach: how near for it to light up, or
+// near: () => bool for a custom test (aiming, say).
 // when: () => bool, whether the thing can be used right now. A badge that cannot be used fades away.
 
 function badgeTexture() {
@@ -37,10 +39,12 @@ function badgeTexture() {
   return t;
 }
 
-export function makeMarks(scene) {
+const VIEW = Math.cos(35 * Math.PI / 180);   // the badge shows only within 35 degrees of where the camera looks
+
+export function makeMarks(scene, camera) {
   const tex = badgeTexture();
   const list = new Map();
-  const p = new THREE.Vector3();
+  const p = new THREE.Vector3(), view = new THREE.Vector3(), to = new THREE.Vector3();
   let shown = 1, want = 1, time = 0;
 
   const where = (m, out) => {
@@ -51,13 +55,13 @@ export function makeMarks(scene) {
   };
 
   const api = {
-    add(id, { at, lift = 0.3, reach = 1.2, near = null, when = () => true, size = 0.17 } = {}) {
+    add(id, { at, lift = 0.3, reach = 1.2, range = 1.6, near = null, when = () => true, size = 0.17 } = {}) {
       api.remove(id);
       const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, opacity: 0, fog: false, toneMapped: false });
       const sprite = new THREE.Sprite(mat);
       sprite.renderOrder = 999; sprite.scale.setScalar(size); sprite.visible = false; sprite.frustumCulled = false;
       scene.add(sprite);
-      list.set(id, { id, at, lift, reach, near, when, size, sprite, k: 0, lit: 0 });
+      list.set(id, { id, at, lift, reach, range, near, when, size, sprite, k: 0, lit: 0 });
       return api;
     },
     remove(id) {
@@ -71,18 +75,22 @@ export function makeMarks(scene) {
     update(dt, playerPos) {
       time += dt;
       shown += (want - shown) * Math.min(1, dt * 4);
+      if (camera) camera.getWorldDirection(view);
       for (const m of list.values()) {
         let use = false;
         try { use = !!m.when(); } catch { use = false; }
-        m.k += ((use ? 1 : 0) - m.k) * Math.min(1, dt * 6);
-        if (!use && m.k < 0.01) { m.sprite.visible = false; m.lit = 0; continue; }
         where(m, p);
+        // close enough, and in front of the camera
+        if (use && playerPos && Math.hypot(p.x - playerPos.x, p.z - playerPos.z) > m.range) use = false;
+        if (use && camera && to.copy(p).sub(camera.position).normalize().dot(view) < VIEW) use = false;
+        m.k += ((use ? 1 : 0) - m.k) * Math.min(1, dt * 8);
+        if (!use && m.k < 0.01) { m.sprite.visible = false; m.lit = 0; continue; }
         const inReach = use && (m.near ? !!m.near() : (playerPos ? Math.hypot(p.x - playerPos.x, p.z - playerPos.z) < m.reach : false));
         m.lit += ((inReach ? 1 : 0) - m.lit) * Math.min(1, dt * 8);
         const bob = Math.sin(time * 2.4 + m.size * 40) * 0.012 + m.lit * Math.sin(time * 6) * 0.006;
         m.sprite.position.set(p.x, p.y + bob, p.z);
         m.sprite.scale.setScalar(m.size * (1 + 0.3 * m.lit));
-        m.sprite.material.opacity = shown * m.k * (0.5 + 0.5 * m.lit);
+        m.sprite.material.opacity = shown * m.k * (0.6 + 0.4 * m.lit);
         m.sprite.visible = m.sprite.material.opacity > 0.01;
       }
     },
@@ -90,27 +98,4 @@ export function makeMarks(scene) {
     dispose() { api.clear(); tex.dispose(); },
   };
   return api;
-}
-
-// E on a loose thing (a crate, a stool): give it a shove away from the person, the way a foot would
-export function shoveNearest(play, actor, reach = 1.0) {
-  const items = play.loose && play.loose.items; if (!items || !items.length) return false;
-  const p = new THREE.Vector3(), q = new THREE.Quaternion();
-  let best = null, bd = reach;
-  for (const it of items) { play.physics.pose(it.body, p, q); const d = Math.hypot(p.x - actor.pos.x, p.z - actor.pos.z); if (d < bd) { bd = d; best = it; } }
-  if (!best) return false;
-  play.physics.pose(best.body, p, q);
-  const dx = p.x - actor.pos.x, dz = p.z - actor.pos.z, d = Math.hypot(dx, dz) || 1;
-  play.physics.release(best.body, [(dx / d) * 2.4, 0.9, (dz / d) * 2.4], [dz / d * 3, 0, -dx / d * 3]);
-  return true;
-}
-
-// marks for every loose thing in the room, lit when the player is within a shove
-export function markLoose(marks, play, when) {
-  const items = (play.loose && play.loose.items) || [];
-  const p = new THREE.Vector3(), q = new THREE.Quaternion();
-  for (const it of items) {
-    const at = () => { play.physics.pose(it.body, p, q); return p; };
-    marks.add('loose-' + it.name, { at, lift: 0.55, reach: 1.0, when, size: 0.14 });
-  }
 }

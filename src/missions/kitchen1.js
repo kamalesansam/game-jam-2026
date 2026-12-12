@@ -8,7 +8,7 @@ import { makeChainPhysics } from './kitchen1-physics.js';
 import { coins } from '../story/coins.js';
 import { makeTalk } from '../story/talk.js';
 import { failure } from '../story/failure.js';
-import { makeMarks, markLoose, shoveNearest } from '../engine/interact-mark.js';
+import { makeMarks } from '../engine/interact-mark.js';
 import '../story/story.css';
 
 // Mission 1, the cafe kitchen. Spec: docs/specs/mission-1-kitchen.md.
@@ -281,7 +281,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     drip: { obj: P.board, what: 'cutting board', from: boardFrom, to: boardTo, turn: 0.25, hit: 'box' },
     skillet: { obj: P.skillet, what: 'skillet', from: skilletFrom, to: skilletSafe, turn: 0.5, hit: 'pans' },
   };
-  // what the player is looking at, within a throw
+  // what the player is looking at, within a throw (the E over it shows from the same distance)
+  const THROW = 1.8;
   function aimed() {
     if (st.phase !== 'read' || st.chat || st.throwing || st.sliding) return null;
     camera.getWorldDirection(tmp2);
@@ -289,7 +290,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     for (const [id, tg] of Object.entries(TARGETS)) {
       if (st.fixed[id] || !tg.obj || !tg.to) continue;
       tg.obj.getWorldPosition(tmp); tmp.y += 0.03;
-      if (Math.hypot(tmp.x - player.pos.x, tmp.z - player.pos.z) > 3.6) continue;
+      if (Math.hypot(tmp.x - player.pos.x, tmp.z - player.pos.z) > THROW) continue;
       const a = Math.acos(Math.min(1, tmp.sub(camera.position).normalize().dot(tmp2)));
       if (a < bestA) { bestA = a; best = id; }
     }
@@ -322,13 +323,12 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     }
   }
   // ------------------------------------------------------------ E badges over everything you can use
-  const marks = makeMarks(scene);
+  const marks = makeMarks(scene, camera);
   const planning = () => st.phase === 'read' && !st.throwing && !st.sliding && !st.chat;
-  marks.add('board', { at: () => (P.board ? P.board.getWorldPosition(tmp3) : stripAt), lift: 0.16, when: () => planning() && !st.fixed.drip && !!P.board, near: () => aimed() === 'drip' });
-  marks.add('skillet', { at: () => P.skillet.getWorldPosition(tmp3), lift: 0.22, when: () => planning() && !st.fixed.skillet, near: () => aimed() === 'skillet' });
+  marks.add('board', { at: () => (P.board ? P.board.getWorldPosition(tmp3) : stripAt), lift: 0.16, range: THROW, when: () => planning() && !st.fixed.drip && !!P.board, near: () => aimed() === 'drip' });
+  marks.add('skillet', { at: () => P.skillet.getWorldPosition(tmp3), lift: 0.22, range: THROW, when: () => planning() && !st.fixed.skillet, near: () => aimed() === 'skillet' });
   marks.add('grace', { at: () => grace.pos, lift: 2.05, when: () => planning() && !st.fixed.grace, near: () => nearGrace() });
   marks.add('breaker', { at: breakerAt, lift: 0.22, when: () => st.phase === 'live' && st.cut.breaker === null && !st.root && st.t < T.breaker, near: breakerInReach });
-  markLoose(marks, play, () => st.phase === 'read' || st.phase === 'live');
   const graceAway = [room.data.door ? room.data.door.pos[0] : 3.2, 0, (room.data.door ? room.data.door.pos[2] : 4) - 0.6];
 
   // ------------------------------------------------------------ getting about: round the island, never through it
@@ -512,10 +512,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (st.phase === 'live') {
       const t = st.t;
       stepGrace(dt, true); stepPartner(dt);
-      if (input.hit('KeyE') && !player.locked) {   // E at the breaker cuts the power; anywhere else it shoves a crate
-        if (st.cut.breaker === null && !st.root && breakerInReach()) cutPower(t);
-        else shoveNearest(play, player);
-      }
+      if (input.hit('KeyE') && !player.locked && st.cut.breaker === null && !st.root && breakerInReach()) cutPower(t);   // E at the breaker cuts the power
       cues(t - dt, t, st.cut);
       const { falls } = pose(t, st.cut);
       if (st.root && t >= T.strip + 1.4) { enter('saved'); return; }
@@ -539,13 +536,12 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   st.rewind = false;
 
   const nearGrace = () => Math.hypot(player.pos.x - grace.pos.x, player.pos.z - grace.pos.z) < 1.6;
-  // E in the planning time: flick a sugar cube at what you are looking at, or talk to Grace, or shove a crate
+  // E in the planning time: flick a sugar cube at what you are looking at, or talk to Grace
   function interact() {
     if (st.phase !== 'read' || st.chat || st.throwing || st.sliding) return;
     const id = aimed();
     if (id) { throwAt(id); return; }
-    if (nearGrace()) { openChat(); return; }
-    shoveNearest(play, player);   // a crate or a stool in reach: a shove
+    if (nearGrace()) openChat();
   }
   function done(id) {
     st.fixed[id] = true; drawPanel(); say('fixed ' + id); st.said = null;
