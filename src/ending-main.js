@@ -95,7 +95,7 @@ const saved = people();
 for (const p of PEOPLE) mark(p.id, saved[p.id + 'At'] || TIMES[p.id]);
 const credits = makeCredits({
   cast: PEOPLE.map((p) => ({ id: p.id, name: p.name, time: saved[p.id + 'At'] || TIMES[p.id] })),
-  team: [['Story and direction', 'Sam'], ['Voices, spoken lines, second version', 'Tanu'], ['Code, scenes and sound', 'Claude, under Sam\'s direction']],
+  team: [['Made by', 'Sam Kamalesan, Tanushka V'], ['Code, scenes and sound', 'Claude, under their direction']],   // (the owner's wording, as on the menu's credits screen)
   onAgain: () => { try { localStorage.removeItem('bat.people'); } catch { /* nothing kept */ } location.assign('/skywalk.html?play'); },
   onMenu: () => location.assign('/'),
 });

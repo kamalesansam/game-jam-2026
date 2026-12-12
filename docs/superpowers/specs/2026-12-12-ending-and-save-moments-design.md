@@ -55,7 +55,7 @@ A close shot of the pebble in the lead's palm, one raindrop on it. Cut to black.
 ### E4. Credits (about 60 s, skippable)
 
 Over the slow pull-out:
-1. The roll-call: the six faces side by side, each with the time they were saved (11:11, 11:14, 11:16...).
+1. The roll-call: the six faces side by side with their names (no clock times: owner, 13 Dec).
 2. The team, then the credits and AI disclosure from `CREDITS.md` (one source, so the screen and the file never disagree).
 3. Buttons at the end: `Play again` and `Menu`. Reaching the ending stores `end` in `bat.saved`, and the menu then shows an "Ending" entry.
 

@@ -50,7 +50,6 @@ const CSS = `
 #credits .cast i{display:block;position:relative;width:88px;height:88px;margin:0 auto 10px;border-radius:50%;overflow:hidden;background:#15100c;box-shadow:0 0 0 1.5px #ffc98a,0 0 22px rgba(255,170,90,.3)}
 #credits .cast img{position:absolute;left:-23%;top:-6%;width:146%}
 #credits .cast b{display:block;font-size:15px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
-#credits .cast em{display:block;margin-top:3px;font-style:normal;font-size:12px;letter-spacing:.12em;color:#ffc98a}
 #credits .end{margin-top:120px;font-size:22px;font-weight:600}
 #credits .keys{position:absolute;left:0;right:0;bottom:26px;margin:0;text-align:center;font-size:13px;letter-spacing:.08em;color:rgba(236,231,221,.55)}
 #credits .buttons{position:absolute;left:50%;top:58%;transform:translate(-50%,0);display:flex;gap:18px;opacity:0;transition:opacity .8s ease;pointer-events:none}
@@ -62,7 +61,7 @@ const CSS = `
 #credits .last h1{margin:0}
 `;
 
-// cast: [{ id, name, time }] for the roll-call at the top. onDone(): the roll has run out (the buttons are up).
+// cast: [{ id, name }] for the roll-call at the top (faces and names only: the owner wants no clock times on screen). onDone(): the roll has run out (the buttons are up).
 export function makeCredits({ cast = [], team = [], onAgain, onMenu }) {
   if (!document.getElementById('credits-css')) { const s = document.createElement('style'); s.id = 'credits-css'; s.textContent = CSS; document.head.appendChild(s); }
   const el = document.createElement('div'); el.id = 'credits'; el.hidden = true;
@@ -72,7 +71,7 @@ export function makeCredits({ cast = [], team = [], onAgain, onMenu }) {
     + s.text.map((t) => `<p class="t">${esc(t)}</p>`).join('');
   el.innerHTML = `<div class="view"><div class="roll">
     <h1>By a Thread</h1><p class="sub">Everyone made it</p>
-    <div class="cast">${cast.map((c) => `<div><i><img src="/portraits/${c.id}.webp" alt=""></i><b>${esc(c.name)}</b><em>Saved ${esc(c.time)}</em></div>`).join('')}</div>
+    <div class="cast">${cast.map((c) => `<div><i><img src="/portraits/${c.id}.webp" alt=""></i><b>${esc(c.name)}</b></div>`).join('')}</div>
     ${team.length ? `<h2>Made by</h2>${team.map(([a, b]) => `<div class="row"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}` : ''}
     ${sections.map(sec).join('')}
     <p class="end">Thank you for playing.</p>
