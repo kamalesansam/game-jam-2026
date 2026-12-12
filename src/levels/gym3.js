@@ -275,10 +275,15 @@ export default {
       slide: { pos: [B.x - 0.1, 1.6, B.z + 1.6], look: [B.x - 0.9, 0.6, B.z] },
       drop: { pos: [B.x + 1.6, 1.0, B.z + 0.7], look: [B.x, 0.6, B.z - 0.1] },
       wide2: { pos: [B.x + 0.9, 2.3, B.z + 1.2], look: [B.x, 0.5, B.z - 0.2] },   // high, so no upright crosses him
+      // the moment itself stays off-screen (general-audience showcase): cut to the plates on the floor, then the phone
+      floor: { pos: [B.x - 1.0, 0.35, B.z - 0.9], look: [B.x - 1.5, 0.15, B.z + 0.1] },
+      buzz: { pos: [B.x + 1.55, 0.45, 1.35], look: [B.x + 1.12, 0.02, 1.6] },
       pinned: { pos: [B.x + 1.1, 0.85, B.z - 0.2], look: [B.x, 0.6, B.z] },
     };
     // a work light over the bench, so the vision can be read
     const lamp = new THREE.SpotLight(0xffd9b0, 18, 5, 0.75, 0.6, 1.6); lamp.position.set(B.x + 0.3, 2.7, B.z + 0.4); lamp.target.position.set(B.x, 0.4, B.z + 0.3); room.group.add(lamp, lamp.target);
+    // and a softer one where the loose plates land, for the cut-away
+    const lamp2 = new THREE.SpotLight(0xffd9b0, 10, 4, 0.6, 0.7, 1.6); lamp2.position.set(B.x - 1.5, 2.6, B.z - 0.3); lamp2.target.position.set(B.x - 1.5, 0, B.z); room.group.add(lamp2, lamp2.target);
     const at = V;
     const events = [
       [T.rep0 + 0.1, () => kit.sound.play('tray', 0.25)],
@@ -299,8 +304,8 @@ export default {
       { dur: 1.6, lens: 35, chain: [T.phone - 0.1, T.phone - 0.1], cam: CAM.arms, caption: 'The safety arms are in the lowest hole, where he left them after squats.' },
       { dur: 1.4, lens: 35, chain: [T.phone - 0.1, T.turn + 0.3], cam: CAM.phone, sounds: ['switch'], caption: 'Rep eight. His phone lights up beside his head. He turns to look.' },
       { dur: 1.3, lens: 28, chain: [T.turn + 0.3, T.off + 0.2], ease: 'ramp', cam: CAM.slide, sounds: ['slide'], caption: 'The bar dips to the left. The loose plates slide off.' },
-      { dur: 1.6, lens: 24, chain: [T.off + 0.2, T.drop + 0.1], ease: 'ramp', cam: CAM.drop, shake: 0.02, caption: 'The bar see-saws, and the heavy side comes down on his throat.' },
-      { dur: 1.8, lens: 35, chain: [T.drop + 0.1, T.freeze], cam: CAM.wide2, caption: 'Earbuds in, the gym empty. Nobody hears.' },
+      { dur: 1.6, lens: 35, chain: [T.off + 0.2, T.drop + 0.1], ease: 'ramp', cam: CAM.floor, shake: 0.02, caption: 'The bar see-saws, and the heavy side comes down on his throat.' },
+      { dur: 1.8, lens: 50, chain: [T.drop + 0.1, T.freeze], cam: CAM.buzz, caption: 'Earbuds in, the gym empty. Nobody hears.' },
     ];
     function live(cut) {
       const s = [];
@@ -318,7 +323,7 @@ export default {
       }
       s.push({ dur: 1.3, lens: 35, chain: [T.phone - 0.1, T.turn + 0.3], cam: CAM.phone, caption: 'His phone lights up. He turns to look.' });
       s.push({ dur: 1.3, lens: 28, chain: [T.turn + 0.3, T.off + 0.2], ease: 'ramp', cam: CAM.slide, caption: 'The bar dips. The loose plates slide off.' });
-      s.push({ dur: 1.6, lens: 24, chain: [T.off + 0.2, T.drop + 0.1], ease: 'ramp', cam: CAM.drop, shake: 0.015, caption: cut.b ? 'The bar comes down, onto the safety arms.' : 'The bar comes down.' });
+      s.push({ dur: 1.6, lens: cut.b ? 24 : 35, chain: [T.off + 0.2, T.drop + 0.1], ease: 'ramp', cam: cut.b ? CAM.drop : CAM.floor, shake: 0.015, caption: cut.b ? 'The bar comes down, onto the safety arms.' : 'The bar comes down.' });
       if (cut.b) s.push({ dur: 2.4, lens: 50, chain: [T.drop + 0.1, T.freeze], cam: CAM.pinned, caption: 'It stops a hand\'s width above his throat. Joel slides out from under it.' });
       return s;
     }
