@@ -4,7 +4,6 @@ import { loadPerson } from '../engine/people.js';
 import { makeHud } from '../missions/hud.js';
 import { sound } from '../engine/sound.js';
 import { makeDeathCard, portraitOf } from '../ui/deathcard.js';
-import { HairSway } from '../engine/hairsway.js';
 import { makeShots } from './skywalk1-shots.js';
 import { makeSparks } from './skywalk1-sparks.js';
 import { makeCollapse } from './skywalk1-physics.js';
@@ -116,8 +115,6 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     { a: await mk('stranger_rib', 0, 0, null, 'stranger_technician'), x: 1.7, z: -0.7, v: 0.28, hit: 'rib' },
   ];
   const crowd = [...four.map((f) => f.a), ...strangers.map((s) => s.a)];
-  // long hair swings after the body has been posed (the avatar thread's hair bones; inert on a model without them)
-  const sways = [player, partner, ...crowd].map((a) => [a, new HairSway(a.look.model)]);
   const portraits = new Map();
   const portrait = (a) => { if (!portraits.has(a)) portraits.set(a, portraitOf(renderer, a.look)); return portraits.get(a); };
 
@@ -184,8 +181,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     // the brace end through the wall bay, then the rail unzipping east from that bay, post by post
     { at: [(BAY[0] + BAY[1]) / 2, d.rail.y, d.rail.z], t: T.brace + 0.2, n: 24, up: 0.4, bias: [0, 0, -0.5] },
     ...rails.filter((r) => r.xb > BAY[0]).map((r) => ({ at: [r.xa, d.rail.y, d.rail.z], t: T.rail + (T.railEnd - T.rail) * Math.max(0, (r.xa - BAY[0]) / (x1 - BAY[0])), n: 14, up: 0.4, bias: [0, 0, -0.4] })),
-    // the east bearing walking out: the deck grinds against the landing's edge plate where the tube meets the door
-    ...[0, 0.3, 0.6].flatMap((dt) => [-0.9, 0.9].map((z) => ({ at: [x1 - 0.03, 0.01, z], t: T.bearing + 0.05 + dt, n: 12, speed: 1.8, up: 0.5, bias: [-0.3, 0, 0] }))),
+    // the west end drops and the deck swings down on its east bearing: steel on steel at the landing's edge plate,
+    // where the tube meets the door, a shower at each side for as long as the hinge turns
+    ...[0, 0.2, 0.4, 0.65, 0.9].flatMap((dt) => [-0.9, 0.9].map((z) => ({ at: [x1 - 0.03, 0.01, z], t: T.bearing + 0.05 + dt, n: 34, speed: 2.8, up: 0.65, life: 0.6, bias: [-0.25, 0, 0] }))),
   ]);
 
   // ------------------------------------------------------------ hazards: does this piece reach someone standing at (x, z) at time t?
@@ -301,8 +299,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     const hit = (at, size, fade) => { if (t >= at) a += size * Math.exp(-(t - at) / fade); };
     hit(T.bolt, 0.05, 0.35); hit(T.stripLet + landT, 0.012, 0.2); hit(T.brace + 0.5, 0.025, 0.3); hit(T.rib + 0.5, 0.02, 0.3);
     if (t > T.rail && t < T.railEnd + 0.2) a += 0.008;
-    if (t > T.bearing) a += Math.min(0.05, (t - T.bearing) * 0.03);
-    return a;
+    if (t > T.bearing) a += Math.min(0.012, (t - T.bearing) * 0.02);
+    // a handheld camera rides it out: never more than 1.5 cm, however much the span takes
+    return Math.min(a, 0.015);
   }
 
   // ------------------------------------------------------------ the door release
@@ -390,6 +389,52 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (claireNeck) claireNeck.quaternion.multiply(nod.setFromAxisAngle(XL, nodded.was[1]));
     nodded.head.copy(claireHead.quaternion);
   }
+  // The two leads turn their heads toward each bang: the bolt, the brace, the rib, the bearing. A world yaw about the
+  // head and neck bones, given after the clips have posed them (and taken off again on frames with no play step).
+  const NOISES = [[T.bolt, V(d.bolt)], [T.brace, V(bTop)], [T.rib, V(rTop)], [T.bearing, new THREE.Vector3(x1, 0, 0)]];
+  const heads = [player, partner].map((a) => ({ a, model: null, head: null, neck: null, was: [0, 0], set: new THREE.Quaternion() }));
+  const findHead = (h) => {   // again whenever the lead's look is swapped
+    h.model = h.a.look?.model; h.head = null; h.was = [0, 0];
+    h.model?.traverse((o) => { if (o.isBone && !h.head && /(^|[^a-z])head$/i.test(o.name)) h.head = o; });
+    h.neck = h.head?.parent?.isBone ? h.head.parent : null;
+  };
+  const yawW = new THREE.Quaternion(), pw = new THREE.Quaternion();
+  const turnBone = (b, ang) => {   // turn a bone by ang about world up, whatever its own axes
+    b.parent.getWorldQuaternion(pw);
+    yawW.setFromAxisAngle(Y, ang);
+    b.quaternion.premultiply(pw).premultiply(yawW).premultiply(pw.invert());
+  };
+  const yawTo = (a, p) => { let k = Math.atan2(p.x - a.pos.x, p.z - a.pos.z) - a.facing; k = Math.atan2(Math.sin(k), Math.cos(k)); return Math.max(-1.1, Math.min(1.1, k)); };
+  function turnToNoise() {
+    for (const h of heads) {
+      if (h.model !== h.a.look?.model) findHead(h);
+      if (!h.head || !h.a.root.visible) continue;
+      if (h.head.quaternion.equals(h.set)) { turnBone(h.head, -h.was[0]); if (h.neck) turnBone(h.neck, -h.was[1]); }
+      let ang = 0;
+      const lead = (h.a === player && st.phase === 'premo') || (h.a === partner && (st.phase === 'premo' || st.phase === 'live'));
+      if (lead && !st.dead[h.a.id]) {
+        for (const [at, p] of NOISES) {   // each bang takes the eyes over 0.3 s, from wherever they were
+          if (st.t < at + 0.08) break;
+          ang += (yawTo(h.a, p) - ang) * ease(span01(st.t, at + 0.08, at + 0.38));
+        }
+        ang *= 1 - ease(span01(st.t, T.bearing + 1.6, T.bearing + 2.2));
+      }
+      h.was = [ang * 0.6, ang * 0.4];
+      h.a.root.updateMatrixWorld(true);
+      turnBone(h.head, h.was[0]); if (h.neck) turnBone(h.neck, h.was[1]);
+      h.set.copy(h.head.quaternion);
+    }
+  }
+  // the door's maglock lamp above the release: green while the building has power, red once the cut locks it
+  const lockLamp = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x2bd46a, emissiveIntensity: 3, roughness: 0.3 }));
+  lockLamp.position.copy(btn).add(new THREE.Vector3(0, 0.13, 0));
+  const lockGlow = new THREE.PointLight(0x2bd46a, 0.25, 0.9, 2); lockGlow.castShadow = false; lockGlow.position.copy(lockLamp.position);
+  scene.add(lockLamp, lockGlow);
+  function lockLight() {
+    const locked = st.t >= T.power && !st.jammed && st.phase !== 'title';
+    const c = locked ? 0xff2a1a : 0x2bd46a;
+    lockLamp.material.emissive.setHex(c); lockGlow.color.setHex(c);
+  }
   // once a frame, after the people have moved: the dead lie down and ride the span
   const q = new THREE.Quaternion(), qy = new THREE.Quaternion(), qx = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
   // How a struck body goes over: not an eased turn but a toppling body, a 1.7 m rod about its feet given a shove, so it is
@@ -411,6 +456,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     for (const a of [...crowd, player, partner]) {
       const k = st.dead[a.id];
       if (!k) continue;
+      // in the film the card carries the death: once it has shown, the body is gone from the picture, never seen to fall
+      if (st.phase === 'premo' && !st.cardOn) { a.root.visible = false; continue; }
       const th = toppled(Math.max(0, st.t - k.t)), fall = th / (Math.PI * 0.48);
       qy.setFromAxisAngle(Y, k.facing); qx.setFromAxisAngle(X, -th);
       if (k.onSpan) { a.root.position.copy(span.localToWorld(tmp.copy(k.local))); a.root.quaternion.copy(span.quaternion).multiply(qy).multiply(qx); }
@@ -445,7 +492,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     errand.to = null; errand.hold = false; errand.through = false; st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
     for (const k of Object.keys(fallen)) fallen[k] = null;
     pose(-0.6);
-    for (const a of [player, partner, ...crowd]) { a.busy = false; a.locked = false; a.root.quaternion.identity(); }
+    for (const a of [player, partner, ...crowd]) { a.busy = false; a.locked = false; a.root.quaternion.identity(); a.root.visible = true; }
     hud.result(null); hud.card(null); white.style.opacity = '0';
   }
   // the opening may start before the bolt (a calm walk-on): the first shot's `from`, in chain seconds; nothing fails before 0
@@ -623,7 +670,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     hud.tick(dt, tmp);
     layDead();
     lookDown();
-    for (const [a, sw] of sways) if (a.root.visible) sw.update(dt * st.timeScale);
+    turnToNoise();
+    lockLight();
     fill.intensity = st.phase === 'off' ? 0 : st.phase === 'premo' ? 2.2 : 1.2;
     fill.position.copy(camera.position).y += 0.35;
     key.intensity = st.phase === 'premo' ? 8 : 0;

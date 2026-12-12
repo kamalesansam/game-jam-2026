@@ -18,9 +18,12 @@ export async function buildSkywalk(renderer, onProgress) {
   room.sky = sky;
 
   // ---- glass: thin, clear, reflecting the city; the floor panes let the street show through
+  // the door is thick laminated glass seen from both sides: a dark, low-albedo tint, so a light on the lobby side
+  // never turns it into a milky veil, and its reflections come from the clear coat
+  const door = (name) => name.startsWith('glass_door');
   const glassOf = (name) => new THREE.MeshPhysicalMaterial({
-    name, color: name.includes('floor') ? 0xbcd2dc : 0xd6e6ee, metalness: 0, roughness: 0.03, transparent: true,
-    opacity: name.includes('floor') ? 0.22 : name.includes('door') ? 0.18 : 0.1, envMapIntensity: 1.6, depthWrite: false,
+    name, color: name.includes('floor') ? 0xbcd2dc : door(name) ? 0x1c2327 : 0xd6e6ee, metalness: 0, roughness: 0.03, transparent: true,
+    opacity: name.includes('floor') ? 0.22 : door(name) ? 0.16 : 0.1, envMapIntensity: door(name) ? 0.7 : 1.6, depthWrite: false,
     specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide,
   });
   const glass = [];
