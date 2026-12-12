@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { access } from './access.js';
 
 // One prompt for every level: look at a thing that can save someone, or walk up to it, and a small line sits over it
 // with its name, the key and what the key does ("Power strip · E Switch off"). Only things tied to a save are listed.
@@ -20,7 +21,7 @@ export function makePrompts(camera, { sight = 5, aim = 0.16 } = {}) {
   const where = (it) => (typeof it.at === 'function' ? p.copy(it.at()) : p.fromArray(it.at));
 
   function draw(it, close) {
-    const key = close ? (it.key || 'E') : '', act = close ? it.action : 'walk closer';
+    const key = close ? access.show(it.key || 'E') : '', act = close ? it.action : 'walk closer';
     if (shown !== it || el.dataset.close !== String(close) || actEl.textContent !== act) {
       nameEl.textContent = it.name; keyEl.textContent = key; keyEl.hidden = !key; actEl.textContent = act;
       el.dataset.close = String(close); shown = it;

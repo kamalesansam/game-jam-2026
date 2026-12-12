@@ -6,6 +6,8 @@ import { buildKitchen } from './rooms/kitchen.js';
 import { makePlay } from './play.js';
 import { makeKitchenMission } from './missions/kitchen1.js';
 import { sound } from './engine/sound.js';
+import { makeQuality } from './engine/quality.js';
+import { beaten } from './ui/access.js';
 import { music } from './engine/music.js';
 import { preloadPeople } from './engine/people.js';
 
@@ -49,9 +51,11 @@ renderer.shadowMap.needsUpdate = true;
 
 const post = makePost(renderer, scene, camera, kitchen.look.post || {});
 let cinema = null, film = null;   // the premonition film, set up below once the mission exists
+let quality = null;   // the Picture setting and its automatic step down (src/engine/quality.js)
+let wonSaid = false;   // the kitchen's save has been recorded for the level select
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
-  const dpr = Math.min(window.devicePixelRatio, 1.25);
+  const dpr = quality ? quality.dpr() : Math.min(window.devicePixelRatio, 1.25);
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h, false);
   post.setSize(w, h, dpr);
@@ -138,6 +142,8 @@ window.addEventListener('keydown', (e) => {
     else if (mission.st.paused && (e.key === 'r' || e.key === 'R')) { mission.restart(); play.input.lock(); }
     // to the menu: a fresh page, so the kitchen is freed (src/main.js)
     else if ((mission.st.paused || mission.st.menu || mission.st.phase === 'done' || mission.st.phase === 'lost') && (e.key === 'm' || e.key === 'M')) location.assign('/');
+    // Grace is saved: Enter goes on to level 3, the gym (src/floor-main.js), with the room code if two are playing
+    else if (mission.st.phase === 'done' && e.key === 'Enter' && !mission.st.paused) { const here = new URLSearchParams(location.search), to = new URLSearchParams({ level: '3' }); for (const k of ['room', 'as', 'lead', 'local']) if (here.has(k)) to.set(k, here.get(k)); location.assign('/?' + to); }
     return;
   }
   const i = '123'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);
@@ -150,17 +156,19 @@ window.addEventListener('resize', small); small();
 // settings from the menu (src/ui/menu.js): volume, mouse speed, quality, reduced motion and the menu typeface
 const FONTS = { archivo: '"Archivo"', plex: '"IBM Plex Sans"', barlow: '"Barlow"' };
 function applySettings(v) {
-  v = { master: 80, effects: 80, sensitivity: 50, quality: 'high', reducedMotion: false, font: 'archivo', ...(v || {}) };
+  v = { master: 80, effects: 80, sensitivity: 50, quality: 'auto', reducedMotion: false, font: 'archivo', ...(v || {}) };
   sound.volume((v.master / 100) * (v.effects / 100) * 0.9);
   play.follow.sens = 0.0008 + (v.sensitivity / 100) * 0.0032;
   mission.st.calm = !!v.reducedMotion;
-  if (v.quality === 'low' && !lowQuality) dropQuality();
+  quality.use(v.quality);
   if (FONTS[v.font]) document.documentElement.style.setProperty('--font-ui', `${FONTS[v.font]}, "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif`);
 }
 window.addEventListener('bat:settings', (e) => applySettings(e.detail));
 const clock = new THREE.Clock();
 let frames = 0, acc = 0, warm = 0, slow = 0, lowQuality = false;
+let kitchenDone = false, nextTold = false;
 function dropQuality() { lowQuality = true; kitchen.mirror.visible = false; if (kitchen.topMirror) kitchen.topMirror.visible = false; renderer.shadowMap.enabled = false; scene.traverse((m) => { if (m.material) m.material.needsUpdate = true; }); }
+quality = makeQuality({ renderer, resize, onLow: dropQuality });
 applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null'));
 renderer.info.autoReset = false;
 renderer.setAnimationLoop(() => {
@@ -169,15 +177,20 @@ renderer.setAnimationLoop(() => {
   kitchen.tick(t, camera);
   if (cinema && cinema.active) { cinema.tick(dt); mission.grace.update(dt); }
   else if (play.active) { play.update(dt); mission.frame(dt, t); } else controls.update();
+  if (!kitchenDone && (mission.st.phase === 'saved' || mission.st.phase === 'done')) {
+    // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
+    kitchenDone = true;
+    try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const got = Array.isArray(v) ? v : []; if (!got.includes(2)) localStorage.setItem('bat.saved', JSON.stringify([...got, 2])); } catch { /* storage off */ }
+  }
+  if (kitchenDone && mission.st.phase === 'done' && !nextTold && mission.st.t > 9) { nextTold = true; mission.hud.tip('Enter for the next level: the gym. M for the menu.', 600); }
   renderer.info.reset();
   post.render(t, dt);
+  quality.frame(dt, play.active);   // a slow machine steps the picture down by itself
+  if (mission.st.phase === 'saved' && !wonSaid) { wonSaid = true; beaten(2); }   // the level select opens on it (src/ui/menu.js)
   warm += dt;
   if (warm < 1.5) return;
   frames += 1; acc += dt;
   if (acc >= 0.5) {
-    // a slow machine: after three seconds under 40 frames a second, the mirror puddles and live shadows switch off
-    slow = frames / acc < 40 && !document.hidden && document.hasFocus() && play.active ? slow + acc : 0;
-    if (slow > 3 && !lowQuality) dropQuality();
     const info = renderer.info.render;
     hudStats.textContent = `${Math.round(frames / acc)} fps. ${info.triangles.toLocaleString('en')} of ${BUDGET.triangles.toLocaleString('en')} triangles. ${info.calls} of ${BUDGET.calls} draw calls.`;
     frames = 0; acc = 0;

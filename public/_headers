@@ -1,0 +1,32 @@
+# Cloudflare Pages headers (same rules as vercel.json)
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/characters/*
+  Cache-Control: public, max-age=0, must-revalidate
+/models/*
+  Cache-Control: public, max-age=0, must-revalidate
+/textures/*
+  Cache-Control: public, max-age=0, must-revalidate
+/rooms/*
+  Cache-Control: public, max-age=0, must-revalidate
+/props/*
+  Cache-Control: public, max-age=0, must-revalidate
+/home/*
+  Cache-Control: public, max-age=0, must-revalidate
+/hdri/*
+  Cache-Control: public, max-age=0, must-revalidate
+/voices/*
+  Cache-Control: public, max-age=0, must-revalidate
+/fonts/*
+  Cache-Control: public, max-age=0, must-revalidate
+/cursor/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Cloudflare only compresses the content types on its list, and model/gltf-binary and .hdr are not on it
+# (Vercel brotli-compresses them). The loaders read these as raw bytes and never look at the type, so they are
+# sent under a binary type that is on the list. Room shells come down about half the size this way.
+/*.glb
+  Content-Type: application/x-protobuf
+/*.hdr
+  Content-Type: application/x-protobuf

@@ -1,5 +1,6 @@
 // The home screen, its menus, the pause screen and the intro. Loaded by index.html next to src/main.js.
 // It talks to the game only through window.__game (walk, show, mission.stop) and exposes window.__home.
+import { access, ACTIONS, canBind, keyName } from './access.js';   // first: the player's own keys are turned before the menu reads them
 import './menu.css';
 import './cursor.js';
 import { boot } from './loader.js';
@@ -12,20 +13,27 @@ import { music } from '../engine/music.js';
 // a level page records that by adding its id to localStorage 'bat.saved' (a JSON array). ?all opens every built level.
 const LEVELS = [
   { id: 1, name: 'The skywalk', who: 'Four strangers', time: '11:10 PM', built: true, page: '/skywalk.html?play', img: '/home/lobby/lobby-empty-1680.jpg', text: 'A bolt, a pebble and one hairline crack. The span is about to go with four people on it.' },
-  { id: 2, name: 'The cafe kitchen', who: 'Grace', time: '11:20 PM', built: true, page: '/?level=2', pageCheck: false, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
-  { id: 3, name: 'The gym', who: 'Joel', time: '11:31 PM', built: false, img: '/home/tile-howto.jpg', text: 'Not built yet.' },
-  { id: 4, name: 'The car park', who: 'Frank', time: '11:42 PM', built: false, img: '/home/tile-missions.jpg', text: 'Not built yet.' },
-  { id: 5, name: 'The studio', who: 'Claire', time: '11:53 PM', built: false, img: '/home/tile-missions.jpg', text: 'Not built yet.' },
-  { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '12:04 AM', built: false, img: '/home/skywalk.jpg', text: 'Not built yet.' },
+  { id: 2, name: 'The cafe kitchen', who: 'Grace', time: '11:14 PM', built: true, page: '/?level=2', pageCheck: false, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
+  { id: 3, name: 'The gym', who: 'Joel', time: '11:16 PM', built: true, page: '/?level=3', pageCheck: false, img: '/home/level-gym.jpg', text: 'Joel trains late, with his music up. A pin the size of a nail is about to start something.' },
+  { id: 4, name: 'The car park', who: 'Frank', time: '11:18 PM', built: true, page: '/?level=4', pageCheck: false, img: '/home/level-carpark.jpg', text: 'Frank is writing up his log in the basement. A flask left by a stair door is about to start something.' },
+  { id: 5, name: 'The studio', who: 'Claire', time: '11:20 PM', built: true, page: '/?level=5', pageCheck: false, img: '/home/level-studio.jpg', text: 'Claire is going over her notes on the top floor. A coaster on the edge of the bar is about to start something.' },
+  { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '11:22 PM', built: false, img: '/home/skywalk.jpg', text: 'Not built yet.' },
 ];
 const doneLevels = () => { try { const v = JSON.parse(localStorage.getItem('bat.saved')); return Array.isArray(v) ? v : []; } catch { return []; } };
 const ALL_OPEN = new URLSearchParams(location.search).has('all');
-// a level opens when every built level before it is done (a level that is not built yet does not hold the next one back)
-for (const l of LEVELS) Object.defineProperty(l, 'open', { get: () => l.built && (ALL_OPEN || LEVELS.every((p) => p.id >= l.id || !p.built || doneLevels().includes(p.id))) });
+// the level select: level 1 is always open, and beating any level opens every built level and the ending, so a player
+// (or a judge) short on time can go straight to the one they want. A level that was beaten says so.
+const selectOpen = () => ALL_OPEN || doneLevels().length > 0;
+for (const l of LEVELS) Object.defineProperty(l, 'open', { get: () => l.built && (l.id === 1 || selectOpen()) });
+for (const l of LEVELS) Object.defineProperty(l, 'done', { get: () => doneLevels().includes(l.id) });
+// the ending has its own page (ending.html, src/ending-main.js). It is listed under the levels once it is in the build.
+const ENDING = Object.keys(import.meta.glob('../ending-main.js')).length
+  ? { id: 'end', name: 'The ending', who: 'All six', time: 'After', page: '/ending.html?play', img: '/home/skywalk.jpg', text: 'The west landing, after the last save. Walk out, and take the pebble with you.' } : null;
 // a level with its own page counts as built only when that page is really there: a missing page falls back to the menu,
-// which looked like Start doing nothing. The page names its own script, so the check is exact.
+// which looked like Start doing nothing. The page says which level it is (data-level on its <html>), and that survives
+// the build; the script name does not (Vite renames it), which is why the live site once thought level 1 was missing.
+// Until the answer is in, and if the check itself fails, the level stays built: a slow line must not close New game.
 for (const l of LEVELS) if (l.page && l.pageCheck !== false) {
-  l.built = false;
   fetch(l.page, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => { l.built = /skywalk-main|data-level/.test(t); })
     .catch(() => {}).finally(() => { if (!root.hidden && state.tab === 'home') home(); });
 }
@@ -39,7 +47,7 @@ const LEADS = [
   { id: 'tanu', name: 'Tanu', role: 'Leads levels 2 and 4', img: '/home/lead-tanu.jpg', figure: '/home/ref-tanu.jpg', sheet: '#9f9f9f' },
 ];
 const OTHERS = ['Grace', 'Joel', 'Frank', 'Claire'];
-const DEFAULTS = { master: 80, music: 60, effects: 80, sensitivity: 50, quality: 'high', reducedMotion: false, font: 'barlow' };
+const DEFAULTS = { master: 80, music: 60, effects: 80, sensitivity: 50, quality: 'auto', reducedMotion: false, font: 'barlow', subs: 'm', safe: false, keys: {}, v: 2 };
 
 // storage that survives in-app browsers with storage switched off
 const store = {
@@ -263,7 +271,7 @@ function home() {
       ...(saved ? [tile('', 'fresh', null, 'New game', 'Start again from level 1', modePick)] : []),
       tile('', 'missions', null, 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions),
       tile('', 'together', null, 'Play together', 'Two laptops, one room code', together),
-      tile('', 'settings', null, 'Settings', 'Sound, mouse, picture, full screen', () => settingsScreen()),
+      tile('', 'settings', null, 'Settings', 'Sound, picture, keys, subtitles', () => settingsScreen()),
       tile('', 'howto', null, 'How to play', 'The keys, one step at a time', howTo),
       el('div', { class: 'lead-col' }, leadDrop(lead)),
     ),
@@ -308,7 +316,7 @@ function modePick() {
       row('Together', () => { state.mode = 'together'; together(); }, { onFocus: showD('together') }),
     ]),
     desc,
-    box('Your game', { kids: [subStrip('Story'), kv('Opens on', 'The skywalk'), kv('First level', openLevels()[0].name), subStrip('Progress'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`), kv('Levels open', `${openLevels().length} of ${MISSIONS.length}`)] }),
+    box('Your game', { kids: [subStrip('Story'), kv('Opens on', 'The skywalk'), kv('First level', (openLevels()[0] || LEVELS[0]).name), subStrip('Progress'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`), kv('Levels open', `${openLevels().length} of ${MISSIONS.length}`)] }),
   )], { backTo: home, tab: 'home', say: 'New game. Choose how you play.' });
 }
 
@@ -428,28 +436,37 @@ function join() {
 // ------------------------------------------------------------------ missions: a table, and the facts of the one in focus
 function missions() {
   const info = box('Level info', { kids: [] });
+  const back = state.paused ? pause : home;
+  const status = (m) => (m === ENDING ? (selectOpen() ? 'Open' : 'Locked') : m.done ? 'Saved' : m.open ? 'Open' : m.built ? 'Locked' : 'Not built');
+  const why = (m) => (m === ENDING ? (selectOpen() ? 'Open' : 'Beat one level first') : m.done ? 'Saved. Play it again any time' : m.open ? 'Open' : m.built ? 'Beat one level first' : 'Not built yet');
+  const isOpen = (m) => (m === ENDING ? selectOpen() : m.open);
   const showM = (m) => () => {
     info.replaceChildren(
-      el('div', { class: 'hd' }, el('span', { text: 'Level info' })), subStrip(`Level ${m.id}`),
-      kv('Place', m.name), kv('Person', m.who), kv('Clock', m.time), kv('Status', m.open ? 'Open' : (m.built ? `Finish level ${m.id - 1} first` : 'Not built yet'), true),
-      subStrip('The thread'), el('div', { class: 'tx' }, el('p', { text: m.text })), m.open ? picEl(m.img, m.name) : null);
+      el('div', { class: 'hd' }, el('span', { text: 'Level info' })), subStrip(m === ENDING ? 'The ending' : `Level ${m.id}`),
+      kv('Place', m.name), kv('Person', m.who), kv('Clock', m.time), kv('Status', why(m), true),
+      subStrip('The thread'), el('div', { class: 'tx' }, el('p', { text: m.text })), isOpen(m) ? picEl(m.img, m.name) : null);
   };
-  const cells = (list) => list.map((t, i) => el('span', { class: i === 3 ? 'clock' : null, text: t }));
+  // from the pause screen a level opens on a fresh page, so the one being played is freed
+  const go = (m) => () => {
+    if (m === ENDING || state.paused) { if (m !== ENDING) store.set('progress', { mission: m.id }); leavePause(); hide(); location.assign(m.page || '/'); } else start(m.id);
+  };
+  const cells = (list) => list.map((t, i) => el('span', { class: i === 3 ? 'clock' : i === 4 ? 'status' : null, text: t }));
   const head = el('div', { class: 'tr th' }, cells(['No.', 'Place', 'Person', 'Clock', 'Status']));
-  const rows = MISSIONS.map((m, i) => {
-    const r = el('button', { class: 'tr', type: 'button', disabled: !m.open, 'data-first': i === 0 || null, on: { click: () => start(m.id) } },
-      cells([String(m.id), m.name, m.who, m.time, m.open ? 'Open' : 'Locked']));
+  const list = ENDING ? [...MISSIONS, ENDING] : MISSIONS;
+  const rows = list.map((m, i) => {
+    const r = el('button', { class: 'tr', type: 'button', disabled: !isOpen(m), 'data-first': i === 0 || null, 'data-status': status(m).toLowerCase(), on: { click: go(m) } },
+      cells([m === ENDING ? 'End' : String(m.id), m.name, m.who, m.time, status(m)]));
     r.addEventListener('focus', showM(m)); r.addEventListener('mouseenter', showM(m));
     return r;
   });
   showM(MISSIONS[0])();
   screen('levels', [el('div', { class: 'split' },
     el('section', { class: 'table' },
-      el('div', { class: 'hd' }, el('span', { text: 'Levels' }), el('small', { text: 'One mission, in the order they would have fallen' })),
+      el('div', { class: 'hd' }, el('span', { text: 'Levels' }), el('small', { text: selectOpen() ? 'Every level is open. Start where you like' : 'Beat one level and every level opens' })),
       head, rows,
       el('div', { class: 'ft' }, el('span', { text: `${openLevels().length} of ${MISSIONS.length} open` }), el('span', { text: `${savedCount()} saved` }))),
     info,
-  )], { backTo: home, tab: 'missions', say: 'One mission. Six levels, one tower, one night.' });
+  )], { backTo: back, tab: 'missions', say: 'One mission. Six levels, one tower, one night.' });
 }
 
 // ------------------------------------------------------------------ settings: list, description, summary
@@ -458,10 +475,18 @@ const SETTINGS = [
   { group: 'Sound', key: 'music', label: 'Music', kind: 'num', desc: 'The score under the rain.' },
   { group: 'Sound', key: 'effects', label: 'Effects', kind: 'num', desc: 'Rain, steps, and the chain as it runs.' },
   { group: 'Controls', key: 'sensitivity', label: 'Mouse speed', kind: 'num', desc: 'How far the view turns when you move the mouse.' },
-  { group: 'Picture', key: 'quality', label: 'Picture', kind: 'pick', options: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], desc: 'Lower it if the game stutters on your laptop. High draws every reflection and the full rain.' },
+  { group: 'Picture', key: 'quality', label: 'Picture', kind: 'pick', options: [['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], desc: 'Auto starts on High and steps down by itself if the game stutters on your laptop. Medium draws fewer pixels. Low also drops live shadows and mirror puddles.' },
   { group: 'Picture', key: 'fullscreen', label: 'Full screen', kind: 'pick', options: [[false, 'Off'], [true, 'On']], desc: 'Fills the whole screen. Press F at any time to switch. Esc leaves full screen.' },
   { group: 'Picture', key: 'reducedMotion', label: 'Less motion', kind: 'pick', options: [[false, 'Off'], [true, 'On']], desc: 'Stops the drifting backdrop and the trailing thread on the cursor.' },
+  { group: 'Access', key: 'subs', label: 'Subtitle size', kind: 'pick', sample: true, options: [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Largest']], desc: 'The size of the words over play: what people say, the captions, your answers and the prompts.' },
+  { group: 'Access', key: 'safe', label: 'Colour-safe prompts', kind: 'pick', sample: true, options: [[false, 'Off'], [true, 'On']], desc: 'Prompts in amber on dark with a wider bar and a mark in front, and a blue lamp where the game uses green. Nothing depends on telling red from green.' },
 ];
+const saveSettings = () => { store.set('settings', settings); window.dispatchEvent(new CustomEvent('bat:settings', { detail: { ...settings } })); };
+// how the words over play look with the settings as they are now: a line of speech and a prompt
+const sampleEl = () => el('div', { class: 'access-sample', 'aria-hidden': 'true' },
+  el('div', { class: 'as-bubble' }, el('b', { text: 'Grace' }), el('p', { text: 'Who left this switched on?' })),
+  el('p', { class: 'as-prompt' }, el('span', { class: 'p-name', text: 'Power strip' }), el('span', { class: 'play-kbd', text: access.name('use') }), el('span', { text: 'Switch off' })),
+  el('p', { class: 'as-prompt far' }, el('span', { class: 'p-name', text: 'Steam lever' }), el('span', { text: 'walk closer' })));
 const fmt = (s) => (s.key === 'fullscreen' ? (isFull() ? 'On' : 'Off') : s.kind === 'num' ? String(settings[s.key]) : (s.options.find(([v]) => v === settings[s.key]) || s.options[0])[1]);
 // full screen: the browser only allows it inside a click or a key press, so every switch happens in one
 const isFull = () => !!document.fullscreenElement;
@@ -486,16 +511,15 @@ function step(s, dir) {
   if (s.key === 'fullscreen') { setFull(!isFull()); return; }
   if (s.kind === 'num') settings[s.key] = Math.max(0, Math.min(100, settings[s.key] + dir * 10));
   else { const i = Math.max(0, s.options.findIndex(([v]) => v === settings[s.key])); settings[s.key] = s.options[(i + dir + s.options.length) % s.options.length][0]; }
-  store.set('settings', settings); root.dataset.font = settings.font; applyMotion();
-  window.dispatchEvent(new CustomEvent('bat:settings', { detail: { ...settings } }));
+  root.dataset.font = settings.font; applyMotion(); saveSettings();
 }
 function settingsScreen(focusKey = 'master') {
   let cur = focusKey;
-  const desc = box('Description', { text: [''], pic: '/home/tile-story.jpg', alt: 'The cafe kitchen at night.' });
+  const desc = box('Description', { text: [''], kids: [sampleEl()], pic: '/home/tile-story.jpg', alt: 'The cafe kitchen at night.' });
   const sum = box('Settings summary');
   const drawSum = () => {
     const out = [el('div', { class: 'hd' }, el('span', { text: 'Settings summary' }))]; let g = null;
-    for (const s of SETTINGS) { if (s.group !== g) { g = s.group; out.push(subStrip(g)); } out.push(kv(s.label, fmt(s), s.key === cur)); }
+    for (const s of SETTINGS) { if (s.group !== g) { g = s.group; out.push(subStrip(g)); } out.push(kv(s.label, fmt(s), s.key === cur)); if (s.key === 'sensitivity') out.push(kv('Keys', changedKeys() ? `${changedKeys()} changed` : 'As built', cur === 'keys')); }
     sum.replaceChildren(...out);
   };
   const rows = SETTINGS.map((s) => {
@@ -507,27 +531,62 @@ function settingsScreen(focusKey = 'master') {
     r._change = (dir) => { step(s, dir); draw(); drawSum(); say(); };
     say();
     r.addEventListener('click', (e) => r._change(Number(e.target.closest?.('i')?.dataset.dir) || 1));   // the left arrow steps back; anywhere else steps on
-    const focus = () => { cur = s.key; desc.querySelector('.tx p').textContent = s.desc; for (const o of rows) o.removeAttribute('aria-current'); r.setAttribute('aria-current', 'true'); drawSum(); };
+    const focus = () => { cur = s.key; desc.querySelector('.tx p').textContent = s.desc; desc.classList.toggle('sampling', !!s.sample); for (const o of rows) o.removeAttribute('aria-current'); r.setAttribute('aria-current', 'true'); drawSum(); };
     r.addEventListener('focus', focus); r.addEventListener('mouseenter', focus);
     return r;
   });
   drawSum();
   const back = state.paused ? pause : home;
   screen('settings', [el('div', { class: 'cols' },
-    listCol([['Home', back], ['Settings', () => settingsScreen()]], 'General', [...rows, row('Reset all', () => { Object.assign(settings, DEFAULTS); step(SETTINGS[0], 0); settingsScreen(); }, { chev: false })]),
+    listCol([['Home', back], ['Settings', () => settingsScreen()]], 'General', [...rows,
+      row('Keys', () => keysScreen(), { value: changedKeys() ? `${changedKeys()} changed` : 'Change', onFocus: () => { cur = 'keys'; desc.querySelector('.tx p').textContent = 'Choose your own keys for walking, Use, Send your partner and Try again.'; desc.classList.remove('sampling'); for (const o of rows) o.removeAttribute('aria-current'); drawSum(); } }),
+      row('Reset all', () => { Object.assign(settings, DEFAULTS, { keys: {} }); step(SETTINGS[0], 0); settingsScreen(); }, { chev: false })]),
     desc, sum,
   )], { backTo: back, tab: 'settings', hints: [['Up Down', 'Move'], ['Left Right', 'Change']], say: 'Settings are saved on this laptop as you change them.' });
+}
+
+// ------------------------------------------------------------------ keys: one row per action; Enter, then the new key
+const changedKeys = () => Object.keys(settings.keys || {}).length;
+let keyListen = null;   // { id, take(e) } while a row waits for its new key
+function keysScreen(focusId = ACTIONS[0].id, note = '') {
+  keyListen = null;
+  const back = () => settingsScreen('sensitivity');
+  const desc = box('Description', { text: [note || ACTIONS.find((a) => a.id === focusId).desc] });
+  const say = (t) => { desc.querySelector('.tx p').textContent = t; };
+  let held = !!note;   // what just happened stays up until the selection moves
+  const fixed = [['Look', 'Mouse'], ['Walk', 'Arrows'], ['Answer', '1 2 3'], ['Pause', 'Esc'], ['Full screen', 'F']];
+  const rows = ACTIONS.map((a) => {
+    const r = row(a.label, () => {
+      r.querySelector('.val').textContent = 'Press a key'; r.classList.add('listening');
+      say(`Press the key for ${a.label}. Esc keeps ${access.name(a.id)}.`);
+      keyListen = { id: a.id, take(e) {
+        if (e.key === 'Escape') { keysScreen(a.id); return; }
+        if (!canBind(e.code)) { say(`${e.key.length === 1 ? e.key.toUpperCase() : e.key} is kept by the game. Choose a letter (not F or M), Space or Shift.`); return; }
+        const had = ACTIONS.find((o) => o.id !== a.id && access.keys[o.id] === e.code);
+        settings.keys = access.set(a.id, e.code); saveSettings();
+        keysScreen(a.id, had ? `${keyName(e.code)} is ${a.label} now. ${had.label} took ${access.name(had.id)} in exchange.` : `${keyName(e.code)} is ${a.label} now.`);
+      } };
+    }, { value: access.name(a.id), chev: false, first: a.id === focusId, onFocus: () => { if (held) held = false; else if (!keyListen) say(a.desc); } });
+    if (settings.keys?.[a.id]) r.classList.add('changed');
+    return r;
+  });
+  screen('keys', [el('div', { class: 'cols' },
+    listCol([['Home', state.paused ? pause : home], ['Settings', back], ['Keys', () => keysScreen()]], 'Keys', [...rows,
+      row('Reset keys', () => { settings.keys = {}; saveSettings(); keysScreen(ACTIONS[0].id, 'Every key is back as built.'); }, { chev: false, disabled: !changedKeys() })]),
+    desc,
+    box('Keys that stay', { kids: [subStrip('Always'), ...fixed.map(([k, v]) => kv(k, v)), subStrip('Yours'), kv('Changed', `${changedKeys()} of ${ACTIONS.length}`, true)] }),
+  )], { backTo: back, tab: 'settings', hints: [['Enter', 'Change'], ['Up Down', 'Move']], say: 'Your keys are saved on this laptop and used on every level.' });
 }
 
 // ------------------------------------------------------------------ how to play
 function howTo() {
   // the keys and wording come from the level's own team, so they match what the game says on screen
   const K = [
-    ['Walk', 'W A S D or arrows', 'W A S D or the arrow keys to walk. Keep going and you break into a jog.'],
+    ['Walk', `${['fwd', 'left', 'back', 'right'].map(access.name).join(' ')} or arrows`, `${['fwd', 'left', 'back', 'right'].map(access.name).join(' ')} or the arrow keys to walk. Keep going and you break into a jog.`],
     ['Look', 'Mouse', 'Look around.'],
-    ['Send your partner', 'Q', 'Look at a knot and press Q to send your partner to it.'],
-    ['Cut a knot', 'E', 'At your own knot, press E when the ring on the floor pulses. Your partner cuts a moment after you.'],
-    ['Try again', 'R', 'After a miss, one more try.'],
+    ['Send your partner', access.name('send'), access.say('Look at a knot and press Q to send your partner to it.')],
+    ['Cut a knot', access.name('use'), access.say('At your own knot, press E when the ring on the floor pulses. Your partner cuts a moment after you.')],
+    ['Try again', access.name('retry'), 'After a miss, one more try.'],
     ['Skip', 'Space', 'Skip the opening card.'],
     ['Pause', 'Esc', 'Frees the mouse and pauses. Click the game to carry on, or press Esc again for the pause screen.'],
   ];
@@ -538,7 +597,7 @@ function howTo() {
     listCol([['Home', back], ['How to play', howTo]], 'Keys', rows),
     desc,
     box('The goal', { kids: [el('div', { class: 'tx' }, el('p', { text: 'Two knots hold the thread. Cut both in the same second and Grace never knows. You get two tries.' })),
-      subStrip('The knots'), kv('One', 'Steam lever'), kv('Two', 'Breaker switch'), subStrip('If you miss'), kv('Tries', '2'), kv('Again', 'Press R')] }),
+      subStrip('The knots'), kv('One', 'Steam lever'), kv('Two', 'Breaker switch'), subStrip('If you miss'), kv('Tries', '2'), kv('Again', `Press ${access.name('retry')}`)] }),
   )], { backTo: back, tab: 'howto', hints: [['Up Down', 'Move']], say: 'Something small is about to start a chain that ends at a person. The game tells you one step at a time.' });
 }
 
@@ -554,7 +613,7 @@ function credits() {
       el('div', { class: 'hd', text: 'People' }),
       el('div', { class: 'pics' }, fig('/home/lead-sam.jpg', 'Sam'), fig('/home/lead-tanu.jpg', 'Tanu'), fig('/home/tile-together.jpg', 'The thread'))),
     el('div', { class: 'col' }, el('div', { class: 'hd', text: 'Credits' }),
-      st('Made by', 'Sam'), st('Engine', 'three.js, Vite'), st('Physics', 'Jolt Physics, Recast Navigation'), st('Scenes', 'Blender, rendered in Cycles'),
+      st('Made by', 'Sam Kamalesan, Tanushka V'), st('Engine', 'three.js, Vite'), st('Physics', 'Jolt Physics, Recast Navigation'), st('Scenes', 'Blender, rendered in Cycles'),
       st('Models', 'Poly Haven (CC0)'), st('Models', 'Sketchfab artists (CC BY 4.0)'), st('People', 'Microsoft Rocketbox (MIT)'),
       st('Textures', 'Poly Haven, ambientCG (CC0)'), st('Type', 'DM Serif Display, Barlow, Archivo'), st('Type', 'IBM Plex Sans, DSEG7 (OFL)'),
       st('Code help', 'Claude'),
@@ -571,6 +630,7 @@ function pause() {
   const items = [
     ['resume', 'Resume', 'Game', resume],
     ['restart', 'Restart the level', 'Game', () => { const g = window.__game; leavePause(); hide(); g?.mission?.stop?.(); g?.walk?.(); }],
+    ['missions', 'Levels', 'Game', () => missions()],
     ['settings', 'Settings', 'Options', () => settingsScreen()],
     ['howto', 'How to play', 'Options', () => howTo()],
     ['quit', 'Quit to home', 'Game', () => { leavePause(); if (goLevel) location.assign('/'); else show(); }],   // a level page frees its level by leaving
@@ -696,7 +756,7 @@ function moveFocus(dir) {
 // while the menu or the begin card is up, the game's own keys (Enter walks, 1 2 3 change the shot) stay quiet.
 window.addEventListener('keydown', (e) => {
   // F switches full screen anywhere: in the menus, in a level, on the pause screen (never while typing)
-  if ((e.key === 'f' || e.key === 'F') && !e.repeat && !e.metaKey && !e.ctrlKey && document.activeElement?.tagName !== 'INPUT') { setFull(!document.fullscreenElement); }
+  if ((e.key === 'f' || e.key === 'F') && !keyListen && !e.repeat && !e.metaKey && !e.ctrlKey && document.activeElement?.tagName !== 'INPUT') { setFull(!document.fullscreenElement); }
   if (document.getElementById('intro')) return;
   if (root.hidden) {
     if (document.getElementById('begin')) e.stopPropagation();
@@ -705,6 +765,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   e.stopPropagation();
+  if (keyListen) { e.preventDefault(); if (!e.repeat) keyListen.take(e); return; }   // a Keys row is waiting for its new key
   const inText = document.activeElement?.tagName === 'INPUT';
   if (e.key === 'Escape' && leadMenu) { e.preventDefault(); leadMenu(true); return; }
   if (e.key === 'Escape' && state.backTo) { e.preventDefault(); state.backTo('esc'); return; }

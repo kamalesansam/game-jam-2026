@@ -122,6 +122,11 @@ const GradeShader = {
     }`,
 };
 
+// One bloom for every level: a thin, realistic halo on lamps and sparks, never a haze over the room (owner, 12 Dec:
+// "why is there so much bloom every single time"). Only light far above white (threshold 2) blooms, and only the
+// tightest blur levels (radius 0.15) carry it. Rooms do not set their own bloom any more.
+export const BLOOM = { strength: 0.1, radius: 0.15, threshold: 2.0 };
+
 // The chain: the scene, the film camera (premonitions only), bloom, the grade, then tone mapping.
 // post.film runs the film camera (src/engine/lens.js) for the length of a film; outside one its pass is switched off and
 // every frame is exactly the play picture. The scene's depth is kept in the render targets for that camera's focus.
@@ -146,7 +151,7 @@ export function makePost(renderer, scene, camera, look = {}) {
     off() { warpPass.enabled = false; warpPass.recording = false; if (warpPass.held) { warpPass.held.dispose(); warpPass.held = null; } },
   };
   let last = null;
-  const bloom = new UnrealBloomPass(size.clone().multiplyScalar(0.5), look.bloom ?? 0.32, look.bloomRadius ?? 0.7, look.bloomThreshold ?? 1.0);
+  const bloom = new UnrealBloomPass(size.clone().multiplyScalar(0.5), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
   composer.addPass(bloom);
   const grade = new ShaderPass(GradeShader);
   for (const [k, u] of [['vignette', 'uVignette'], ['grain', 'uGrain'], ['black', 'uBlack'], ['cool', 'uCool'], ['saturation', 'uSat']]) if (look[k] !== undefined) grade.uniforms[u].value = look[k];
