@@ -11,6 +11,8 @@ import { showChapter, showIntro, introDue } from './story/intro.js';
 // ?view: orbit the empty skywalk (keys 1 to 4 change the shot). ?live: skip the opening. ?stats: frame time and budget.
 const BUDGET = { triangles: 350000, calls: 300 };
 const q = new URLSearchParams(location.search);
+// from=city: the city hub opened this chapter, so leaving it goes back to the city, not the menu
+const fromCity = q.get('from') === 'city';
 const canvas = document.getElementById('stage');
 if (q.has('stats')) document.documentElement.classList.add('stats');
 const hudView = document.getElementById('hud-view'), hudStats = document.getElementById('hud-stats');
@@ -92,8 +94,8 @@ window.addEventListener('keydown', (e) => {
     if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && playing()) { const on = !level.st.paused; level.pause(on); if (!on) play.input.lock(); }
     else if (level.st.paused && (e.key === 'r' || e.key === 'R')) { level.restart(); play.input.lock(); }
     // after the escape: on to level 2 (the menu opens the kitchen straight away), or back to the menu
-    else if (level.st.phase === 'done' && e.key === 'Enter') location.assign('/?level=2');
-    else if ((level.st.paused || level.st.phase === 'done') && (e.key === 'm' || e.key === 'M')) location.assign('/');
+    else if (level.st.phase === 'done' && e.key === 'Enter') location.assign(fromCity ? '/city.html' : '/?level=2');
+    else if ((level.st.paused || level.st.phase === 'done') && (e.key === 'm' || e.key === 'M')) location.assign(fromCity ? '/city.html' : '/');
     return;
   }
   const i = '1234'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);

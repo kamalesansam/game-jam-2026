@@ -26,7 +26,7 @@ const TEXT = {
   stepWait: 'Stay here. When the ring pulses, press E.', stepNow: 'Press E when the ring pulses.', stepCut: 'Cut. Hold still.',
   saved: 'Grace never looked up.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
   nobody: 'Nobody was at the knots.', again: 'Press R to try again.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
-  next: 'The thread has not stopped. Follow it. Press M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
+  next: 'The thread has not stopped. Follow it. Press M for the menu.', nextCity: 'The thread has not stopped. Follow it. Press M for the city.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
   stepSmall: 'Small things start disasters, and small things stop them. Find the two sugar cubes on the island, and Grace.',
   oneLeft: (where) => `Only one strand is left. Walk to the ${where} and face it.`,
   noneLeft: 'Both strands are dead. Hold your nerve, or catch the first drop too.', noneLive: 'Hold still. Nothing can fall now.',
@@ -411,7 +411,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     }
     if (phase === 'lost') sound.play('freeze');
     if (phase === 'lost') hud.result(TEXT.lost, TEXT.lostSmall, true);
-    if (phase === 'done') { hud.result(null); hud.tip(TEXT.next, 6); }
+    if (phase === 'done') { hud.result(null); hud.tip(new URLSearchParams(location.search).get('from') === 'city' ? TEXT.nextCity : TEXT.next, 6); }
   }
 
   function tryCut(actor, id, t) {
