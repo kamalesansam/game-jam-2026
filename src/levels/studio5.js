@@ -136,12 +136,12 @@ export default {
     const film = [
       { dur: 1.2, lens: 28, chain: [-0.3, 0], cam: { pos: [-1.2, 1.7, 3.0], look: [0.4, 1.4, -1.2] }, to: { pos: [-1.0, 1.7, 2.8], look: [0.4, 1.4, -1.2] }, sounds: ['bang'], caption: 'A vision. 11:20 PM, the studio on the top floor.' },
       { dur: 1.8, lens: 50, chain: [0, 0.2], cam: { pos: [0.4, 1.55, -2.0], look: [0.4, 1.3, -0.15] }, to: { pos: [0.4, 1.55, -1.9], look: [0.4, 1.3, -0.15] }, caption: 'Claire, bent over her notes at the low table.' },
-      { dur: 2.2, lens: 35, chain: [T.coaster, T.panel], ease: 'ramp', cam: { pos: [-1.3, 1.4, 0.9], look: [-2.4, 0.8, -0.3] }, to: { pos: [-1.3, 1.4, 0.9], look: [-2.35, 0.4, 0.0] }, sounds: ['box'], caption: 'It starts with a coaster, one millimetre over the edge of the bar. The pipes knock.' },
+      { dur: 2.2, lens: 35, chain: [T.coaster, T.panel], ease: 'ramp', cam: { pos: [-1.3, 1.4, 0.9], look: [-2.4, 0.8, -0.3] }, to: { pos: [-1.3, 1.4, 0.9], look: [-2.35, 0.4, 0.0] }, sounds: ['box'], voice: 'I am patient. I always start small.', caption: 'It starts with a coaster, one millimetre over the edge of the bar. The pipes knock.' },
       { dur: 1.6, lens: 35, chain: [T.blinds, T.blinds + 1.2], cam: { pos: [0.0, 1.6, 1.0], look: [5.0, 1.8, -1.6] }, sounds: ['slide'], caption: 'It lands on the floor panel. The night scene runs: every blind comes down.' },
       { dur: 1.3, lens: 50, chain: [T.tap, T.bucket + 0.4], cam: { pos: [-2.6, 1.5, 0.3], look: [-4.1, 1.1, -1.05] }, sounds: ['steam'], caption: 'And the water comes back on through the boiling tap Claire left open.' },
       { dur: 1.2, lens: 50, chain: [T.cord - 0.4, T.cord], cam: { pos: [3.8, 1.5, -2.6], look: [5.3, 1.45, -4.1] }, caption: 'One: the last blind drags the roof vent\'s pull cord.' },
       { dur: 1.3, lens: 35, chain: [T.sensor - 0.2, T.vent + 0.1], cam: { pos: [-1.0, 1.5, 2.0], look: [0.2, 4.5, -0.9] }, sounds: ['surge'], caption: 'Two: the steam finds the smoke sensor. The vent is thrown open into the storm.' },
-      { dur: 1.9, lens: 24, chain: [T.hoist - 0.1, T.hoist + 0.4], ease: 'ramp', cam: { pos: [-0.6, 0.6, -2.2], look: [0.4, 2.6, -0.5] }, to: { pos: [-0.6, 0.6, -2.2], look: [0.4, 3.6, -0.6] }, sounds: ['peg'], caption: 'The vent slams. The hoist\'s hook jumps off its eye, over Claire.' },
+      { dur: 1.9, lens: 24, chain: [T.hoist - 0.1, T.hoist + 0.4], ease: 'ramp', cam: { pos: [-0.6, 0.6, -2.2], look: [0.4, 2.6, -0.5] }, to: { pos: [-0.6, 0.6, -2.2], look: [0.4, 3.6, -0.6] }, sounds: ['peg'], voice: 'No one leaves.', caption: 'The vent slams. The hoist\'s hook jumps off its eye, over Claire.' },
       { dur: 0.6, lens: 50, chain: [T.hoist + 0.4, T.hoist + 0.5], cam: { pos: [0.5, 1.5, -1.3], look: [0.4, 1.45, -0.15] }, caption: '' },
     ];
     function live(cut) {

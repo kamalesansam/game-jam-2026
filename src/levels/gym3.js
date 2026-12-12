@@ -367,13 +367,13 @@ export default {
     const film = [
       { dur: 1.1, lens: 24, chain: [-0.3, -0.1], cam: CAM.wide, shake: 0.02, sounds: ['surge'], caption: 'A vision. 11:16 PM, the gym on the ninth floor.' },
       { dur: 2.2, lens: 35, chain: [0, T.rep0 + T.rep], cam: CAM.joel, caption: 'Joel, benching alone. Earbuds in. No spotter.' },
-      { dur: 1.8, lens: 50, chain: [T.rep0 + T.rep, T.rep0 + T.rep * 1.5], cam: CAM.collar, caption: 'It starts with a spring collar. A 30-gram clip, on the floor where it fell.' },
+      { dur: 1.8, lens: 50, chain: [T.rep0 + T.rep, T.rep0 + T.rep * 1.5], cam: CAM.collar, voice: 'I am patient. I always start small.', caption: 'It starts with a spring collar. A 30-gram clip, on the floor where it fell.' },
       { dur: 2.0, lens: 35, chain: [T.rep0 + T.rep * 1.5, T.phone - 0.1], cam: CAM.plates, caption: 'Without it, the plates on the left creep out a little with every rep.' },
       { dur: 1.6, lens: 35, chain: [T.phone - 0.1, T.phone - 0.1], cam: CAM.arms, caption: 'The safety arms are in the lowest hole, where he left them after squats.' },
       { dur: 1.4, lens: 35, chain: [T.phone - 0.1, T.turn + 0.3], cam: CAM.phone, sounds: ['switch'], caption: 'Rep eight. His phone lights up beside his head. He turns to look.' },
       { dur: 1.3, lens: 28, chain: [T.turn + 0.3, T.off + 0.2], ease: 'ramp', cam: CAM.slide, sounds: ['slide'], caption: 'The bar dips to the left. The loose plates slide off.' },
       { dur: 1.6, lens: 35, chain: [T.off + 0.2, T.drop + 0.1], ease: 'ramp', cam: CAM.floor, shake: 0.02, caption: 'The bar see-saws, and the heavy side comes down on his throat.' },
-      { dur: 1.8, lens: 50, chain: [T.drop + 0.1, T.freeze], cam: CAM.buzz, caption: 'Earbuds in, the gym empty. Nobody hears.' },
+      { dur: 1.8, lens: 50, chain: [T.drop + 0.1, T.freeze], cam: CAM.buzz, voice: 'No one leaves.', caption: 'Earbuds in, the gym empty. Nobody hears.' },
     ];
     function live(cut) {
       const s = [];

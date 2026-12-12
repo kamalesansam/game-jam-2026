@@ -193,13 +193,13 @@ export default {
     const film = [
       { dur: 1.2, lens: 24, chain: [-0.3, 0.0], cam: { pos: [6.0, 1.7, -2.4], look: [-6.0, 1.0, 1.0] }, shake: 0.02, sounds: ['bang'], caption: 'A vision. 11:18 PM, the car park in the basement.' },
       { dur: 1.8, lens: 50, chain: [0, 0.3], cam: { pos: [8.7, 1.6, 2.3], look: [9.2, 1.55, 0.8] }, to: { pos: [8.75, 1.6, 2.2], look: [9.2, 1.55, 0.8] }, caption: 'Frank, at the booth, writing up his log. Back to the aisle.' },
-      { dur: 2.2, lens: 35, chain: [T.flask, T.trolley], cam: { pos: [-11.2, 0.5, -0.4], look: [-14.6, 0.7, -1.6] }, to: { pos: [-10.9, 0.6, -0.6], look: [-9.6, 0.2, 0.8] }, sounds: ['slide'], caption: 'It starts with Joel\'s flask, rolling down the ramp from the stairs.' },
+      { dur: 2.2, lens: 35, chain: [T.flask, T.trolley], cam: { pos: [-11.2, 0.5, -0.4], look: [-14.6, 0.7, -1.6] }, to: { pos: [-10.9, 0.6, -0.6], look: [-9.6, 0.2, 0.8] }, sounds: ['slide'], voice: 'I am patient. I always start small.', caption: 'It starts with Joel\'s flask, rolling down the ramp from the stairs.' },
       { dur: 1.4, lens: 28, chain: [T.trolley, T.valve + 0.3], cam: { pos: [-6.0, 1.6, -0.4], look: [-8.2, 0.4, 1.8] }, sounds: ['slide'], caption: 'It knocks a trolley loose. The trolley clips the sprinkler test valve open.' },
       { dur: 1.2, lens: 35, chain: [T.chock - 0.5, T.chock + 0.1], cam: { pos: [0.2, 1.1, 1.2], look: [-1.6, 0.2, -0.7] }, caption: 'One: the water floats the chock out from under the van\'s wheel.' },
       { dur: 1.5, lens: 24, chain: [T.van, T.van + 1.4], cam: { pos: [3.0, 1.0, -2.4], look: [-3.0, 1.0, -1.25] }, sounds: ['slide'], caption: 'The van starts to roll.' },
       { dur: 1.2, lens: 28, chain: [T.barrier - 0.3, T.arm + 0.4], cam: { pos: [4.6, 1.5, 0.6], look: [7.4, 1.4, 3.0] }, sounds: ['bang'], caption: 'Two: the trolley hits the barrier. The arm flies up into the sprinkler main.' },
       { dur: 1.3, lens: 28, chain: [T.arm + 0.5, T.hanger], cam: { pos: [5.5, 1.3, 2.6], look: [8.5, 2.5, 0.2] }, caption: 'The main shakes loose of its hangers.' },
-      { dur: 1.9, lens: 24, chain: [T.sign - 0.1, T.sign + 0.35], ease: 'ramp', cam: { pos: [8.4, 0.6, -0.6], look: [9.2, 1.9, 0.6] }, sounds: ['peg'], caption: 'The PARK sign swings off its hook, over Frank.' },
+      { dur: 1.9, lens: 24, chain: [T.sign - 0.1, T.sign + 0.35], ease: 'ramp', cam: { pos: [8.4, 0.6, -0.6], look: [9.2, 1.9, 0.6] }, sounds: ['peg'], voice: 'No one leaves.', caption: 'The PARK sign swings off its hook, over Frank.' },
       { dur: 0.6, lens: 50, chain: [T.sign + 0.35, T.sign + 0.45], cam: { pos: [8.8, 1.6, 2.0], look: [9.2, 1.6, 0.8] }, caption: '' },
     ];
     function live(cut) {

@@ -285,7 +285,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     place(); player.root.visible = partner.root.visible = false; lastT = -1;
     sound.unlock(); await sound.ready(); if (cfg.beds) for (const b of cfg.beds) sound.bed(b, true);
     try { renderer.compile(scene, camera); } catch { /* best effort: avoids a hitch on the first wide shot */ }
-    await cinema.play(pace([...chain.film, card(), { ...chain.film[1], sounds: ['rewind'], chain: [0, 0], caption: cfg.text.back }]), { pose: (t) => poseAt(t, NONE) });
+    await cinema.play(pace([...chain.film, card(), { ...chain.film[1], sounds: ['rewind'], chain: [0, 0], caption: cfg.text.back, voice: 'It has not happened yet. Stop me, if you can.' }]), { pose: (t) => poseAt(t, NONE) });
     chain.pose(-1, NONE); bursts.clear();
     player.root.visible = partner.root.visible = true;
     enter('card');
