@@ -330,7 +330,7 @@ export default {
     // ------------------------------------------------------------ the vision and the night
     const CAM = {
       wide: { pos: [1.6, 1.65, 3.6], look: [B.x, 0.6, B.z] },
-      joel: { pos: [B.x + 1.5, 1.2, B.z + 0.9], look: [B.x, 0.75, B.z + 0.3] },
+      joel: { pos: [B.x + 1.2, 1.75, B.z + 1.0], look: [B.x, 0.75, B.z + 0.3] },   // high enough to see over the safety-arm upright
       collar: { pos: [B.x - 1.35, 0.32, B.z + 0.5], look: [B.x - 0.95, 0.04, B.z - 0.05] },
       plates: { pos: [B.x - 1.6, 1.5, B.z + 1.4], look: [B.x - 0.8, 1.0, B.z] },
       arms: { pos: [B.x + 1.35, 0.38, B.z + 0.7], look: [B.x + B.pinX, 0.28, B.z] },
