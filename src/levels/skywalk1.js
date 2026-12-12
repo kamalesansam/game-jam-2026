@@ -165,7 +165,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     parts.sw_pebble.getWorldPosition(pebbleAt); camera.getWorldDirection(lookDir);
     return pebbleAt.sub(camera.position).normalize().dot(lookDir) > Math.cos(0.2);
   };
-  const weigh = makeWeigh({ scene, d, hud, talk, player, partner, strangers, play, pebbleAimed });
+  const weigh = makeWeigh({ scene, d, hud, talk, player, partner, strangers, play, pebbleAimed, canDrop: () => st.wedged });
   // long hair swings after the body has been posed (the avatar thread's hair bones; inert on a model without them)
   const sways = [player, partner, ...crowd].map((a) => [a, new HairSway(a.look.model)]);
   // ------------------------------------------------------------ E badges over everything you can use
@@ -725,7 +725,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       key.position.add(keySide).y += 0.5;
     }
     if (st.phase === 'weigh' && weigh.active && !weigh.ended) {   // the planning time: the wedge, one step at a time
-      const g = st.wedge === 'held' ? (inDoorway() ? TEXT.wedgeSet : TEXT.wedgeCarry) : st.wedged ? 'The door is wedged open. Now take the weight off the bolt pane.' : TEXT.wedgeGet;
+      const g = st.wedge === 'held' ? (inDoorway() ? TEXT.wedgeSet : TEXT.wedgeCarry) : st.wedged ? (weigh.load < weigh.LIMIT ? 'The bolt pane is safe. Look up at the pebble and press E to let it fall.' : 'The door is wedged open. Now take the weight off the bolt pane.') : TEXT.wedgeGet;
       if (g !== st.said) { st.said = g; hud.tip(g, 1e9); }
     }
     if (st.phase === 'live' && !st.doom && !st.rewind) {

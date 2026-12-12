@@ -11,7 +11,6 @@ import { coins } from '../story/coins.js';
 export const LIMIT = 80;          // percent: under this, the pane does not settle onto the pebble
 const SIGMA = 1.0;                 // metres: how far a person's weight spreads to the bolt pane
 const SCALE = 0.95;                // kg of weighted load that reads as one percent
-const TIME = 90;                   // seconds before the pebble falls (Enter lets it fall sooner)
 const PEOPLE = 8;
 
 // where the strangers stand while the pebble is still up there, and what they weigh
@@ -60,7 +59,8 @@ void main() {
 }`;
 
 // pebbleAimed: () => bool, whether the player is looking at the pebble in the roof seam (E then lets it fall)
-export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, play, pebbleAimed = () => false }) {
+// canDrop: () => bool, whether the door is wedged yet: until it is, a drop is refused and the player is told why
+export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, play, pebbleAimed = () => false, canDrop = () => true }) {
   const x0 = d.span.x0, x1 = d.span.x1, bolt = new THREE.Vector2(d.bolt[0], d.bolt[2]);
   const half = new THREE.Vector2((x1 - x0) / 2, 1.15);
   const uniforms = {
@@ -137,7 +137,9 @@ export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, pla
       const under = st.load < LIMIT;
       if (under && !st.paid && !st.follow) { st.paid = true; coins.add(20, 'one small step'); say([[partner, 'Look at the glass. It is cooling down.']]); }
       st.under = under;
-      if (st.t >= TIME || drop) {
+      // the pebble falls only by the player's hand (E at it, or Enter), and only once the door is wedged: no clock drops it
+      if (drop && !canDrop()) { drop = false; hud.keys('Jam the wedge in the door first. Then let the pebble fall.', 4); }
+      if (drop) {
         st.end = st.load < LIMIT ? 'held' : 'falls';
         if (st.follow) { st.follow.locked = false; st.follow = null; }
       }
@@ -159,7 +161,6 @@ export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, pla
       ui.classList.toggle('over', over); ui.classList.toggle('danger', l >= 100);
       read.textContent = st.end === 'held' ? 'The glass held.' : `Bolt pane: ${Math.round(l)}%  ${over ? '(too heavy)' : '(safe)'}`;
       if (st.on && !st.end) {
-        hud.clock(`${Math.max(0, TIME - st.t).toFixed(1)}`);
         for (const s of strangers) { const o = SPOTS[s.a.id]; hud.label('w-' + s.a.id, `${o.name}  ${o.kg} kg`, [s.a.pos.x, 2.0, s.a.pos.z], ''); }
       } else for (const s of strangers) hud.unlabel('w-' + s.a.id);
       // sparks when it is over the limit
