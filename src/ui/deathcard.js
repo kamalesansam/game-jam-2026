@@ -11,7 +11,9 @@ const TIMES = {
   level: { asm: 0.70, hold: 0.40, x1: 0.50, x2: 0.40, gap: 0.10, text: 0.15, after: 1.70, out: 0.40 },
   film: { asm: 0.40, hold: 0.10, x1: 0.50, x2: 0.40, gap: 0.10, text: 0.05, after: 1.00, out: 0.30 },
 };
-const F = 'var(--font-ui, "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif)';
+// a canvas cannot read a CSS variable: with var(--font-ui) here the browser dropped the whole font line and drew the
+// name at its 10 px default. The play UI's own face, by name.
+const F = '"Barlow", "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const sstep = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 const expo = (k) => (k >= 1 ? 1 : 1 - Math.pow(2, -10 * k));
