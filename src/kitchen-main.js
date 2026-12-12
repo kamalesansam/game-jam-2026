@@ -134,7 +134,9 @@ async function walk(opts = {}) {
   hudStats.hidden = !new URLSearchParams(location.search).has('stats'); document.getElementById('hud-title').hidden = true;
   mission.start();
 }
-play.input.onLockLost = () => { if (play.active) mission.pause(true, true); };
+// the mouse let go with the window still in front: that was Esc, the player's own pause (on two laptops a pause that is
+// not their own is ignored, so without this Esc had to be pressed twice there); otherwise it is only a lost focus
+play.input.onLockLost = () => { if (play.active) mission.pause(true, !document.hasFocus()); };
 window.addEventListener('blur', () => { if (play.active) mission.pause(true, true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && play.active) mission.pause(true, true); });
 const names = Object.keys(kitchen.cameras);

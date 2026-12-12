@@ -8,8 +8,9 @@ const beds = {};
 // sound of the same kind plays instead (the name after the colon).
 const FILES = { glass_crack: 'freeze', bolt_shear: 'bang', arc_1: 'spark', arc_2: 'spark', strip_land: 'tray', brace_hit: 'bang', rib_hit: 'bang',
   metal_tear: 'slide', groan: 'slide', collapse: 'bang', tray_crash: 'tray', scrape: 'slide', pipe_burst: 'steam', peg_snap: 'peg',
-  heartbeat: 'thump', thread_snap: 'cut', relief: 'saved' };   // the save moment (src/ui/savebeat.js)
-const GAIN = { heartbeat: 0.9, thread_snap: 0.55, relief: 0.8, collapse: 1.0, bolt_shear: 0.9, brace_hit: 0.9, rib_hit: 0.9, pipe_burst: 0.7, tray_crash: 0.7, metal_tear: 0.7, groan: 0.7, glass_crack: 0.6, strip_land: 0.6, arc_1: 0.5, arc_2: 0.5, scrape: 0.45, peg_snap: 0.6 };
+  heartbeat: 'thump', thread_snap: 'cut', relief: 'saved',     // the save moment (src/ui/savebeat.js)
+  gust: 'none' };   // a gust of wind (level 6): a recording only, nothing built stands in for it
+const GAIN = { heartbeat: 0.9, thread_snap: 0.55, relief: 0.8, collapse: 1.0, bolt_shear: 0.9, brace_hit: 0.9, rib_hit: 0.9, pipe_burst: 0.7, tray_crash: 0.7, metal_tear: 0.7, groan: 0.7, glass_crack: 0.6, strip_land: 0.6, arc_1: 0.5, arc_2: 0.5, scrape: 0.45, peg_snap: 0.6, gust: 0.6 };
 const samples = {};
 const KNOCKS = {}, knockLast = {};   // recordings of a material being knocked (sound.knocks)
 const ALIAS = {};   // a sound whose recording has another file name (sound.add)

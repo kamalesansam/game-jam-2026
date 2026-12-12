@@ -21,7 +21,7 @@ The line, in order of appearance:
 - `Loading the kitchen. 12 of 36 models.` (the numbers are the game's own)
 - `Building the kitchen.` (every model is in; the room is still being put together)
 - The game's own step names, shown as it sends them, with a full stop: today `Waking the people.`, `Setting the chain.`, `Almost there.`
-- `Loading the lobby.` (the game is ready; the menu's fonts or pictures are still arriving)
+- `Loading the lobby.` (the game is ready; the menu's fonts or pictures are still arriving, or the live lobby has not yet drawn its lead)
 - `Ready.`
 
 The second line:
@@ -46,7 +46,7 @@ Signals, all real. No timer moves the number, and it never goes down.
 
 | Part | Signal | Share |
 |---|---|---|
-| Menu fonts | `document.fonts.load` for the chosen menu face at 400 and 600 and DM Serif Display 400, then each FontFace's `status` | 3 |
+| Menu fonts | `document.fonts.load` for the chosen menu face at 400 and 600, then each FontFace's `status` (the title beside the mark is drawn lettering, not a face) | 3 |
 | Lobby pictures | `/home/lobby/lobby.json`, then `lobby-empty-1680` and `lobby-<lead>-1680`, AVIF or JPEG as the browser picks | 4 |
 | The game's code | the first sign of `src/main.js` running: text in `#hud-view`, or the first `bat:load` | 8 |
 | Models | `n of total models` in `#hud-stats` | 35 |
@@ -60,6 +60,7 @@ Signals, all real. No timer moves the number, and it never goes down.
 - Too long: after 45 seconds one button opens the menu anyway. The menu already says "Still loading" if the player starts too early.
 - Error: an uncaught error, an unhandled rejection or a script that cannot be fetched while loading shows `The game did not load.` and `Reload`. If the game still becomes ready, the screen carries on.
 - A ready game is never held by the menu's own fonts and pictures for more than 4 seconds.
+- The live lobby: the screen stays up until the lobby has drawn a frame with the lead standing in it, so the home screen never opens on a picture that the lobby then replaces, and the lead never arrives late. The menu passes that promise to `boot({ view })`. It is never waited for longer than 12 seconds; past that the menu opens on the lobby pictures, which show the same view, and the live lobby fades in over them. No WebGL, less motion or a failed load: nothing to wait for.
 - Success: 100%, `Ready.`, then the fade.
 - `?noboot`: the screen is hidden before first paint and removed; nothing is tracked.
 - Empty, offline, no results, permission denied, validation: not applicable. The screen takes no input and sends nothing. Offline at start-up is the error state.

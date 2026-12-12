@@ -42,15 +42,18 @@ export function makeKitchenSaves({ room, camera, hud, player, partner, grace, st
 
   const reading = () => st.phase === 'read';
   const nearJugSpot = () => Math.hypot(player.pos.x - jugTo.x, player.pos.z - jugTo.z) < 1.5;
+  // two laptops: only the lead holding the jug can set it down, and only their hands are full (who = the lead asking;
+  // left out, it is this screen's own)
+  const holds = (who) => S.carrying && (who || player) === carrier;
   const saves = [
     { id: 'jug', name: 'Steel jug', action: 'Pick up', reach: 1.2, at: () => P.metal_jug.getWorldPosition(tmp).setY(isl.top + 0.25),
       when: () => reading() && P.metal_jug && !S.carrying && !S.jug, use: (who) => { S.carrying = true; findHand(who); sound.play('send'); } },
     { id: 'jug_set', name: 'Under the drip', action: 'Set the jug down', reach: 1.5, at: () => tmp.set(jugTo.x, isl.top + 0.3, jugTo.z),
-      when: () => reading() && S.carrying, use: (who) => { if (!who || who === carrier) setJug(); } },
+      when: (who) => reading() && holds(who), use: (who) => { if (!who || who === carrier) setJug(); } },
     { id: 'strip', name: 'Power strip', action: 'Switch off', reach: 1.3, at: () => tmp.set(stripAt.x, isl.top + 0.12, stripAt.z),
-      when: () => reading() && !S.strip && !S.carrying, use: () => { S.strip = true; lampsOn(false); sound.play('cut'); fix('strip'); } },
+      when: (who) => reading() && !S.strip && !holds(who), use: () => { S.strip = true; lampsOn(false); sound.play('cut'); fix('strip'); } },
     { id: 'skillet', name: 'Skillet', action: 'Push back from the edge', reach: 1.25, at: () => P.skillet.getWorldPosition(tmp).setY(isl.top + 0.15),
-      when: () => reading() && P.skillet && !S.skillet && !S.carrying, use: (who) => moveSkillet(who) },
+      when: (who) => reading() && P.skillet && !S.skillet && !holds(who), use: (who) => moveSkillet(who) },
   ];
   function fix(how) { if (!st.fix || !st.fix.off) st.fix = { off: true, how }; }
   function setJug() {

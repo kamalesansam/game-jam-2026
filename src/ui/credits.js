@@ -50,6 +50,8 @@ const CSS = `
 #credits .cast i{display:block;position:relative;width:88px;height:88px;margin:0 auto 10px;border-radius:50%;overflow:hidden;background:#15100c;box-shadow:0 0 0 1.5px #ffc98a,0 0 22px rgba(255,170,90,.3)}
 #credits .cast img{position:absolute;left:-23%;top:-6%;width:146%}
 #credits .cast b{display:block;font-size:15px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+#credits .by{margin:26px 0 0;font-size:clamp(26px,3.4vw,40px);font-weight:600;letter-spacing:.04em;color:#ffc98a}
+#credits .by small{display:block;margin-bottom:8px;font-size:12px;font-weight:600;letter-spacing:.32em;text-transform:uppercase;color:rgba(236,231,221,.6)}
 #credits .end{margin-top:120px;font-size:22px;font-weight:600}
 #credits .keys{position:absolute;left:0;right:0;bottom:26px;margin:0;text-align:center;font-size:13px;letter-spacing:.08em;color:rgba(236,231,221,.55)}
 #credits .buttons{position:absolute;left:50%;top:58%;transform:translate(-50%,0);display:flex;gap:18px;opacity:0;transition:opacity .8s ease;pointer-events:none}
@@ -62,7 +64,8 @@ const CSS = `
 `;
 
 // cast: [{ id, name }] for the roll-call at the top (faces and names only: the owner wants no clock times on screen). onDone(): the roll has run out (the buttons are up).
-export function makeCredits({ cast = [], team = [], onAgain, onMenu }) {
+// by: the player's nickname ('' when they skipped it): the six were saved by them, and the last line thanks them by name.
+export function makeCredits({ cast = [], team = [], by = '', onAgain, onMenu }) {
   if (!document.getElementById('credits-css')) { const s = document.createElement('style'); s.id = 'credits-css'; s.textContent = CSS; document.head.appendChild(s); }
   const el = document.createElement('div'); el.id = 'credits'; el.hidden = true;
   const sections = parseCredits();
@@ -72,9 +75,10 @@ export function makeCredits({ cast = [], team = [], onAgain, onMenu }) {
   el.innerHTML = `<div class="view"><div class="roll">
     <h1>By a Thread</h1><p class="sub">Everyone made it</p>
     <div class="cast">${cast.map((c) => `<div><i><img src="/portraits/${c.id}.webp" alt=""></i><b>${esc(c.name)}</b></div>`).join('')}</div>
+    ${by ? `<p class="by"><small>Saved by</small>${esc(by)}</p>` : ''}
     ${team.length ? `<h2>Made by</h2>${team.map(([a, b]) => `<div class="row"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}` : ''}
     ${sections.map(sec).join('')}
-    <p class="end">Thank you for playing.</p>
+    <p class="end">Thank you for playing${by ? `, ${esc(by)}` : ''}.</p>
   </div></div>
   <div class="last"><h1>By a Thread</h1></div>
   <div class="buttons"><button type="button" data-do="again">Play again</button><button type="button" data-do="menu">Menu</button></div>
