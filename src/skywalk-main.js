@@ -78,7 +78,7 @@ async function begin() {
   if (!q.has('live') && !q.has('weigh') && !q.has('nofilm') && introDue()) await showIntro();
   // Space on the card skips the vision it leads into, as Space does during the vision
   let skipFilm = false;
-  if (!q.has('live') && !q.has('weigh') && !q.has('nofilm')) skipFilm = (await showChapter({ n: 1, title: 'The glass skywalk', tasks: 'Watch the weight on the glass, and move people off the pane by the bolt.' })).skip;
+  if (!q.has('live') && !q.has('weigh') && !q.has('nofilm')) skipFilm = (await showChapter({ n: 1, title: 'The glass skywalk' })).skip;
   level.start({ skipFilm });
 }
 const playing = () => level.st.phase === 'live' || level.st.phase === 'weigh';

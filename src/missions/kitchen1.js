@@ -382,7 +382,6 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (phase === 'card') { resetWorld(); place(); graceU = graceWant = 0; hud.card(TEXT.card1, TEXT.card2); hud.clock(''); play.cinema = cameras.hero; }
     if (phase === 'read') {
       resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; play.input.release(); sound.bed('rain', true); sound.bed('hum', true);
-      panel.hidden = false;
       if (!st.intro) { st.intro = true; hud.keys(TEXT.keys, 10); talk.say(SAY.intro(player, partner), { interrupt: true }); }
     }
     if (phase === 'live') {
@@ -602,16 +601,10 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       st.skilletAnim = Math.min(1, st.skilletAnim + dt * 2.2); const k = 1 - (1 - st.skilletAnim) ** 3;
       P.skillet.position.lerpVectors(skilletFrom, skilletOff, k); P.skillet.quaternion.copy(rest.get(P.skillet).q); P.skillet.rotateY(k * 2.4);
     }
-    for (const [id, c] of Object.entries(carry)) {
-      const on = read && !st.fixed[id] && !st.flick;
-      if (on) hud.label('carry-' + id, `${c.label}  +20`, [c.at.x, c.at.y + 0.3, c.at.z], 'knot'); else hud.unlabel('carry-' + id);
-    }
-    if (read && !st.fixed.grace) hud.label('grace', 'Grace  +20', [grace.pos.x, grace.height + 0.1, grace.pos.z], 'knot'); else hud.unlabel('grace');
     const g = read || live ? guide(live) : null;
     if (g && g.text !== st.said) { st.said = g.text; hud.tip(g.text, 1e9); sound.play('send'); }
     for (const id of Object.keys(knots)) {
       const k = knots[id], open = live && st.t >= k.open && st.t <= k.close && st.cut[id] === null && !st.burned[id];
-      if (read || live) hud.label(id, k.name, k.at.toArray(), 'knot'); else hud.unlabel(id);
       k.ring.visible = !!g && (g.mine === id || open);
       k.ring.scale.setScalar(open ? 0.75 + 0.1 * Math.sin(time * 30) : 1);
     }

@@ -174,3 +174,5 @@
 #intro .row i:last-child { background: #b3261e; }
 #intro .boom { color: #b3261e; text-shadow: none; font-family: 'Courier New', monospace; letter-spacing: 0.2em; }
 #intro .go { font-family: 'Courier New', monospace; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: #8e9197; }
+
+#chapter .lead { margin: 0 0 18px; font-size: 18px; line-height: 1.5; color: #d9d6cf; }

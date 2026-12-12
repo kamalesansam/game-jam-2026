@@ -108,7 +108,7 @@ export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, pla
       for (const s of strangers) { const o = SPOTS[s.a.id]; s.a.teleport(o.at[0], o.at[1], -Math.PI / 2); s.a.locked = false; s.a.busy = false; s.a.face(o.at[0] - 1, o.at[1], 1); }
       map.visible = true; ui.hidden = false; st.load = loadNow();
       say([[player, 'The pebble lands right by the bolt. Look at the glass there.'], [partner, 'Too much weight on that one pane. Get Meera off it, and do not stand on it yourself.']]);
-      how.textContent = `Walk up to someone and press E: they follow you. Press E again: they wait there. Get the bolt pane under ${LIMIT}% before the pebble falls. Enter lets it fall now.`;
+      how.textContent = 'W A S D to move. E asks a stranger to follow, or to wait. Enter drops the pebble.';
     },
     // one fixed step; returns 'held' or 'falls' when the pebble comes down
     step(dt, input) {
@@ -154,8 +154,7 @@ export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, pla
       read.textContent = st.end === 'held' ? 'The glass held.' : `Bolt pane: ${Math.round(l)}%  ${over ? '(too heavy)' : '(safe)'}`;
       if (st.on && !st.end) {
         hud.clock(`${Math.max(0, TIME - st.t).toFixed(1)}`);
-        hud.label('pebble', 'The pebble lands here', [bolt.x, 0.5, bolt.y], 'knot');
-        for (const s of strangers) { const o = SPOTS[s.a.id]; hud.label('w-' + s.a.id, `${o.name}  ${o.kg} kg`, [s.a.pos.x, 2.0, s.a.pos.z], s.a === st.follow ? 'knot' : ''); }
+        for (const s of strangers) { const o = SPOTS[s.a.id]; hud.label('w-' + s.a.id, `${o.name}  ${o.kg} kg`, [s.a.pos.x, 2.0, s.a.pos.z], ''); }
       } else { hud.unlabel('pebble'); for (const s of strangers) hud.unlabel('w-' + s.a.id); }
       // sparks when it is over the limit
       sparks.visible = st.on;

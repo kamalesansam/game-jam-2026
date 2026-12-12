@@ -378,7 +378,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (phase === 'weigh') {
       resetWorld(); place(false); st.t = -0.6; st.held = false; pose(-0.6); play.cinema = null; player.locked = false; partner.locked = false;
       camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.tip('', 0.01);
-      hud.keys('W A S D to move. Mouse to look. E asks someone to follow you, E again asks them to wait. Enter lets the pebble fall.', 8);
+      hud.keys('W A S D to move. Mouse to look. E asks a stranger to follow, or to wait. Enter drops the pebble.', 8);
       weigh.start();
     }
     if (phase === 'held') {   // the pebble lands on a pane with nobody on it: a ping, and nothing else
@@ -624,8 +624,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       if (g !== st.said) { st.said = g; hud.tip(g || '', g ? 1e9 : 0.01); if (g) sound.play('send'); }
       const clock = 51 + Math.max(0, Math.floor(st.t));
       hud.clock(`11:${String(10 + Math.floor(clock / 60)).padStart(2, '0')}:${String(clock % 60).padStart(2, '0')} PM`);
-      hud.label('release', 'Door release', btn.toArray(), 'knot');
-    } else hud.unlabel('release');
+      }
     if (st.phase === 'premo' || st.phase === 'live' || st.phase === 'won') {
       const a = reduced.matches ? 0 : shake(st.t);
       if (a > 0) { camera.position.x += Math.sin(time * 71) * a; camera.position.y += Math.cos(time * 83) * a * 0.7; camera.rotation.z += Math.sin(time * 47) * a * 0.15; }

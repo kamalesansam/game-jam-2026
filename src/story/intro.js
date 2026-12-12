@@ -40,20 +40,18 @@ export function showIntro() {
   });
 }
 
-// The card before each chapter: a vision is coming, then small tasks. showChapter({ n, title, tasks }) resolves on
-// Enter, Space, Escape or a click. It resolves { skip }: true when Space or Escape was the key, so the vision is skipped. tasks: an optional short line on this chapter's small tasks.
-export function showChapter({ n, title, tasks = '' }) {
+// The card before each chapter: the title, one clue, and the tiny thing that makes a huge impact. showChapter({ n, title }) resolves on
+// Enter, Space, Escape or a click. It resolves { skip }: true when Space or Escape was the key, so the vision is skipped.
+export function showChapter({ n, title }) {
   const el = document.createElement('div'); el.id = 'chapter';
   const h = document.createElement('p'); h.className = 'num'; h.textContent = `Chapter ${['I', 'II', 'III', 'IV', 'V', 'VI'][n - 1] || n}`;
   const t = document.createElement('h2'); t.textContent = title;
-  const steps = document.createElement('ol');
-  for (const line of ['First, a vision: how tonight ends if nobody acts. Watch for the small thing that starts it.',
-    'Then you wake up before it happens, with time to change it.' + (tasks ? ` ${tasks}` : ' Finish the small tasks.')]) { const li = document.createElement('li'); li.textContent = line; steps.append(li); }
+  const lead = document.createElement('p'); lead.className = 'lead'; lead.textContent = 'How tonight ends if nobody acts. Watch for the small thing that starts it.';
   const q = document.createElement('blockquote'); q.textContent = 'They are tiny. But they make a huge impact.';
   const go = document.createElement('p'); go.className = 'go'; go.textContent = 'Press Enter to see the vision. Space skips a vision.';
   const rule = document.createElement('div'); rule.className = 'rule';
   const sign = document.createElement('p'); sign.className = 'sign'; sign.textContent = 'By a thread';
-  const sheet = document.createElement('div'); sheet.className = 'sheet'; sheet.append(h, t, rule, steps, q, sign);
+  const sheet = document.createElement('div'); sheet.className = 'sheet'; sheet.append(h, t, rule, lead, q, sign);
   el.append(sheet, go); document.body.append(el); open = true;
   return new Promise((resolve) => {
     const t0 = performance.now();
