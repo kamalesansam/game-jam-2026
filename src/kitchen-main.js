@@ -79,13 +79,13 @@ loadStep(loadTotal - 2, 'Setting the chain');
 const mission = await makeKitchenMission({ room: kitchen, play, scene, camera, renderer, cameras: kitchen.cameras });
 loadStep(loadTotal - 1, 'Almost there');
 let lastDt = 0;
-// The level's premonition film (src/cinema, from the design thread). Loaded only if those files are present, so the
+// The level's hint vision (src/cinema, from the design thread). Loaded only if those files are present, so the
 // game still runs without them: the kitchen then opens straight on its title card.
 const filmFiles = import.meta.glob('./cinema/*.js');
 if (filmFiles['./cinema/cinema.js'] && filmFiles['./cinema/premo-kitchen.js']) {
-  const [{ makeCinema }, { kitchenPremonition }] = await Promise.all([filmFiles['./cinema/cinema.js'](), filmFiles['./cinema/premo-kitchen.js']()]);
+  const [{ makeCinema }, { kitchenHint }] = await Promise.all([filmFiles['./cinema/cinema.js'](), filmFiles['./cinema/premo-kitchen.js']()]);
   cinema = makeCinema({ camera, canvas, post });
-  film = () => kitchenPremonition({ mission, renderer });
+  film = () => kitchenHint({ mission });   // a hint: only level 1 has a full premonition
   // the film camera's shaders compile now, behind the loading screen, not on the film's opening shot
   if (!new URLSearchParams(location.search).has('nofilm')) post.warm();
 }
