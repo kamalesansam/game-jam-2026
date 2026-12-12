@@ -32,8 +32,9 @@ const MISSIONS = LEVELS;
 const openLevels = () => LEVELS.filter((l) => l.open);
 const INTRO = { src: '/intro/intro.mp4', poster: '/home/skywalk.jpg' };
 const LEADS = [
-  { id: 'sam', name: 'Sam', role: 'Leads levels 1 and 3', img: '/home/lead-sam.jpg' },
-  { id: 'tanu', name: 'Tanu', role: 'Leads levels 2 and 4', img: '/home/lead-tanu.jpg' },
+  // img: the face from the lead's reference sheet (the HAIRLINE pack: Characters/Sam, and Characters/Sky for Tanu). figure: the whole sheet view.
+  { id: 'sam', name: 'Sam', role: 'Leads levels 1 and 3', img: '/home/lead-sam.jpg', figure: '/home/ref-sam.jpg', sheet: '#7f7e7e' },
+  { id: 'tanu', name: 'Tanu', role: 'Leads levels 2 and 4', img: '/home/lead-tanu.jpg', figure: '/home/ref-tanu.jpg', sheet: '#9f9f9f' },
 ];
 const OTHERS = ['Grace', 'Joel', 'Frank', 'Claire'];
 const DEFAULTS = { master: 80, music: 60, effects: 80, sensitivity: 50, quality: 'high', reducedMotion: false, font: 'barlow' };
@@ -293,11 +294,12 @@ function leadPick() {
         el('div', { class: 'title' }, el('span', { text: 'Who are you' }), el('small', { text: `${LEADS.indexOf(lead) + 1}/${LEADS.length}` })),
         el('div', { class: 'faces-box' }, el('div', { class: 'faces' }, faces)))),
     el('section', { class: 'detail' },
-      el('div', { class: 'top' }, el('img', { src: lead.img, alt: `${lead.name}, close up` }), el('strong', { text: lead.name }), el('span', { text: 'Lead' })),
+      el('div', { class: 'figure', style: `background-color: ${lead.sheet}` }, el('img', { src: lead.figure, alt: `${lead.name}, from the character sheet: front three-quarter view.` })),
+      el('div', { class: 'top' }, el('strong', { text: lead.name }), el('span', { text: 'Lead' })),
       el('div', { class: 'body' }, el('p', { text: `${lead.role}.` }), el('p', { text: 'In solo, the other lead goes where you send them.' }),
         el('button', { class: 'primary', type: 'button', text: 'Begin', on: { click: () => intro(() => start(firstLevel())) } })),
       el('div', { class: 'cond' }, el('span', { text: 'The other four' }), el('span', { text: 'Grace, Joel, Frank and Claire are the people you save.' }))),
-  )], { backTo: modePick, tab: 'home', hints: [['Arrows', 'Choose'], ['Enter', 'OK']], say: 'Choose your lead. The looks are the latest options, until the final pair is picked.' });
+  )], { backTo: modePick, tab: 'home', hints: [['Arrows', 'Choose'], ['Enter', 'OK']], say: 'Choose your lead. Each is shown from their character sheet.' });
 }
 
 // ------------------------------------------------------------------ play together
