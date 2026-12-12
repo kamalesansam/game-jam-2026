@@ -40,5 +40,11 @@
     ],
     "fov_y_deg": 40
   },
-  "scene": "skywalk rebuilt from the reference pack (tools/blender/skywalk.py --cam lobby)"
+  "scene": "skywalk rebuilt from the reference pack (tools/blender/skywalk.py --cam lobby)",
+  "sizesFor": {
+    "sam": [
+      1680,
+      2520
+    ]
+  }
 }

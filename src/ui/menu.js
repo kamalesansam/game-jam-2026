@@ -93,10 +93,11 @@ function lobbySize() {
 // every rendered width goes in srcset, and sizes is the drawn width, so the browser takes the smallest file that is sharp
 function setPicture(layer, name) {
   const [source, img] = layer.children;
-  const key = `${name} ${LOBBY.sizes.join(' ')}`;
+  const widths = (LOBBY.sizesFor && LOBBY.sizesFor[name]) || LOBBY.sizes;   // a picture may come in more widths than the others
+  const key = `${name} ${widths.join(' ')}`;
   if (img.dataset.key === key) return false;
   img.dataset.key = key; img.dataset.name = name;
-  const set = (ext) => LOBBY.sizes.map((px) => `${LOBBY.dir}lobby-${name}-${px}.${ext} ${px}w`).join(', ');
+  const set = (ext) => widths.map((px) => `${LOBBY.dir}lobby-${name}-${px}.${ext} ${px}w`).join(', ');
   source.sizes = img.sizes = `${Math.ceil(lobbySize().w) || LOBBY.sizes[0]}px`;
   source.srcset = set('avif'); img.srcset = set('jpg'); img.src = `${LOBBY.dir}lobby-${name}-${LOBBY.sizes[0]}.jpg`;
   return true;
@@ -139,6 +140,7 @@ fetch(`${LOBBY.dir}lobby.json`).then((r) => (r.ok ? r.json() : Promise.reject(ne
   if (Array.isArray(j?.frame) && j.frame[0] > 0 && j.frame[1] > 0) LOBBY.frame = [j.frame[0], j.frame[1]];
   if (sizes.length) LOBBY.sizes = sizes;
   LOBBY.leads = leads;
+  if (j?.sizesFor && typeof j.sizesFor === 'object') LOBBY.sizesFor = Object.fromEntries(Object.entries(j.sizesFor).filter(([k, v]) => /^[a-z0-9-]+$/.test(k) && Array.isArray(v) && v.every((n) => Number.isInteger(n) && n > 0)));
   setLobby(state.lead); layoutLobby();
 }).catch(() => { /* the values above stand */ });
 
