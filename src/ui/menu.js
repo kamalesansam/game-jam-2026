@@ -80,7 +80,9 @@ const TABS = [
   ['settings', 'Settings', () => settingsScreen()], ['howto', 'How to play', () => howTo()], ['credits', 'Credits', () => credits()],
 ];
 // ------------------------------------------------------------------ the lobby
-// Blender renders of the skywalk from one camera: the empty span, and the same frame with a lead standing in it.
+// Pictures of the skywalk from the lobby's camera: the empty span, and the same frame with a lead standing in it. They
+// are frames of the live lobby itself (lobby3d.js), so the picture and the live lobby are one view: the picture stands
+// in where the live lobby cannot run (no WebGL, a slow machine, less motion) and behind the other screens.
 // public/home/lobby/lobby.json says which leads have a picture, where each one stands in it, and which widths were
 // rendered. The values below stand in until that file arrives, and stay if it never does.
 const LOBBY = { dir: '/home/lobby/', frame: [1680, 720], sizes: [1680], leads: { sam: { x: 0.762, box: [0.7146, 0.2769, 0.8094, 0.88] } }, lost: new Set() };
@@ -907,15 +909,33 @@ window.__home = { show, hide, pause, resume, settings };
 // ?noboot skips the loading screen: automated layout checks use it
 // ?level=2 comes from the end of the skywalk page: go straight to the kitchen's start card, not the menu
 const goLevel = Number(new URLSearchParams(location.search).get('level'));
-(new URLSearchParams(location.search).has('noboot') ? Promise.resolve() : boot()).then(() => {
+// The live lobby loads next to the game, lead and all, and the loading screen stays up until it has drawn a frame with the
+// lead standing in it: the home screen opens on the lobby as it is, not on a picture that the lobby then replaces, and
+// the lead is never seen arriving late. Sam approved its two avatars (2026-12-12). ?still shows the pictures instead.
+const home3d = !new URLSearchParams(location.search).has('still') && !goLevel;   // a level page never builds the lobby
+const liveWanted = () => state.tab === 'home' && !root.hidden && !root.classList.contains('behind');
+if (home3d) {
+  live = makeLiveLobby(lobbyEl, { reduced });
+  let seen = false;
+  live?.onChange(() => {
+    lobbyEl.classList.toggle('live-on', !!(live.ready() && live.hasLead() && !live.failed));
+    if (!live.ready() || seen) return;
+    seen = true;
+    // its first frame arrives under the loading screen: it is simply there when that screen leaves, with no fade of its own
+    const c = lobbyEl.querySelector('canvas.live');
+    if (c && document.getElementById('boot')) { c.style.transition = 'none'; void c.offsetWidth; c.style.transition = ''; }
+  });
+  live?.setLead(state.lead);   // the lead's model comes down with the room, not after it
+  live?.loaded.then(() => { if (liveWanted()) { live.wanted = true; live.setLead(state.lead); live.start(); } });
+}
+// resolves once the live lobby shows (or never will: no WebGL, less motion, a load that failed)
+const lobbyUp = () => new Promise((resolve) => {
+  if (!live || reduced()) { resolve(); return; }
+  const check = () => { if (live.failed || live.ready()) resolve(); };
+  live.onChange(check); live.loaded.then(check); check();
+});
+(new URLSearchParams(location.search).has('noboot') ? Promise.resolve() : boot({ view: lobbyUp })).then(() => {
   show();
-  // the live lobby starts loading once the game is in; until it draws its first frame, the pictures show
-  // the live lobby is on: Sam approved its two avatars as they are (2026-12-12). ?still shows the Blender pictures instead.
-  if (!new URLSearchParams(location.search).has('still') && !goLevel) {   // a level page never builds the lobby
-    live = makeLiveLobby(lobbyEl, { reduced });
-    live?.onChange(() => lobbyEl.classList.toggle('live-on', !!(live.ready() && live.hasLead() && !live.failed)));
-    live?.loaded.then(() => { if (state.tab === 'home' && !root.hidden && !root.classList.contains('behind')) { live.wanted = true; live.setLead(state.lead); live.start(); } });
-  }
   const l = LEVELS.find((x) => x.id === goLevel);
   if (l && l.built) start(l.id);   // the menu checked it was open before sending the player here
 });

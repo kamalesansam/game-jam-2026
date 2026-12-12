@@ -1,22 +1,24 @@
 // The live lobby: the skywalk running in real time behind the home screen, with the chosen lead standing in it.
 // The rain falls and runs on the glass, the lamps breathe a little, the camera drifts, and the lead is alive:
 // the idle clip, breathing, a weight shift from one leg to the other, and the head turning to look around,
-// with a new idle pose picked at random every few seconds. Tanu's hair swings (HairSway).
+// with a new idle pose picked at random every few seconds. A lead whose model has Hair bones gets them swung (HairSway);
+// the lobby's two have none today: Sam's locks and Tanu's painted shell ride on the head.
 //
-// It draws into a canvas inside the lobby box (.lobby), which menu.js sizes to a 21:9 frame and slides sideways,
-// so the camera here matches the Blender lobby pictures exactly and those pictures stay underneath as the poster
-// and the fallback (no WebGL, slow machine, less motion). It only runs while the home screen is showing.
+// It draws into a canvas inside the lobby box (.lobby), which menu.js sizes to a 21:9 frame and slides sideways.
+// The lobby pictures underneath (public/home/lobby/) are frames of this same view, taken at rest, and stay as the
+// fallback (no WebGL, slow machine, less motion). It only runs while the home screen is showing.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildSkywalk, SKY_TURN } from '../rooms/skywalk.js';
 import { makePost } from '../engine/post.js';
 import { HairSway } from '../engine/hairsway.js';
+import { makeContactShadow, LAYER as SHADOW_LAYER } from './contact-shadow.js';
 
 // the lobby camera and the lead's mark, as in tools/blender/skywalk.py (Blender (x, y, z) is game (x, z, -y))
 const CAM = new THREE.Vector3(-5.0, 0.95, -0.3);
 const LEAD = new THREE.Vector3(-1.0, 0.0, 0.6);
 const FOV = 40, ASPECT = 21 / 9;
-const SCREEN_X = 0.704;   // aims so the live lead lands where the lobby pictures put theirs (0.752 of the frame): the live model stands a little right of its mark
+const SCREEN_X = 0.704;   // how far across the frame the lead stands. The lobby pictures are frames of this view: change it and they must be taken again
 
 export function makeLiveLobby(box, { reduced = () => false } = {}) {
   const canvas = document.createElement('canvas');
@@ -41,7 +43,9 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
   camera.lookAt(CAM.clone().add(ahead));
   const base = camera.quaternion.clone();
 
+  let shadows = [];
   let room = null, post = null, lead = null, ready = false, running = false, raf = 0, last = 0, leadId = null;
+  let settled = false;   // the chosen lead has arrived (or cannot be fetched): only then may the first frame show
   const listeners = new Set();
   const emit = () => { for (const f of listeners) f(api); };
 
@@ -61,6 +65,20 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     const fill = new THREE.PointLight(0x9fb4d0, 4, 6, 2); fill.position.set(LEAD.x - 2.2, 1.2, LEAD.z + 0.9); scene.add(fill);
     const rim = new THREE.SpotLight(0xffa060, 40, 8, 0.6, 0.7, 2);
     rim.position.set(LEAD.x + 2.4, 2.0, LEAD.z - 0.5); rim.target.position.set(LEAD.x, 1.3, LEAD.z); scene.add(rim, rim.target);
+    // a soft fill on the face from the camera's side, a little above the eyes, as a portrait is lit: the key is high, and
+    // alone it left the eyes in black sockets and the jaw in a hard black shadow. A narrow cone that reaches the head only.
+    {
+      const face = new THREE.SpotLight(0xffe6d6, 2.5, 3, 0.16, 1, 2);
+      const toCam = new THREE.Vector3(CAM.x - LEAD.x, 0, CAM.z - LEAD.z).normalize();
+      face.position.set(LEAD.x + toCam.x * 1.1, 1.72, LEAD.z + toCam.z * 1.1); face.target.position.set(LEAD.x, 1.5, LEAD.z); scene.add(face, face.target);
+    }
+    // the lead stands on the glass: a tight dark contact shadow where the soles meet it, and a wide faint one from the
+    // whole figure blocking the broad lamp row overhead. Without them the lead reads as floating over the street.
+    shadows = [
+      makeContactShadow(renderer, { size: 1.1, height: 0.22, res: 256, blur: 1.6, darkness: 1.6, opacity: 0.9 }),
+      makeContactShadow(renderer, { size: 2.4, height: 1.6, res: 128, blur: 3.5, darkness: 1.2, opacity: 0.6 }),
+    ];
+    for (const s of shadows) { s.group.position.set(LEAD.x, 0, LEAD.z); scene.add(s.group); }
     // the lobby is a still frame people read text over: far less glow than the level, so lamps stay crisp lines, not haze
     post = makePost(renderer, scene, camera, room.look.post || {});
     resize();
@@ -80,12 +98,58 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     if (lead) scene.remove(lead.root);
     lead = p;
     if (lead) { scene.add(lead.root); lead.pick(0); }
+    settled = true;
     emit();
   }
 
   function makePerson(gltf) {
     const model = gltf.scene;
-    model.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = false; } });
+    model.traverse((m) => {
+      if (!m.isMesh) return;
+      m.frustumCulled = false; m.castShadow = false; m.layers.enable(SHADOW_LAYER);
+      // Tanu's look comes with her model (tools/glb/lobby_tanu_look.py, lobby_tanu_window.py): three numbers a vertex in
+      // _look, and in the vertex colours the shade her hair lays on the head under it. Her model already carries the face
+      // and hair of her sheet as a painting; the lobby's lamps, set for a dark coat at night, bleached the one, and its
+      // film curve sank the other. x is how much of that painting the screen shows as it is painted, y how much lamp
+      // light the surface still takes (the bump map and the gloss go with it), z the brightest the painting may show
+      // (it quiets pale smears on the sides of her hair). Cloth is 0, 1, 1: untouched.
+      if (m.geometry.attributes._look && !m.material.userData.look) {
+        m.material.userData.look = true;
+        m.material.emissiveMap = m.material.map; m.material.emissive.setScalar(1);
+        m.material.onBeforeCompile = (shader) => {
+          shader.uniforms.lookExposure = { get value() { return renderer.toneMappingExposure; } };
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nattribute vec3 _look;\nvarying vec3 vLook;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvLook = _look;');
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', `#include <common>
+varying vec3 vLook;
+uniform float lookExposure;
+// The light that puts the colour c on the screen: the lobby's film curve (three's ACES at the lobby's exposure, in the
+// last pass) run backwards. Its two matrices inverted, and its fitted curve solved for what goes in.
+vec3 lookUnfilm( vec3 c ) {
+	const mat3 OUT_INV = mat3( vec3( 0.64304, 0.05927, 0.00596 ), vec3( 0.31119, 0.93144, 0.06393 ), vec3( 0.04578, 0.00929, 0.93012 ) );
+	const mat3 IN_INV = mat3( vec3( 1.76474, - 0.14703, - 0.03634 ), vec3( - 0.67578, 1.16025, - 0.16244 ), vec3( - 0.08896, - 0.01322, 1.19877 ) );
+	vec3 y = clamp( OUT_INV * c, 0.0, 0.85 );      // 0.85 keeps the brightest paint under the bloom's threshold
+	vec3 qa = 1.0 - 0.983729 * y, qb = 0.0245786 - 0.4329510 * y, qc = - 0.000090537 - 0.238081 * y;
+	vec3 v = ( - qb + sqrt( qb * qb - 4.0 * qa * qc ) ) / ( 2.0 * qa );
+	return max( IN_INV * v, 0.0 ) * 0.6 / lookExposure;
+}`)
+            .replace('#include <color_fragment>', `#include <color_fragment>
+	float lookCap = min( 1.0, vLook.z / max( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.0001 ) );
+	diffuseColor.rgb *= vLook.y * lookCap;`)
+            .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tnormal = normalize( mix( nonPerturbedNormal, normal, vLook.y ) );')
+            .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+	// seen from behind it is the inside of her hair, in its own shade (it shows past the neck)
+	totalEmissiveRadiance = lookUnfilm( totalEmissiveRadiance * vLook.x * lookCap * ( gl_FrontFacing ? 1.0 : 0.3 ) ) * min( 1.0, vLook.x * 50.0 );`)
+            .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.specularColor *= vLook.y;\n\tmaterial.specularF90 *= vLook.y;')
+            // a material puts vertex colour on its base colour only: here it dims everything, the painting and the glints too
+            .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\n\tgl_FragColor.rgb *= vColor.rgb;\n#endif');
+        };
+        m.material.customProgramCacheKey = () => 'lobby-look';
+        m.material.needsUpdate = true;
+      }
+    });
     const root = new THREE.Group();
     root.add(model);
     root.position.copy(LEAD);
@@ -110,8 +174,21 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     ];
     const now = { hip: 0, look: 0, tilt: 0, down: 0 }, goal = { ...POSES[0] };
     let next = 4, t = Math.random() * 10;
-    const q = new THREE.Quaternion(), e = new THREE.Euler();
-    const turn = (b, x, y, z) => { if (!b) return; e.set(x, y, z); q.setFromEuler(e); b.quaternion.multiply(q); };
+    // The turns below are written for the body: x nods forward, y turns to the left, z tips sideways. A bone's own axes
+    // are another matter (these Biped bones run along their x, with y forward and z to the left), so each bone gets the
+    // turn carried into its own axes, read off the rig as it stands at rest. Without that a look to one side came out
+    // as the head tipped over onto the shoulder.
+    model.updateWorldMatrix(true, true);
+    const body = model.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const toBone = new Map();
+    for (const b of Object.values(parts)) if (b) toBone.set(b, body.clone().multiply(b.getWorldQuaternion(new THREE.Quaternion())).invert());
+    const q = new THREE.Quaternion(), qi = new THREE.Quaternion(), e = new THREE.Euler();
+    const turn = (b, x, y, z) => {
+      if (!b) return;
+      const f = toBone.get(b);
+      e.set(x, y, z); q.setFromEuler(e); qi.copy(f).invert();
+      b.quaternion.multiply(q.premultiply(f).multiply(qi));
+    };
 
     return {
       root,
@@ -167,8 +244,11 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     }
     room.tick?.(t);
     lead?.update(dt);
+    if (lead) for (const s of shadows) s.update(scene);
     if (post) post.render(t, dt); else renderer.render(scene, camera);   // post.render takes the clock, not the scene
-    if (!ready) { ready = true; canvas.classList.add('on'); emit(); }
+    // the canvas stays hidden until a frame has been drawn with the lead standing in it: the skywalk never shows empty
+    // first, with the lead arriving a moment later
+    if (!ready && settled) { ready = true; canvas.classList.add('on'); emit(); }
     // a machine that cannot keep up gets the still pictures back instead of a stuttering lobby
     frames++; if (dt > 1 / 24) slow++;
     if (frames === 120 && slow > 80) { api.stop(); canvas.classList.remove('on'); api.failed = true; emit(); }

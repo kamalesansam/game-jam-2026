@@ -11,6 +11,7 @@ const SHARE = { fonts: 3, pictures: 4, code: 8, models: 35, kitchen: 25, people:
 const SLOW_MS = 8000;    // nothing has changed on screen for this long: say so
 const LONG_MS = 45000;   // this long after the page opened: offer a way on
 const GRACE_MS = 4000;   // a ready game is never held longer than this by the menu's own fonts and pictures
+const LOBBY_MS = 12000;  // nor longer than this by the live lobby: past it the menu opens on the lobby pictures, which show the same view
 const FADE_MS = 400;     // --dur-fade: a bar's fill, and the fade when the screen leaves
 const FACE = { barlow: 'Barlow', archivo: 'Archivo', plex: 'IBM Plex Sans' };   // the typeface setting, as in menu.css
 const TEXT = {
@@ -30,7 +31,9 @@ const TEXT = {
 let release;
 const ready = new Promise((resolve) => { release = resolve; });
 let menuAsked = () => {};
-export function boot() { menuAsked(); return ready; }
+// view: a function the menu passes, returning a promise for its first view (the live lobby, with the lead standing in it).
+// The loading screen stays over the menu until then, so the lobby is never seen arriving in pieces.
+export function boot({ view = null } = {}) { menuAsked(view); return ready; }
 
 const saved = (key, fallback) => { try { const v = localStorage.getItem('bat.' + key); return v == null ? fallback : JSON.parse(v); } catch { return fallback; } };
 const sentence = (s) => (/[.!?]$/.test(s) ? s : `${s}.`);
@@ -49,7 +52,7 @@ function start() {
 
   const part = { fonts: 0, pictures: 0, code: 0, models: 0, kitchen: 0, people: 0 };   // each 0 to 1, and only ever up
   const game = { n: 0, of: 0, during: '', label: '', built: false, ready: false, readyAt: 0 };
-  const menu = { asked: false, fonts: false, pictures: false };
+  const menu = { asked: false, fonts: false, pictures: false, view: null };
   const held = [];              // the lobby pictures, kept decoded until the menu has painted them
   let phase = 'loading';        // loading, opening (boot() has resolved), leaving, gone
   let failed = 'failed' in root.dataset, slow = noteEl.textContent !== '', offered = false;
@@ -221,7 +224,8 @@ function start() {
     try {
       await wait(0);
       const coming = menuPictures();
-      if (coming.length) { draw(); await Promise.race([Promise.all(coming), wait(GRACE_MS)]); }
+      const lobby = menu.view ? Promise.race([Promise.resolve().then(menu.view).catch(() => {}), wait(LOBBY_MS)]) : null;
+      if (coming.length || lobby) { draw(); await Promise.all([Promise.race([Promise.all(coming), wait(GRACE_MS)]), lobby]); }
     } finally {
       draw(true); say(TEXT.ready);   // 100%, the whole mark lit
       setTimeout(leave, reduced() ? 0 : FADE_MS);   // the last bar fills, then the screen goes
@@ -256,7 +260,7 @@ function start() {
 
   root.dataset.live = '';   // the script in index.html stands down
   root.classList.toggle('still', reduced());
-  menuAsked = () => { menu.asked = true; update(); };
+  menuAsked = (view) => { menu.asked = true; menu.view = view; update(); };
   window.addEventListener('bat:load', onStep);
   window.addEventListener('error', onError, true);
   window.addEventListener('unhandledrejection', onRejection);
