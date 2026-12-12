@@ -70,10 +70,10 @@ const SFX = {
   pipe_burst: { files: ['pipe_burst'], level: 0.7 },
   tray_crash: { files: ['tray_crash'], level: 0.7 },
 };
-// the steady layers: each a recording that loops, with its level in the mix
+// the steady layers: each a recording that loops, with its level in the mix. There is no room hum: the player asked for
+// the engine-like drone to go from every chapter, the lobby and the premonitions, so sound.bed('hum', ...) does nothing
 const BEDS = {
   rain: { loops: [['rain_loop', 1]], level: 0.5 },
-  hum: { loops: [['room_loop', 1], ['fridge_loop', 0.35]], level: 0.45 },
 };
 const MP3 = new Set(['glass_crack', 'bolt_shear', 'arc_1', 'arc_2', 'peg_snap', 'strip_land', 'metal_tear', 'brace_hit', 'rib_hit', 'groan', 'collapse', 'scrape', 'pipe_burst', 'tray_crash']);
 const FILES = [...new Set([
@@ -132,7 +132,7 @@ export const sound = {
     lastPlay[name] = now();
     sample(name, 0, gain);
   },
-  // a steady layer that fades in and out: rain on the glass, the room's hum
+  // a steady layer that fades in and out: rain on the glass
   bed: setBed,
   quiet() { for (const n of [...wanted]) setBed(n, false); },
   volume(v) { level = v; if (master) master.gain.value = v; },
