@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makePost } from './engine/post.js';
+import { makePost, BLOOM } from './engine/post.js';
 import { warmScene } from './engine/warm.js';
 import { loadRoom } from './engine/room.js';
 import { addRoomFx, roomLook } from './rooms/fx.js';
@@ -125,10 +125,10 @@ car.play.input.onLockLost = () => { if (cur === car && mode === 'walk' && !round
 
 // ------------------------------------------------------------ the picture
 const post = makePost(renderer, floors[15].scene, camera, floors[15].look);
-const LOOK = { bloom: 0.32, bloomRadius: 0.7, bloomThreshold: 1.0, vignette: 0.55, grain: 0.035, black: 0, cool: 1, saturation: 1 };
+const LOOK = { vignette: 0.55, grain: 0.035, black: 0, cool: 1, saturation: 1 };
 function applyLook(look) {
   const v = { ...LOOK, ...look }, u = post.grade.uniforms;
-  post.bloom.strength = v.bloom; post.bloom.radius = v.bloomRadius; post.bloom.threshold = v.bloomThreshold;
+  post.bloom.strength = BLOOM.strength; post.bloom.radius = BLOOM.radius; post.bloom.threshold = BLOOM.threshold;   // the same subtle glow on every floor
   u.uVignette.value = v.vignette; u.uGrain.value = v.grain; u.uBlack.value = v.black; u.uCool.value = v.cool; u.uSat.value = v.saturation;
 }
 const cinema = makeCinema({ camera, canvas });
