@@ -19,7 +19,7 @@ const V = (a) => new THREE.Vector3().fromArray(a);
 export default {
   id: 5, room: 'studio', place: 'the studio', person: 'claire', name: 'Claire', clip: 'reach',
   at: [0.4, -0.15], face: [0.4, -0.75], away: [2.6, 2.3],
-  start: { a: [3.1, 3.2], b: [3.9, 2.8], look: [0.4, -0.2] },
+  start: { a: [2.2, 1.3], b: [2.9, 1.9], look: [0.4, -0.2] },   // out in the room, so the camera has space behind
   light: { fill: 4.5, reach: 8, ambient: 1.0 },
   cardCam: { pos: [-4.4, 1.55, 3.6], look: [0.6, 1.8, -1.6] },
   card: ['11:20 PM. The studio, top floor.', 'Claire is going over her notes at the low table. The storm leans on the glass.'],

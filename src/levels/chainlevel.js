@@ -437,7 +437,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       const dp = camera.position.distanceTo(tmpEye.set(player.pos.x, player.pos.y + 1.0, player.pos.z));
       for (const a of [player, partner]) {
         const d = camera.position.distanceTo(tmpEye.set(a.pos.x, a.pos.y + 1.0, a.pos.z));
-        let vis = d > (cinema.active ? 1.0 : 0.6);
+        let vis = d > (cinema.active ? 1.0 : 1.05);   // closer than this the head fills the screen (the camera pulls in by walls)
         // the partner never stands between you and what you are looking at
         if (vis && a === partner && !cinema.active) {
           if (st.skill && !st.skill.sk.walk) vis = false;
