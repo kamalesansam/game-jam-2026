@@ -410,6 +410,9 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   };
   hud.show(false);
   for (const a of [player, partner, grace]) a.root.visible = false;   // nobody stands in the room until a mission starts
+  // the chain with nothing cut (what the film shows, and every run until a cut) is worked out now, behind the loading
+  // screen: finding the skillet's push and simulating the chain took half a second on the frame the level started
+  chain.framesFor({ lever: null, breaker: null });
   play.hooks.push(step);
   return mission;
 }
