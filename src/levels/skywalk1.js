@@ -129,13 +129,12 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     { a: await mk('frank', -7.0, -0.1), x: -7.0, z: -0.1, delay: 0.35 },
     { a: await mk('claire', -6.0, 0.6), x: -6.0, z: 0.6, delay: 0.25 },
   ];
-  // the strangers on the span: each is where one link of the chain lands. They stand in on the temporary body,
-  // recoloured, until the four stranger models arrive.
+  // the strangers on the span: each is where one link of the chain lands. Each has their own model (characters.json).
   const strangers = [
-    { a: await mk('stranger_strip', 0, 0, 0x9c8f86, 'temp'), x: -4.0, z: -1.02, v: 0.26, hit: 'strip' },
-    { a: await mk('stranger_brace', 0, 0, 0x7f8a95, 'temp'), x: -2.75, z: 0.62, v: 0.25, hit: 'brace' },
-    { a: await mk('stranger_rail', 0, 0, 0xa0927e, 'temp'), x: 0.3, z: 0.86, v: 0.3, hit: 'rail' },
-    { a: await mk('stranger_rib', 0, 0, 0x8c9a9c, 'temp'), x: 1.7, z: -0.7, v: 0.28, hit: 'rib' },
+    { a: await mk('stranger_strip', 0, 0, null, 'stranger_cleaner'), x: -4.0, z: -1.02, v: 0.26, hit: 'strip' },
+    { a: await mk('stranger_brace', 0, 0, null, 'stranger_courier'), x: -2.75, z: 0.62, v: 0.25, hit: 'brace' },
+    { a: await mk('stranger_rail', 0, 0, null, 'stranger_office'), x: 0.3, z: 0.86, v: 0.3, hit: 'rail' },
+    { a: await mk('stranger_rib', 0, 0, null, 'stranger_technician'), x: 1.7, z: -0.7, v: 0.28, hit: 'rib' },
   ];
   const crowd = [...four.map((f) => f.a), ...strangers.map((s) => s.a)];
   // long hair swings after the body has been posed (the avatar thread's hair bones; inert on a model without them)
