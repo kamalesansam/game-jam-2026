@@ -139,7 +139,7 @@
 #home .hub { display: grid; grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr) minmax(0, 0.92fr); grid-auto-rows: calc(var(--u) * 54); grid-template-rows: calc(var(--u) * 190); column-gap: var(--gap); row-gap: 1px; align-content: start; }
 #home .hub > .tile { grid-column: 1; }
 #home .hub > .tile.banner { grid-column: 1; margin-bottom: calc(var(--gap) - 1px); }
-#home .hub > .lead-col { grid-column: 3; grid-row: 1 / span 6; }
+#home .hub > .lead-col { grid-column: 2 / span 2; grid-row: 1 / span 6; }   /* the open space right of the menu: the lead stands in its middle */
 /* the list: rows of icon and name, a hairline between them; selected, the row turns light with a red bar */
 #home .hub > .tile.plain { background: color-mix(in srgb, var(--dark) 78%, transparent); }
 #home .hub > .tile.plain::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent); opacity: 0; }
@@ -432,7 +432,7 @@
   #home .wheel { min-height: 360px; }
 }
 /* wider than the picture: it cannot slide far enough, the lead stands left of the column's usual spot, so the strip goes right */
-@media (min-aspect-ratio: 21 / 9) and (min-width: 900px) { #home .lead-col { justify-content: flex-end; } #home .lead-strip { width: 26%; } }
+@media (min-aspect-ratio: 21 / 9) and (min-width: 900px) { #home .lead-strip { width: 22%; } }
 
 /* the live lobby: a canvas over the pictures, shown once it has drawn; it hides on every screen but home */
 #home .lobby canvas.live { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 600ms var(--ease-standard); }

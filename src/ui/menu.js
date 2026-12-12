@@ -120,7 +120,7 @@ function layoutLobby() {
     // two thirds of the way across the third column; in the one-column layout, the middle. The whole figure stays inside the column.
     const c = col.getBoundingClientRect(), left = c.left - root.getBoundingClientRect().left;
     const before = lead.box ? (lead.x - lead.box[0]) * w : 0, after = lead.box ? (lead.box[2] - lead.x) * w : 0;
-    const want = left + c.width * (NARROW.matches ? 0.5 : 0.66);
+    const want = left + c.width * 0.5;   // the middle of the open space between the menu and the edge of the screen
     lobbyAt = (before + after < c.width ? Math.min(Math.max(want, left + before), left + c.width - after) : want) / W;
   } else if (lobbyAt == null) lobbyAt = NARROW.matches ? 0.5 : 0.83;
   // slid sideways to put the lead there, but never so far that the picture leaves an edge of the screen bare
