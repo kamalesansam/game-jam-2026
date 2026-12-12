@@ -6,6 +6,8 @@ import { makePlay } from './play.js';
 import { makeCinema } from './cinema/cinema.js';
 import { sound } from './engine/sound.js';
 import { music } from './engine/music.js';
+import { mountControls } from './ui/controls.js';
+import { watchPicture } from './ui/lost-picture.js';
 import { makeChainLevel } from './levels/chainlevel.js';
 import { showChapter } from './story/intro.js';
 import { contactShadows, faceLight, applyLook } from './levels/look.js';
@@ -33,6 +35,8 @@ const canvas = document.getElementById('stage');
 const hudView = document.getElementById('hud-view'), hudStats = document.getElementById('hud-stats');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+// a lost picture (the graphics card ran out of memory): a notice over the blank canvas, and a reload if it stays lost
+const picture = watchPicture(canvas, renderer.getContext());
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x04060a);
 scene.fog = new THREE.FogExp2(0x15110e, 0.06);
@@ -144,6 +148,9 @@ async function begin() {
 }
 play.input.onLockLost = () => { if (play.active && !level.st.skill) level.pause(true); };
 addEventListener('blur', () => { if (play.active) level.pause(true); });
+// a lost picture: the chapter waits, paused, under the notice (src/ui/lost-picture.js); shadows are drawn again when it is back
+picture.onLost = () => { if (play.active) level.pause(true); };
+picture.onBack = () => { renderer.shadowMap.needsUpdate = true; };
 addEventListener('keydown', (e) => {
   if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); return; }
   if (!begun) { if (e.key === 'Enter') begin(); return; }
@@ -195,5 +202,17 @@ renderer.setAnimationLoop(() => {
 });
 
 window.__game = { scene, renderer, camera, room, post, play, level, mission: level, cinema, begin, keepCameraIn };
+// The controls panel (src/ui/controls.js): the keys, zoom, the music, reset and skip. Reset puts the room back and
+// gives the planning time again, as R does on the pause card (the vision is not shown twice). Skip ends the chapter
+// as won for 10 coins, where the level says it can (level.canSkipChapter and level.skipChapter, src/levels/chainlevel.js).
+// Both work only in the player's own part of the chapter, and the button steps aside while a film plays.
+const playing = () => begun && !cinema.active && ['card', 'read', 'miss'].includes(level.st.phase);
+mountControls({
+  started: playing,
+  reset: () => { if (!playing()) return; level.restart(); play.input.lock(); },
+  canSkip: () => playing() && !!level.canSkipChapter?.(),
+  skip: () => level.skipChapter?.(),
+  visible: () => !cinema.active,
+});
 loadStep(loadTotal, 'Ready');
 if (q.has('play')) begin(); else document.getElementById('press').hidden = false;

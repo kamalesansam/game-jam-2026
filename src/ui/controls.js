@@ -63,7 +63,7 @@ export function mountControls(hooks = {}) {
     resetBtn.disabled = !on;
     skipBtn.disabled = !on || have < SKIP_COST || !canSkip();
     if (panel.hidden) return;
-    note.textContent = !on ? 'The chapter has not started yet. Reset and skip work once you are playing.'
+    note.textContent = !on ? 'Reset and skip work while you are playing the chapter.'
       : have < SKIP_COST ? `Skipping costs ${SKIP_COST} coins. You have ${have}.`
       : canSkip() ? '' : 'Skipping is not open at this point in the chapter.';
   }
@@ -128,9 +128,12 @@ export function mountControls(hooks = {}) {
   coins.on(() => refresh());
   refresh();
   // the button steps aside while the chapter says so (its vision is playing: the skip hint sits in the same corner),
-  // and the buttons follow the chapter starting or ending while the panel is open
+  // under the full-screen card that ends a chapter (src/story/handoff.js: opening the panel there would pause its
+  // count) and under the home menu (its own key hints sit in that corner); the buttons follow the chapter starting
+  // or ending while the panel is open
+  const covered = () => { const home = document.getElementById('home'); return !!document.getElementById('handoff') || (!!home && !home.hidden); };
   setInterval(() => {
-    const show = hooks.visible ? !!hooks.visible() : true;
+    const show = !covered() && (hooks.visible ? !!hooks.visible() : true);
     if (wrap.hidden === show) { if (!show && !panel.hidden) setOpen(false); wrap.hidden = !show; }
     if (!panel.hidden && !armed && resetBtn.disabled === started()) refresh();
   }, 250);
