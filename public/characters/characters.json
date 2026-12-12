@@ -16,7 +16,7 @@
     "file": "tanu.glb",
     "height": 1.73,
     "clips": "tanu.glb",
-    "note": "Tanu built in Blender from the HAIRLINE reference sheet (Characters/Sky), the face the team chose on 12 Dec. 22k triangles, one 1024 texture. Clips inside the GLB: idle, walk, jog, reach. The HAIRLINE Sky build is kept as sky.glb.",
+    "note": "Tanu built in Blender from the HAIRLINE reference sheet (Characters/Sky), with her face from the team's reference portrait (tools/avatar/tanu_photo_face.mjs). 22k triangles, one 1024 texture. Clips inside the GLB: idle, walk, jog, reach. The HAIRLINE Sky build is kept as sky.glb.",
     "natural": true
   },
   "grace": {
