@@ -6,6 +6,7 @@ import { sound } from '../engine/sound.js';
 import { makeDeathCard, portraitOf } from '../ui/deathcard.js';
 import { failure } from '../story/failure.js';
 import { waitUnpaused } from '../story/wait.js';
+import { handOff } from '../story/handoff.js';
 import { letterbox } from '../story/letterbox.js';
 import { HairSway } from '../engine/hairsway.js';
 import { makeShots } from './skywalk1-shots.js';
@@ -412,6 +413,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     play.follow.yaw = Math.PI / 2; play.follow.pitch = -0.06;
   }
   function enter(phase) {
+    if (st.handOff && phase !== 'done') { st.handOff.cancel(); st.handOff = null; }
     st.phase = phase; say('enter');
     marks.show(phase === 'weigh' || phase === 'live');   // the badges fade out when the chapter's play ends
     letterbox.set('scene', ['premo', 'title', 'held', 'won', 'done'].includes(phase), 'game');   // 2.39 bars for the vision and the cards
@@ -441,18 +443,13 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       talk.say([[partner, 'We made it. All of us.'], [player, 'Because we saw the pebble first.']], { interrupt: true });
       sound.play('saved'); st.winT = 0; st.said = null; hud.tip('', 0.01); hud.unlabel('release'); }
     if (phase === 'done') {
-      // the win card for 2.5 s, then who was saved, the vision, and the kitchen. The waits run on the wall clock, so a
-      // background tab moves on too; a pause holds them. If the vision cannot play, the kitchen opens at once.
+      // the win: at once, a full-screen "You've made it" card with who was saved and the kitchen as the next level
+      // (src/story/handoff.js). The kitchen opens by itself after a few seconds; Enter goes on now.
       st.leaving = false; st.inVision = false;
       const tok = st.doneTok = {};
-      const go = () => { if (st.doneTok === tok) level.leave('/?level=2'); };
       if (st.moveOn) st.moveOn.cancel();
-      st.moveOn = waitUnpaused(2500, () => st.paused);
-      st.moveOn.promise.then((ok) => {
-        if (!ok || st.doneTok !== tok || st.phase !== 'done' || st.leaving) return;
-        st.inVision = true; hud.result(null);
-        winVision().then((r) => { st.inVision = false; if (!r.cancelled) go(); }, () => { st.inVision = false; go(); });
-      });
+      st.handOff = handOff({ next: { n: 2, name: 'the cafe kitchen' }, saved: WHO.won, isPaused: () => st.paused,
+        go: () => { if (st.doneTok === tok) level.leave('/?level=2&go=1'); } });
       if (st.held) {
         hud.result('The glass held.', 'One small step, and the pebble only pinged. ' + TEXT.winSmall);
         if (!st.paid) { st.paid = true; coins.add(50, 'the glass held'); }
@@ -474,7 +471,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (k) {
       if (k.card) {
         if (!card.tick(dt)) { card.hide(); if (!k.failing) { k.failing = true; const back = st.wedged ? 'live' : 'weigh', keep = wedgeState(), tok = st.failTok = {};
-          skywalkFailure(k.how, { wedged: st.wedged, saved: savedLinks(), vision: replayVision }).then((r) => {
+          skywalkFailure(k.how, { wedged: st.wedged, saved: savedLinks(), vision: null }).then((r) => {
             if (r.cancelled || st.failTok !== tok) return; st.failTok = null;
             if (st.phase === 'replayed') { if (back === 'live') wedgeState(keep); enter(back); return; }   // the vision moved the room: start the night again from the top
             if (st.doom === k) { st.doom = null; st.rewind = 1; st.rewindTo = back; st.timeScale = 1; sound.play('rewind'); } }); } }
@@ -684,10 +681,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (st.through[player.id]) out.push('You got through the door.');
     return out;
   }
-  // after a win: who was saved, then the vision of what would have happened, then the kitchen
-  function winVision() {
-    return failure.show({ who: { top: 'The skywalk', name: WHO.won, line: WHO.wonLine }, vision: replayVision });
-  }
+
 
   // one instruction at a time
   function guide() {

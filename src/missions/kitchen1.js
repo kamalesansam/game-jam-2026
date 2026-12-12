@@ -9,6 +9,7 @@ import { coins } from '../story/coins.js';
 import { makeTalk } from '../story/talk.js';
 import { failure } from '../story/failure.js';
 import { waitUnpaused } from '../story/wait.js';
+import { handOff } from '../story/handoff.js';
 import { letterbox } from '../story/letterbox.js';
 import { makeMarks } from '../engine/interact-mark.js';
 import '../story/story.css';
@@ -78,7 +79,6 @@ const GRACE = {
 };
 // after a win the night moves on to level 3, the gym, by itself (Enter in main.js goes at once, M stops it for the menu)
 export const NEXT_ROOM = '/level.html?room=gym&play';
-const NEXT_AFTER = 5;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const span = (t, a, b) => clamp01((t - a) / (b - a));
 const ease = (k) => k * k * (3 - 2 * k);
@@ -574,21 +574,16 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       // the failure screen plays the freeze sound; the room stays frozen until that screen has closed, paused or not
       talk.say(SAY.miss(player, partner), { interrupt: true }); play.frozen = true;
       const f = st.failing = {};
-      kitchenFailure(st, mission.vision).then(() => { if (st.failing !== f) return; st.failing = null; if (st.phase === 'miss') { play.frozen = st.paused; hud.result(st.result || TEXT.lost, TEXT.lostSmall); } });
+      kitchenFailure(st).then(() => { if (st.failing !== f) return; st.failing = null; if (st.phase === 'miss') { play.frozen = st.paused; hud.result(st.result || TEXT.lost, TEXT.lostSmall); } });
     }
     if (phase === 'done') {
       hud.result(null); hud.tip(TEXT.next, 6);
-      // who was saved and from what, then the vision of what would have happened; when it ends, on to the gym.
-      // Without a film (or if the screen fails) a five-second wait moves on instead. Both run on the wall clock
-      // (the film has its own time limit in main.js), so a background tab moves on too; a pause holds them.
+      // the win: at once, a full-screen "You've made it" card with who was saved and the gym as the next level
+      // (src/story/handoff.js). The gym opens by itself after a few seconds; Enter goes on now.
       const tok = st.doneTok = {};
-      const go = () => { if (st.doneTok === tok && st.phase === 'done' && !st.leaving) { st.leaving = true; location.assign(NEXT_ROOM); } };
-      const fallback = () => { if (st.doneTok !== tok) return; st.inVision = false; st.moveOn = waitUnpaused(NEXT_AFTER * 1000, () => st.paused); st.moveOn.promise.then((ok) => { if (ok) go(); }); };
-      if (mission.vision) {
-        st.inVision = true;
-        failure.show({ who: { top: 'The cafe kitchen', name: WHO.won, line: WHO.wonLine }, vision: mission.vision })
-          .then((r) => { st.inVision = false; if (!r.cancelled) go(); }, fallback);
-      } else fallback();
+      st.inVision = false;
+      st.handOff = handOff({ next: { n: 3, name: 'the gym' }, saved: WHO.won, isPaused: () => st.paused,
+        go: () => { if (st.doneTok === tok && st.phase === 'done' && !st.leaving) { st.leaving = true; location.assign(NEXT_ROOM); } } });
     }
   }
 

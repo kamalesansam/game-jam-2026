@@ -19,7 +19,7 @@ const hudView = document.getElementById('hud-view');
 const hudStats = document.getElementById('hud-stats');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;   // PCF, not PCF soft: it honours the key light's shadow radius (rooms/kitchen.js)
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false; // the room is still until a chain runs, so shadows are drawn once
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.9;
@@ -104,10 +104,11 @@ async function walk(opts = {}) {
   play.input.lock();   // inside the click that started the level, so the mouse is captured for after the film
   hudView.textContent = ''; document.getElementById('hud-title').hidden = true;
   if (cinema && film && opts.film !== false && !new URLSearchParams(location.search).has('nofilm')) {
-    // the first time in a visit: what the game is about, before the vision
-    if (!introSeen && introDue()) { introSeen = true; sound.unlock(); await showIntro(); }
-    // Space on the card skips the vision it leads into: the room is still set up, only the film is not played
-    const chapter = await showChapter({ n: 2, title: 'The cafe kitchen', vision: false });
+    // the first time in a visit: what the game is about, before the vision (not on the hand-off from the skywalk)
+    if (!opts.go && !introSeen && introDue()) { introSeen = true; sound.unlock(); await showIntro(); }
+    // Space on the card skips the vision it leads into: the room is still set up, only the film is not played.
+    // The hand-off from the skywalk (go) plays the vision at once, with no chapter card before it.
+    const chapter = opts.go ? { skip: false } : await showChapter({ n: 2, title: 'The cafe kitchen', vision: false });
     // the film plays on the live room: Grace at her mat, the leads out of shot
     mission.grace.root.visible = true; mission.player.root.visible = false; mission.partner.root.visible = false;
     mission.grace.teleport(kitchen.data.spots.mat[0], kitchen.data.spots.mat[2]);
@@ -120,8 +121,6 @@ async function walk(opts = {}) {
   // People move, so shadows are drawn every frame. The room's own shadows are already baked into it,
   // so only the people are drawn into the shadow map: that keeps the extra pass tiny.
   kitchen.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
-  // ...and the few small things the story is about, so they sit on the counter instead of floating over it
-  for (const n of ['board', 'skillet', 'metal_jug', 'carton', 'stool']) kitchen.props?.[n]?.traverse((m) => { if (m.isMesh) m.castShadow = true; });
   renderer.shadowMap.autoUpdate = true;
   play.input.lock();
   hudStats.hidden = !new URLSearchParams(location.search).has('stats'); document.getElementById('hud-title').hidden = true;

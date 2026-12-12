@@ -634,10 +634,12 @@ window.addEventListener('keydown', (e) => {
 
 window.__home = { show, hide, pause, resume, settings };
 // ?noboot skips the loading screen: automated layout checks use it
-// ?level=2 comes from the end of the skywalk page: go straight to the kitchen's start card, not the menu
+// ?level=2 comes from the end of the skywalk page: go straight into the kitchen, not the menu. ?go is the hand-off
+// card's arrival (src/story/handoff.js): the level opens at once, with no home screen and no click to begin.
 const goLevel = Number(new URLSearchParams(location.search).get('level'));
+const goNow = new URLSearchParams(location.search).has('go');
 (new URLSearchParams(location.search).has('noboot') ? Promise.resolve() : boot()).then(() => {
-  show();
+  if (!goNow) show();
   // the live lobby starts loading once the game is in; until it draws its first frame, the pictures show
   if (!new URLSearchParams(location.search).has('still')) {
     live = makeLiveLobby(lobbyEl, { reduced });
@@ -645,5 +647,6 @@ const goLevel = Number(new URLSearchParams(location.search).get('level'));
     live?.loaded.then(() => { if (state.tab === 'home' && !root.hidden && !root.classList.contains('behind')) { live.wanted = true; live.setLead(state.lead); live.start(); } });
   }
   const l = LEVELS.find((x) => x.id === goLevel && !x.page);
-  if (l && l.open) start(l.id);
+  if (l && l.open && goNow && window.__game) { hide(); window.__game.walk({ go: true }); }   // the hand-off: straight in, the vision first
+  else if (l && l.open) start(l.id);
 });
