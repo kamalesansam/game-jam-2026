@@ -698,6 +698,7 @@ window.addEventListener('keydown', (e) => {
   // F switches full screen anywhere: in the menus, in a level, on the pause screen (never while typing)
   if ((e.key === 'f' || e.key === 'F') && !e.repeat && !e.metaKey && !e.ctrlKey && document.activeElement?.tagName !== 'INPUT') { setFull(!document.fullscreenElement); }
   if (document.getElementById('intro')) return;
+  if (/^play/.test(document.documentElement.dataset.intro || '')) return;   // the opening (src/intro) is over the page: keys are its own
   if (root.hidden) {
     if (document.getElementById('begin')) e.stopPropagation();
     // in a mission with the mouse already free, Esc opens the pause screen

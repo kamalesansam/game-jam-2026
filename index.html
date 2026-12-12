@@ -36,6 +36,29 @@
         }, true);
       })(document.documentElement);
     </script>
+    <script>
+      // The opening (src/intro). Decided before first paint: it plays once a visit, on the plain home address only,
+      // never with reduced motion or data saver. ?intro=1 plays it again, ?intro=0 keeps it away.
+      (function (root) {
+        try {
+          var q = new URLSearchParams(location.search), ask = q.get('intro');
+          var plain = !location.search || (ask !== null && Array.from(q.keys()).every(function (k) { return k.indexOf('intro') === 0; }));
+          var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          var lean = !!(navigator.connection && navigator.connection.saveData);
+          if (!plain || ask === '0' || calm || lean || (location.hash && ask !== '1')) return;
+          var seen = false;
+          try {
+            seen = sessionStorage.getItem('intro:seen') === '1';
+            sessionStorage.setItem('intro:seen', '1');
+          } catch (e) {
+            seen = /\bintro:seen\b/.test(window.name);
+            if (!seen) window.name += ' intro:seen';
+          }
+          if (ask === '1' || !seen) root.setAttribute('data-intro', 'play');
+        } catch (e) { /* no intro: the page is there */ }
+      })(document.documentElement);
+    </script>
+    <link rel="stylesheet" href="/src/intro/intro.css" />
     <link rel="stylesheet" href="/src/style.css" />
     <style>
       /* The loading screen at rest: everything its first paint needs, before any module arrives.
@@ -126,5 +149,7 @@
     <script type="module">import('/src/main.js');</script>
     <script type="module" src="/src/ui/loader.js"></script>
     <script type="module" src="/src/ui/menu.js"></script>
+    <!-- The opening: its plan. The engine and its pictures are fetched only when the gate above said play. -->
+    <script type="module" src="/src/intro/start.js"></script>
   </body>
 </html>

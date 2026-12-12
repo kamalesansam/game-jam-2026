@@ -153,6 +153,8 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
   let frames = 0, slow = 0;
   function frame(ms) {
     raf = requestAnimationFrame(frame);
+    // while the opening (src/intro) plays over the page, the lobby draws its first frame and then leaves the frames to it
+    if (ready && /^play/.test(document.documentElement.dataset.intro || '')) { last = 0; return; }
     const dt = Math.min(0.05, last ? (ms - last) / 1000 : 0.016);
     last = ms;
     const t = ms / 1000;

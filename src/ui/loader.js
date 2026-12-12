@@ -199,6 +199,8 @@ function start() {
   const onRejection = (e) => { if (e.reason?.name !== 'AbortError') fail(); };
   // while this screen is up, keys do not reach the menu or the game behind it. The one button keeps Enter and Space.
   function onKey(e) {
+    // the opening (src/intro) plays over this screen: its Skip keeps Tab, Enter and Escape
+    if (/^play/.test(document.documentElement.dataset.intro || '')) return;
     e.stopImmediatePropagation();
     if (e.key !== 'Tab' && e.key !== 'Enter' && e.key !== ' ') return;
     if (e.target === actEl && e.key !== 'Tab') return;

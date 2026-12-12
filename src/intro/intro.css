@@ -1,0 +1,163 @@
+/*
+  intro.css: the sheet the intro is drawn on. Load it in the <head>, before the page paints.
+
+  The gate (gate.js, inline in the <head>) sets data-intro="play" on <html> when the intro is
+  going to play. From that first paint a plain cover stands over the page, so the page is
+  never seen and then hidden. When intro.js is ready it puts its own sheet in the cover's
+  place (data-intro="playing"), and when it is over it sets data-intro="done".
+
+  Set the three colours to the project's own, here and nowhere else. The script reads them
+  from here, so the cover and the drawing always match. Write each as a plain value (the hex
+  a token stands for, with the token named beside it) and not as var(--token): this cover is
+  painted before any other stylesheet is sure to have arrived, and a variable that is still
+  empty leaves it see-through.
+
+  Every rule below is written under html[data-intro]. That is deliberate: a page's own broad
+  rules (button { }, canvas { }, [tabindex] { }) would otherwise outrank the sheet's, and a
+  sheet that is no longer fixed to the screen covers nothing.
+*/
+
+:root {
+  --intro-ground: #14151a; /* the sheet: --dark in src/style.css */
+  --intro-ink: #ece7dd; /* the outline and the letters: --page in src/style.css */
+  --intro-glow: #d8392b; /* the light round them: --accent in src/style.css, the thread's red */
+  /* If the script never arrives, the cover lifts by itself after this long. */
+  --intro-wait: 4s;
+}
+
+/* The cover. It needs no script, and it leaves without one. */
+html[data-intro='play']::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  background: var(--intro-ground);
+  animation: intro-leave 0.5s ease var(--intro-wait) forwards;
+}
+
+html[data-intro] .intro-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  /* Dark until the first frame is drawn. After that the canvas is the sheet, holes and all. */
+  background: var(--intro-ground);
+  color: var(--intro-ink);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  max-width: none;
+  max-height: none;
+  transform: none;
+  overflow: clip;
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+
+html[data-intro] .intro-sheet[data-state='drawing'],
+html[data-intro] .intro-sheet[data-state='lifting'],
+html[data-intro] .intro-sheet[data-state='fading'],
+html[data-intro] .intro-sheet[data-state='leaving'] {
+  background: none;
+}
+
+html[data-intro] .intro-sheet:focus {
+  outline: none;
+}
+
+html[data-intro] .intro-sheet::before,
+html[data-intro] .intro-sheet::after {
+  content: none;
+}
+
+html[data-intro] .intro-sheet canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+}
+
+/* Skip, Escape or a fault: a short fade, then the page. */
+html[data-intro] .intro-sheet[data-state='leaving'] {
+  animation: intro-leave 0.32s ease forwards;
+}
+
+/* Played to its end over a picture: the sheet lifts off the page, or fades. */
+html[data-intro] .intro-sheet[data-state='lifting'] {
+  animation: intro-lift var(--intro-lift, 0.8s) cubic-bezier(0.7, 0, 0.2, 1) forwards;
+}
+
+html[data-intro] .intro-sheet[data-state='fading'] {
+  animation: intro-leave var(--intro-lift, 0.8s) ease forwards;
+}
+
+/* Quiet, in the corner, large enough for a thumb. Restyle it to the project's own controls. */
+html[data-intro] .intro-skip {
+  position: absolute;
+  inset: auto;
+  margin: 0;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--intro-ground) 78%, transparent);
+  color: var(--intro-ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    transform 150ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (hover: hover) {
+  html[data-intro] .intro-skip:hover {
+    background: var(--intro-ground);
+  }
+}
+
+html[data-intro] .intro-skip:active {
+  transform: scale(0.96);
+}
+
+html[data-intro] .intro-skip:focus-visible {
+  outline: 2px solid var(--intro-ink);
+  outline-offset: 2px;
+}
+
+/* Skip goes at once when the sheet starts to leave, so it does not ride along. */
+html[data-intro] .intro-sheet[data-state='leaving'] .intro-skip,
+html[data-intro] .intro-sheet[data-state='lifting'] .intro-skip,
+html[data-intro] .intro-sheet[data-state='fading'] .intro-skip {
+  visibility: hidden;
+}
+
+@keyframes intro-leave {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes intro-lift {
+  to {
+    transform: translateY(-100%);
+    visibility: hidden;
+  }
+}
+
+/* The gate never starts it for a reader who asks for less motion. This is the second lock. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-intro]::before,
+  html[data-intro] .intro-sheet {
+    display: none;
+  }
+}
