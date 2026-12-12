@@ -1,7 +1,8 @@
 // The live lobby: the skywalk running in real time behind the home screen, with the chosen lead standing in it.
 // The rain falls and runs on the glass, the lamps breathe a little, the camera drifts, and the lead is alive:
 // the idle clip, breathing, a weight shift from one leg to the other, and the head turning to look around,
-// with a new idle pose picked at random every few seconds. Tanu's hair swings (HairSway).
+// with a new idle pose picked at random every few seconds. A lead whose model has Hair bones gets them swung (HairSway);
+// the lobby's two have none today: Sam's locks and Tanu's painted shell ride on the head.
 //
 // It draws into a canvas inside the lobby box (.lobby), which menu.js sizes to a 21:9 frame and slides sideways.
 // The lobby pictures underneath (public/home/lobby/) are frames of this same view, taken at rest, and stay as the
@@ -106,15 +107,46 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     model.traverse((m) => {
       if (!m.isMesh) return;
       m.frustumCulled = false; m.castShadow = false; m.layers.enable(SHADOW_LAYER);
-      // Tanu's hair shades the head under it through her vertex colours (tools/glb/lobby_tanu_window.py; her material is
-      // the one with a cut-out). A material puts vertex colour on its base colour only, which leaves the highlights lit:
-      // here it dims everything the lights give, so the warm rim no longer glints on skin that sits deep in her hair.
-      if (m.geometry.attributes.color && m.material.alphaTest > 0 && !m.material.userData.hairShade) {
-        m.material.userData.hairShade = true;
+      // Tanu's look comes with her model (tools/glb/lobby_tanu_look.py, lobby_tanu_window.py): three numbers a vertex in
+      // _look, and in the vertex colours the shade her hair lays on the head under it. Her model already carries the face
+      // and hair of her sheet as a painting; the lobby's lamps, set for a dark coat at night, bleached the one, and its
+      // film curve sank the other. x is how much of that painting the screen shows as it is painted, y how much lamp
+      // light the surface still takes (the bump map and the gloss go with it), z the brightest the painting may show
+      // (it quiets pale smears on the sides of her hair). Cloth is 0, 1, 1: untouched.
+      if (m.geometry.attributes._look && !m.material.userData.look) {
+        m.material.userData.look = true;
+        m.material.emissiveMap = m.material.map; m.material.emissive.setScalar(1);
         m.material.onBeforeCompile = (shader) => {
-          shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\n\tgl_FragColor.rgb *= vColor.rgb;\n#endif');
+          shader.uniforms.lookExposure = { get value() { return renderer.toneMappingExposure; } };
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nattribute vec3 _look;\nvarying vec3 vLook;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvLook = _look;');
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', `#include <common>
+varying vec3 vLook;
+uniform float lookExposure;
+// The light that puts the colour c on the screen: the lobby's film curve (three's ACES at the lobby's exposure, in the
+// last pass) run backwards. Its two matrices inverted, and its fitted curve solved for what goes in.
+vec3 lookUnfilm( vec3 c ) {
+	const mat3 OUT_INV = mat3( vec3( 0.64304, 0.05927, 0.00596 ), vec3( 0.31119, 0.93144, 0.06393 ), vec3( 0.04578, 0.00929, 0.93012 ) );
+	const mat3 IN_INV = mat3( vec3( 1.76474, - 0.14703, - 0.03634 ), vec3( - 0.67578, 1.16025, - 0.16244 ), vec3( - 0.08896, - 0.01322, 1.19877 ) );
+	vec3 y = clamp( OUT_INV * c, 0.0, 0.85 );      // 0.85 keeps the brightest paint under the bloom's threshold
+	vec3 qa = 1.0 - 0.983729 * y, qb = 0.0245786 - 0.4329510 * y, qc = - 0.000090537 - 0.238081 * y;
+	vec3 v = ( - qb + sqrt( qb * qb - 4.0 * qa * qc ) ) / ( 2.0 * qa );
+	return max( IN_INV * v, 0.0 ) * 0.6 / lookExposure;
+}`)
+            .replace('#include <color_fragment>', `#include <color_fragment>
+	float lookCap = min( 1.0, vLook.z / max( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.0001 ) );
+	diffuseColor.rgb *= vLook.y * lookCap;`)
+            .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tnormal = normalize( mix( nonPerturbedNormal, normal, vLook.y ) );')
+            .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+	// seen from behind it is the inside of her hair, in its own shade (it shows past the neck)
+	totalEmissiveRadiance = lookUnfilm( totalEmissiveRadiance * vLook.x * lookCap * ( gl_FrontFacing ? 1.0 : 0.3 ) ) * min( 1.0, vLook.x * 50.0 );`)
+            .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.specularColor *= vLook.y;\n\tmaterial.specularF90 *= vLook.y;')
+            // a material puts vertex colour on its base colour only: here it dims everything, the painting and the glints too
+            .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\n\tgl_FragColor.rgb *= vColor.rgb;\n#endif');
         };
-        m.material.customProgramCacheKey = () => 'lobby-hair-shade';
+        m.material.customProgramCacheKey = () => 'lobby-look';
         m.material.needsUpdate = true;
       }
     });

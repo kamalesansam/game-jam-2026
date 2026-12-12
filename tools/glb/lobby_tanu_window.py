@@ -14,7 +14,9 @@ COLOR_0 (it was white everywhere), and the material becomes alphaMode MASK, so t
 along the outline and not along their edges. Behind the opening is her own head, which carries the same painting.
 The head under the hair is also darkened a little in COLOR_0, as the hair would shade it (see below).
 
-Below the mouth nothing changes: the jaw keeps the edge it has (the owner drew that line, 2026-12-12).
+The opening runs on down to just under the chin (Y_LO, Y_HI), so the shell's edge is as smooth beside the jaw as it
+is beside the brow. The jaw itself is the head's own painting, and nothing here touches it (the owner drew that
+line, 2026-12-12).
 
     python3 tools/glb/lobby_tanu_window.py public/home/lobby/avatars/tanu.glb [outline.png]
 
@@ -32,8 +34,8 @@ X0, X1, Y0, Y1 = -0.125, 0.125, 1.40, 1.68  # metres, the model's own axes (x ac
 GROW = 0.006                               # how far past the old saw-tooth edge the opening goes
 SKIN = 0.004                               # and how far past the skin of the head underneath
 SMOOTH = 0.004                             # rounds the outline and its corners
-Y_LO, Y_HI = 1.487, 1.503                  # mouth to the base of the nose: the opening fades back to the old edge
-UNDER, SHADE = 0.008, 0.3                  # the head under the hair: how far in the shade deepens, and how dark it gets
+Y_LO, Y_HI = 1.430, 1.445                  # just under the chin: there the opening fades back to the old edge
+UNDER, SHADE = 0.008, 0.6                  # the head under the hair: how far in the shade deepens, and what it keeps of its light there
 REACH = 0.12                               # hair this near, straight out from the skin, shades it
 SOFT = 0.005                               # alpha runs 0 to 1 over this much either side of the outline (about a triangle)
 
@@ -93,9 +95,9 @@ def blocked(O, D, tris, reach):
 def main(path, look=None):
     b, j, bin0 = read(path)
     mesh = next(m for m in j['meshes'] if m.get('name') == 'tanu')
-    prim = mesh['primitives'][0]; att = prim['attributes']
+    prims = mesh['primitives']; prim = prims[0]; att = prim['attributes']   # after lobby_tanu_look.py she is two primitives on the same vertices
     P = np.array(view(b, j, bin0, att['POSITION']))
-    I = np.array(view(b, j, bin0, prim['indices'])).reshape(-1, 3).astype(np.int64)
+    I = np.concatenate([np.array(view(b, j, bin0, p['indices'])).reshape(-1, 3) for p in prims]).astype(np.int64)
     col = view(b, j, bin0, att['COLOR_0'])           # written in place below
     assert col.shape[1] == 4 and col.dtype == np.uint8, 'COLOR_0 must be VEC4 of bytes'
 
@@ -180,12 +182,13 @@ def main(path, look=None):
             np.add.at(tot, W[:, b_], val[W[:, a_]]); np.add.at(cnt, W[:, b_], 1)
         val = tot / cnt
     shade = np.maximum(shade, val[inv] * (piece == head))
-    tv = np.clip((P[:, 1] - Y_LO) / (Y_HI - Y_LO), 0, 1); tv = tv * tv * (3 - 2 * tv)     # and nothing below the mouth
+    tv = np.clip((P[:, 1] - Y_LO) / (Y_HI - Y_LO), 0, 1); tv = tv * tv * (3 - 2 * tv)     # and nothing below the chin
     rgb = np.round((1 - (1 - SHADE) * shade * tv) * 255).astype(np.uint8)
     col[:, 0] = col[:, 1] = col[:, 2] = rgb
 
-    mat = j['materials'][prim['material']]
-    mat['alphaMode'] = 'MASK'; mat['alphaCutoff'] = 0.5
+    for p in prims:
+        mat = j['materials'][p['material']]
+        mat['alphaMode'] = 'MASK'; mat['alphaCutoff'] = 0.5
 
     # write: the same binary chunk (only those alpha bytes differ), the json with the material's new mode
     js = json.dumps(j, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4)
