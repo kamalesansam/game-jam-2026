@@ -476,15 +476,22 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       h.set.copy(h.head.quaternion);
     }
   }
-  // the door's maglock lamp above the release: green while the building has power, red once the cut locks it
-  const lockLamp = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x2bd46a, emissiveIntensity: 3, roughness: 0.3 }));
+  // the door's maglock lamp above the release: green while the building has power, red once the cut locks it.
+  // A red bright enough to bloom comes out of the tone mapping orange, so the red lamp is kept at a level that stays red
+  // (about 1.1 before the tone mapping) and a faint halo of the same red stands in for its glow.
+  const LOCK_GREEN = new THREE.Color(0x2bd46a), LOCK_RED = new THREE.Color(0xff1a0d);
+  const lockLamp = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: LOCK_GREEN, emissiveIntensity: 3, roughness: 0.3 }));
   lockLamp.position.copy(btn).add(new THREE.Vector3(0, 0.13, 0));
-  const lockGlow = new THREE.PointLight(0x2bd46a, 0.04, 0.35, 2); lockGlow.castShadow = false; lockGlow.position.copy(lockLamp.position);
-  scene.add(lockLamp, lockGlow);
+  const lockGlow = new THREE.PointLight(LOCK_GREEN, 0.04, 0.35, 2); lockGlow.castShadow = false; lockGlow.position.copy(lockLamp.position);
+  const halo = document.createElement('canvas'); halo.width = halo.height = 64;
+  { const g = halo.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.2, 'rgba(255,255,255,0.4)'); r.addColorStop(0.5, 'rgba(255,255,255,0.08)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }
+  const lockHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(halo), color: LOCK_RED, opacity: 0.32, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  lockHalo.scale.setScalar(0.09); lockHalo.position.copy(lockLamp.position); lockHalo.visible = false;
+  scene.add(lockLamp, lockGlow, lockHalo);
   function lockLight() {
     const locked = st.t >= T.power && !st.jammed && st.phase !== 'title';
-    const c = locked ? 0xff2a1a : 0x2bd46a;
-    lockLamp.material.emissive.setHex(c); lockGlow.color.setHex(c);
+    lockLamp.material.emissive.copy(locked ? LOCK_RED : LOCK_GREEN); lockLamp.material.emissiveIntensity = locked ? 0.8 : 3;
+    lockGlow.color.copy(locked ? LOCK_RED : LOCK_GREEN); lockHalo.visible = locked;
   }
   // once a frame, after the people have moved: the dead lie down and ride the span
   const q = new THREE.Quaternion(), qy = new THREE.Quaternion(), qx = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
