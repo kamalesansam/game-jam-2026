@@ -31,8 +31,35 @@ function addNormal(doc, mat, file, scale) {
   const uv = mat.getBaseColorTextureInfo();
   if (uv) mat.getNormalTextureInfo().setTexCoord(uv.getTexCoord());
 }
+// Hair is modelled as thin ribbons with no texture, so close up each ribbon catches the light on its own and reads as
+// a grey shard. Shade it as a mass instead: every hair normal leans out from the middle of the hair volume (the way
+// game hair is usually shaded), the faint white sheen is turned almost off, and the ribbons are rough.
 function softHair(doc, prefix, roughness) {
-  for (const m of doc.getRoot().listMaterials()) if (m.getName().startsWith(prefix)) m.setRoughnessFactor(roughness);
+  const prims = [];
+  for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) if (p.getMaterial()?.getName().startsWith(prefix)) prims.push(p);
+  // the middle of the hair volume, a little below its bounding-box centre (nearer the middle of the head)
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], v = [];
+  for (const p of prims) { const a = p.getAttribute('POSITION'); for (let i = 0; i < a.getCount(); i++) { a.getElement(i, v); for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); } } }
+  const c = [(lo[0] + hi[0]) / 2, lo[1] + (hi[1] - lo[1]) * 0.35, (lo[2] + hi[2]) / 2];
+  const done = new Set();
+  for (const p of prims) {
+    const m = p.getMaterial();
+    m.setRoughnessFactor(roughness).setDoubleSided(true);
+    lowSpecular(doc, m, 0.12);
+    const pos = p.getAttribute('POSITION'), nor = p.getAttribute('NORMAL');
+    if (!nor || done.has(nor)) continue;
+    done.add(nor);
+    const n = [];
+    for (let i = 0; i < pos.getCount(); i++) {
+      pos.getElement(i, v); nor.getElement(i, n);
+      const o = [v[0] - c[0], v[1] - c[1], v[2] - c[2]], ol = Math.hypot(...o) || 1;
+      // most of the shell direction, a little of the ribbon's own normal for some texture (sign matched to the shell)
+      const sgn = (n[0] * o[0] + n[1] * o[1] + n[2] * o[2]) < 0 ? -1 : 1;
+      const w = [o[0] / ol * 0.8 + n[0] * sgn * 0.2, o[1] / ol * 0.8 + n[1] * sgn * 0.2, o[2] / ol * 0.8 + n[2] * sgn * 0.2];
+      const wl = Math.hypot(...w) || 1;
+      nor.setElement(i, [w[0] / wl, w[1] / wl, w[2] / wl]);
+    }
+  }
 }
 function lowSpecular(doc, mat, f) {
   let spec = mat.getExtension('KHR_materials_specular');
@@ -57,8 +84,8 @@ const dump = (tex, name) => { const f = join(tmp, name); writeFileSync(f, tex.ge
   const base = dump(body.getBaseColorTexture(), 'sam-base.jpg');
   py('detail_normal.py', base, join(tmp, 'sam-base-n.jpg'), 2048, 2.2);
   addNormal(doc, body, join(tmp, 'sam-base-n.jpg'), 1);
-  softHair(doc, 'sam_hair_', 0.72);
-  softHair(doc, 'sam_brows', 0.75);
+  softHair(doc, 'sam_hair_', 0.8);
+  matBy(doc, 'sam_brows').setRoughnessFactor(0.75);
   await io.write(join(root, 'public', 'characters', 'sam.glb'), doc);
 }
 
@@ -74,7 +101,7 @@ const dump = (tex, name) => { const f = join(tmp, name); writeFileSync(f, tex.ge
   addNormal(doc, body, join(tmp, 'tanu-base-n.jpg'), 1);
   body.setRoughnessFactor(0.8);
   lowSpecular(doc, body, 0.35);   // matte cloth and the hair cap: no grey sheen at grazing angles
-  softHair(doc, 'tanu_hair_', 0.68);
+  softHair(doc, 'tanu_hair_', 0.75);
   await io.write(join(root, 'public', 'characters', 'tanu.glb'), doc);
 }
 console.log('wrote public/characters/sam.glb and tanu.glb');
