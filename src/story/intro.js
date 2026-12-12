@@ -41,7 +41,7 @@ export function showIntro() {
 }
 
 // The card before each chapter: a vision is coming, then small tasks. showChapter({ n, title, tasks }) resolves on
-// Enter, Space or a click. tasks: an optional short line on this chapter's small tasks.
+// Enter, Space, Escape or a click. It resolves { skip }: true when Space or Escape was the key, so the vision is skipped. tasks: an optional short line on this chapter's small tasks.
 export function showChapter({ n, title, tasks = '' }) {
   const el = document.createElement('div'); el.id = 'chapter';
   const h = document.createElement('p'); h.className = 'num'; h.textContent = `Chapter ${['I', 'II', 'III', 'IV', 'V', 'VI'][n - 1] || n}`;
@@ -62,7 +62,9 @@ export function showChapter({ n, title, tasks = '' }) {
       if (performance.now() - t0 < 500) return;
       if (e) { e.preventDefault(); e.stopImmediatePropagation(); }
       window.removeEventListener('keydown', done, true); window.removeEventListener('mousedown', done, true);
-      el.classList.add('out'); setTimeout(() => { el.remove(); open = false; resolve(); }, 350);
+      // Space and Escape skip the vision the card leads into; Enter and a click watch it
+      const skip = !!e && e.type === 'keydown' && (e.key === ' ' || e.key === 'Escape');
+      el.classList.add('out'); setTimeout(() => { el.remove(); open = false; resolve({ skip }); }, 350);
     };
     window.addEventListener('keydown', done, true); window.addEventListener('mousedown', done, true);
   });

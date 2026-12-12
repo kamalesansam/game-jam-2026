@@ -224,7 +224,7 @@ export function makeFlick({ play, scene, camera, root = document.body }) {
           const k = p.i / (b.pieces.length - 1);
           bursts.burst(tp, 10 + Math.round(k * 70), 0.6 + k * 2.2, k > 0.6 ? 0xffc070 : 0xffe9c0);
           bursts.burst(tp, 6 + Math.round(k * 40), 0.3 + k * 0.8, 0x8a8072, 0.6);
-          sound.play(p.i < 3 ? 'early' : p.i < 6 ? 'toaster' : 'tray', 0.35 + k * 0.65);
+          sound.play(p.i < 3 ? 'early' : p.i < 6 ? 'box' : 'tray', 0.35 + k * 0.65);
           run.shake = Math.max(run.shake, 0.004 + k * 0.03);
           combo.textContent = `${'Chain'} ×${run.hits}`; combo.style.fontSize = `${28 + run.hits * 7}px`;
           if (p.i === 0 && !reduced) { play.timeScale = 0.3; run.slowUntil = run.t + 0.25; }
@@ -237,7 +237,7 @@ export function makeFlick({ play, scene, camera, root = document.body }) {
         run.landed = true; physics.pose(last.body, tp, tq);
         bursts.burst(tp, 160, 3.2, 0xffb050); bursts.burst(tp, 90, 1.4, 0x9a8f80, 0.5);
         ring.position.set(tp.x, setup.top + 0.01, tp.z); ring.scale.setScalar(0.1); ring.material.opacity = 1;
-        sound.play('crash'); run.shake = 0.06;
+        sound.play('tray'); sound.play('box', 0.9); run.shake = 0.06;
         if (!reduced) { play.timeScale = 0.25; run.slowUntil = run.t + 0.35; }
         say('BIG IMPACT', null);
         if (setup.impact) setup.impact(tp.clone());

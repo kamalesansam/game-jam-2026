@@ -132,7 +132,7 @@ The `reach` clip is keyed by hand in `tools/blender/export_character.py`.
 
 Credit line for the Oculus files: "Oculus Audio Pack 01" by Oculus VR, LLC (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under CC BY 4.0. Files renamed for the game.
 
-The electrical crackle, steam hiss and mains hum are made in code (src/engine/sound.js) from filtered noise and play on top of the recordings.
+Nothing is synthesized. Every sound in the game is one of the recordings listed above, played as it is or with a small change of pitch and level (src/engine/sound.js).
 
 ## Made during the jam: small beginnings, story and sound (src/story, kitchen level)
 

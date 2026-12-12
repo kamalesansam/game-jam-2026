@@ -204,7 +204,7 @@ function dripGame() {
         d.vy += 1100 * dt; d.x += d.vx * dt; d.y += d.vy * dt;
         if (py < RIM && d.y >= RIM && d.vy > 0) {
           const dx = d.x - mug.x;
-          if (Math.abs(dx) < 34) { d.gone = true; caught += 1; mug.fill = Math.min(1, mug.fill + 1 / NEED); splash(d.x, RIM, 5); sound.play('send'); }
+          if (Math.abs(dx) < 34) { d.gone = true; caught += 1; mug.fill = Math.min(1, mug.fill + 1 / NEED); splash(d.x, RIM, 5); sound.play('drop'); }
           else if (Math.abs(dx) < 48 && !d.bounced) { d.bounced = true; d.y = RIM; d.vy = -d.vy * 0.45; d.vx = Math.sign(dx) * 170 + mug.vx * 0.3; sound.play('drop'); }
         }
         if (d.y >= FLOOR) {

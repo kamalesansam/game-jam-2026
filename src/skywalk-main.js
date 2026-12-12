@@ -76,8 +76,10 @@ async function begin() {
   document.getElementById('press').hidden = true;
   hudView.textContent = ''; hudStats.hidden = !q.has('stats'); document.getElementById('hud-title').hidden = true;
   if (!q.has('live') && !q.has('weigh') && !q.has('nofilm') && introDue()) await showIntro();
-  if (!q.has('live') && !q.has('weigh') && !q.has('nofilm')) await showChapter({ n: 1, title: 'The glass skywalk', tasks: 'Watch the weight on the glass, and move people off the pane by the bolt.' });
-  level.start();
+  // Space on the card skips the vision it leads into, as Space does during the vision
+  let skipFilm = false;
+  if (!q.has('live') && !q.has('weigh') && !q.has('nofilm')) skipFilm = (await showChapter({ n: 1, title: 'The glass skywalk', tasks: 'Watch the weight on the glass, and move people off the pane by the bolt.' })).skip;
+  level.start({ skipFilm });
 }
 const playing = () => level.st.phase === 'live' || level.st.phase === 'weigh';
 play.input.onLockLost = () => { if (play.active && playing()) level.pause(true); };

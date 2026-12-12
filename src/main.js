@@ -91,14 +91,15 @@ async function walk(opts = {}) {
   if (cinema && film && opts.film !== false && !new URLSearchParams(location.search).has('nofilm')) {
     // the first time in a visit: what the game is about, before the vision
     if (!introSeen && introDue()) { introSeen = true; sound.unlock(); await showIntro(); }
-    await showChapter({ n: 2, title: 'The cafe kitchen', tasks: 'Flick a sugar cube, knock the skillet away, talk to Grace.' });
+    // Space on the card skips the vision it leads into: the room is still set up, only the film is not played
+    const chapter = await showChapter({ n: 2, title: 'The cafe kitchen', tasks: 'Flick a sugar cube, knock the skillet away, talk to Grace.' });
     // the film plays on the live room: Grace at her mat, the leads out of shot
     mission.grace.root.visible = true; mission.player.root.visible = false; mission.partner.root.visible = false;
     mission.grace.teleport(kitchen.data.spots.mat[0], kitchen.data.spots.mat[2]);
     renderer.shadowMap.autoUpdate = true;
     // the film has sound: start audio inside the key press or click that began the level, with the room's rain and hum
     sound.unlock(); await sound.ready(); sound.bed('rain', true); sound.bed('hum', true);
-    await cinema.play(film(), { pose: (t) => mission.pose(t, { lever: null, breaker: null }) });
+    if (!chapter.skip) await cinema.play(film(), { pose: (t) => mission.pose(t, { lever: null, breaker: null }) });
   }
   play.start();
   // People move, so shadows are drawn every frame. The room's own shadows are already baked into it,

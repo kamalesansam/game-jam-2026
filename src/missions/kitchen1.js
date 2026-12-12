@@ -208,7 +208,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   mat.position.set(s.mat[0], 0.014, s.mat[2]); mat.renderOrder = 3; room.group.add(mat);
 
   // sounds fire once, when the chain clock crosses their moment
-  const CUES = [[0.02, 'drop'], [T.strip, 'spark'], [T.toaster, 'toaster'], [T.skillet - 0.12, 'tray'], [T.skillet, 'slide'], [T.surge, 'surge']];
+  const CUES = [[0.02, 'drop'], [T.strip, 'spark'], [T.toaster, 'toaster'], [T.skillet - 0.12, 'pans'], [T.skillet, 'slide'], [T.surge, 'surge']];
   function cues(t0, t1, cut) {
     if (cut.root) { if (t0 < T.strip && t1 >= T.strip) sound.play('drop'); return; }   // plink, into the jug
     for (const [at, name] of CUES) if (t0 < at && t1 >= at) sound.play(name);

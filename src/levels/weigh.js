@@ -84,7 +84,7 @@ export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, pla
 
   const people = () => [player, partner, ...strangers.map((s) => s.a)];
   const kg = (a) => (SPOTS[a.id] ? SPOTS[a.id].kg : LEAD_KG);
-  const st = { on: false, t: 0, follow: null, load: 0, creak: 0, paid: false, under: false, end: null, heldT: 0 };
+  const st = { on: false, t: 0, follow: null, load: 0, paid: false, under: false, end: null, heldT: 0 };
   function loadNow() {
     let sum = 0;
     for (const a of people()) { const dx = a.pos.x - bolt.x, dz = a.pos.z - bolt.y; if (a.pos.x < x0 - 0.05) continue; sum += kg(a) * Math.exp(-(dx * dx + dz * dz) / (SIGMA * SIGMA)); }
@@ -137,7 +137,7 @@ export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, pla
       }
       return st.end;
     },
-    // once a frame: the map, the gauge, sparks and creaks
+    // once a frame: the map, the gauge and sparks
     frame(dt, time) {
       if (!map.visible) return;
       uniforms.time.value = time;
@@ -157,9 +157,7 @@ export function makeWeigh({ scene, d, hud, talk, player, partner, strangers, pla
         hud.label('pebble', 'The pebble lands here', [bolt.x, 0.5, bolt.y], 'knot');
         for (const s of strangers) { const o = SPOTS[s.a.id]; hud.label('w-' + s.a.id, `${o.name}  ${o.kg} kg`, [s.a.pos.x, 2.0, s.a.pos.z], s.a === st.follow ? 'knot' : ''); }
       } else { hud.unlabel('pebble'); for (const s of strangers) hud.unlabel('w-' + s.a.id); }
-      // creaks and sparks when it is over the limit
-      st.creak -= dt;
-      if (st.on && !st.end && l >= 100 && st.creak <= 0) { sound.play('creak', Math.min(1, 0.3 + (l - 100) / 60)); st.creak = Math.max(0.5, 2.4 - (l - 100) / 25); }
+      // sparks when it is over the limit
       sparks.visible = st.on;
       const rate = st.on && !st.end && l >= 100 ? (l - 100) * 0.6 : 0;
       for (let i = 0, n = 0; i < N; i++) {
