@@ -136,6 +136,6 @@ const dump = (tex, name) => { const f = join(tmp, name); writeFileSync(f, tex.ge
   softHair(doc, 'tanu_hair_', 0.75);
   skyPolish(doc, tmp);   // her face at 4x, calmer painted hair, red-brown strands with copper highlights
   await doc.transform(prune());
-  await io.write(join(root, 'public', 'characters', 'tanu.glb'), doc);
+  await io.write(join(root, 'public', 'characters', 'sky.glb'), doc);   // kept beside the realistic Tanu (tools/avatar/tanu_realistic.mjs)
 }
-console.log('wrote public/characters/sam.glb and tanu.glb');
+console.log('wrote public/characters/sam.glb and sky.glb');
