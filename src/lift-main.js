@@ -20,6 +20,8 @@ import { makeTowerUi, makeLiftSound } from './tower/ui.js';
 import { makePortal } from './tower/portal.js';
 import { makeLift } from './tower/lift.js';
 import { openRoom, roomFromAddress } from './net/room.js';
+import { makePrompts } from './ui/prompt.js';
+import { VISIONS } from './story/banter.js';
 import { makeBursts } from './levels/bursts.js';
 import { applyLook } from './levels/look.js';
 import { ORDER, LEAD_TIME, load, store, reset, next, byFloor, floorPage } from './hunt/hunt.js';
@@ -191,9 +193,46 @@ async function kitchenSet(onProgress) {
   };
 }
 
+// ------------------------------------------------------------ floor 24's lift lobby, off the skywalk
+// Off the glass, before the lift: the two leads get their breath back, the lead gets the vision mid-sentence, and they
+// work out what it means (owner, 13 Dec: "keep it crisp and short"). Then they call the lift.
+async function lobbySet() {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x04060a);
+  KEEP.exposure = renderer.toneMappingExposure;
+  renderer.toneMappingExposure = 0.9;
+  const room = await loadRoom('lobby24', renderer);
+  roomLook(room, { renderer, scene });
+  const tick = addRoomFx(room).tick;
+  scene.add(room.group);
+  room.group.traverse((m) => { if (m.isMesh && m.material && m.material.isMeshStandardMaterial) m.material.envMap = room.env; });
+  // the floor is polished granite, and one soft lamp shines down on the people (as src/levels/skywalk-lobby.js lights it)
+  const fl = room.shellParts && room.shellParts.floor;
+  if (fl && fl.material.isMeshBasicMaterial) {
+    const b = fl.material;
+    fl.material = new THREE.MeshStandardMaterial({ name: 'lobby_floor', color: 0x000000, emissive: 0xffffff, emissiveMap: b.map, emissiveIntensity: b.color.r,
+      roughnessMap: fl.userData.roughnessMap || null, roughness: 1, metalness: 0, envMap: room.env, envMapIntensity: 0.7 });
+  }
+  const key = room.lights.lobby_key;
+  if (key) {
+    const down = new THREE.SpotLight(key.color, 8, 8, 1.2, 0.7, 2);
+    down.position.copy(key.position); down.target.position.set(key.position.x, 0, key.position.z);
+    key.parent.add(down, down.target); key.intensity = 0;
+  }
+  room.loose = {};
+  const play = await makePlay({ canvas, camera, room, scene });
+  room.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+  const f = { id: 'lobby', scene, room, tick, play, exposure: renderer.toneMappingExposure, grade: { ...CAR_LOOK.grade, uCool: 0.6, uVignette: 0.45 } };
+  const sb = room.data.spots.start_b, sa = room.data.spots.start_a;
+  f.partner = await person(f, play.player.id === 'tanu' ? 'sam' : 'tanu', sb[0], sb[2], Math.atan2(sa[0] - sb[0], sa[2] - sb[2]));
+  renderer.toneMappingExposure = KEEP.exposure;
+  return f;
+}
+
 // ------------------------------------------------------------ the picture
 let cur = null;   // what the picture shows: the car, or a floor while its vision plays
 const lookOf = (f) => (f === car ? CAR_LOOK : f);
+let home = null;   // where the leads stand: the lobby, then the car
 function draw(f) {
   cur = f;
   post.composer.passes[0].scene = f.scene;
@@ -210,10 +249,13 @@ function resize() {
 addEventListener('resize', resize); resize();
 post.warm?.();
 
+// the talk in the lobby comes once a night, straight off the skywalk
+const intro = from === 24 && !hunt.told && !q.has('nolobby');
+const lobby = intro ? await lobbySet() : null;
 progress(0.4, `Somewhere in the tower`);
 const set = await setOf(target.floor, (n, total) => progress(0.4 + 0.45 * n / total, 'Somewhere in the tower'));
 progress(0.9, 'Switching the lights on');
-for (const f of [car, set]) { draw(f); await warmScene(renderer, f.scene, camera); }
+for (const f of [car, set, lobby].filter(Boolean)) { draw(f); await warmScene(renderer, f.scene, camera); }
 draw(car);
 
 // music: the lift's slow piano (src/engine/music.js)
@@ -247,22 +289,23 @@ async function vision(fromHost = false) {
   hunt.seen[target.floor] = Math.max(seen(), i + 1); store(hunt);
   const was = mode, fov = camera.fov;
   mode = 'film'; chat.stop(); ui.tip(''); ui.dot(null); ui.film(true);
-  car.play.active = false; car.play.input.enabled = false;
+  home.play.active = false; home.play.input.enabled = false;
   draw(set);
   set.stage(shot); set.light(shot, true);
   tag('Premonition');
   ui.cut(0.085);
   try { await post.film.play(cinema, [shot], { pose: (t) => set.pose(t), reduced: () => calm }); } finally {
     set.light(shot, false); set.unstage(); captions.show('');
-    draw(car);
+    draw(home);
     camera.fov = fov; camera.updateProjectionMatrix();
     ui.film(false); ui.cut(0.085);
-    car.play.active = true; car.play.input.enabled = true; car.play.input.release();
+    home.play.active = true; home.play.input.enabled = true; home.play.input.release();
     mode = was === 'film' ? 'walk' : was;
     nextVision();
   }
   // the lead who saw it says so, and the other one says where to look (src/story/banter.js)
-  try { afterVision(chat, { seer: car.play.player, partner: car.partner, key: set.key(shot), pin: true }); } catch { /* nothing to say */ }
+  if (home === car) try { afterVision(chat, { seer: car.play.player, partner: car.partner, key: set.key(shot), pin: true }); } catch { /* nothing to say */ }
+  return shot;
 }
 
 // ------------------------------------------------------------ a line on its own
@@ -355,6 +398,87 @@ function doorway(t) {
   portal.render(camera, f.scene, shift, f.exposure / car.exposure, L.face - 0.004, (eye) => { f.tick(t, eye); if (f.fill) f.fill.position.copy(eye.position); });
 }
 
+// ------------------------------------------------------------ the talk in the lobby
+// A is the lead (the one who sees), B the other. Each line is said in the speaker's own voice (public/voices/<id>/...).
+// The clue the lead names is the vision's own line from src/story/banter.js (VISIONS), already voiced.
+const BEFORE = [['a', 'Phew. That was close.', 'calm'], ['b', 'Too close. But they all got off the glass.', 'calm']];
+const AFTER = (shot) => [
+  ['a', 'Oh my god... I just saw something.', 'gasp'],
+  ['b', 'What? What did you see?', 'fear'],
+  ...(VISIONS[set.key(shot)] ? [['a', VISIONS[set.key(shot)][0], 'fear']] : []),
+  ['a', 'Wait. The people we got off the glass. I think they are going to die anyway.', 'fear'],
+  ['b', 'Then what you saw is a clue. We do not even know who goes first.', 'fear'],
+  ['a', 'Then we find it. Floor by floor, in the lift. And we warn them.', 'calm'],
+];
+let talkStep = 'off';   // off, before, vision, after, call, gone
+let lobbyIt = null;
+const lobbyPrompts = lobby ? makePrompts(camera) : null;
+const react = (actor, expression, secs) => window.dispatchEvent(new CustomEvent('bat:react', { detail: { actor, expression, secs } }));
+function talkLines(lines) {
+  const A = lobby.play.player, B = lobby.partner;
+  chat.say(lines.map(([w, text, face]) => { const actor = w === 'a' ? A : B; return [actor, text, { on: (secs) => react(actor, face, secs) }]; }), { interrupt: true });
+}
+if (lobby) {
+  const L = lobby.room.data.lift, call = [L.call[0] - 0.03, L.call[1] + 0.06, L.call[2]];
+  lobbyPrompts.add({ id: 'lift', name: 'Lift', action: 'Call it', reach: 1.9, at: call, when: () => talkStep === 'call', use: callLift });
+}
+function beginLobby() {
+  home = lobby; draw(lobby);
+  camera.fov = 55; camera.updateProjectionMatrix();
+  lobby.play.start(); lobby.play.frozen = false; lobby.play.cinema = null;
+  const sa = lobby.room.data.spots.start_a, L = lobby.room.data.lift;
+  // the lead looks east, down the lobby to the lifts; the other lead stands a step ahead and to the south side of that
+  // line, turned to them, so the camera behind the lead sees both faces of the talk
+  const yaw = Math.PI / 2, bx = sa[0] + 1.35, bz = sa[2] + 0.75;
+  lobby.play.player.teleport(sa[0], sa[2], yaw); lobby.play.follow.yaw = yaw; lobby.play.follow.pitch = -0.08;
+  lobby.partner.teleport(bx, bz, Math.atan2(sa[0] - bx, sa[2] - bz));
+  lock();
+  try { music && music.play('skywalk'); } catch { /* no music */ }
+  sound.bed('rain', true);
+  mode = 'lobby'; talkStep = 'before';
+  talkLines(BEFORE);
+}
+async function lobbyVision() {
+  talkStep = 'vision';
+  const shot = await vision();
+  hunt.told = true; store(hunt);
+  talkStep = 'after';
+  mode = 'lobby';
+  talkLines(AFTER(shot));
+}
+function callLift() {
+  if (talkStep !== 'call') return;
+  talkStep = 'gone';
+  lobby.play.player.play('reach', { once: true });
+  liftSound.button();
+  setTimeout(() => { liftSound.chime(); liftSound.doors(); }, 700);
+  setTimeout(() => { ui.cut(0.6); lobbyPrompts.hide(); chat.stop(); car.reset(24); fromLobby = true; intoCar(); }, 1500);
+}
+// the room keeps the camera inside it, drawn back along its own line (as src/floor-main.js does)
+const pivotIn = new THREE.Vector3();
+function keepCameraIn(f) {
+  const [RW, RH, RD] = f.room.data.size, p = f.play.follow.pivot, c = camera.position;
+  if (!p) return;
+  const x = RW / 2 - 0.25, z = RD / 2 - 0.25, y0 = 0.3, y1 = RH - 0.25, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  pivotIn.set(cl(p.x, -x, x), cl(p.y, y0, y1), cl(p.z, -z, z));
+  let k = 1;
+  const lim = (a, b, lo, hi) => { if (b > hi) k = Math.min(k, (hi - a) / (b - a)); else if (b < lo) k = Math.min(k, (lo - a) / (b - a)); };
+  lim(pivotIn.x, c.x, -x, x); lim(pivotIn.y, c.y, y0, y1); lim(pivotIn.z, c.z, -z, z);
+  c.set(pivotIn.x + (c.x - pivotIn.x) * k, pivotIn.y + (c.y - pivotIn.y) * k, pivotIn.z + (c.z - pivotIn.z) * k);
+}
+function stepLobby(dt) {
+  const f = lobby, A = f.play.player, B = f.partner;
+  f.play.update(dt);
+  keepCameraIn(f);
+  // the other lead stays by them and looks at them
+  const dx = A.pos.x - B.pos.x, dz = A.pos.z - B.pos.z, d = Math.hypot(dx, dz);
+  if (d > 1.6) B.walk(dx / d, dz / d, dt, { cap: Math.max(0.6, (d - 1.2) * 2) }); else { B.walk(0, 0, dt); B.face(A.pos.x, A.pos.z, dt); }
+  // the talk runs on: the vision cuts in once they have caught their breath, and after it, the lift
+  if (talkStep === 'before' && !chat.busy) lobbyVision();
+  else if (talkStep === 'after' && !chat.busy) { talkStep = 'call'; tip('Call the lift.', 6); }
+  lobbyIt = talkStep === 'call' ? lobbyPrompts.update(A.pos) : (lobbyPrompts.hide(), null);
+}
+
 // ------------------------------------------------------------ two laptops (src/net/room.js)
 // The host's lift is the one that counts: the host picks the floors, and the guest's car rides along, sees the same
 // visions and steps out on the same floor.
@@ -381,11 +505,11 @@ const guest = () => together() && !coop.host;
 const tell = (type, data = {}) => { if (together() && coop.host) coop.room.send(type, data); };
 
 // ------------------------------------------------------------ keys
-const lock = () => car.play.input.lock();
+const lock = () => (home || car).play.input.lock();
 let paused = false;
 function pause(on) {
   if (paused === on) return;
-  paused = on; car.play.frozen = on;
+  paused = on; (home || car).play.frozen = on;
   ui.say(on ? 'Paused' : null, on ? 'Click to carry on. Press M for the menu.' : '', false);
 }
 addEventListener('keydown', (e) => {
@@ -397,15 +521,16 @@ addEventListener('keydown', (e) => {
   if (mode === 'say') { if (c === 'Enter' || c === 'Space' || c === 'KeyE') sayDone(); return; }
   if (c === 'Escape' || c === 'KeyP') { if (mode !== 'go') pause(true); return; }
   if (c === 'KeyE' && mode === 'walk') pressButton(car.aim());
+  if (c === 'KeyE' && mode === 'lobby' && lobbyIt) lobbyIt.use();
 });
 addEventListener('click', () => { if (mode === 'load') return; if (mode === 'ready') return begin(); if (paused) pause(false); lock(); });
-addEventListener('blur', () => { if (mode === 'walk' || mode === 'ride' || mode === 'look') pause(true); });
+addEventListener('blur', () => { if (mode === 'lobby' || mode === 'walk' || mode === 'ride' || mode === 'look') pause(true); });
 const small = () => { document.getElementById('small').hidden = innerWidth >= 900; };
 addEventListener('resize', small); small();
 function applySettings(s) {
   s = { master: 80, effects: 80, sensitivity: 50, reducedMotion: false, ...(s || {}) };
   sound.volume((s.master / 100) * (s.effects / 100) * 0.9);
-  car.play.follow.sens = 0.0008 + (s.sensitivity / 100) * 0.0032;
+  for (const f of [car, lobby]) if (f) f.play.follow.sens = 0.0008 + (s.sensitivity / 100) * 0.0032;
   calm = !!s.reducedMotion;
 }
 addEventListener('bat:settings', (e) => applySettings(e.detail));
@@ -424,6 +549,8 @@ renderer.setAnimationLoop(() => {
   else if (mode === 'say') { sayT -= dt; if (sayT <= 0) sayDone(); }
   else if (!paused && mode !== 'load' && mode !== 'ready' && mode !== 'film') {
     tipHold = Math.max(0, tipHold - dt);
+    if (mode === 'lobby') stepLobby(dt);
+    else {
     if (clock.on) { clock.left -= dt * car.clock; if (clock.left <= 0) { clock.left = 0; late(); } }
     const event = car.step(dt);
     if (event === 'arrived' && ride) arrived();
@@ -442,6 +569,7 @@ renderer.setAnimationLoop(() => {
       if (!told.button && tipHold <= 0) ui.tip('Look at a floor button and press E.', 0.3);
       if (!car.busy && !chat.busy) { visionIn -= dt; if (visionIn <= 0) vision(); }
     }
+    }
   }
   showClock();
   const quiet = paused || mode === 'film' || cinema.active;
@@ -456,26 +584,40 @@ function begin() {
   if (mode !== 'ready') return;
   ui.say(null); ui.film(false);
   sound.unlock(); liftSound.unlock();
+  if (lobby) { beginLobby(); return; }
+  intoCar();
+}
+// the leads in the car, its doors shut: the vision of whoever is next, and the clock
+let fromLobby = false;
+function intoCar() {
+  home = car;
+  draw(car);
+  camera.fov = 62; camera.updateProjectionMatrix();
   lock();
   liftMusic();
   stand();
   mode = 'walk';
-  const first = seen() === 0;
-  vision().then(() => {
+  const first = seen() === 0 || fromLobby;
+  const seeIt = fromLobby ? Promise.resolve() : vision();
+  fromLobby = false;
+  seeIt.then(() => {
     clock.on = true;
     if (first) say(`Someone in this tower dies at ${minute}.`, hunt.saved.length ? 'Who is next? Pick the floor.' : 'Find them. Pick the floor.', 3.4);
   });
 }
+home = lobby || car;
 stand();
 car.eye();
+if (lobby) { draw(lobby); lobby.play.start(); lobby.play.update(0.016); }
 ui.show(true); ui.film(true); showClock(); ui.dot(null); ui.floor(null);
 const savedNames = ORDER.filter((o) => hunt.saved.includes(o.floor)).map((o) => o.name);
-ui.say('The lift', `${savedNames.length ? `${savedNames.join(', ')} ${savedNames.length > 1 ? 'are' : 'is'} safe. ` : ''}Press Enter.`, true);
+ui.say(lobby ? 'Floor 24' : 'The lift', `${savedNames.length ? `${savedNames.join(', ')} ${savedNames.length > 1 ? 'are' : 'is'} safe. ` : ''}Press Enter.`, true);
 mode = 'ready';
 
 window.__game = {
   renderer, camera, post, cinema, car, sets, hunt, target, clock, ui,
   get mode() { return mode; }, get look() { return look; },
+  lobby, chat, beginLobby: () => beginLobby(), get talkStep() { return talkStep; },
   begin, vision, press: (id) => pressButton({ button: label(id), far: false }), late,
   set left(s) { clock.left = s; },
 };

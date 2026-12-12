@@ -360,6 +360,10 @@ export function makeWayOn({ room, play, camera, level }) {
     ready: () => st.phase === 'done' && here(player),
     begin() {
       if (!this.ready()) return false;
+      // the hunt (src/hunt/hunt.js, owner 13 Dec): the leads get their breath back in the lobby on the lift's own page,
+      // where the vision of who is next cuts into their talk
+      if (!together() || level.coop.host) { go({ to: 'hunt', page: level.kitchenPage() }); return true; }
+      return false;
       level.skipTo('lobby', Math.min(st.t, level.T.end + 1.5));
       hud.result(null);
       play.cinema = null; camera.fov = 55; camera.updateProjectionMatrix();

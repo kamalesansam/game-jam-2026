@@ -29,7 +29,7 @@ if (cfg.next && !LEVELS[new URLSearchParams(cfg.next.split('?')[1] || '').get('l
 // the hunt (src/hunt/hunt.js): this floor was picked in the lift. Saved, the leads go back to the lift for whoever is next.
 const hunted = inHunt(q) && !!byFloor(cfg.floor) && byFloor(cfg.floor).level === cfg.id;
 if (hunted) { cfg.next = liftPage(cfg.floor, q); cfg.last = false; cfg.hunt = true; cfg.onSaved = () => markSaved(cfg.floor); }
-document.title = hunted ? `By a Thread: ${cfg.place}` : `By a Thread: level ${cfg.id}, ${cfg.place}`;
+document.title = `By a Thread: ${cfg.place}`;
 preloadPeople(['sam', 'tanu', ...(cfg.who && cfg.who.id !== 'partner' ? [cfg.who.id] : [])]);
 
 const canvas = document.getElementById('stage');

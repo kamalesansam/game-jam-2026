@@ -17,7 +17,7 @@ export const ORDER = [
 export const LEAD_TIME = 75;   // seconds on the lift's clock from the vision to the minute it happens
 
 const KEY = 'bat.hunt';
-const blank = () => ({ saved: [], seen: {}, tries: {} });
+const blank = () => ({ saved: [], seen: {}, tries: {}, told: false });
 export function load() {
   try { return { ...blank(), ...(JSON.parse(localStorage.getItem(KEY) || 'null') || {}) }; } catch { return blank(); }
 }

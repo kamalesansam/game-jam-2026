@@ -191,7 +191,7 @@ renderer.setAnimationLoop(() => {
     if (hunted) markSaved(15);
     try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const got = Array.isArray(v) ? v : []; if (!got.includes(2)) localStorage.setItem('bat.saved', JSON.stringify([...got, 2])); } catch { /* storage off */ }
   }
-  if (kitchenDone && mission.st.phase === 'done' && !nextTold && mission.st.t > 9) { nextTold = true; mission.hud.tip(hunted ? 'Enter for the lift. Someone else in the tower is next. M for the menu.' : 'Enter for the next level: the gym. M for the menu.', 600); }
+  if (kitchenDone && mission.st.phase === 'done' && !nextTold && mission.st.t > 9) { nextTold = true; mission.hud.tip(hunted ? 'Enter for the lift. Someone else in the tower is next. M for the menu.' : 'Enter for the gym. M for the menu.', 600); }
   renderer.info.reset();
   post.render(t, dt);
   quality.frame(dt, play.active);   // a slow machine steps the picture down by itself
