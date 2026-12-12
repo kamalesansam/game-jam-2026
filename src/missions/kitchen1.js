@@ -15,7 +15,7 @@ import '../story/story.css';
 // The chain is real physics (kitchen1-physics.js), simulated from its first frame for each set of cuts, so every pose
 // is still a function of the chain clock: the same on every run, and it can run backwards.
 export const T = {
-  card: 2.5, read: 60, strip: 1.2, toaster: 1.35, skillet: 2.3, lever: 3.6, surge: 1.5, breaker: 3.7, peg: 4.8, freeze: 5.35,
+  card: 2.5, read: 120, strip: 1.2, toaster: 1.35, skillet: 2.3, lever: 3.6, surge: 1.5, breaker: 3.7, peg: 4.8, freeze: 5.35,
   leverOpen: 2.9, breakerOpen: 3.0, together: 1.0, cutHold: 0.6, partnerDelay: 0.2, reach: 0.9, facing: Math.PI / 3,
 };
 const TEXT = {
@@ -51,7 +51,7 @@ const FIXES = {
 };
 const SAY = {
   intro: (p, q) => [[p, 'That vision again. One drop of water, and Grace is under the rack.'], [q, 'One drop. Something that small started all of it.'],
-    [p, 'Then something small can stop it. A sugar cube. The skillet. A word to Grace.'], [q, 'Sixty seconds. Go!']],
+    [p, 'Then something small can stop it. A sugar cube. The skillet. A word to Grace.'], [q, 'Two minutes. Go!']],
   drip: (p, q) => [[p, 'One sugar cube, and the board is over the strip.'], [q, 'No drop on the strip, no spark, no chain.']],
   skillet: (p, q) => [[q, 'The skillet is out of line. Nothing can knock that lever now.']],
   grace: (p, q) => [[q, 'Nice. She is out of the way.']],
