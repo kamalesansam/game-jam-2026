@@ -138,6 +138,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const escort = makeEscort({
     people: [...strangers.map((s) => ({ a: s.a, name: s.name, home: (t, out) => strangerAt(s, t, out) })), { a: kid, name: 'The boy', home: (t, out) => kidAt(t, out) }],
     player, partner, x0, doorX, prompts, tip: (text) => hud.tip(text, 2.5),
+    // spoken, and on two laptops the host sends the same lines to the guest (room 'say' below)
+    say: (l) => {
+      story.talk.say(l, { interrupt: true });
+      if (together() && coop.host) coop.room.send('say', { l: l.map(([a, t, o]) => [a.id, t, o?.name || null]) });
+    },
   });
   const nameOf = (a) => (a.id === 'tanu' ? 'Tanu' : a.id === 'sam' ? 'Sam' : escort.people.find((q) => q.a === a)?.name || '');
   const portraits = new Map();
@@ -242,6 +247,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       room.on('key', (k) => coop.keys.add(k));
       // the guest asked someone to come with them, or everyone with them to wait: the host does it, as the guest's lead
       room.on('lead', (m) => { if (coop.host && !coop.solo && escort.people[m.i]) escort.lead(escort.people[m.i], partner); });
+      room.on('say', (m) => { if (!coop.host && Array.isArray(m.l)) story.talk.say(m.l.map(([id, t, n]) => [actorById(id), t, n ? { name: n } : {}]), { interrupt: true }); });
       room.on('stay', () => { if (coop.host && !coop.solo) escort.stay(partner); });
       room.on('next', () => { if (!coop.host) location.assign(kitchenPage()); });
       window.addEventListener('keydown', (e) => { if ((e.key === 'c' || e.key === 'C') && together() && coop.goneAt && performance.now() - coop.goneAt > 10000) goSolo(); });

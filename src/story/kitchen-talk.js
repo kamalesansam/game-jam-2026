@@ -1,5 +1,6 @@
 import { makeTalk } from './talk.js';
 import { afterVision } from './banter.js';
+import { OPEN, ANSWERS, GOOD } from './kitchen-lines.js';
 
 // What people say in the kitchen (level 2), and talking to Grace. The lines and voices are teammate t4nu's (branch
 // tx4nu-voice, src/missions/kitchen1.js); t4nu's mini missions there (sugar cubes, carrying, coins, talking Grace off her
@@ -11,15 +12,8 @@ const LINES = {
   saved: (p, q, g) => [[g, 'Huh. Quiet night for once.'], [p, 'Close one.'], [q, 'Next time, we catch it sooner.'], [p, 'One drop. Something that small started all of it.']],
   miss: (p, q) => [[q, 'Too late. The thread got through.'], [p, 'Again. This time we stop it small.']],
 };
-const GRACE = {
-  open: ['You two again? Kitchen is closed, loves.', 'That cold pipe has been sweating all week. Drip, drip, drip.',
-    'Someone left the skillet right on the edge again.', 'Hear that rack creak? Ever since the storm started.'],
-  answers: [['Grace, run! The pot rack is going to fall on you!', 'Very funny. I have a counter to finish.'],
-    ['Nothing. Sorry, carry on.', 'Then stop hovering, I am nearly done.'],
-    ['Can you make us a coffee before you go?', 'Machine is off for the night, sorry.'],
-    ['We saw the future. You are in danger.', 'You two have been watching too many films.']],
-  good: ['Grace, the front door is banging open in the wind. Could you check it before the rain gets in?', 'Oh, not again. Thanks, love, I will go and shut it.'],
-};
+// the lines and their other wordings: kitchen-lines.js
+const GRACE = { open: OPEN, answers: ANSWERS, good: GOOD };
 const NEAR = 1.6, AWAY = 2.4, FACING = Math.PI / 3;
 const KEYS = ['Digit1', 'Digit2', 'Digit3'];
 
@@ -29,6 +23,9 @@ export function makeKitchenTalk({ camera, hud, player, partner, grace, banter = 
   const box = document.createElement('div'); box.id = 'choice'; box.hidden = true;
   document.body.appendChild(box);
   const st = { chat: null, n: 0, said: [], was: 'off' };
+  // each answer is said a different way each time, and so is what Grace says back
+  const turn = new Map();
+  const pick = (list) => { const i = turn.get(list) || 0; turn.set(list, i + 1); return list[i % list.length]; };
   const head = [0, 0, 0];
   const dist = () => Math.hypot(grace.pos.x - player.pos.x, grace.pos.z - player.pos.z);
   const facing = () => {
@@ -45,7 +42,8 @@ export function makeKitchenTalk({ camera, hud, player, partner, grace, banter = 
     const options = [...GRACE.answers.slice().sort(() => Math.random() - 0.5).slice(0, 2), GRACE.good].sort(() => Math.random() - 0.5);
     st.chat = { options };
     talk.say([[grace, line, { secs: 30 }]], { interrupt: true });
-    box.replaceChildren(...options.map(([text], i) => {
+    st.chat.words = options.map(([mine]) => pick(mine));
+    box.replaceChildren(...st.chat.words.map((text, i) => {
       const p = document.createElement('p'), k = document.createElement('kbd');
       k.textContent = String(i + 1); p.append(k, text); return p;
     }));
@@ -55,10 +53,10 @@ export function makeKitchenTalk({ camera, hud, player, partner, grace, banter = 
   // she finishes what she is saying, so a hint is never cut off halfway (see step).
   function close(quiet = true) { if (!st.chat) return; st.chat = null; box.hidden = true; if (quiet) talk.stop(); }
   function answer(i) {
-    const o = st.chat && st.chat.options[i];
+    const o = st.chat && st.chat.options[i], mine = st.chat && st.chat.words[i];
     if (!o) return;
     close(false);
-    talk.say([[player, o[0]], [grace, o[1]]], { interrupt: true });
+    talk.say([[player, mine], [grace, pick(o[1])]], { interrupt: true });
     if (o === GRACE.good) onGood();
   }
 
