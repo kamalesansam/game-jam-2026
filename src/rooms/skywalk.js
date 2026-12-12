@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { loadRoom } from '../engine/room.js';
 import { rainOnGlass } from '../engine/rain.js';
+import { makeTowers } from './skywalk-towers.js';
 
 // The glass skywalk, level 1. Built and lit in Blender (tools/blender/skywalk_export.py, from the lobby's own skywalk),
 // loaded here. The span is one group hinged at its east bearing, so the whole tube can go down in the chain.
@@ -91,7 +92,10 @@ export async function buildSkywalk(renderer, onProgress) {
     bolt: { pos: [-4.56, 0.27, 0.95], look: [4.0, 0.05, -3.2], fov: 52 },
     wide: { pos: [0, 3, 24], look: [0, 0.8, 0], fov: 58 },
   };
-  room.tick = (t) => { for (const f of ticks) f(t); };
+  // the towers as live geometry, for views from outside the tube where the picture's towers would slide
+  const towers = makeTowers(renderer, sky, SKY_TURN);
+  group.add(towers); room.towers = towers;
+  room.tick = (t, camera) => { for (const f of ticks) f(t); towers.userData.show(camera); };
   return room;
 }
 
