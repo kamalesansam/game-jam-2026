@@ -29,7 +29,7 @@ function startRain() {
   const b = beds.rain;
   if (!b || !rainBuf || rainSrc) return;
   rainSrc = ctx.createBufferSource(); rainSrc.buffer = rainBuf; rainSrc.loop = true; rainSrc.loopStart = 0; rainSrc.loopEnd = Math.min(45, rainBuf.duration);
-  rainSrc.connect(b.gate).connect(b.g); rainSrc.start(0, Math.random() * 40);
+  rainSrc.connect(b.gate); rainSrc.start(0, Math.random() * 40);
 }
 function sample(name) {
   const src = ctx.createBufferSource(), g = ctx.createGain();
@@ -106,8 +106,10 @@ export const sound = {
     if (!beds[name]) {
       const g = ctx.createGain(); g.gain.value = 0; g.connect(master);
       if (name === 'rain') {
-        const gate = ctx.createGain(); gate.gain.value = hushes.size ? 0 : 1;
-        beds[name] = { g, gate, level: 0.35, rise: 1.5, fall: 0.8 };
+        // heard from inside, behind glass: the top is rolled off so it sits at the back, and it is only just there
+        const gate = ctx.createGain(), far = ctx.createBiquadFilter(); gate.gain.value = hushes.size ? 0 : 1;
+        far.type = 'lowpass'; far.frequency.value = 2800; far.Q.value = 0.5; gate.connect(far).connect(g);
+        beds[name] = { g, gate, level: 0.17, rise: 3.0, fall: 1.2 };
         startRain();
       } else if (name === 'hum') {
         for (const [freq, lvl] of [[50, 0.5], [100, 0.22], [150, 0.06]]) { const o = ctx.createOscillator(), gg = ctx.createGain(); o.frequency.value = freq; gg.gain.value = lvl; o.connect(gg).connect(g); o.start(); }
