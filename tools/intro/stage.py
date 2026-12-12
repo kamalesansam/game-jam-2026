@@ -1,23 +1,25 @@
 """
-stage.py: sets the opening's three scenes and writes them out as src/intro/worlds.js.
+stage.py: sets the opening's five worlds and writes them out as src/intro/worlds.js.
 
-Each scene is one moment of a premonition, laid out as a real room, in metres:
+The opening is one steady flight through five dense collages of cut-out pictures, each seen first through a way
+through in the middle of the one before (as in the intro it is modelled on):
 
-  X      how far left (-) or right (+) of the middle a thing is
-  on     how high its lowest point is above the floor (0 stands on the floor, 0.93 on the counter)
-  mid    or: how high its middle is, for things in the air or turned on their side
-  W      how wide it really is (or H: how tall)
-  depth  how far behind (+) or in front of (-) the two leads' plane it is; 1 is about 2.7 m
+  1 the skywalk    through the hole in the pane      Sam keeping people back, Tanu reading the floor by torch
+  2 the kitchen    through the lift                  pots off the rack, steam, the strip sparking
+  3 the gym        through a barbell collar's ring   the room's kit standing round it in pairs
+  4 the penthouse  through the terrace door          the clock over it at 11:11
+  5 the two leads, standing, as tall as the screen   where it comes to rest, before the rewind to the name
 
-Nothing is sized by eye. A thing's size on screen comes from its real size and how near it is, and
-where it sits comes from the floor it stands on, so near things are large and low in the frame and
-far things small and high, as in a photograph. What matters most to the moment is put nearest or
-in the middle; set dressing is far. The engine (intro.js) does the perspective: it draws a layer
-at 1 / (1 + depth) of its size, about the line of flight.
+A world is laid out mirrored about its middle: the way through in the centre, things in pairs either side, big
+pieces cut off by the corners of the screen nearest us. Two ways to place a thing:
 
-Each scene has U (units per metre at depth 0; 100 units is the shorter side of the screen) and cam
-(the height of the eye). The hero of a scene, the picture with the hole the flight goes through,
-is given in the engine's own units, because its doorway is measured from it.
+  see(name, x, y, w or h, depth)   by where it is SEEN when the eye stands before the world: x, y its middle, in
+                                   units of which 100 make the height of the screen (x -89..89, y -50..50, down +)
+  put(name, X, W or H, on or mid)  in metres in a room (U units to the metre, eye at cam): used where a room's
+                                   floor, counter and ceiling matter (the first two worlds)
+
+depth is how far behind (+) or in front of (-) the world's own plane a thing is; near things rush past first.
+The picture with the way through is given in the engine's own units (raw), because its doorway is measured from it.
 
 Run: python3 tools/intro/stage.py          (after tools/intro/build.py has made public/intro)
      python3 tools/intro/stage.py --check  also prints where each thing lands on a 16:9 screen
@@ -56,6 +58,16 @@ class Scene:
             mid = (on or 0.0) + h / 2
         self.raw(name, X * self.U, (self.cam - mid) * self.U, W * self.U, depth, turn, flip, why)
 
+    def see(self, name, x, y, w=None, h=None, depth=0.0, turn=0, flip=False, why=''):
+        """A thing placed by where it is seen when the eye stands before this world: x, y its middle and w its width
+        (or h its height), in units of which 100 make the height of the screen (x -89..89, y -50..50, down is +).
+        A layer nearer or farther than the world's own plane is seen larger or smaller, so it is given that much
+        smaller or larger here."""
+        if w is None:
+            w = h / aspect(name)
+        k = 1 + depth
+        self.raw(name, x * k, y * k, w * k, depth, turn, flip, why)
+
     def js(self):
         rows = []
         for l in sorted(self.layers, key=lambda l: -l['depth']):
@@ -81,18 +93,19 @@ class Scene:
 
 
 # ------------------------------------------------------------------------------------------------
-# 1. The skywalk. The pebble has gone through the pane and the floor is going. Both leads are thrown
-#    backwards, reaching for each other; the lamps tear loose over their heads; glass flies out at us.
+# 1. The skywalk. The pebble has gone through the pane: its hole is the way through. Sam keeps people back with an arm
+#    out behind him, Tanu is down on one knee reading the floor by her phone's torch. The lamps hang torn over them.
 # ------------------------------------------------------------------------------------------------
-sky = Scene('skywalk', U=40, cam=0.88, note='1. The skywalk: the pane goes, and the lamps come down')
+sky = Scene('skywalk', U=40, cam=0.88, note='1. The skywalk: through the hole in the pane')
 sky.raw('glass', -2.5, 1.9, 36, 0, why='the pane, standing on the floor. Its hole is the way through')
 sky.put('arch', X=0, W=2.5, on=0, depth=0.45, why='the tower door behind the pane')
 sky.put('handrail', X=-2.4, W=1.3, on=0, depth=0.3)
 sky.put('handrail', X=2.4, W=1.3, on=0, depth=0.32, flip=True)
-sky.put('umbrella', X=-3.0, W=1.0, mid=0.42, depth=0.62, turn=158, why='dropped, upturned on the floor by the rail')
+sky.see('umbrella', -76, 37, 40, depth=-0.3, turn=158, why='dropped, upturned, big in the near corner')
 sky.put('linear-lamp', X=-1.9, W=1.5, mid=2.75, depth=1.05, turn=-8, why='the lamps further down the bridge, still up')
 sky.put('linear-lamp', X=1.9, W=1.5, mid=2.75, depth=1.1, turn=8)
-sky.put('sign', X=2.78, W=0.3, mid=0.16, depth=0.5, turn=82, why='knocked flat')
+sky.see('sign', 77, 33, 17, depth=-0.3, turn=-8, why='the wet floor sign, big in the other corner')
+sky.see('exit-light', 0, -37.5, 15, depth=0.3, why='over the tower door')
 sky.put('bolts', X=0.74, W=0.16, on=0, depth=0.3, flip=True)
 # the lamps, 1.5 m each, torn loose at one end and swinging down over them, a burst of sparks at each low end
 sky.put('lamp-torn', X=-0.64, W=1.25, mid=2.14, depth=0.14)
@@ -100,8 +113,8 @@ sky.put('lamp-torn', X=0.64, W=1.25, mid=2.14, depth=0.141, flip=True)
 sky.put('fx-sparks', X=-1.25, W=0.65, mid=1.56, depth=0.12, turn=20)
 sky.put('fx-sparks', X=1.25, W=0.65, mid=1.56, depth=0.121, turn=-20, flip=True)
 # the two leads, falling back from the middle. Their feet are the lowest thing in each picture
-sky.put('sam-fall', X=-1.2, H=1.6, on=0, depth=-0.08)
-sky.put('tanu-fall', X=1.2, H=1.55, on=0, depth=-0.081)
+sky.see('sam-guard', -46, 12, h=64, depth=-0.08, why='Sam, an arm out behind him, keeping people back from the crack')
+sky.see('tanu-kneel', 45, 21, h=48, depth=-0.081, why='Tanu, down on one knee with her phone as a torch, reading the floor')
 sky.put('bolts', X=-0.6, W=0.22, on=0, depth=-0.05, why='sheared, at the foot of the pane')
 # glass, flying out of the hole toward us: small by the pane, large as it nears the eye
 sky.raw('fx-glass', -15, 13, 34, -0.06, 15, why='the burst, low and left of the hole so the way through stays open')
@@ -121,10 +134,10 @@ sky.put('bolts', X=1.05, W=0.2, mid=0.3, depth=-0.45, turn=140, why='and one mor
 sky.put('tangle', X=-0.86, W=0.3, mid=0.42, depth=-0.6, turn=20, why='the thread')
 
 # ------------------------------------------------------------------------------------------------
-# 2. The kitchen. Water has reached the strip on the counter, and the pot rack comes down. The leads
-#    Tanu is thrown back from the strip and Sam dives across to pull her clear. The lift at the back is the way through.
+# 2. The kitchen. Water has reached the strip on the counter and the pot rack is coming down, pots everywhere.
+#    The lift at the back is the way through.
 # ------------------------------------------------------------------------------------------------
-kit = Scene('kitchen', U=40, cam=1.42, note='2. The kitchen: the strip sparks, and the pot rack comes down')
+kit = Scene('kitchen', U=40, cam=1.42, note='2. The kitchen: through the lift, under the pots')
 LIFT_W = 56                                # 1.4 m of frame round a 2.1 m door
 lift_h = LIFT_W * aspect('lift')
 lift_y = kit.cam * kit.U - lift_h / 2      # standing on the floor
@@ -139,9 +152,9 @@ kit.put('fx-steam', X=-1.75, W=1.5, mid=2.0, depth=0.28, turn=-160, flip=True, w
 kit.put('fx-steam', X=1.75, W=1.5, mid=2.0, depth=0.281, turn=160)
 kit.put('copper-pot', X=-1.05, W=0.28, mid=2.2, depth=0.15, turn=-15, flip=True)
 kit.put('copper-pot', X=1.05, W=0.28, mid=2.2, depth=0.151, turn=15)
-kit.put('sam-dive', X=-1.15, W=1.8, mid=1.36, depth=-0.08, why='Sam, diving across to pull her clear')
-kit.put('tanu-recoil', X=1.15, H=1.58, on=0.3, depth=-0.081, why='Tanu, thrown back from the strip as it goes')
-kit.put('rack-falling', X=0.0, W=1.25, mid=2.3, depth=-0.04, why='the rack, coming down between them')
+kit.see('copper-pot', -45, -3, 30, depth=-0.1, turn=-24, why='two big pots off the rack, one each side')
+kit.see('copper-pot', 45, -3, 30, depth=-0.101, turn=24, flip=True)
+kit.put('rack-falling', X=0.0, W=1.7, mid=2.28, depth=-0.04, why='the rack, coming down between them')
 kit.put('rack-peg', X=0.62, H=0.12, mid=2.15, depth=-0.3, turn=40, why='the peg that let go')
 kit.put('copper-pot', X=-0.5, W=0.26, mid=1.2, depth=-0.14, turn=-50, why='two pots already off the rack, one each side of the doors')
 kit.put('copper-pot', X=0.5, W=0.26, mid=1.2, depth=-0.141, turn=50, flip=True)
@@ -162,38 +175,89 @@ kit.put('toaster', X=1.3, W=0.32, on=0.88, depth=-0.309)
 kit.put('tangle', X=0.9, W=0.3, mid=0.95, depth=-0.6, turn=-25, flip=True, why='the thread')
 
 # ------------------------------------------------------------------------------------------------
-# 3. The gym, where the view comes to rest. The light rail has torn loose over the lifting platform,
-#    Sam has dropped to one knee under it and Tanu dives in to shove him clear.
+# 3. The gym. A barbell collar, huge, in the middle: its ring is the way through. The room's kit stands round it in pairs.
 # ------------------------------------------------------------------------------------------------
-gym = Scene('gym', U=44, cam=0.85, note='3. The gym: the light rail tears loose over the platform')
-gym.raw('gym-near', 12, 6, 350, 0.6, why='the room itself, sharp, in front of its own blurred backdrop')
-gym.put('spot-rail', X=-2.0, W=1.6, mid=2.6, depth=0.6, turn=-4, why='the rails either side, still up')
-gym.put('spot-rail', X=2.0, W=1.6, mid=2.6, depth=0.601, turn=4, flip=True)
-gym.put('platform', X=0, W=2.4, on=-0.25, depth=0.45)
-gym.put('barbell', X=0, W=2.0, on=0.02, depth=0.42)
-gym.put('shaker', X=0.22, W=0.09, on=0, depth=0.4)
-gym.put('weight-stack', X=-2.75, W=0.95, on=0, depth=0.35)
-gym.put('treadmill', X=2.7, W=0.85, on=0, depth=0.3)
-gym.put('medicine-ball', X=0.6, W=0.36, on=0, depth=0.3, turn=30)
-gym.put('spool', X=-0.22, W=0.12, on=0.1, depth=0.31, why='the thread')
-gym.put('phone', X=-0.62, W=0.075, mid=0.04, depth=0.25, turn=80)
-gym.put('flask', X=-0.4, W=0.075, mid=0.04, depth=0.22, turn=90, why="Joel's flask, rolling")
-gym.put('sam-duck', X=-1.0, H=1.36, on=0, depth=-0.08, why='Sam, down on one knee under the rail')
-gym.put('tanu-dive', X=0.97, W=1.74, mid=0.86, depth=-0.081, why='Tanu, diving in to shove him out from under it')
-gym.put('rail-falling', X=0.0, H=1.5, mid=1.6, depth=-0.06, why='the rail, coming down between them')
-gym.put('fx-sparks', X=0.42, W=0.6, mid=2.02, depth=-0.09, turn=40)
-gym.put('collar', X=0.3, W=0.09, mid=0.62, depth=-0.5, turn=30)
-gym.raw('cotter-pin', -9 * 0.4, 12 * 0.4, 0.157 * 44, -0.6, 35, why='what started it, nearest of all')
-gym.put('tangle', X=-0.98, W=0.3, mid=0.42, depth=-0.6, turn=15, why='the thread')
+gym = Scene('gym', U=44, cam=0.85, note='3. The gym: through the ring of a barbell collar')
+COLLAR_W = 56
+collar_h = COLLAR_W * aspect('collar')
+# the ring's hole is a little left of and below the picture's middle (measured on the cut-out)
+gym.raw('collar', 0.071 * COLLAR_W, 1 - 0.047 * collar_h, COLLAR_W, 0, why='the collar. Its ring is the way through')
+gym.door = {'shape': 'ellipse', 'x': 0, 'y': 1, 'w': round(0.571 * COLLAR_W * 0.95, 1), 'h': round(0.53 * collar_h * 0.95, 1)}
+gym.see('spot-rail', -52, -41, 62, depth=0.25, turn=-4, why='the light rails, either side')
+gym.see('spot-rail', 52, -41, 62, depth=0.251, turn=4, flip=True)
+gym.see('ring-light', -40, -4, h=34, depth=0.5)
+gym.see('ring-light', 40, -4, h=34, depth=0.501, flip=True)
+gym.see('speaker', -78, -30, 15, depth=0.3)
+gym.see('speaker', 78, -30, 15, depth=0.301, flip=True)
+gym.see('weight-stack', -70, 4, 34, depth=0.15)
+gym.see('treadmill', 70, 12, 42, depth=0.12)
+gym.see('platform', 0, 41, 104, depth=0.1)
+gym.see('barbell', 0, 33, 92, depth=0.08)
+gym.see('dumbbell-rack', -52, 33, 36, depth=-0.12)
+gym.see('medicine-ball', 30, 38, 15, depth=-0.14, turn=30)
+gym.see('shaker', 44, 38, 5, depth=-0.12)
+gym.see('flask', -24, 43, 9, depth=-0.16, turn=90, why="Joel's flask, rolling")
+gym.see('phone', 18, 45, 5, depth=-0.16, turn=80)
+gym.see('rail-falling', 62, -18, h=44, depth=-0.3, turn=12, why='one rail already loose, near us')
+gym.see('fx-sparks', 52, -40, 22, depth=-0.3, turn=40)
+gym.see('cotter-pin', -72, 40, 26, depth=-0.4, turn=35, why='what starts it here, nearest of all')
+gym.see('tangle', 76, 43, 24, depth=-0.45, turn=15, why='the thread')
 
-scenes = [sky, kit, gym]
+# ------------------------------------------------------------------------------------------------
+# 4. The penthouse. The terrace door in the middle is the way through; the clock over it reads 11:11.
+# ------------------------------------------------------------------------------------------------
+pent = Scene('penthouse', U=40, cam=1.2, note='4. The penthouse: through the terrace door, under the clock')
+DOOR_W = 58
+door_h = DOOR_W * aspect('terrace-door')
+pent.raw('terrace-door', 0, 3, DOOR_W, 0, why='the terrace door. Its glass is the way through')
+pent.door = {'x': 0, 'y': 3, 'w': round(DOOR_W * 0.86, 1), 'h': round(door_h * 0.878, 1)}   # its two panes, which build.py cut out
+pent.see('clock', 0, -40.5, 42, depth=-0.04, why='11:11')
+pent.see('roof-bay', -62, -33, 40, depth=0.4)
+pent.see('roof-bay', 62, -33, 40, depth=0.401, flip=True)
+pent.see('winch', -80, -2, h=30, depth=0.2)
+pent.see('winch', 80, -2, h=30, depth=0.201, flip=True)
+pent.see('bar-stool', -50, 21, 21, depth=0.02)
+pent.see('bar-stool', 50, 21, 21, depth=0.021, flip=True)
+pent.see('compact-steamer', -70, 20, 20, depth=-0.08)
+pent.see('glass-bar', 70, 26, 32, depth=-0.08)
+pent.see('ice-bucket', 68, 9, 13, depth=-0.09, why='on the bar')
+pent.see('bottle', 78, 6, h=17, depth=-0.091)
+pent.see('sofa', 0, 45, 96, depth=-0.2, why='the sofa, near, across the bottom')
+pent.see('sprinkler', -62, -40, 30, depth=-0.3, turn=-8, why='what starts it here')
+pent.see('smoke-sensor', 62, -40, 24, depth=-0.3)
+pent.see('notebook', -58, 43, 13, depth=-0.32, turn=-18)
+pent.see('steel-coaster', 60, 44, 11, depth=-0.32)
+pent.see('tangle', -80, 40, 24, depth=-0.45, turn=-20, why='the thread')
+
+# ------------------------------------------------------------------------------------------------
+# 5. The two leads, standing, under the penthouse's glass roof and the moon. Round them, large and cut off by the
+#    edges of the screen, the things each room tried to kill with. This is where the flight comes to rest.
+# ------------------------------------------------------------------------------------------------
+hero = Scene('dome', U=40, cam=1.0, note='5. Sam and Tanu, standing: where it comes to rest')
+hero.raw('dome-near', 0, 0, 186 * 1.6, 0.6, why='the roof and the moon, sharp, in front of its own blurred backdrop')
+hero.see('tangle', 0, -6, 78, depth=0.3, why='the thread, large behind them')
+# seen from the knee up, as tall as the screen: they are what the whole flight was coming to
+hero.see('sam-stand', -19, 16, h=116, depth=-0.06, why='Sam, the red thread in his hand')
+hero.see('tanu-stand', 19, 19, h=110, depth=-0.08, why='Tanu, half a step forward, torch in hand')
+hero.see('lamp-torn', -64, -33, 58, depth=-0.3, turn=-10, why='the skywalk lamp')
+hero.see('copper-pot', 70, -30, 34, depth=-0.3, turn=22, why='the kitchen pot')
+hero.see('umbrella', -80, 14, 40, depth=-0.35, turn=200)
+hero.see('rail-falling', 80, 12, h=52, depth=-0.35, turn=-14, why='the gym rail')
+hero.see('spool', -56, 41, 24, depth=-0.4, turn=-14, why='the thread it all hangs by')
+hero.see('cotter-pin', 58, 41, 26, depth=-0.4, turn=35)
+hero.see('pebble', 36, 45, 9, depth=-0.3)
+hero.see('bolts', -34, 45, 9, depth=-0.3, turn=30)
+hero.see('shard-3', -42, -6, 5, depth=-0.2, turn=40)
+hero.see('shard-6', 42, -10, 5, depth=-0.2, turn=-30)
+
+scenes = [sky, kit, gym, pent, hero]
 
 # the outline of the hole in the pane: kept from the plan it was traced for (tools/intro/split.py)
 HOLE = os.path.join(HERE, 'hole.txt')
 sky.door = {'d': open(HOLE).read().strip()}
 
 with open(OUT, 'w') as f:
-    f.write('// Written by tools/intro/stage.py from the three scenes set out there, in metres. Change the scenes there and run it\n'
+    f.write('// Written by tools/intro/stage.py from the five worlds set out there. Change the scenes there and run it\n'
             '// again; do not edit this file. x, y and w are in units of which 100 make the shorter side of the screen.\n'
             "const pic = (name) => `/intro/${name}.webp`;\n\nexport const worlds = [\n" + '\n'.join(s.js() for s in scenes) + '\n];\n')
 print('wrote', os.path.relpath(OUT), '|', sum(len(s.layers) for s in scenes), 'placements,',

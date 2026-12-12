@@ -19,9 +19,20 @@ def save(im, name, q=86):
     im.save(os.path.join(OUT, name + '.webp'), quality=q, method=6)
     print(name, im.size, os.path.getsize(os.path.join(OUT, name + '.webp')) // 1024, 'kB')
 
-def sticker(name, out=None, max_side=1000, fade_bottom=0.0, dim=1.0, q=86, square=False):
+def sticker(name, out=None, max_side=1000, fade_bottom=0.0, dim=1.0, q=86, square=False, grow=1.0, panes=(), trim=0):
     im = Image.open(os.path.join(CUT, name + '.png')).convert('RGBA')
     im = im.crop(im.getbbox())
+    if trim:
+        # the studio's light grey clings to hair as a pale rim: the cut-out's edge is taken in a pixel
+        im.putalpha(im.getchannel('A').filter(ImageFilter.MinFilter(2 * trim + 1)).filter(ImageFilter.GaussianBlur(0.6)))
+    for x0, y0, x1, y1 in panes:
+        # glass to be flown through: taken out of the picture, so the next world shows in it
+        im.paste((0, 0, 0, 0), (round(x0 * im.width), round(y0 * im.height), round(x1 * im.width), round(y1 * im.height)))
+    if grow > 1:
+        # a figure cut from a sheet that held two is small: enlarged and gently sharpened, so it can stand large in a scene
+        im = im.resize((round(im.width * grow), round(im.height * grow)), Image.LANCZOS)
+        rgb = im.convert('RGB').filter(ImageFilter.UnsharpMask(radius=2, percent=70, threshold=2))
+        im = Image.merge('RGBA', (*rgb.split(), im.getchannel('A')))
     if square and im.height > im.width:
         # the engine keeps a picture only as large as its width on screen needs; a tall thin one (a pin) would be kept
         # far too small, so it stands in the middle of a square, see-through canvas
@@ -62,23 +73,34 @@ def near(src, out, feather=0.12, dark=0.9):
     al = (np.outer(fy, fx) ** 1.2) * 255
     save(Image.fromarray(np.dstack([a.clip(0, 255), al]).astype(np.uint8), 'RGBA'), out, q=82)
 
-# the two leads, made with Gemini from the reference sheet (tools/intro/people.py cuts them out): thrown back together on
-# the skywalk; Sam diving for Tanu as she recoils in the kitchen; Tanu diving for Sam as he ducks in the gym
-for n in ('sam-fall', 'tanu-fall', 'sam-dive', 'tanu-recoil', 'sam-duck', 'tanu-dive'):
-    sticker(n, q=88)
+# the two leads, made with Gemini from the reference sheet (tools/intro/people.py cuts them out), calm and doing something:
+# Sam keeping people back and Tanu down on one knee with her phone's torch on the skywalk; the two of them standing, at the end
+for n in ('sam-guard', 'tanu-kneel'):
+    sticker(n, q=88, grow=1.6, trim=1)
+for n in ('sam-stand', 'tanu-stand'):   # tall and thin: on a square canvas, see sticker()
+    sticker(n, q=88, grow=1.6, square=True, trim=1)
+# the pictures with a way through them: the pane, the lift, a barbell collar, the terrace door
 sticker('glass'); sticker('lift')
-# what is coming down in each scene (Gemini), and props: the ChatGPT sheet, then the HAIRLINE pack's studies for each room
+for n in ('collar', 'clock'):
+    sticker(n, max_side=640, q=84)
+# the terrace door's two panes (measured on the study): the frame and the bar between them stay
+sticker('terrace-door', max_side=640, q=84, panes=((31 / 450, 31 / 508, 213 / 450, 475 / 508), (233 / 450, 30 / 508, 418 / 450, 476 / 508)))
+# what is coming down in each room (Gemini), and props: the ChatGPT sheet, then the HAIRLINE pack's studies for each room
 for n in ('rack-falling', 'rail-falling', 'lamp-torn',
           'umbrella', 'sign', 'bolts', 'pebble', 'spool', 'tangle',
           # skywalk
-          'arch', 'linear-lamp', 'handrail', 'bolt-cover',
+          'arch', 'linear-lamp', 'handrail', 'bolt-cover', 'exit-light',
           # kitchen
           'rack', 'espresso-machine', 'toaster', 'copper-pot', 'skillet', 'power-strip', 'iced-glass', 'spice-jar',
           'steel-tray', 'closed-roll', 'steam-pipe', 'island',
           # gym
-          'weight-stack', 'treadmill', 'spot-rail', 'platform', 'barbell', 'medicine-ball', 'shaker', 'flask', 'collar', 'phone'):
+          'weight-stack', 'treadmill', 'spot-rail', 'platform', 'barbell', 'medicine-ball', 'shaker', 'flask', 'phone',
+          'dumbbell-rack', 'speaker',
+          # penthouse
+          'sofa', 'bar-stool', 'ice-bucket', 'glass-bar', 'sprinkler', 'smoke-sensor', 'winch', 'compact-steamer',
+          'notebook', 'steel-coaster', 'roof-bay'):
     sticker(n, max_side=520, q=82)
-for n in ('cotter-pin', 'rack-peg'):
+for n in ('cotter-pin', 'rack-peg', 'bottle', 'ring-light'):
     sticker(n, max_side=520, q=82, square=True)
 # sparks, steam, breaking glass and water, photographed on black (tools/intro/fx.py), and glass cut from the pane (derive.py)
 for n in ('fx-sparks', 'fx-steam', 'fx-glass', 'fx-water'):
@@ -87,6 +109,8 @@ for n in ('shard-1', 'shard-2', 'shard-3', 'shard-4', 'shard-6', 'shard-7', 'sha
     sticker(n, max_side=320, q=84)
 backdrop('00 Glass Skywalk/07 - Environment view 4.png', 'skywalk')
 backdrop('01 Midnight Kitchen/08 - Environment view 5.png', 'kitchen')
-# far behind gym-near and out of focus, so the room is not seen twice
-backdrop('02 Midnight Gym/09 - Environment view 6.png', 'gym', dark=0.6, blur=22)
-near('02 Midnight Gym/09 - Environment view 6.png', 'gym-near')
+backdrop('02 Midnight Gym/09 - Environment view 6.png', 'gym', dark=0.7)
+backdrop('03 Glass Penthouse/10 - Environment view 7.png', 'penthouse')
+# the last world: the penthouse's glass roof and the moon over the two leads
+backdrop('03 Glass Penthouse/08 - Environment view 5.png', 'dome', dark=0.6, blur=20)
+near('03 Glass Penthouse/08 - Environment view 5.png', 'dome-near', feather=0.1, dark=0.92)

@@ -7,18 +7,17 @@
   plays when the loading screen has finished, over the menu that is ready underneath: played
   while the game was still arriving, the game's own work froze it for seconds at a time.
 
-  Three scenes, each one moment of a premonition, built round the two leads: Sam on the left,
-  Tanu on the right, with the scene's way through between them.
-    1. The skywalk. The pane goes and the lamps tear loose; both are thrown back, reaching for
-       each other. The way through is the hole in the pane.
-    2. The kitchen. The strip on the counter sparks and the pot rack comes down; Tanu is thrown
-       back from it and Sam dives across to pull her clear. The way through is the lift's doors.
-    3. The gym. The light rail tears loose over the platform; Sam is down on one knee under it
-       and Tanu dives in to shove him clear. Then the view is pulled back out, drawn into
-       streaks, to the name again.
+  One steady flight through five dense collages of cut-out pictures, each seen first through
+  a way through in the middle of the one before, as in the intro it is modelled on:
+    1. The skywalk, through the hole in the pane. Sam keeps people back, Tanu reads the floor
+       by her phone's torch.
+    2. The kitchen, through the lift. Pots off the rack, steam, the strip sparking.
+    3. The gym, through the ring of a barbell collar.
+    4. The penthouse, through the terrace door, under the clock at 11:11.
+    5. Sam and Tanu, standing, as tall as the screen. It rests here, then rewinds through all
+       five in under a second, drawn into streaks, to the name again.
 
-  The scenes are set out in metres in tools/intro/stage.py, which writes worlds.js: every
-  sticker is its real size and stands on the floor or the counter it belongs to. Pictures:
+  The worlds are set out in tools/intro/stage.py, which writes worlds.js. Pictures:
   public/intro, made by tools/intro/build.py. Colours: intro.css. Every option: the top of
   intro.js.
 */
@@ -31,7 +30,8 @@ const plan = {
   worlds,
   // the way out: a fast pull back, the picture drawn out into streaks round its middle, to the name again
   card: { text: 'BY A THREAD' },
-  time: { hold: 0.6, world: 2, rest: 1.1, rush: 0.9, card: 0.8 },
+  // quick to the first world, then one steady flight through all five, a rest on the last, and a fast rewind
+  time: { each: 0.8, apart: 0.07, light: 0.5, fill: 0.4, hold: 0.25, open: 0.6, world: 1.4, rest: 1.6, rush: 0.9, card: 0.8 },
 };
 
 const root = document.documentElement;
