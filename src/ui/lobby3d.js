@@ -44,6 +44,7 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
 
   let shadows = [];
   let room = null, post = null, lead = null, ready = false, running = false, raf = 0, last = 0, leadId = null;
+  let settled = false;   // the chosen lead has arrived (or cannot be fetched): only then may the first frame show
   const listeners = new Set();
   const emit = () => { for (const f of listeners) f(api); };
 
@@ -96,6 +97,7 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     if (lead) scene.remove(lead.root);
     lead = p;
     if (lead) { scene.add(lead.root); lead.pick(0); }
+    settled = true;
     emit();
   }
 
@@ -194,7 +196,9 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     lead?.update(dt);
     if (lead) for (const s of shadows) s.update(scene);
     if (post) post.render(t, dt); else renderer.render(scene, camera);   // post.render takes the clock, not the scene
-    if (!ready) { ready = true; canvas.classList.add('on'); emit(); }
+    // the canvas stays hidden until a frame has been drawn with the lead standing in it: the skywalk never shows empty
+    // first, with the lead arriving a moment later
+    if (!ready && settled) { ready = true; canvas.classList.add('on'); emit(); }
     // a machine that cannot keep up gets the still pictures back instead of a stuttering lobby
     frames++; if (dt > 1 / 24) slow++;
     if (frames === 120 && slow > 80) { api.stop(); canvas.classList.remove('on'); api.failed = true; emit(); }
