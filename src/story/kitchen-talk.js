@@ -47,7 +47,8 @@ export function makeKitchenTalk({ camera, hud, player, partner, grace }) {
     }));
     box.hidden = false;
   }
-  // walking off (or E again) ends the talk: her line goes with the answers
+  // E again ends the talk: her line goes with the answers. Walking apart (either of you) only puts the answers away;
+  // she finishes what she is saying, so a hint is never cut off halfway (see step).
   function close(quiet = true) { if (!st.chat) return; st.chat = null; box.hidden = true; if (quiet) talk.stop(); }
   function answer(i) {
     const o = st.chat && st.chat.options[i];
@@ -75,7 +76,7 @@ export function makeKitchenTalk({ camera, hud, player, partner, grace }) {
       if (phase !== 'read') return false;
       if (st.chat) {
         for (const [i, code] of KEYS.entries()) if (input.hit(code)) { answer(i); return true; }
-        if (dist() > AWAY) close();
+        if (dist() > AWAY) { close(false); talk.settle(); }
       }
       if (input.hit('KeyE') && near()) { if (st.chat) close(); else open(); return true; }
       return false;

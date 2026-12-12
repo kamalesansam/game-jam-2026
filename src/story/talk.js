@@ -34,7 +34,7 @@ export function makeTalk(camera) {
     return b;
   }
   function start(item) {
-    now = item; wait = item.secs;
+    now = item; wait = item.secs; item.t = 0;
     const b = bubble(item.actor);
     b.dataset.who = item.actor.id || '';
     b.querySelector('b').textContent = item.name || nameOf(item.actor);
@@ -79,11 +79,19 @@ export function makeTalk(camera) {
       for (const [actor, text, o = {}] of lines) if (actor && text) queue.push({ actor, text, secs: o.secs || secsFor(text), name: o.name });
     },
     stop() { queue = []; end(); },
+    // The line being said ends once it has been heard and read, instead of a long hold (a question left up for an
+    // answer): the speaker finishes the sentence rather than being cut off. Nothing waiting is said after it.
+    settle() {
+      queue = [];
+      if (!now) return;
+      const heard = voice && Number.isFinite(voice.duration) && !voice.ended ? voice.duration - voice.currentTime + 0.35 : 0;
+      wait = Math.min(wait, Math.max(heard, secsFor(now.text) - now.t));
+    },
     // a paused game holds the line where it is, voice and all
     pause(on) { paused = on; if (voice) { if (on) voice.pause(); else voice.play().catch(() => {}); } },
     tick(dt) {
       if (paused) return;
-      if (now) { wait -= dt; if (wait <= 0) end(); }
+      if (now) { now.t += dt; wait -= dt; if (wait <= 0) end(); }
       if (!now && queue.length) start(queue.shift());
       const w = window.innerWidth, h = window.innerHeight;
       let floor = null;
