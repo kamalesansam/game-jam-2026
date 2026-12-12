@@ -1,7 +1,7 @@
 // Deflect duel: four duelists on a ring in the dark, one spark the size of a seed. The spark chases one of them; a
 // swing at the right moment sends it on to someone else, faster and bigger. Miss once and it goes off, and the bigger
 // it has grown the further the blast reaches. Last one standing wins. Small beginnings: the tiny spark is the whole game.
-// /duel.html (?from=city). Test hooks: window.__duel.
+// /duel.html (?from=games). Test hooks: window.__duel.
 import * as THREE from 'three';
 import { makeStage, makeSparks, makeShocks, makeWords, dot, home, payOnce, sound, coins } from './kit.js';
 
@@ -179,7 +179,7 @@ function start() {
   place(); state.phase = 'play'; state.round = 0; state.won = false;
   newSpark(1.4);
   words.status(statusText());
-  words.keys('WASD move. Point the mouse at who gets it next. Click or Space swings. M goes back to the street.');
+  words.keys('WASD move. Point the mouse at who gets it next. Click or Space swings. M goes back to the games.');
   if (!state.tipped.first) { state.tipped.first = 1; words.tip('A spark is born in the middle. Swing as it crosses the thin line around you.', 6); }
 }
 function statusText() { const left = alive().length; return `${left} standing${spark.hits ? `   ·   ${spark.hits} ${spark.hits === 1 ? 'parry' : 'parries'}   ·   ${Math.round(spark.speed * 3.6)} km/h` : ''}`; }
@@ -278,7 +278,7 @@ function over(win) {
     state.wins++; state.won = true;
     const paid = payOnce('duel.win', 50, 'last one standing');
     if (!paid) coins.add(5, 'another win');
-    words.card('Deflect duel', 'Last one standing.', `It started as a spark the size of a seed. ${spark.best} parries later it could take out a ring. ${paid ? 'You earned 50 coins.' : 'Five more coins.'}`, 'Enter plays again. M goes back to the street.');
+    words.card('Deflect duel', 'Last one standing.', `It started as a spark the size of a seed. ${spark.best} parries later it could take out a ring. ${paid ? 'You earned 50 coins.' : 'Five more coins.'}`, 'Enter plays again. M goes back to the games.');
     sparks.burst(chest(player), { n: 120, speed: 6, color: [3, 3, 3.3], up: 0.8, life: 1.6, gravity: 3 });
   } else {
     state.losses++;
@@ -289,7 +289,7 @@ function over(win) {
     ];
     if (state.losses >= 3) state.assist = Math.min(2, state.assist + 1);
     const hint = state.cause === 'near' ? hints[1] : hints[Math.min(state.losses - 1, hints.length - 1)];
-    words.card('Deflect duel', state.cause === 'near' ? 'Caught in the blast.' : 'Out.', hint, 'Enter tries again. M goes back to the street.');
+    words.card('Deflect duel', state.cause === 'near' ? 'Caught in the blast.' : 'Out.', hint, 'Enter tries again. M goes back to the games.');
   }
 }
 
@@ -421,6 +421,6 @@ stage.run((dt, t, real) => {
 // the title card
 place();
 words.card('Deflect duel', 'A spark the size of a seed.', 'It chases one of you. Swing in time and it flies on to someone else, faster and bigger. Miss once and it goes off, and the bigger it has grown, the further the blast reaches. Be the last one standing.');
-words.keys('WASD move. Point the mouse at who gets it next. Click or Space swings. M goes back to the street.');
+words.keys('WASD move. Point the mouse at who gets it next. Click or Space swings. M goes back to the games.');
 
 window.__duel = { state, spark, duelists, player, start, swing, parry, blast, setTarget, stage };

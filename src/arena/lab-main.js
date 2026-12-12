@@ -1,6 +1,6 @@
 // Ragdoll lab: one steel ball on a ramp. Choose how high it starts, let it go, and it runs down a chute onto the short
 // arm of a seesaw; the long arm throws a floppy test dummy across the lab. Land the dummy in the foam. Three tests.
-// The small push decides everything. /lab.html (?from=city, ?test=1..3). Test hooks: window.__lab.
+// The small push decides everything. /lab.html (?from=games, ?test=1..3). Test hooks: window.__lab.
 import * as THREE from 'three';
 import { makeStage, makeSparks, makeShocks, makeWords, dot, home, payOnce, sound, coins, q } from './kit.js';
 import { makeWorld, placeBall, release, step, verdict, plankEnds } from './rag.js';
@@ -173,7 +173,7 @@ function load(li) {
   state.phase = 'card';
   words.card(`Ragdoll lab · ${state.cfg.name}`, state.cfg.title, state.cfg.say, 'Press Enter or click to start.');
   words.status(`${state.cfg.name} of ${LEVELS.length}`);
-  words.keys('Drag the steel ball up or down the ramp (or A and D). Space or a click on the ball lets it go. R resets. M goes back to the street.');
+  words.keys('Drag the steel ball up or down the ramp (or A and D). Space or a click on the ball lets it go. R resets. M goes back to the games.');
 }
 function reset() {
   state.W = makeWorld(state.cfg); placeBall(state.W, state.f);
@@ -279,7 +279,7 @@ function finish(v) {
     const last = state.li + 1 >= LEVELS.length;
     setTimeout(() => words.card(`Ragdoll lab · ${state.cfg.name} passed`, last ? 'All three tests passed.' : 'In the foam.',
       `${last ? 'One steel ball, started at the right height, every time.' : 'The start you chose sent it there.'}${paid ? ' 20 coins.' : ''}`,
-      last ? 'Enter goes back to the street.' : 'Enter starts the next test.'), 900);
+      last ? 'Enter goes back to the games.' : 'Enter starts the next test.'), 900);
   } else {
     state.misses++;
     let msg;

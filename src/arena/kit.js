@@ -166,10 +166,9 @@ export function makeWords() {
   };
 }
 
-// M goes back to the street (the worlds are entered from Loom Street, so that is home either way); after a win the
-// street starts you outside the door with ?done
+// M and the end screens go back to the games picker (/games.html), which starts on this game's tile
 export function home(id, done = false) {
-  location.assign(`/city.html?${done ? 'done' : 'left'}=${id}`);
+  location.assign(`/games.html?${done ? 'done' : 'left'}=${id}`);
 }
 
 // coins once per world and stage (localStorage), so replaying does not farm them
