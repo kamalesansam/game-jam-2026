@@ -62,7 +62,7 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     const rim = new THREE.SpotLight(0xffa060, 40, 8, 0.6, 0.7, 2);
     rim.position.set(LEAD.x + 2.4, 2.0, LEAD.z - 0.5); rim.target.position.set(LEAD.x, 1.3, LEAD.z); scene.add(rim, rim.target);
     // the lobby is a still frame people read text over: far less glow than the level, so lamps stay crisp lines, not haze
-    post = makePost(renderer, scene, camera, { ...(room.look.post || {}), bloom: 0.06, bloomRadius: 0.25, bloomThreshold: 1.4 });
+    post = makePost(renderer, scene, camera, room.look.post || {});
     resize();
   }
 
