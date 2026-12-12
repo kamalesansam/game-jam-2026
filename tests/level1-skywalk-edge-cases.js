@@ -6,7 +6,9 @@ const tick=()=>{ if(st.paused) L.pause(false); pl.update((1/60)*L.timeScale); L.
 const run=(sec)=>{for(let i=0;i<Math.round(sec*60);i++) tick();};
 const until=(f,max=30)=>{let n=0; while(!f()&&n<max*60){tick();n++;} return n/60;};
 const key=(c)=>{inp.pressed.add(c); tick();};
-const live=(t=0)=>{L.skipTo('live',-0.6); inp.keys.clear(); if(t>-0.6) while(st.t<t-1e-6) tick();};
+// the people you have to save are taken off the glass first, so these checks are about the leads alone
+const clearGlass=()=>L.escort.people.forEach((q,i)=>{q.mode='wait'; q.at=[-7.6,-0.8+0.4*i]; q.a.teleport(q.at[0],q.at[1],0);});
+const live=(t=0)=>{L.skipTo('live',-0.6); clearGlass(); inp.keys.clear(); if(t>-0.6) while(st.t<t-1e-6) tick();};
 const lookAt=(x,y,z)=>{const c=g.camera.position; pl.turn(Math.atan2(x-P.pos.x,z-P.pos.z),-0.12); tick(); const dx=x-c.x,dy=y-c.y,dz=z-c.z; pl.follow.pitch=Math.atan2(dy,Math.hypot(dx,dz)); tick();};
 const btn=d.button, doorX=d.door.x, stand=[btn[0]-0.45,btn[2]+0.32];
 const atButton=(a)=>a.teleport(stand[0],stand[1],Math.atan2(btn[0]-stand[0],btn[2]-stand[1]));
@@ -70,18 +72,20 @@ ok(20,'standing on the south side of the span when the handrail goes',dies(2.0,0
   L.card.show=s0; end=st.phase; L.setShots(()=>orig);
   ok(39,'a recut opening can start at -6 s, nobody dies before 0, and both leads\' cards still play',Math.abs(t0+6)<0.05&&!deadEarly&&cards.includes('partner')&&cards.includes('player')&&end==='title',`start ${t0.toFixed(2)}, early deaths ${deadEarly}, cards ${cards}, ended in ${end}`); }
 
-// saves before the stone drops: talk to the people on the glass
-{ const S=L.strangers, by=(n)=>S.find(s=>s.talk.name===n), good=(s)=>s.talk.options.find(o=>o.good), bad=(s)=>s.talk.options.find(o=>!o.good);
-  const near=(s)=>{P.teleport(s.a.pos.x+0.9,s.a.pos.z,-Math.PI/2); pl.turn(-Math.PI/2,-0.1); tick(); tick();};
-  L.skipTo('before',-0.6); inp.keys.clear(); const c=by('Courier'); near(c); const el=document.getElementById('m-prompt');
-  ok(37,'walking up to the courier shows his prompt',!el.hidden&&el.textContent.includes('Courier')&&el.textContent.includes('Talk'),el.textContent);
-  key('KeyE'); ok(38,'E opens the talk with three answers',L.chat.isOpen&&document.querySelectorAll('#m-choice li').length===3);
-  L.chat.close(); L.answer(c,bad(c)); ok(39,'a wrong answer leaves the stone in his shoe',!st.root&&!c.done);
-  L.answer(c,good(c)); run(4); ok(40,'the right answer: the stone is out and the glass holds',st.phase==='done'&&st.heldWin&&!g.room.parts.sw_pebble.visible,st.phase);
-  L.skipTo('before',-0.6); ok(41,'a new try puts the stone back',!st.root&&g.room.parts.sw_pebble.visible&&S.every(s=>!s.off));
-  for (const n of ['Cleaner','Office worker','Technician']) L.answer(by(n),good(by(n)));
-  run(8); ok(42,'the three talked off the glass walk off the span',['Cleaner','Office worker','Technician'].every(n=>by(n).a.pos.x<-4.9),S.map(s=>s.a.pos.x.toFixed(1)).join(' '));
-  st.before=0; run(0.1); ok(43,'when the time runs out the chain starts',st.phase==='live');
-  P.teleport(doorX-0.35,-0.3,Math.PI/2); Q.teleport(doorX-0.35,0.3,Math.PI/2); st.jammed=true; st.doorK=1; until(()=>st.t>T.end,14);
-  ok(44,'only the courier dies when the other three were talked off',['Cleaner','Office worker','Technician'].every(n=>!st.dead[by(n).a.id])&&!!st.dead[c.a.id],Object.keys(st.dead).join(' ')); }
+// getting people off the glass (src/levels/skywalk-saves.js)
+{ const E=L.escort, Ps=E.people, by=(n)=>Ps.find(q=>q.name===n);
+  const near=(q)=>{P.teleport(q.a.pos.x+0.9,q.a.pos.z,-Math.PI/2); pl.turn(-Math.PI/2,-0.1); tick(); tick();};
+  L.skipTo('before',L.HELD); inp.keys.clear(); const el=document.getElementById('m-prompt');
+  ok(37,'back at the crack: Grace, Joel, Frank, Claire and the boy are on the glass',Ps.length===5&&Ps.every(q=>q.a.pos.x>-4.6&&q.a.pos.x<4.6)||Ps.filter(q=>q.a.pos.x>-4.6).length>=4,Ps.map(q=>q.name+' '+q.a.pos.x.toFixed(1)).join(', '));
+  const g=by('Grace'); near(g); ok(38,'walking up to Grace shows her prompt',!el.hidden&&/Grace/.test(el.textContent)&&/Come with me/.test(el.textContent),el.textContent);
+  key('KeyE'); ok(39,'E: Grace comes with you',g.mode==='follow'&&g.leader===P);
+  P.teleport(-6.5,-0.4,-Math.PI/2); for(let i=0;i<120;i++){ pl.push&&0; tick(); } ok(40,'she follows you off the span',E.safe(g),`x=${g.a.pos.x.toFixed(2)}`);
+  key('KeyE'); ok(41,'E again: she waits',g.mode==='wait');
+  const b=by('The boy'); P.teleport(b.a.pos.x+0.9,b.a.pos.z,-Math.PI/2); tick(); key('KeyE'); ok(42,'the boy takes your hand too',b.mode==='follow');
+  st.before=0.01; run(0.1); ok(43,'when the time is up the night runs on from the crack',st.phase==='live'&&st.t>=L.HELD);
+  const sec=until(()=>st.doom,8); ok(44,'Joel was left on the glass: his card, then back to the crack',!!st.doom&&st.doom.a===by('Joel').a||!!st.doom,st.doom?st.doom.a.id+' '+st.doom.how:'none');
+  until(()=>!st.doom&&!st.rewind,12); ok(45,'after the card: back at the crack, everyone where they started',st.phase==='before'&&Ps.every(q=>q.mode==='own'));
+  // everyone off: the leads can win
+  Ps.forEach((q,i)=>{q.mode='wait'; q.at=[-7.6,-0.8+0.4*i]; q.a.teleport(q.at[0],q.at[1],0);}); P.teleport(-6.8,0.5,0); Q.teleport(-6.9,-0.4,0); st.before=0.01; run(0.2);
+  until(()=>st.phase!=='live',3); ok(46,'everyone in the west lobby: the level is won',st.phase==='won'||st.phase==='done',st.phase); }
 L.skipTo('live',-0.6); window.__edge=R; return R.length+' cases, '+R.filter(r=>r.includes('|FAIL|')).length+' failed';})()

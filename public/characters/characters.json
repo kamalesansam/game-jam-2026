@@ -89,5 +89,12 @@
     "clips": "crowd_woman.glb",
     "note": "Background figure, no card. Female_Adult_09. Microsoft Rocketbox (MIT). Clips: idle, walk, jog, reach.",
     "bytes": 6779144
+  },
+  "kid": {
+    "file": "kid.glb",
+    "height": 1.43,
+    "clips": "kid.glb",
+    "note": "The boy who kicks the pebble onto the skywalk. Male_Child_01, Microsoft Rocketbox (MIT), Bip02 rig renamed Bip01, built by tools/blender/export_character.py Male_Child_01 kid m kick. Clips: idle, walk, jog, reach, kick.",
+    "bytes": 6823868
   }
 }
