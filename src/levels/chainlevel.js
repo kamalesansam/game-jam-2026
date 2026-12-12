@@ -32,7 +32,7 @@ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const KEYS = 'W A S D to move. Mouse to look. E uses, carries and talks. 1 2 3 answer. Enter lets the night run.';
 
 // Pacing: every shot stays up long enough to read its caption at an easy pace, plus a beat, and nothing is rushed.
-const readTime = (text) => (text ? 1.6 + text.split(/\s+/).length / 2.6 : 0);
+const readTime = (text) => (text ? 1.3 + 0.05 * text.length : 0);   // the same rule as the skywalk and the kitchen
 const pace = (shots) => shots.map((s) => (s.card ? s : { ...s, dur: Math.max(s.dur * 1.5, readTime(s.caption)) }));
 export async function makeChainLevel({ cfg, room, play, scene, camera, renderer, cinema }) {
   const hud = makeHud(camera);

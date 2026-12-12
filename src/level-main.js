@@ -6,6 +6,13 @@ import { makePlay } from './play.js';
 import { makeCinema } from './cinema/cinema.js';
 import { sound } from './engine/sound.js';
 import { makeChainLevel } from './levels/chainlevel.js';
+import { showChapter } from './story/intro.js';
+// the chapter card before each vision (src/story/intro.js), the same as every other chapter
+const CHAPTERS = {
+  gym: { n: 3, title: 'The gym', tasks: 'Push the heavy bag in time with its swing, move the flask, pull a plug, and get Joel off the platform.' },
+  carpark: { n: 4, title: 'The car park', tasks: 'Stand a sign by the valve, lever the van up so its chock goes in, lock the barrier, and get Frank out of the booth.' },
+  studio: { n: 5, title: 'The studio', tasks: 'Route the rolling coaster into the ice, shut the boiling tap, tie off the blind cord, and get Claire away from the table.' },
+};
 
 // Levels 3 to 5 on one page: /level.html?room=gym | carpark | studio.
 // ?play starts at once (the menu's Begin and the end of the level before use it). ?nofilm skips the vision.
@@ -58,7 +65,7 @@ const wait = room.cameras.hero || Object.values(room.cameras)[0];
 camera.position.fromArray(wait.pos); camera.lookAt(...wait.look); camera.fov = wait.fov; camera.updateProjectionMatrix();
 
 let begun = false;
-function begin() {
+async function begin() {
   if (begun) return; begun = true;
   document.getElementById('press').hidden = true;
   hudView.textContent = ''; hudStats.hidden = !q.has('stats'); document.getElementById('hud-title').hidden = true;
@@ -67,6 +74,7 @@ function begin() {
   room.group.traverse((m) => { if (m.isMesh && !m.userData.keepShadow) m.castShadow = false; });   // the light is baked in: only people and loose things cast live shadows
   renderer.shadowMap.autoUpdate = true;
   play.input.lock();
+  if (!q.has('nofilm')) await showChapter(CHAPTERS[name]);
   level.start({ film: !q.has('nofilm') });
 }
 play.input.onLockLost = () => { if (play.active && !level.st.skill) level.pause(true); };
