@@ -55,7 +55,7 @@ export async function makePlay({ canvas, camera, room, scene }) {
     stop() { this.active = false; input.enabled = false; input.release(); input.unlock(); },
     // advance by real time dt; returns how many fixed steps ran
     update(dt) {
-      if (!this.active || this.frozen) return 0;
+      if (!this.active || this.frozen) { input.endFrame(); return 0; }   // a key pressed while paused is dropped, not acted on at resume
       const look = input.look();
       if (this.onLook) this.onLook(look.dx, look.dy); else follow.look(look.dx, look.dy);   // a mission can take the mouse (aiming)
       acc += Math.min(dt, 0.05) * this.timeScale;   // timeScale below 1 is slow motion   // a long frame never skips more than three steps of the world
