@@ -164,3 +164,8 @@ The lines ElevenLabs did not cover (skywalk and weigh, gym, and the four skywalk
 
 - The kitchen's small-beginning tasks (carry the jug, move the skillet, talk Grace away, the timed cut), coins, the Grace conversation, Sam and Tanu's lines, and the vision captions: designed with the team and written as code by Claude (Anthropic).
 - Character voices, text to speech only (no one's voice is recorded). 199 lines are ElevenLabs premade voices (model eleven_multilingual_v2), made with voices.html and tools/voices.mjs from src/story/voice-lines.json. The other 59 lines are Kokoro-82M, made offline with tools/tts-offline.py: see "Offline voices" above.
+
+## Made during the jam: Loom Street, the city hub (city.html, src/city)
+
+- The street, its buildings, signs, rain, cone, pigeons, downpipe, barrier and phone are built in three.js code (canvas textures and simple shapes), written by Claude (Anthropic) under the team's direction. The small-things-on-the-street design (each little action sets off something bigger) and every line the people say were written the same way.
+- Models reused from the credits above: street_lamp_01, delivery_van, shopping_trolley, utility_box_01, power_box_01, plastic_crate_01, cardboard_box_01, metal_trash_can, Barrel_01, exterior_aircon_unit, covered_car, and the shanghai_bund_1k HDRI for reflections. People: the leads, and the Rocketbox (MIT) office worker and night cleaner.
