@@ -46,6 +46,19 @@ export function makeEscort({ people, player, partner, x0, doorX, prompts, tip })
     when: () => followers(player).length > 0, use: (who) => stay(who || player) });
   for (const it of items) prompts.add(it);
 
+  // Off the glass to the west there is only the landing before the lobby door, 2.4 m deep and 2.8 m wide. Left where
+  // they stopped, five people fill it wall to wall and shut in whoever brought them (and shut out whoever comes next).
+  // So there they stand along its two walls, each in a place of their own, and the middle stays clear to walk.
+  const WALL = [[-0.75, -1.02], [-0.75, 1.02], [-1.35, 1.02], [-1.35, -1.02], [-1.95, 1.02]];
+  const west = (x) => x < x0 - 0.45;
+  const wallSpot = (q, out) => { const w = WALL[people.indexOf(q) % WALL.length]; return out.set(x0 + w[0], 0, w[1]); };
+  // a step toward (x, z) at a walk; true once they are there
+  const walkTo = (q, x, z, pace, dt) => {
+    const dx = x - q.a.pos.x, dz = z - q.a.pos.z, dd = Math.hypot(dx, dz);
+    if (dd <= 0.05) { q.a.glide(q.a.pos.x, q.a.pos.z, dt); return true; }
+    const k = Math.min(dd, pace * dt) / dd; q.a.glide(q.a.pos.x + dx * k, q.a.pos.z + dz * k, dt); return false;
+  };
+
   return {
     people, items, safe,
     reset() { for (const q of people) { q.mode = 'own'; q.leader = null; q.at = null; q.dead = false; } },
@@ -59,7 +72,8 @@ export function makeEscort({ people, player, partner, x0, doorX, prompts, tip })
           const back = 0.85 + 0.7 * i++;
           // once their leader is off the glass they walk on past them, so nobody at the back of the line is left on it
           const out = lead.pos.x < x0 - 0.45 ? -1 : lead.pos.x > doorX + 0.15 ? 1 : 0;
-          if (out) tmp.set(lead.pos.x + out * (0.6 + 0.6 * i), 0, lead.pos.z + 0.45 * ((i % 2) * 2 - 1));
+          if (out < 0) wallSpot(q, tmp);   // west: to their place along the landing's walls
+          else if (out) tmp.set(lead.pos.x + out * (0.6 + 0.6 * i), 0, lead.pos.z + 0.45 * ((i % 2) * 2 - 1));
           else tmp.set(lead.pos.x - Math.sin(lead.facing) * back, 0, lead.pos.z - Math.cos(lead.facing) * back);
           const dx = tmp.x - q.a.pos.x, dz = tmp.z - q.a.pos.z, dd = Math.hypot(dx, dz);
           if (dd > 0.15) { const k = Math.min(dd, (dd > 1.5 ? 3.4 : 2.2) * dt) / dd; q.a.glide(q.a.pos.x + dx * k, q.a.pos.z + dz * k, dt); }
@@ -68,7 +82,12 @@ export function makeEscort({ people, player, partner, x0, doorX, prompts, tip })
       }
       for (const q of people) {
         if (!alive(q) || q.mode === 'follow') continue;
-        if (q.mode === 'wait') { q.a.glide(q.at[0], q.at[1], dt); continue; }
+        if (q.mode === 'wait') {
+          // told to wait on the landing: they step back to the wall and watch the span from there
+          if (west(q.at[0])) { wallSpot(q, tmp); if (walkTo(q, tmp.x, tmp.z, 1.6, dt)) q.a.face(x0 + 3, 0, dt); q.at[0] = q.a.pos.x; q.at[1] = q.a.pos.z; }
+          else q.a.glide(q.at[0], q.at[1], dt);
+          continue;
+        }
         q.home(t, tmp); q.a.glide(tmp.x, tmp.z, dt);
       }
     },
