@@ -141,6 +141,8 @@ export const FIX = {
   tanu: { eyes: [-0.0751, -0.0271, 0.011], abs: { eyeL: [0.042, 1.547, 0.06], eyeR: [-0.02, 1.547, 0.06], up: [0.007, 1.4875, 0.075], low: [0.007, 1.478, 0.073], cL: [0.028, 1.485, 0.066], cR: [-0.016, 1.485, 0.066] }, seamY: 1.4855 },
   joel: { mouth: [0, -0.011, 0], seamY: 1.6105 },
   claire: { mouth: [0, -0.015, 0], seamY: 1.4888 },
+  frank: { seamY: 1.6142 },
+  stranger_courier: { seamY: 1.615 },
   stranger_technician: { seamY: 1.6165 },
   crowd_man: { seamY: 1.6165 },
   crowd_woman: { mouth: [0, -0.006, 0], seamY: 1.5448 },
