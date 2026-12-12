@@ -12,6 +12,7 @@ import { makePrompts } from '../ui/prompt.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
 import { makeSaveBeat } from '../ui/savebeat.js';
 import { mark } from '../ui/tally.js';
+import { react, readyFace } from '../engine/react.js';
 
 // Mission 1, the cafe kitchen. Spec: docs/specs/mission-1-kitchen.md.
 // The chain is real physics (kitchen1-physics.js), simulated from its first frame for each set of cuts, so every pose
@@ -72,6 +73,20 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const partner = await mk(player.id === 'tanu' ? 'sam' : 'tanu', s.start_b);
   const grace = await mk('grace', s.mat);
   grace.ghost = true;
+  // Faces (src/engine/react.js). When the rack lets go over her mat Grace sees it come, and screams as it lands; the
+  // two of you can only watch. Everyone is back at rest when the room is.
+  for (const a of [grace, player, partner]) readyFace(a);
+  let dread = '';
+  function feel(now) {   // '', 'fear' or 'scream'
+    if (now === dread) return;
+    dread = now;
+    react(grace, now || 'calm', now ? {} : { seconds: 0.3 });
+    for (const a of [player, partner]) react(a, now ? 'fear' : 'calm', { voice: false, seconds: now ? 0.2 : 0.3 });
+  }
+  const dreadAt = (t, falls) => {
+    const under = falls && Math.hypot(grace.pos.x - s.mat[0], grace.pos.z - s.mat[2]) < 1.5;   // not if she was talked off her mat
+    feel(under && t >= T.peg + 0.25 ? 'scream' : under && t >= T.peg ? 'fear' : '');
+  };
   // what people say, and talking to Grace while you plan (teammate t4nu's voices and lines: src/story)
   const story = makeKitchenTalk({ camera, hud, player, partner, grace, banter: !tower, seerIsMe: () => leads(), onGood: () => (leads() ? saves.sendGrace() : coop.room.send('use', { id: 'grace' })) });
 
@@ -375,6 +390,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     pose(0, st.cut); room.beadBusy = false; P.bead.visible = true; P.bead.position.fromArray(room.data.bead);
     if (play.loose) play.loose.reset();   // the crate and stool you knocked over stand where they were
     for (const a of [player, partner, grace]) { a.busy = false; a.locked = false; }
+    dread = ''; for (const a of [grace, player, partner]) react(a, 'calm', { seconds: 0.3 });   // whatever a film left on them too
     hud.result(null); hud.card(null);
   }
   function place() {
@@ -499,7 +515,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
           coop.room.send('cut', { id, t });
         } else if (id && tryCut(player, id, t) && !together()) st.partnerAt = t + T.partnerDelay;
       }
-      if (!leads()) { cues(t - dt, t, st.cut); pose(t, st.cut); return; }
+      if (!leads()) { cues(t - dt, t, st.cut); dreadAt(t, pose(t, st.cut).falls); return; }
       if (st.partnerAt && t >= st.partnerAt) {   // the partner follows your lead, if already in place
         st.partnerAt = null;
         const id = knotFor(partner);
@@ -511,7 +527,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
         if (st.cut[id] !== null && t - st.cut[id] > T.together && (st.cut[other] === null || st.cut[other] - st.cut[id] > T.together)) { st.cut[id] = null; st.slipped = true; st.held = id; say('slipped ' + id); }
       }
       cues(t - dt, t, st.cut);
-      const { falls } = pose(t, st.cut); saves.hold();
+      const { falls } = pose(t, st.cut); saves.hold(); dreadAt(t, falls);
       if (t >= T.peg && !falls && st.phase === 'live') { enter('saved'); return; }
       if (t >= T.peg + 0.4 && falls && saves.graceAway && Math.hypot(grace.pos.x - s.mat[0], grace.pos.z - s.mat[2]) > 1.5) { st.graceSaved = true; enter('saved'); return; }
       if (t >= T.freeze) { st.result = outcome() || TEXT.one; enter('miss'); }   // every miss restarts the level: there is no limit on tries
@@ -528,6 +544,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       player.locked = true;
       if (tower) return;   // the tower shows what happened and starts the round again
       if (st.rewind) {   // the room runs backwards
+        feel('');
         if (!st.rewound) { st.rewound = true; hud.result(null); if (!leads()) sound.play('rewind'); }
         st.rewindT -= dt * (T.freeze / (reduced.matches ? 0.001 : 0.5));
         pose(Math.max(0, st.rewindT), { lever: null, breaker: null });
