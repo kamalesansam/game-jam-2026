@@ -514,9 +514,13 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (id) { startFlick(id); return; }
     if (nearGrace()) openChat();
   }
+  // the people leave the picture while you aim, so nobody stands between the camera and the pieces you throw at
+  const cast = () => [player, partner, grace];
   async function startFlick(id) {
     st.flick = id; player.locked = true; player.play('reach', { once: true }); say('flick ' + id); hud.clearLabels();
+    for (const a of cast()) a.root.visible = false;
     const r = await flick.play(carry[id].setup);
+    if (st.phase !== 'off') for (const a of cast()) a.root.visible = true;
     st.flick = null; play.cinema = null; player.locked = false; st.said = null;
     if (r.cancelled) return;
     if (r.won) done(id); else hud.tip(TEXT.flickLost, 4);
