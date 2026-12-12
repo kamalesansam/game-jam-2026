@@ -47,3 +47,18 @@ make('tray_crash', [104527], [(0, 0.35, 1.5, 0, 0, '')], -3)
 make('scrape', [323864], [(0, 1.0, 1.75, 0, 0, ',highpass=f=500')], -9)
 make('pipe_burst', [606770, 29600], [(0, 0, 1.07, 0, 0, ''), (1, 6.4, 9.4, 0.06, -3, '')], -2)
 make('peg_snap', [493327], [(0, 0.48, 1.0, 0, 0, '')], -5)
+
+# ---- the rain: 45 s of gentle rain on a window, its last 3 s crossfaded into its first 3 s so it loops with no seam
+import array, math, re
+raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-ss', '30', '-t', '48', '-i', f'{SRC}/rain.mp3', '-af', 'highpass=f=120,lowpass=f=7000',
+                      '-ac', '2', '-ar', '44100', '-f', 's16le', '-'], capture_output=True, check=True).stdout
+pcm = array.array('h'); pcm.frombytes(raw[:len(raw) // 4 * 4])
+n = 3 * 44100 * 2; body = pcm[n:]
+for k in range(n):
+    u = (k // 2) / (n // 2); i = len(body) - n + k
+    body[i] = int(body[i] * math.cos(u * math.pi / 2) + pcm[k] * math.sin(u * math.pi / 2))
+data = body.tobytes(); pipe = ['-f', 's16le', '-ac', '2', '-ar', '44100', '-i', '-']
+meas = subprocess.run(['ffmpeg', '-hide_banner', *pipe, '-af', 'ebur128', '-f', 'null', '-'], input=data, capture_output=True).stderr.decode()
+now = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', meas)[-1])
+subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', *pipe, '-af', f'volume={-26 - now:.2f}dB,alimiter=limit=0.7', '-c:a', 'libmp3lame', '-b:a', '112k', f'{OUT}/rain.mp3'], input=data, check=True)
+print('rain', round(len(body) / 2 / 44100, 4), 's')

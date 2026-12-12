@@ -32,7 +32,7 @@ const TEXT = {
   next: 'The thread has not stopped. Follow it. Press M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
   // two laptops
   wait: 'Waiting for your partner.', waitSmall: 'They are still loading the kitchen.', gone: 'Your partner dropped out.', goneSmall: 'Waiting for them to come back.',
-  goneSolo: 'Waiting for them to come back. Press C to carry on alone.', theyPaused: 'Your partner paused.', theyPausedSmall: 'The night waits for them.',
+  goneSolo: 'Waiting for them to come back. Press C to carry on alone.', theyPaused: 'Your partner paused. The night goes on.', coopPausedSmall: 'The night goes on without you. Click to carry on. Press M for the menu.',
   coopSplit: 'Split up. One of you takes the steam lever on the coffee machine, the other the breaker box by the door.',
   coopGo: (theirs, mine) => `Your partner is at the ${theirs}. Walk to the ${mine} and face it.`,
   coopWait: 'Stay here. When the ring pulses, both of you press E.', coopNow: 'Press E now. Your partner has to cut within a second of you.',
@@ -100,7 +100,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const leads = () => !together() || coop.host;   // this laptop decides what happens next
   // a key press here, or (on the host) the same key pressed on the guest's laptop
   const hit = (code) => play.input.hit(code) || (together() && coop.host && coop.keys.delete(code));
-  function goSolo() { coop.solo = true; coop.goneAt = 0; errand.path = []; errand.knot = null; play.frozen = !!st.paused; hud.card(st.paused ? TEXT.paused : null, st.paused ? TEXT.pausedSmall : ''); say('solo'); }
+  function goSolo() { coop.solo = true; coop.goneAt = 0; if (st.menu) { st.menu = false; play.input.enabled = true; st.paused = true; } errand.path = []; errand.knot = null; play.frozen = !!st.paused; hud.card(st.paused ? TEXT.paused : null, st.paused ? TEXT.pausedSmall : ''); say('solo'); }
   // the partner on the other laptop: walk to where they stand, as a person would, never slide through the room
   function driveRemote(dt) {
     const m = coop.remote;
@@ -129,22 +129,21 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     const now = performance.now();
     if (!together() || now - coop.sentAt < 120) return;   // about eight a second each: Supabase's free tier allows 100 messages a second for the whole project
     coop.sentAt = now;
-    const m = { x: +player.pos.x.toFixed(3), z: +player.pos.z.toFixed(3), f: +player.facing.toFixed(3), ph: st.phase, paused: !!st.paused };
+    const m = { x: +player.pos.x.toFixed(3), z: +player.pos.z.toFixed(3), f: +player.facing.toFixed(3), ph: st.phase, paused: !!(st.paused || st.menu) };
     if (coop.host) m.s = { ph: st.phase, t: st.t, cut: st.cut, burned: st.burned, held: st.held, slipped: !!st.slipped, late: st.late, near: st.near, result: st.result, rw: !!st.rewind, rwT: st.rewindT || 0, gU: graceU, gW: graceWant, sv: saves.netState(), gS: st.graceSaved ? 1 : 0 };
     coop.room.send('p', m);
   }
-  // the partner dropped out or paused: both laptops wait
+  // the partner dropped out: both laptops wait. A pause is only the pauser's own (see pause)
   function coopHold() {
     if (!together() || st.phase === 'off') return;
-    const gone = !coop.room.here, theirPause = !gone && coop.remote && coop.remote.paused && coop.remote.ph !== 'off';
+    const gone = !coop.room.here;
     if (gone && !coop.goneAt) coop.goneAt = performance.now();
     if (!gone) coop.goneAt = 0;
-    const hold = gone || theirPause;
-    if (st.paused) return;
-    if (hold) {
+    if (st.paused || st.menu) return;
+    if (gone) {
       play.frozen = true;
-      const late = gone && performance.now() - coop.goneAt > 10000;
-      hud.card(gone ? TEXT.gone : TEXT.theyPaused, gone ? (late ? TEXT.goneSolo : TEXT.goneSmall) : TEXT.theyPausedSmall);
+      const late = performance.now() - coop.goneAt > 10000;
+      hud.card(TEXT.gone, late ? TEXT.goneSolo : TEXT.goneSmall);
       coop.holding = true;
     } else if (coop.holding) {
       coop.holding = false; play.frozen = false;
@@ -526,6 +525,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   // What to tell the player now. One instruction at a time: the next one appears when this one is done.
   function guide(live) {
     if (together()) {   // two laptops: nobody sends anybody, you split up and cut together
+      if (coop.remote?.paused && coop.remote.ph !== 'off') return { text: TEXT.theyPaused, mine: null };
       const id = knotFor(player);
       if (id && live && st.cut[id] !== null) return { text: TEXT.stepCut, mine: id };
       if (id) return { text: live ? TEXT.coopNow : TEXT.coopWait, mine: id };
@@ -573,8 +573,17 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (lead !== player.id && lead === partner.id) player.swapLook(partner);
       for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); music.play('kitchen'); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); story.start(); enter(together() ? 'wait' : 'card'); },
     stop() { story.stop(); for (const k of Object.values(knots)) k.ring.visible = false; marker.visible = false; hud.clearLabels(); for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); music.stop(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
-    pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; story.pause(on); hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
-    restart() { st.paused = false; play.frozen = false; story.pause(false); this.start(); },
+    // co-op: pausing only takes your hands off; the night and your partner carry on. Losing focus (auto) never pauses it
+    pause(on, auto) {
+      if (together()) {
+        if (auto || st.phase === 'off' || !!st.menu === on) return;
+        st.menu = on; play.input.enabled = !on; play.input.release();
+        hud.card(on ? TEXT.paused : null, on ? TEXT.coopPausedSmall : '');
+        if (!on && st.phase === 'wait') hud.card(TEXT.wait, TEXT.waitSmall);
+        return;
+      }
+      if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; story.pause(on); hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
+    restart() { st.paused = false; st.menu = false; play.input.enabled = true; play.frozen = false; story.pause(false); this.start(); },
     step, frame,
     // for tests: jump the clock
     skipTo(phase, t = 0) { enter(phase); st.t = t; },

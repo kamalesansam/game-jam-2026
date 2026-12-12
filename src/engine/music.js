@@ -58,6 +58,7 @@ async function start(name) {
 }
 // what should be heard now: the dark drone while anything deadly is on screen, otherwise the cue that was asked for
 function apply() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bat:deadly', { detail: { on: dreads.size > 0 } }));   // the rain listens (sound.js)
   want = dreads.size ? (DARK[base] || base || 'skywalk') : base;
   if (!ctx) return;
   if (!want) { if (cur) { fadeOut(cur, FADE); cur = null; } return; }
