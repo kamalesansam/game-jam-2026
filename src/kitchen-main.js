@@ -6,6 +6,7 @@ import { buildKitchen } from './rooms/kitchen.js';
 import { makePlay } from './play.js';
 import { makeKitchenMission } from './missions/kitchen1.js';
 import { sound } from './engine/sound.js';
+import { music } from './engine/music.js';
 import { preloadPeople } from './engine/people.js';
 
 // the kitchen's three people, fetched side by side from the start while the room builds
@@ -109,8 +110,10 @@ async function walk(opts = {}) {
     // a restart from the pause screen arrives with the level still running: during the film it is not, so Esc skips
     // the film as it does the first time, instead of opening the pause screen over it
     play.active = false;
+    music.play('kitchen'); music.dread('film', true);   // the premonition: people die in it, so the dark drone, not the underscore
     // the film camera (depth of field, motion blur) is on for the film only: src/engine/lens.js
     await post.film.play(cinema, film(), { pose: (t) => mission.pose(t, { lever: null, breaker: null }), reduced: () => !!mission.st.calm });
+    music.dread('film', false);
     if (mine !== walks) return;
   } else if (cinema && cinema.active) cinema.skip();   // no film this time: one still playing ends here
   play.start();

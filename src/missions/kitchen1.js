@@ -3,6 +3,7 @@ import { Actor } from '../engine/actor.js';
 import { loadPerson } from '../engine/people.js';
 import { makeHud } from './hud.js';
 import { sound } from '../engine/sound.js';
+import { music } from '../engine/music.js';
 import { initNav, makeNav } from '../engine/nav.js';
 import { makeChainPhysics } from './kitchen1-physics.js';
 import { makeKitchenTalk } from '../story/kitchen-talk.js';
@@ -157,13 +158,13 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   mat.position.set(s.mat[0], 0.014, s.mat[2]); mat.renderOrder = 3; room.group.add(mat);
 
   // sounds fire once, when the chain clock crosses their moment
-  const CUES = [[0.02, 'drop'], [T.strip, 'spark'], [T.toaster, 'toaster'], [T.skillet - 0.12, 'tray'], [T.skillet, 'slide'], [T.surge, 'surge']];
+  const CUES = [[0.02, 'drop'], [T.strip, 'arc_2'], [T.toaster, 'toaster'], [T.skillet - 0.12, 'tray_crash'], [T.skillet, 'scrape'], [T.surge, 'surge']];
   function cues(t0, t1, cut) {
     for (const [at, name] of CUES) if (t0 < at && t1 >= at) sound.play(name);
     const leverCut = cut.lever !== null, breakerCut = cut.breaker !== null;
-    if (t0 < T.lever && t1 >= T.lever) { sound.play(leverCut ? 'locked' : 'bang'); if (!leverCut) sound.play('steam'); }
+    if (t0 < T.lever && t1 >= T.lever) sound.play(leverCut ? 'locked' : 'pipe_burst');
     if (t0 < T.breaker && t1 >= T.breaker && !breakerCut) sound.play('surge');
-    if (t0 < T.peg && t1 >= T.peg && !(leverCut && breakerCut)) sound.play('peg');
+    if (t0 < T.peg && t1 >= T.peg && !(leverCut && breakerCut)) sound.play('peg_snap');
   }
 
   // ------------------------------------------------------------ rings on the floor: where to stand
@@ -261,6 +262,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   }
   function enter(phase) {
     st.phase = phase; st.t = 0; say('enter'); st.said = null; hud.tip('', 0.01);
+    music.dread('chain', phase === 'live' || phase === 'miss' || phase === 'lost');   // the chain is running, or it won
     if (phase === 'card') { resetWorld(); place(); graceU = graceWant = 0; hud.card(TEXT.card1, TEXT.card2); hud.clock(''); play.cinema = cameras.hero; }
     if (phase === 'read') { resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; play.input.release(); sound.bed('rain', true); sound.bed('hum', true); }
     if (phase === 'live') { hud.clock(''); graceU = graceWant = 12; }
@@ -406,8 +408,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       let lead = player.id;
       try { lead = JSON.parse(localStorage.getItem('bat.lead') || 'null') || lead; } catch { /* keep */ }
       if (lead !== player.id && lead === partner.id) player.swapLook(partner);
-      for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); story.start(); enter('card'); },
-    stop() { story.stop(); for (const k of Object.values(knots)) k.ring.visible = false; marker.visible = false; hud.clearLabels(); for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
+      for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); music.play('kitchen'); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true); story.start(); enter('card'); },
+    stop() { story.stop(); for (const k of Object.values(knots)) k.ring.visible = false; marker.visible = false; hud.clearLabels(); for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); music.stop(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; story.pause(on); hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
     restart() { st.paused = false; play.frozen = false; story.pause(false); this.start(); },
     step, frame,

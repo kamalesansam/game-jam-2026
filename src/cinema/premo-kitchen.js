@@ -24,8 +24,8 @@ export function kitchenPremonition({ mission, renderer }) {
     { dur: 0.8, lens: 35, chain: [T.strip, T.toaster + 0.1], cam: { pos: [0.4, 1.6, 1.6], look: [-0.8, 1.0, 0.45] }, to: { pos: [0.4, 1.6, 1.6], look: [-0.5, 1.05, 0.1] }, sounds: ['spark'] },
     // 4a-c. three tight shots on the strand the seer can see, cut on the motion
     { dur: 0.5, lens: 50, chain: [T.toaster + 0.1, T.skillet - 0.2], cam: { pos: [0.6, 1.5, 1.3], look: [-0.3, 1.1, 0.2] }, sounds: ['toaster'] },
-    { dur: 0.55, lens: 50, chain: [T.skillet, T.skillet + 0.8], cam: { pos: [1.0, 1.4, 1.8], look: [0.8, 0.95, 0.7] }, sounds: ['slide'] },
-    { dur: 0.55, lens: 50, chain: [T.lever - 0.3, T.lever + 0.1], cam: { pos: [0.3, 1.6, 1.9], look: [1.45, 1.3, 0.65] }, sounds: ['bang', 'steam'] },
+    { dur: 0.55, lens: 50, chain: [T.skillet, T.skillet + 0.8], cam: { pos: [1.0, 1.4, 1.8], look: [0.8, 0.95, 0.7] }, sounds: ['scrape'] },
+    { dur: 0.55, lens: 50, chain: [T.lever - 0.3, T.lever + 0.1], cam: { pos: [0.3, 1.6, 1.9], look: [1.45, 1.3, 0.65] }, sounds: ['pipe_burst'] },
     // 5. the other strand, seen only past Grace: the breaker box by the door, humming
     { dur: 1.0, lens: 50, chain: [T.lever, T.breaker + 0.2], cam: { pos: [-0.6, 1.55, -1.9], look: [1.9, 1.4, 3.7] }, sounds: ['surge'] },
     // 6. the held breath: steam on the peg, nothing falls yet
