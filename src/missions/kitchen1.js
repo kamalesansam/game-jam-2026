@@ -86,7 +86,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       const room = await openRoom(link.code, link.role);
       coop = { ...link, room, host: link.role === 'host', solo: false, remote: null, keys: new Set(), goneAt: 0, sentAt: 0, met: false };
       room.hello({ lead: player.id, level: 2 });
-      room.on('p', (m) => { coop.remote = m; if (!coop.host && m.s) applyHost(m.s); });
+      room.on('p', (m) => { coop.remote = m; if (!coop.host && m.s && coop.up) applyHost(m.s); });   // up: the level below is built (a host that loaded first is already sending)
       // gone: what they last sent is not where they are when they come back. met: they have been in this room at all
       room.onPartner((on) => { if (on) coop.met = true; else coop.remote = null; });
       room.on('key', (k) => coop.keys.add(k));
@@ -356,6 +356,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   // ------------------------------------------------------------ state
   const st = { phase: 'off', t: 0, tries: 2, cut: { lever: null, breaker: null }, burned: {}, late: null, near: false, said: null,
     paused: false, arrows: false, result: null, log: [], fix: { off: false }, fixed: {} };
+  if (coop) coop.up = true;
   // the saves you can make before the drop falls (kitchen-saves.js), each with a prompt over it (src/ui/prompt.js)
   const saves = makeKitchenSaves({ room, camera, hud, player, partner, grace, st, stripAt, route });
   const prompts = makePrompts(camera);
