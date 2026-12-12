@@ -125,19 +125,19 @@ async function walk(opts = {}) {
   hudStats.hidden = !new URLSearchParams(location.search).has('stats'); document.getElementById('hud-title').hidden = true;
   mission.start();
 }
-play.input.onLockLost = () => { if (play.active) mission.pause(true); };
-window.addEventListener('blur', () => { if (play.active) mission.pause(true); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && play.active) mission.pause(true); });
+play.input.onLockLost = () => { if (play.active) mission.pause(true, true); };
+window.addEventListener('blur', () => { if (play.active) mission.pause(true, true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && play.active) mission.pause(true, true); });
 const names = Object.keys(kitchen.cameras);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'f' || e.key === 'F') return;   // full screen is the menu's (src/ui/menu.js), on every screen
   if (cinema && cinema.active) { if (e.key === 'Escape') cinema.skip(); return; }
   if (e.key === 'Enter' && !play.active) return walk();
   if (play.active) {
-    if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { const on = !mission.st.paused; mission.pause(on); if (!on) play.input.lock(); }
+    if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { const on = !(mission.st.paused || mission.st.menu); mission.pause(on); if (!on) play.input.lock(); }
     else if (mission.st.paused && (e.key === 'r' || e.key === 'R')) { mission.restart(); play.input.lock(); }
     // to the menu: a fresh page, so the kitchen is freed (src/main.js)
-    else if ((mission.st.paused || mission.st.phase === 'done' || mission.st.phase === 'lost') && (e.key === 'm' || e.key === 'M')) location.assign('/');
+    else if ((mission.st.paused || mission.st.menu || mission.st.phase === 'done' || mission.st.phase === 'lost') && (e.key === 'm' || e.key === 'M')) location.assign('/');
     return;
   }
   const i = '123'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);
@@ -186,4 +186,4 @@ renderer.setAnimationLoop(() => {
 
 window.__game = { scene, renderer, camera, controls, kitchen, post, show, play, walk, mission, cinema };
 loadStep(loadTotal, 'Ready');
-canvas.addEventListener('click', () => { if (!play.active) return; if (mission.st.paused) mission.pause(false); play.input.lock(); });
+canvas.addEventListener('click', () => { if (!play.active) return; if (mission.st.paused || mission.st.menu) mission.pause(false); play.input.lock(); });

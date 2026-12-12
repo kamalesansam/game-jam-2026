@@ -82,23 +82,23 @@ function begin() {
   hudView.textContent = ''; hudStats.hidden = !q.has('stats'); document.getElementById('hud-title').hidden = true;
   level.start();
 }
-play.input.onLockLost = () => { if (play.active && level.st.phase === 'live') level.pause(true); };
-window.addEventListener('blur', () => { if (play.active && level.st.phase === 'live') level.pause(true); });
+play.input.onLockLost = () => { if (play.active && level.st.phase === 'live') level.pause(true, true); };
+window.addEventListener('blur', () => { if (play.active && level.st.phase === 'live') level.pause(true, true); });
 const names = Object.keys(room.cameras);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !play.active) return begin();
   if (play.active) {
     if ((e.code === 'Space' || e.key === 'Enter') && level.st.phase === 'premo') { level.skip(); return; }
-    if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && level.st.phase === 'live') { const on = !level.st.paused; level.pause(on); if (!on) play.input.lock(); }
+    if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && level.st.phase === 'live') { const on = !(level.st.paused || level.st.menu); level.pause(on); if (!on) play.input.lock(); }
     else if (level.st.paused && (e.key === 'r' || e.key === 'R')) { level.restart(); play.input.lock(); }
     // after the escape: on to level 2 (the menu opens the kitchen straight away), or back to the menu
     else if (level.st.phase === 'done' && e.key === 'Enter') level.next();
-    else if ((level.st.paused || level.st.phase === 'done') && (e.key === 'm' || e.key === 'M')) location.assign('/');
+    else if ((level.st.paused || level.st.menu || level.st.phase === 'done') && (e.key === 'm' || e.key === 'M')) location.assign('/');
     return;
   }
   const i = '1234'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);
 });
-canvas.addEventListener('click', () => { if (!play.active) return; if (level.st.paused) level.pause(false); play.input.lock(); });
+canvas.addEventListener('click', () => { if (!play.active) return; if (level.st.paused || level.st.menu) level.pause(false); play.input.lock(); });
 const small = () => { const on = window.innerWidth < 900; document.getElementById('small').hidden = !on; if (on && play.active) level.pause(true); };
 window.addEventListener('resize', small); small();
 
