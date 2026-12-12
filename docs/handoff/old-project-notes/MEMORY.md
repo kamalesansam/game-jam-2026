@@ -1,0 +1,51 @@
+# Game Jam project: the old coordinator's running log (exported 12 Dec 2026 12:30 UTC)
+
+Raw notes in the order they were written. Early entries are often superseded by later ones. Times are UTC.
+
+- Goal: 48-hour game dev hackathon, browser web game (easy for judges), tested with Claude in Chrome. Folder /Users/apple/Downloads/Game Jam on Sam's Mac. Repo https://github.com/kamalesansam/game-jam-2026 (public). Sam wants every update as its own commit or merged PR (contributions). Remote Control approval prompts don't reach Sam; give Terminal commands instead.
+- Theme (2026-12-11): SMALL BEGINNINGS. Something small sets something bigger in motion; must be central to gameplay. Sam wants addictive, new-to-market ideas.
+- Tools on Sam's Mac: Awesome GameDev Agent Skills plugin; Claude-Code-Game-Studios cloned to ~/Downloads; Blender MCP connected; ACE-Step 1.5. Idea shortlist 2026-12-11 (Wobble, Sneeze, Seed stroke, One small lie); none picked.
+- 2026-12-11: Sam chose a Final Destination style chain reaction game (keep original). Design "Knock-on" in repo docs/superpowers/specs. Later superseded.
+- 2026-12-11: Sam wrote own storyline (PDF, "The Design", characters Arjun/Sam/Tanu, train premonition) replacing Knock-on. Jam is Game Jam Hyderabad 2026; Rule 9: suitable for public showcase, no excessive gore, no unauthorised personal info; creativity 25%, plagiarism disqualifies. Story review in repo docs/superpowers/specs/2026-12-11-the-design-story-review.md. Open then: motive, rename, mercy ending, names consent. Sam wanted to trial Unity/Unreal before falling back to three.js.
+- 2026-12-11: Sam accepted the mercy ending. Alternative "Small Hours" (Claude Doc, old account) offered; not chosen. Rules require disclosing AI writing.
+- 11:52, Sam's decision: keep own story; opening disaster is the glass skywalk at 11:11 PM; player SAVES people in premonition order until the last target is themselves; Sam and Tanu are playable leads who don't die, others NPCs; solo or 2-player; title "By a Thread".
+- 12:00 (story thread): no Arjun; only Sam and Tanu; game opens with the premonition showing ~4 NPCs dying at the skywalk; each mission has its own premonition.
+- Art: Sam wants Sketchfab and other open-source 3D assets as well as Kenney packs (free licences, keep credits).
+- 12:07: 4 NPCs + self = 5 missions, each with a premonition; both players save together, from two different laptops (room code; solo must work offline). Build solo first.
+- 12:25: story doc current: two laptops + room code, both act, seer swaps, 5 missions (cafe kitchen, gym, car park, studio, skywalk), failure = roll back to checkpoint.
+- 12:27-12:30: a ropeway setting was proposed then withdrawn. Story doc is the single version: one office tower, NPCs Grace (cafe), Joel (gym), Frank (car park), Claire (studio), city unnamed, western names per Sam.
+- 13:06: Sam gave go-ahead to build in three.js (Unreal ruled out). Order: environment + characters, then mission 1, then home page (new/load game, settings, audio), intro, logo. Requirements: use installed tools/assets, genuinely hard, edge-case list tested, smooth performance, polygon budget.
+- 13:08 standing rule: show every build to Sam the moment it's built; run review/verify agents in parallel, never make Sam wait for a review. Present tech stack pick vs 2 alternatives and get Sam's yes.
+- 13:18: Sam sent 4 look references (penthouse with glass dome/hoist/11:11 clock, neon gym, copper kitchen, glass skybridge with red crack): rainy night noir, wet reflective floors, blue/red/copper accents. Wants free matching models from fab.com and Sketchfab. Skywalk follows the image: glass crack (not cable).
+- 13:19: Sam rejected the primitive-box kitchen blockout strongly. Rule: never show hand-built primitive art; real models; match the references' lighting and mood; closer cinematic camera.
+- 13:31: Sam signed in to Sketchfab and Mixamo in Chrome; approved adding FREE models to their Fab library.
+- 13:46: Unity 6.7 LTS + WebGL + Hub installed; 13 libs in ~/Downloads/gamedev-libs.
+- 13:51: every 3D model goes through Blender with real textures, following the workflow in Sam's reel (8 steps: model, base colour, texture, shading, lighting, fog, rain, post).
+- 13:58: rendering approach: hybrid, live 3D with Blender-baked textures/lighting plus Blender renders for backdrops and cinematics.
+- 14:04: Unity test project ~/Downloads/UnityTrial with MCP for Unity.
+- 14:09: Sam's style rule: ultra realistic, real-life scenes, not cartoon/stylised.
+- 14:11: Sam approved a free Supabase project "by-a-thread" (room codes) and a public deploy to their Vercel account.
+- 14:19: Sam rejected a home screen/avatar board as "AI slopped" (flat mock, T-pose, drawn rain). Never show flat mocks or store thumbnails; only real Blender renders, characters posed naturally.
+- 14:24-14:28: threads: build, tools (Unity comparison), home screen, rain (photoreal, Blender "to the max"), characters. Ownership: rain thread owns rain; build thread kitchen + mission 1.
+- 14:29: Sam prefers the Blender look; doesn't want movement/physics reinvented.
+- 14:32: engine LOCKED three.js + Blender ("alright, but make it look ultra realistic, not a cartoon, real life scenes"); game opens with an INTRO VIDEO; Tanu's name kept; more logo variations. Unity: reference only, then close.
+- 14:50: kitchen rebuilt with real models (fd96425). Gym and studio rooms built in parallel; car park later.
+- 15:50: Mission 1 plays start to finish (stand-in character). Rain done (adc91d0). Unity WebGL: 125 MB, 19 min build, hung in Chrome; Unity closed. Mac slept ~15:18 and sessions went offline. Rule 15:48: close Chrome tabs when done. Suggested `caffeinate -dims`.
+- 16:33 RULE: ONLY ONE MISSION (kitchen), perfectly playable, with home page, intro, avatars, logo, font, all menus. Gym, studio and car park rooms built but parked.
+- 17:36-17:49: menus rebuilt to Sam's reference layout (AC III / Black Flag screenshots; layout yes, no copied icons); symbol = four strokes + red thread (11:11), font Barlow; Sam: "ok great". Avatar in the lobby.
+- 18:10-18:14: HAIRLINE reference pack (zip in the Game Jam folder, unpacked to assets-src/reference/, gitignored): Characters/{Joe,Sam,Sky}, Supporting NPCs, Maps/00 Glass Skywalk, Props, Materials, Blender guide, and its own story bible (NOT used). Sam DECIDED: look only; game stays By a Thread. Ownership: build = kitchen, avatar = characters, home = skywalk lobby/intro/menus.
+- 18:15: no red light line on screen; ONE instruction at a time, the next only after the current step is done.
+- 18:27: responsive menus; cursor like "Silver Cursors 3D" (own version); themed loading animation; avatar in lobby; natural movement; RULE: use every resource from https://sws-resources.vercel.app/#game wherever it fits and tell Sam what each is used for.
+- 18:33: ONE mission with LEVELS (say "level"). All the people die in the opening premonition; film made only once the avatars are perfect. Design thread works out every death and chain per level.
+- 18:48: every level opens with its own premonition. Study FD premonition/clue/chain structure (keep ours original). Death: slow motion, then a dark red screen with the avatar and an X slash (Sam's two references: red particle network + two glowing red crossed strokes).
+- 20:02: Tanu base model from Fab (later replaced). Red X death card approved ("perfect, just add the name with some animation").
+- 20:15: kitchen LOOK LOCKED to the Blender render of the rebuilt set; only change: window light down a little.
+- 20:43: the named people ESCAPE the skywalk; an unnamed CROWD of strangers dies there. Kitchen first link B: cold pipe, must blend in exactly.
+- 20:46: skywalk escape is LEVEL 1 (escape without dying; death = restart). Kitchen look finalised.
+- 20:51: named four escape on their own (player sees it); strangers need no names; keep the final level; every level just restarts. VISUALS ARE KEY: cinematic like the FD films. Flow: film -> L1 skywalk -> aftermath -> lift -> L2 kitchen, L3 gym, L4 car park, L5 studio, L6 west landing.
+- 20:55: the premonition film uses FACES. Kitchen two-tries rule removed.
+- 22:37: Tanu = Fab "Modern Female: Cat Girl" (later replaced by t4nu's Sky). Bugs: Start -> loader -> back to lobby; stuck white hover; lobby must be LIVE. Sam asked to delete unused downloaded assets (list first; keep rooms for levels 3-6). Skywalk level 1 playable (draft PR 4).
+- 2026-12-12 00:50: merged PRs 4, 5, 3; new characters live; Sam wants to see each character before it goes in. Sam's approvals must be typed in the thread itself. A one-app restructure (code-split levels) was proposed, not decided.
+- 04:30-05:40: Sam angry: no real physics, robotic motion, premonitions lifeless ("100x better"), unnatural walks, characters glowing. Rules: characters ship at SOURCE texture size, don't touch anything else on them; antialias on; Tanu eye film + face shapes restored; lobby picker uses the reference sheets. Declined: 4 kitchen prop-gap fixes. Premonitions must show the pebble's ORIGIN and every link visibly triggering the next; test every frame. Kitchen chain on Jolt. Glow fixed. Mixamo walks approved ("as many as you want, ultra realistic").
+- 09:47: Sam's 5173 serves /Users/apple/Downloads/Game Jam. After any merge, pull main into that checkout. Merged PRs 8, 10. PR 9 (FD-style opening) awaiting Sam. Sam said yes to the new character files (walks, soles, bags, joint fix). Mixamo: Sam is signed in in real Chrome.
+- 10:57 Sam's big direction: level premonitions (L2-6) = HINT only; the player investigates the tower to deduce who dies first and how; harder; interactive objects; more controls. Heavy Jolt on everything incl. ragdolls. Lobby simpler, picture only on Continue. Integrate teammate t4nu's voice, captions, conversations and characters (keep our animations); skip mini missions; rename "vission" to premonition/hint. Asked Sam: keep full-size textures (~300 MB) or shrink to 1024 px (no answer recorded).
