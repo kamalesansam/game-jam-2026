@@ -319,7 +319,7 @@ export async function runWorld(def) {
       return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), new THREE.Vector3());
     },
     // the end of a run. win: coins (50 the first time, 10 after), then back to the street
-    win(big, small) {
+    win(big, small, delay = 1400) {
       if (state.phase === 'won') return;
       state.phase = 'won';
       const first = !won().includes(def.id);
@@ -327,7 +327,7 @@ export async function runWorld(def) {
       later(() => {
         coins.add(first ? 50 : 10, def.short || def.title);
         showCard(big, small, fromCity ? 'Enter: back to Loom Street.  R: play again.' : 'R: play again.');
-      }, 1400);
+      }, delay);
     },
     // fail: hint is the one that fits what went wrong; without it the world's hints are given in turn
     fail(big, small, hint = null) {
@@ -350,7 +350,7 @@ export async function runWorld(def) {
     group = new THREE.Group(); scene.add(group);
     phys = new Phys();
     phys.onImpact = (b, dv) => { const k = b.knock; if (k?.sound) sound.play(k.sound, Math.min(1, dv / (k.full || 6))); k?.on?.(b, dv); };
-    sparks ||= new Particles(scene, 4000, { additive: true });
+    sparks ||= new Particles(scene, 6000, { additive: true });
     mist ||= new Particles(scene, 3000, { additive: false, gravity: -9.8, drag: 0.3, opacity: 0.45, core: 0 });
     state.t = 0; state.idle = 0; state.scale = 1; state.slowLeft = 0; hintTimer = 0;
     world = def.build(kit) || {};
@@ -390,8 +390,7 @@ export async function runWorld(def) {
   const clock = new THREE.Clock(); let acc = 0;
   const STEP = 1 / 60;
   const shakeOff = new THREE.Vector3();
-  renderer.setAnimationLoop(() => {
-    const raw = Math.min(clock.getDelta(), 0.05);
+  function tick(raw, draw = true) {
     // slow motion eases back to full speed
     if (state.slowLeft > 0) { state.slowLeft -= raw; if (state.slowLeft <= 0) state.slowLeft = 0; }
     else state.scale += (1 - state.scale) * Math.min(1, raw * 3);
@@ -423,9 +422,11 @@ export async function runWorld(def) {
       shakeOff.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(state.shake);
       camera.position.add(shakeOff); state.shake *= Math.exp(-raw * 6);
     } else shakeOff.set(0, 0, 0);
-    post.render(clock.elapsedTime);
+    if (draw) post.render(clock.elapsedTime);
     camera.position.sub(shakeOff);
-  });
+  }
+  renderer.setAnimationLoop(() => tick(Math.min(clock.getDelta(), 0.05)));
+
   // test hook: run the world for a while without drawing (a hidden tab draws about once a second)
   const advance = (secs) => {
     for (let t = 0; t < secs; t += STEP) {
@@ -435,6 +436,8 @@ export async function runWorld(def) {
     }
     return state.phase;
   };
-  window.__world = { kit, def, get world() { return world; }, start, restart, advance };
+  // test hook: play n frames of 1/60 s in one go, drawing only the last (camera moves included)
+  const frames = (n) => { for (let i = 0; i < n; i++) tick(1 / 60, i === n - 1); return state.phase; };
+  window.__world = { kit, def, get world() { return world; }, start, restart, advance, frames };
   return kit;
 }

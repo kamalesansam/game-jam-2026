@@ -8,6 +8,7 @@ const H0 = 0.3, GROW = 1.42, N = 8;            // the first piece is 30 cm; each
 const LINE_Z = 0, X0 = -5;
 const MISSING = [2, 5, 7];
 const TRAY = [0.605, 1.73, 3.47, 1.4, 2.9];   // three right sizes and two that look close
+const BB_MASS = 25000;                        // the billboard: steel, heavier than the biggest piece
 const MAX_RATIO = 1.62;                       // the biggest step up a falling piece can push over
 
 function pipTexture(kit) {
@@ -44,7 +45,7 @@ export default {
   bed: 'rain',
   build(kit) {
     const { phys, group, camera, controls, sparks, mist, sound } = kit;
-    camera.position.set(1.5, 4.2, 13); controls.target.set(1.5, 1.2, 0);
+    camera.position.set(-8.5, 4.6, 10.5); controls.target.set(1.2, 1.4, 0.8);
 
     // ---- the street
     const ground = kit.wetGround(60, 12); group.add(ground);
@@ -118,7 +119,7 @@ export default {
     lit.rotation.y = -Math.PI / 2; lit.position.set(-BB.t / 2 - 0.01, BB.h / 2 - 1.2, 0); bb.add(lit);
     for (const z of [-1.4, 1.4]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, BB.h - 2.4, 0.16), postMat); leg.position.set(0, -BB.h / 2 + (BB.h - 2.4) / 2, z); bb.add(leg); }
     bb.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    const bbBody = phys.box([BB.t / 2, BB.h / 2, BB.w / 2], bb, { pos: [bbX, BB.h / 2, LINE_Z], mass: 900, friction: 0.8, spin: 0.2,
+    const bbBody = phys.box([BB.t / 2, BB.h / 2, BB.w / 2], bb, { pos: [bbX, BB.h / 2, LINE_Z], mass: BB_MASS, friction: 0.8, spin: 0.2,
       knock: { min: 1.2, sound: 'crash', full: 6 } });
     const bbState = { hit: false, down: false };
 
@@ -155,6 +156,10 @@ export default {
     }
     function drop() {
       if (!held) return;
+      const x = ghost.position.x, t = held.h / 6;
+      const clash = pieces.some((p) => Math.abs(p.x - x) < (p.h / 6 + t) / 2 + Math.max(p.h, held.h) / 4 * Math.abs(Math.sin(held.yaw)) + 0.03)
+        || Math.abs(bbX - x) < BB.t / 2 + t / 2 + 0.05;
+      if (ghost.visible && clash) { kit.tip('No room there: it would stand inside another piece.', 2); return; }
       if (ghost.visible && Math.abs(ghost.position.z - LINE_Z) < 1.5) {
         const p = addPiece(held.h, ghost.position.x, held.yaw, true);
         p.spare = held.spare;
@@ -164,7 +169,7 @@ export default {
     }
     function tip() {
       if (tipped || !kit.live) return;
-      if (held) drop();
+      if (held) { drop(); if (held) { if (held.spare) held.spare.visible = true; group.remove(ghost); ghost = null; held = null; rings.visible = false; } }
       tipped = true; lastMove = 0;
       phys.impulse(startPiece.body, [0.9 * 40 * H0 ** 3, 0, 0], [startPiece.x, H0 * 0.95, LINE_Z]);
       startPiece.hit = true; sound.play('early', 0.8);
@@ -189,7 +194,7 @@ export default {
       sound.play('glass', 0.9);
       lit.material.emissiveIntensity = 0.15;   // the lights die as it lands
       red.intensity = 0;
-      kit.win('The billboard is down, on an empty street.', 'Tomorrow it would have come down on the queue at the bus stop. A domino the size of a matchbox brought it down tonight instead.');
+      kit.win('The billboard is down, on an empty street.', 'Tomorrow it would have come down on the queue at the bus stop. A domino the size of a matchbox brought it down tonight instead.', 2400);
     }
 
     // the hit: a piece starts to lean when the one before it touches it. Pushes stay physical; this only makes up the
@@ -214,7 +219,7 @@ export default {
         sparks.burst(contact, 12 + a.h * 30, { speed: 2 + a.h, color: [1, 0.35, 0.2], size: 0.03 + a.h * 0.02, life: 0.6, dir: new THREE.Vector3(-1, 0.4, 0), spread: 1 });
         if (ratio > MAX_RATIO || yawOff > 0.6) { a.blocked = ratio > MAX_RATIO ? 'heavy' : 'crooked'; continue; }
         const body = next.billboard ? bbBody : next.body;
-        const mass = next.billboard ? 900 : 40 * next.h ** 3 + 0.05;
+        const mass = next.billboard ? BB_MASS : 40 * next.h ** 3 + 0.05;
         phys.impulse(body, [mass * (next.billboard ? 1.1 : 0.9), 0, 0], [nextX, next.h * 0.92, LINE_Z]);
         if (next.billboard) {
           bbState.hit = true;

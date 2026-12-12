@@ -41,12 +41,12 @@ export default {
     // ---- the alley: wet ground, the brick back wall of the laundry building, dark windows above
     const ground = kit.wetGround(40, 10); group.add(ground);
     phys.box([20, 0.5, 20], null, { pos: [0, -0.5, 0], kind: 'static' });
-    phys.box([12, 8, 0.5], null, { pos: [0, 8, -0.5], kind: 'static' });
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(24, 16), new THREE.MeshStandardMaterial({ map: brick(kit), roughness: 0.85, metalness: 0 }));
-    wall.position.set(0, 8, 0); wall.receiveShadow = true; group.add(wall);
+    phys.box([22, 9, 0.5], null, { pos: [0, 9, -0.5], kind: 'static' });
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(44, 18), new THREE.MeshStandardMaterial({ map: brick(kit), roughness: 0.85, metalness: 0 }));
+    wall.position.set(0, 9, 0); wall.material.map.repeat.set(9, 3.4); wall.receiveShadow = true; group.add(wall);
     const winMat = (on) => new THREE.MeshStandardMaterial({ color: 0x0a0b0e, emissive: on ? 0xffd9a0 : 0x000000, emissiveIntensity: 0, roughness: 0.7, metalness: 0.1 });
     const windows = [];
-    for (let r = 0; r < 2; r++) for (let c = 0; c < 8; c++) {
+    for (let r = 0; r < 2; r++) for (let c = -3; c < 11; c++) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.5), winMat(true)); m.position.set(-8.4 + c * 2.4, 10.6 + r * 2.4, 0.02); group.add(m); windows.push(m);
     }
     const hemi = new THREE.HemisphereLight(0x8090b0, 0x0c0c10, 0.3); group.add(hemi);
@@ -238,7 +238,7 @@ export default {
       sparks.burst(gen.position.clone().setZ(Z + 0.5), 160, { speed: 5, color: [1, 0.8, 0.45], size: 0.05, life: 1 });
       genLamp.material.color.setRGB(0.3, 3, 0.6);
       kit.look(V(0, 8, 0), 22, 0.8);
-      kit.win('The lift is moving again.', 'One cork, and a trickle the size of a pencil. It filled a cup, the cup opened a barrel, the barrel dropped a skip, the skip opened the roof tank, and the roof tank turned the turbine.');
+      kit.win('The lift is moving again.', 'One cork, and a trickle the size of a pencil. It filled a cup, the cup opened a barrel, the barrel dropped a skip, the skip opened the roof tank, and the roof tank turned the turbine.', 3800);
     }
 
     function click(o) {
