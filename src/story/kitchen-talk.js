@@ -1,4 +1,5 @@
 import { makeTalk } from './talk.js';
+import { afterVision } from './banter.js';
 
 // What people say in the kitchen (level 2), and talking to Grace. The lines and voices are teammate t4nu's (branch
 // tx4nu-voice, src/missions/kitchen1.js); t4nu's mini missions there (sugar cubes, carrying, coins, talking Grace off her
@@ -22,12 +23,12 @@ const GRACE = {
 const NEAR = 1.6, AWAY = 2.4, FACING = Math.PI / 3;
 const KEYS = ['Digit1', 'Digit2', 'Digit3'];
 
-export function makeKitchenTalk({ camera, hud, player, partner, grace, onGood = () => {} }) {
+export function makeKitchenTalk({ camera, hud, player, partner, grace, banter = true, seerIsMe = () => true, onGood = () => {} }) {
   const talk = makeTalk(camera);
   talk.show(false);
   const box = document.createElement('div'); box.id = 'choice'; box.hidden = true;
   document.body.appendChild(box);
-  const st = { chat: null, n: 0, said: [] };
+  const st = { chat: null, n: 0, said: [], was: 'off' };
   const head = [0, 0, 0];
   const dist = () => Math.hypot(grace.pos.x - player.pos.x, grace.pos.z - player.pos.z);
   const facing = () => {
@@ -69,8 +70,15 @@ export function makeKitchenTalk({ camera, hud, player, partner, grace, onGood = 
     pause(on) { talk.pause(on); },
     // a phase of the level begins
     enter(phase) {
+      const prev = st.was; st.was = phase;
       close(false); hud.unlabel('grace');
       if (phase === 'card' || phase === 'read') talk.stop();
+      // out of the premonition and its title card: the lead who saw it is shaken and tells the other (banter.js). In co-op
+      // the host's lead saw it, on both screens. Not in the tower, which has its own visions, nor after a miss.
+      if (phase === 'read' && (prev === 'card' || prev === 'wait') && banter) {
+        const me = seerIsMe();
+        afterVision(talk, { seer: me ? player : partner, partner: me ? partner : player, key: 'kitchen:premo' });
+      }
       if (phase === 'live') talk.say(LINES.go(player, partner), { interrupt: true });
       if (phase === 'saved') talk.say(LINES.saved(player, partner, grace), { interrupt: true });
       if (phase === 'miss') talk.say(LINES.miss(player, partner), { interrupt: true });

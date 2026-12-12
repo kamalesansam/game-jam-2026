@@ -72,7 +72,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const grace = await mk('grace', s.mat);
   grace.ghost = true;
   // what people say, and talking to Grace while you plan (teammate t4nu's voices and lines: src/story)
-  const story = makeKitchenTalk({ camera, hud, player, partner, grace, onGood: () => (leads() ? saves.sendGrace() : coop.room.send('use', { id: 'grace' })) });
+  const story = makeKitchenTalk({ camera, hud, player, partner, grace, banter: !tower, seerIsMe: () => leads(), onGood: () => (leads() ? saves.sendGrace() : coop.room.send('use', { id: 'grace' })) });
 
   // ------------------------------------------------------------ two laptops (src/net/room.js)
   // The host runs the level: its phase, its clock, every cut. The guest walks its own lead, sends each press of E with

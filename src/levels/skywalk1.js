@@ -225,7 +225,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // ------------------------------------------------------------ hazards: does this piece reach someone standing at (x, z) at time t?
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   // what the leads say, and the opening's captions (teammate t4nu's voices and lines: src/story)
-  const story = makeSkywalkTalk({ camera, st, T, player, partner });
+  const story = makeSkywalkTalk({ camera, st, T, player, partner, seerIsMe: () => leads() });
 
   // ------------------------------------------------------------ two laptops (src/net/room.js)
   // As in the kitchen: the host runs the level (phase, chain clock, the door, who is through, who is doomed); the guest

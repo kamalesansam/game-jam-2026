@@ -14,6 +14,8 @@ import { kitchenPremonition } from './cinema/premo-kitchen.js';
 import { portraitOf } from './ui/deathcard.js';
 import { sound } from './engine/sound.js';
 import { captions } from './story/captions.js';
+import { makeTalk } from './story/talk.js';
+import { afterVision } from './story/banter.js';
 import { ROUND, FLOORS, label } from './tower/floors.js';
 import { makeTowerUi, makeLiftSound } from './tower/ui.js';
 import { makePortal } from './tower/portal.js';
@@ -52,6 +54,9 @@ const NONE = { lever: null, breaker: null };
 const round = { left: ROUND.length, n: 0, over: false, misses: 0 };
 const book = { shots: {}, seen: {}, been: {}, hint: false, vision: 0 };   // what you have learned: it outlives every round
 const told = { look: false, notes: false, lift: false, step: false, button: false };   // the instructions already given, one at a time
+// what the leads say to each other when a vision lets go (src/story/banter.js): said once the lead is walking again
+const chat = makeTalk(camera);
+let banterNext = null, chatHeld = false;
 let mode = 'load';   // load, ready, film (a vision is one), say, walk, inspect, notes, hold, end
 let cur = null;      // the place on screen: a floor, or the lift car
 let paused = false, hold = false;   // hold: the lead stands still (a panel, the notes or a close look is open)
@@ -228,7 +233,7 @@ const stillOf = () => { let got = false; return (local, s) => { if (!got && s.fr
 async function playHint() {
   stage(false);
   await film([visionShots()[0], { caption: '', card: { name: '', line: '11:14 PM', len: 'film', seed: 31, portrait: null } }], { pose: (t) => mission.pose(t, NONE), onFrame: stillOf() });
-  book.hint = true; book.vision = Math.max(book.vision, 1);
+  book.hint = true; book.vision = Math.max(book.vision, 1); banterNext = 'bead';
   say('Someone in this tower dies at 11:14.', 'Find them.', 3.4, newRound);
 }
 // The lead is getting somewhere: the drop has nowhere to go, Grace has been sent to the door, the jug is in their hand,
@@ -258,7 +263,7 @@ async function vision() {
   k.room.beadBusy = false; k.room.props.bead.visible = true; k.room.props.bead.position.fromArray(k.room.data.bead);
   people.forEach((o, i) => { o.visible = was[i]; });
   if (shot.grace) g.teleport(stood[0], stood[1], stood[2]);
-  book.vision += 1; nextVision();
+  book.vision += 1; nextVision(); banterNext = shot.frag;
   // and the lead, back where they stood
   draw(from.id);
   from.play.active = true; from.play.input.enabled = true; from.play.input.release();
@@ -561,6 +566,7 @@ function notes(on) {
 }
 // everything that can be open over the walk, shut
 function closeAll() {
+  chat.stop();
   if (insp) endInspect();
   if (ui.notes.open) ui.notes.show(false);
   ui.see(null); ui.tip(''); ui.dot(null);
@@ -638,6 +644,8 @@ renderer.setAnimationLoop(() => {
         if (target && target.lift && !told.lift && told.look) ui.tip('E calls the lift.', 0.3);
         if (cur === car && !told.button && !car.busy && tipHold <= 0) ui.tip('Look at a floor button and press E.', 0.3);
         if (!round.over) thresholds();
+        // back from a vision: the lead who saw it tells the other, shaken, and the other says where to look
+        if (banterNext && !round.over) { afterVision(chat, { seer: cur.play.player, partner: cur.partner, key: 'tower:' + banterNext, pin: true }); banterNext = null; }
         // no nearer to stopping it: the next vision is on its way
         if (mode === 'walk' && !round.over && !car.busy && round.left > 14 && book.vision < 6 && !near() && !mission.story.open) { visionIn -= dt; if (visionIn <= 0) vision(); }
         if (round.over && cur.id === 15) {   // the chain is running in front of the lead
@@ -650,6 +658,10 @@ renderer.setAnimationLoop(() => {
     else if (mode === 'end') mission.grace.update(dt);   // after the film of a save: she goes on wiping the counter
     ui.clock(round.left, mode !== 'end');
   }
+  // the lines hold with the game (paused, or a film over them) and go on after
+  const quiet = paused || mode === 'film' || cinema.active;
+  if (quiet !== chatHeld) { chatHeld = quiet; chat.pause(quiet); }
+  if (!quiet) chat.tick(dt);
   doorway(t);
   post.render(t, dt);
   if (grab) { book.shots[grab] = still(); grab = null; }
