@@ -87,3 +87,7 @@ export const sound = {
   quiet() { for (const n of Object.keys(beds)) this.bed(n, false); },
   volume(v) { level = v; if (master) master.gain.value = v; },
 };
+
+// The audio is built on the first click, tap or key press anywhere on the page (browsers only start audio after one),
+// so in the menus. Building it takes 0.1 to 0.3 s on a Mac, and it used to land on the frame the level started.
+if (typeof window !== 'undefined') for (const type of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(type, () => sound.unlock(), { capture: true, once: true, passive: true });
