@@ -3,78 +3,91 @@
     "file": "temp.glb",
     "height": 1.81,
     "clips": "temp.glb",
-    "note": "Stand-in until Sam picks the leads. Rocketbox Male_Adult_17 (MIT). Clips inside the GLB: idle, walk, jog, reach."
+    "note": "Stand-in until Sam picks the leads. Rocketbox Male_Adult_17 (MIT). Clips inside the GLB: idle, walk, jog, reach.",
+    "bytes": 1338676
   },
   "sam": {
     "file": "sam.glb",
     "height": 1.77,
     "clips": "sam.glb",
-    "note": "t4nu's HAIRLINE Sam (the team's own model from the Sam character sheet: MakeHuman CC0 head and skin, curly hair, hoodie, headphones), built by t4nu with tools/avatar/hairline_leads.mjs (commit ffdefc1: lighter hair, whole strands kept) on the stand-in skeleton, then given our Mixamo walk, stroll and jog, soles, shares and relaxed idle and reach by the avatar thread's pipeline. Clips: idle, walk, stroll, jog, reach. About 120k triangles. The lighter hair was put on the walk files with tools/glb/light_hair.mjs (December 12)."
+    "note": "t4nu's HAIRLINE Sam (the team's own model from the Sam character sheet: MakeHuman CC0 head and skin, curly hair, hoodie, headphones), built by t4nu with tools/avatar/hairline_leads.mjs (commit ffdefc1: lighter hair, whole strands kept) on the stand-in skeleton, then given our Mixamo walk, stroll and jog, soles, shares and relaxed idle and reach by the avatar thread's pipeline. Clips: idle, walk, stroll, jog, reach. About 120k triangles. The lighter hair was put on the walk files with tools/glb/light_hair.mjs (December 12).",
+    "bytes": 8093488
   },
   "tanu": {
     "file": "tanu.glb",
     "height": 1.72,
     "clips": "tanu.glb",
-    "note": "t4nu's HAIRLINE Sky as Tanu (the team's own model from the Sky character sheet: long dark red hair, coat), built by t4nu with tools/avatar/hairline_leads.mjs (commit ffdefc1: lighter hair, whole strands kept) on the stand-in skeleton, then given our Mixamo walk, stroll and jog, soles, shares and relaxed idle and reach by the avatar thread's pipeline. No hair bones yet, so the hair does not swing. Clips: idle, walk, stroll, jog, reach. About 170k triangles. The lighter hair was put on the walk files with tools/glb/light_hair.mjs (December 12)."
+    "note": "t4nu's HAIRLINE Sky as Tanu (the team's own model from the Sky character sheet: long dark red hair, coat), built by t4nu with tools/avatar/hairline_leads.mjs (commit ffdefc1: lighter hair, whole strands kept) on the stand-in skeleton, then given our Mixamo walk, stroll and jog, soles, shares and relaxed idle and reach by the avatar thread's pipeline. No hair bones yet, so the hair does not swing. Clips: idle, walk, stroll, jog, reach. About 170k triangles. The lighter hair was put on the walk files with tools/glb/light_hair.mjs (December 12).",
+    "bytes": 9817668
   },
   "grace": {
     "file": "grace.glb",
     "height": 1.65,
     "clips": "grace.glb",
-    "note": "Claudia Rigged 002. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach."
+    "note": "Claudia Rigged 002. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach.",
+    "bytes": 24630980
   },
   "joel": {
     "file": "joel.glb",
     "height": 1.8,
     "clips": "joel.glb",
-    "note": "Nathan Animated 003. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach."
+    "note": "Nathan Animated 003. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach.",
+    "bytes": 3985068
   },
   "frank": {
     "file": "frank.glb",
     "height": 1.83,
     "clips": "frank.glb",
-    "note": "Microsoft Rocketbox Security_Male_01 (MIT), on the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach."
+    "note": "Microsoft Rocketbox Security_Male_01 (MIT), on the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach.",
+    "bytes": 10694908
   },
   "claire": {
     "file": "claire.glb",
     "height": 1.68,
     "clips": "claire.glb",
-    "note": "Carla Rigged 001. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach."
+    "note": "Carla Rigged 001. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach.",
+    "bytes": 23632084
   },
   "stranger_technician": {
     "file": "stranger_technician.glb",
     "height": 1.8,
     "clips": "stranger_technician.glb",
-    "note": "Night maintenance technician. Construction_Male_08. Microsoft Rocketbox (MIT) on the stand-in skeleton. Clips: idle, walk, jog, reach, react."
+    "note": "Night maintenance technician. Construction_Male_08. Microsoft Rocketbox (MIT) on the stand-in skeleton. Clips: idle, walk, jog, reach, react.",
+    "bytes": 8508180
   },
   "stranger_courier": {
     "file": "stranger_courier.glb",
     "height": 1.8,
     "clips": "stranger_courier.glb",
-    "note": "Food courier. Delivery_Male_01. Microsoft Rocketbox (MIT) on the stand-in skeleton. Clips: idle, walk, jog, reach, react."
+    "note": "Food courier. Delivery_Male_01. Microsoft Rocketbox (MIT) on the stand-in skeleton. Clips: idle, walk, jog, reach, react.",
+    "bytes": 8355220
   },
   "stranger_cleaner": {
     "file": "stranger_cleaner.glb",
     "height": 1.68,
     "clips": "stranger_cleaner.glb",
-    "note": "Night cleaner (pairs with public/props/cleaning_trolley.glb). Female_Adult_14. Microsoft Rocketbox (MIT) on the stand-in skeleton. Clips: idle, walk, jog, reach, react."
+    "note": "Night cleaner (pairs with public/props/cleaning_trolley.glb). Female_Adult_14. Microsoft Rocketbox (MIT) on the stand-in skeleton. Clips: idle, walk, jog, reach, react.",
+    "bytes": 10617784
   },
   "stranger_office": {
     "file": "stranger_office.glb",
     "height": 1.7,
     "clips": "stranger_office.glb",
-    "note": "Office worker. Business_Female_01. Microsoft Rocketbox (MIT) on the stand-in skeleton. Clips: idle, walk, jog, reach, react, phone (hand at the ear)."
+    "note": "Office worker. Business_Female_01. Microsoft Rocketbox (MIT) on the stand-in skeleton. Clips: idle, walk, jog, reach, react, phone (hand at the ear).",
+    "bytes": 8215488
   },
   "crowd_man": {
     "file": "crowd_man.glb",
     "height": 1.8,
     "clips": "crowd_man.glb",
-    "note": "Background figure, no card. Business_Male_05. Microsoft Rocketbox (MIT). Clips: idle, walk, jog, reach."
+    "note": "Background figure, no card. Business_Male_05. Microsoft Rocketbox (MIT). Clips: idle, walk, jog, reach.",
+    "bytes": 7218224
   },
   "crowd_woman": {
     "file": "crowd_woman.glb",
     "height": 1.68,
     "clips": "crowd_woman.glb",
-    "note": "Background figure, no card. Female_Adult_09. Microsoft Rocketbox (MIT). Clips: idle, walk, jog, reach."
+    "note": "Background figure, no card. Female_Adult_09. Microsoft Rocketbox (MIT). Clips: idle, walk, jog, reach.",
+    "bytes": 9249620
   }
 }
