@@ -4,6 +4,7 @@ import { warmScene } from './engine/warm.js';
 import { loadRoom } from './engine/room.js';
 import { loadModels } from './engine/assets.js';
 import { addRoomFx, roomLook } from './rooms/fx.js';
+import { buildSkywalk, SKY_TURN } from './rooms/skywalk.js';
 import { makePlay } from './play.js';
 import { makeCinema } from './cinema/cinema.js';
 import { sound } from './engine/sound.js';
@@ -29,7 +30,7 @@ if (cfg.next && !LEVELS[new URLSearchParams(cfg.next.split('?')[1] || '').get('l
 const hunted = inHunt(q) && !!byFloor(cfg.floor) && byFloor(cfg.floor).level === cfg.id;
 if (hunted) { cfg.next = liftPage(cfg.floor, q); cfg.last = false; cfg.hunt = true; cfg.onSaved = () => markSaved(cfg.floor); }
 document.title = hunted ? `By a Thread: ${cfg.place}` : `By a Thread: level ${cfg.id}, ${cfg.place}`;
-preloadPeople(['sam', 'tanu', ...(cfg.who ? [cfg.who.id] : [])]);
+preloadPeople(['sam', 'tanu', ...(cfg.who && cfg.who.id !== 'partner' ? [cfg.who.id] : [])]);
 
 const canvas = document.getElementById('stage');
 if (q.has('stats')) document.documentElement.classList.add('stats');
@@ -44,10 +45,30 @@ const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 120);
 hudView.textContent = `Loading ${cfg.place}.`;
 let loadTotal = 4;
 const loadStep = (done, label) => window.dispatchEvent(new CustomEvent('bat:load', { detail: { done, total: loadTotal, label } }));
-const room = await loadRoom(cfg.room, renderer, (n, total) => { hudStats.textContent = `${n} of ${total} models`; loadTotal = total + 3; loadStep(n, `Loading ${cfg.place}`); });
+// level 6 is on the skywalk's west landing, after the span has gone: the skywalk's own room, built its own way
+const landing = cfg.room === 'skywalk';
+const onLoad = (n, total) => { hudStats.textContent = `${n} of ${total} models`; loadTotal = total + 3; loadStep(n, `Loading ${cfg.place}`); };
+const room = landing ? await buildSkywalk(renderer, onLoad) : await loadRoom(cfg.room, renderer, onLoad);
 if (cfg.models) await loadModels(cfg.models);   // real models a level adds to its room (the flask, the valve)
-roomLook(room, { renderer, scene });
-const fx = addRoomFx(room);
+let fx = { tick() {} };
+if (landing) {
+  scene.background = room.sky; SKY_TURN.value = Number(room.look.skyTurn || 0); scene.backgroundRotation.y = SKY_TURN.value;
+  scene.environment = room.env; scene.environmentIntensity = room.look.env ?? 0.7;
+  renderer.toneMappingExposure = room.look.exposure ?? 1;
+  scene.fog = new THREE.FogExp2(0x060a10, 0.02);
+  if (room.look.fog) { scene.fog.color.setRGB(...room.look.fog.color); scene.fog.density = room.look.fog.density; }
+  // the span is in the street. What is left is the west landing, open to the rain, and the gap (as on the ending's page).
+  room.span.visible = false;
+  const warm = new THREE.PointLight(0xffc58a, 12, 8, 2); warm.position.set(-6.1, 2.75, 0); room.group.add(warm);
+  for (const z of [-1.55, 1.55]) { const l = new THREE.PointLight(0xffd6a8, 4.5, 4.5, 2); l.position.set(-5.25, 2.1, z); room.group.add(l); }
+  const city = new THREE.PointLight(0x9fc0ff, 7, 9, 2); city.position.set(-3.6, 2.2, 0.4); room.group.add(city);
+  room.data.colliders.push({ name: 'edge', half: [0.06, 1.4, 1.9], pos: [-4.93, 1.4, 0], rotY: 0 });   // a rail of air at the edge keeps everyone off the drop
+  room.cameras.hero = { pos: [-6.75, 1.6, 0.9], look: [-4.6, 1.0, -0.3], fov: 55 };
+  fx = { tick: (t) => room.tick(t) };
+} else {
+  roomLook(room, { renderer, scene });
+  fx = addRoomFx(room);
+}
 scene.add(room.group);
 renderer.shadowMap.needsUpdate = true;
 // where the leads stand at the start: the level says
@@ -57,14 +78,14 @@ if (cfg.colliders) room.data.colliders.push(...cfg.colliders);
 // Room to move: every piece of furniture is a box that stops a person, as wide as its widest part. Each is drawn in a
 // little on the floor, so the lanes between things are wider and a person brushes past a corner instead of stopping on it.
 {
-  const slim = cfg.slim ?? 0.14, keep = new Set(cfg.slimKeep || []);
+  const slim = cfg.slim ?? 0.14, keep = new Set(['edge', ...(cfg.slimKeep || [])]);
   for (const c of room.data.colliders) {
     if (!c.half || keep.has(c.name)) continue;
     for (const i of [0, 2]) c.half[i] = Math.max(c.half[i] * 0.6, c.half[i] - slim);
   }
 }
 
-const post = makePost(renderer, scene, camera, cfg.post || {});
+const post = makePost(renderer, scene, camera, cfg.post || (landing ? room.look.post : null) || {});
 const cinema = makeCinema({ camera, canvas, post });
 let dprCap = 1.25;
 function resize() {
@@ -84,7 +105,7 @@ const lit = cfg.light || {};
 const fill = new THREE.PointLight(0xdfe6ff, lit.fill ?? 1.4, lit.reach ?? 4.5, 2); scene.add(fill);
 if (lit.ambient) scene.add(new THREE.HemisphereLight(0xc8d4ff, 0x2a2622, lit.ambient));
 const look = cfg.look || {};
-applyLook({ renderer, scene, post, room }, look);
+if (!landing) applyLook({ renderer, scene, post, room }, look);   // the landing keeps the skywalk's own look
 // the baked walls, floor and dark corners can be lifted per level (look.bake), so the whole room can be seen
 for (const [kind, k] of Object.entries(look.bake || {})) {
   const m = room.shellParts && room.shellParts[kind];
@@ -97,17 +118,27 @@ post.warm?.();
 await warmScene(renderer, scene, camera);
 
 // The follow camera never leaves the room: after it has moved, it is drawn back along its own line into the room.
+// A level can give boxes of its own (cameraBoxes: [{ lo, hi, past? }], each applied in turn, one with `past` only while
+// the camera is east of that x). Such a level has open air where the physics has a wall (the landing's edge, which
+// only stops people), so its camera is first set back on its full line, then drawn into the boxes.
 const [RW, RH, RD] = room.data.size;
-const inRoom = { x: RW / 2 - 0.3, y0: 0.3, y1: RH - 0.3, z: RD / 2 - 0.3 }, pivotIn = new THREE.Vector3();
+const boxes = cfg.cameraBoxes || [{ lo: [-(RW / 2 - 0.3), 0.3, -(RD / 2 - 0.3)], hi: [RW / 2 - 0.3, RH - 0.3, RD / 2 - 0.3] }];
+if (cfg.camera) Object.assign(play.follow, cfg.camera);   // a tight room: a closer camera, nearer the shoulder
+const pivotIn = new THREE.Vector3(), ahead = new THREE.Vector3();
 const clampTo = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 function keepCameraIn() {
-  const p = play.follow.pivot, c = camera.position;
+  const f = play.follow, p = f.pivot, c = camera.position;
   if (!p) return;
-  pivotIn.set(clampTo(p.x, -inRoom.x, inRoom.x), clampTo(p.y, inRoom.y0, inRoom.y1), clampTo(p.z, -inRoom.z, inRoom.z));
-  let k = 1;
-  const lim = (a, b, lo, hi) => { if (b > hi) k = Math.min(k, (hi - a) / (b - a)); else if (b < lo) k = Math.min(k, (lo - a) / (b - a)); };
-  lim(pivotIn.x, c.x, -inRoom.x, inRoom.x); lim(pivotIn.y, c.y, inRoom.y0, inRoom.y1); lim(pivotIn.z, c.z, -inRoom.z, inRoom.z);
-  if (k < 1 || pivotIn.x !== p.x || pivotIn.y !== p.y || pivotIn.z !== p.z) c.set(pivotIn.x + (c.x - pivotIn.x) * k, pivotIn.y + (c.y - pivotIn.y) * k, pivotIn.z + (c.z - pivotIn.z) * k);
+  if (cfg.cameraBoxes) c.copy(p).addScaledVector(f.fwd, -f.dist);
+  for (const b of boxes) {
+    if (b.past !== undefined && c.x <= b.past) continue;
+    pivotIn.set(clampTo(p.x, b.lo[0], b.hi[0]), clampTo(p.y, b.lo[1], b.hi[1]), clampTo(p.z, b.lo[2], b.hi[2]));
+    let k = 1;
+    const lim = (a, v, lo, hi) => { if (v > hi) k = Math.min(k, (hi - a) / (v - a)); else if (v < lo) k = Math.min(k, (lo - a) / (v - a)); };
+    lim(pivotIn.x, c.x, b.lo[0], b.hi[0]); lim(pivotIn.y, c.y, b.lo[1], b.hi[1]); lim(pivotIn.z, c.z, b.lo[2], b.hi[2]);
+    if (k < 1 || !pivotIn.equals(p)) c.set(pivotIn.x + (c.x - pivotIn.x) * k, pivotIn.y + (c.y - pivotIn.y) * k, pivotIn.z + (c.z - pivotIn.z) * k);
+  }
+  if (cfg.cameraBoxes) camera.lookAt(ahead.copy(p).addScaledVector(f.fwd, 6));
 }
 
 // the waiting view, behind the begin card
@@ -131,6 +162,11 @@ async function walk(opts = {}) {
 }
 play.input.onLockLost = () => { if (play.active && !level.filming) level.pause(true, true); };
 addEventListener('blur', () => { if (play.active) level.pause(true, true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && play.active) level.pause(true, true); });
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); level.hud.show(true); level.hud.result('The picture was lost.', 'Press R to reload.'); addEventListener('keydown', (k) => { if (k.key === 'r' || k.key === 'R') location.reload(); }); });
+// a window too narrow to play in says so, and holds the night (as the kitchen's page does)
+const small = () => { const el = document.getElementById('small'), on = innerWidth < 900; if (el) el.hidden = !on; if (on && play.active) level.pause(true); };
+addEventListener('resize', small); small();
 addEventListener('keydown', (e) => {
   if (e.key === 'f' || e.key === 'F') return;   // full screen is the menu's (src/ui/menu.js)
   const st = level.st;

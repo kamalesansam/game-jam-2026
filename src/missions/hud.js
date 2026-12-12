@@ -1,4 +1,6 @@
 // Words on screen for a mission: clock, key line, tips, labels over places in the room, the card and the result.
+import { partnerText as pt } from '../net/player.js';   // in a co-op room "your partner" reads as their name
+
 export function makeHud(camera) {
   const root = document.createElement('div');
   root.id = 'mission';
@@ -16,9 +18,9 @@ export function makeHud(camera) {
   const hud = {
     root,
     clock(text) { $('#m-clock').textContent = text; },
-    keys(text, seconds = 10) { $('#m-keys').textContent = text; keysUntil = now + seconds; $('#m-keys').classList.remove('gone'); },
-    tip(text, seconds = 4) { $('#m-tip').textContent = text; tipUntil = now + seconds; },
-    card(big, small) { const c = $('#m-card'); c.hidden = !big; if (big) { c.children[0].textContent = big; c.children[1].textContent = small || ''; } },
+    keys(text, seconds = 10) { $('#m-keys').textContent = pt(text); keysUntil = now + seconds; $('#m-keys').classList.remove('gone'); },
+    tip(text, seconds = 4) { $('#m-tip').textContent = pt(text); tipUntil = now + seconds; },
+    card(big, small) { const c = $('#m-card'); c.hidden = !big; if (big) { c.children[0].textContent = pt(big); c.children[1].textContent = pt(small || ''); } },
     result(big, small, dark = false) {
       const c = $('#m-result'); c.hidden = !big; c.classList.toggle('dark', dark);
       if (big) { c.children[0].textContent = big; c.children[1].textContent = small || ''; }

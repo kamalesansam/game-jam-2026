@@ -8,6 +8,7 @@ import { emblem, glyph } from './emblem.js';
 import { makeLiveLobby } from './lobby3d.js';
 import { openRoom, supabaseReady } from '../net/room.js';
 import { music } from '../engine/music.js';
+import { player, cleanName, cleanCode, showCode, clockText } from '../net/player.js';
 
 // one mission in six levels, in the order the four would have died. A level opens when the one before it is done:
 // a level page records that by adding its id to localStorage 'bat.saved' (a JSON array). ?all opens every built level.
@@ -17,7 +18,7 @@ const LEVELS = [
   { id: 3, name: 'The gym', who: 'Joel', time: '11:16 PM', built: true, page: '/?level=3', pageCheck: false, img: '/home/level-gym.jpg', text: 'Joel trains late, with his music up. A pin the size of a nail is about to start something.' },
   { id: 4, name: 'The car park', who: 'Frank', time: '11:18 PM', built: true, page: '/?level=4', pageCheck: false, img: '/home/level-carpark.jpg', text: 'Frank is writing up his log in the basement. A flask left by a stair door is about to start something.' },
   { id: 5, name: 'The studio', who: 'Claire', time: '11:20 PM', built: true, page: '/?level=5', pageCheck: false, img: '/home/level-studio.jpg', text: 'Claire is going over her notes on the top floor. A coaster on the edge of the bar is about to start something.' },
-  { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '11:22 PM', built: false, img: '/home/skywalk.jpg', text: 'Not built yet.' },
+  { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '11:22 PM', built: true, page: '/?level=6', pageCheck: false, img: '/home/level-landing.jpg', text: 'The span is gone and the four are safe. That leaves the two of you, at the edge where it was. A steel bolt cap by the lift doors is about to start something.' },
 ];
 const doneLevels = () => { try { const v = JSON.parse(localStorage.getItem('bat.saved')); return Array.isArray(v) ? v : []; } catch { return []; } };
 const ALL_OPEN = new URLSearchParams(location.search).has('all');
@@ -206,8 +207,8 @@ function tickClock() {
 }
 function drawHud() {
   const lead = LEADS.find((l) => l.id === state.lead);
-  meName.textContent = lead.name;
-  meSub.replaceChildren('Level', el('i', { text: String(store.get('progress', { mission: 1 }).mission) }), `of ${MISSIONS.length}`, el('i', { text: state.mode === 'solo' ? 'Solo' : 'Two' }));
+  meName.textContent = player.name || lead.name;   // the player's own name once they have given one, with their lead beside it
+  meSub.replaceChildren(player.name ? el('i', { text: lead.name }) : '', 'Level', el('i', { text: String(store.get('progress', { mission: 1 }).mission) }), `of ${MISSIONS.length}`, el('i', { text: state.mode === 'solo' ? 'Solo' : 'Two' }));
   wSaved.textContent = `${savedCount()} / ${MISSIONS.length}`;
   for (const b of tabBtns) b.dataset.tab === state.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
 }
@@ -268,8 +269,8 @@ function home() {
     el('div', { class: 'hub' },
       // one column of choices on the left: the start card (where you left off), then a plain list; the lead stands on the right
       saved ? tile('banner', 'play', m.img, 'Continue', `Level ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, () => leadPick(continueFrom(m.id)))
-            : tile('banner', 'play', m.img, 'New game', 'Level 1. The skywalk. 11:10 PM.', modePick),
-      ...(saved ? [tile('', 'fresh', null, 'New game', 'Start again from level 1', modePick)] : []),
+            : tile('banner', 'play', m.img, 'New game', 'Level 1. The skywalk. 11:10 PM.', newGame),
+      ...(saved ? [tile('', 'fresh', null, 'New game', 'Start again from level 1', newGame)] : []),
       tile('', 'missions', null, 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions),
       tile('', 'together', null, 'Play together', 'Two laptops, one room code', together),
       tile('', 'settings', null, 'Settings', 'Sound, picture, keys, subtitles', () => settingsScreen()),
@@ -305,6 +306,99 @@ function leadDrop(lead) {
 }
 window.addEventListener('pointerdown', (e) => { if (leadMenu && !e.target.closest?.('.lead-drop')) leadMenu(false); }, true);
 
+// ------------------------------------------------------------------ your name: the first step of New game
+// A nickname and nothing else, with a Skip. It is written on the screen where the game would say "You" (the SAVED card,
+// the credits, the pause and Levels screens, your partner's screen in a room) and never spoken: the voices are recorded.
+// A named player's progress and save times are kept online under a six-character code (src/net/player.js).
+const newGame = () => nameScreen();
+function nameScreen({ next = modePick, back = home, path = [['Home', home], ['New game', newGame]], renaming = false, note = '' } = {}) {
+  const had = player.name;
+  const input = el('input', { type: 'text', id: 'player-name', maxlength: String(player.NAME_MAX), autocomplete: 'off', spellcheck: 'false', 'data-first': true, value: had, 'aria-describedby': 'player-name-msg' });
+  const msg = el('p', { class: 'error', id: 'player-name-msg', 'aria-live': 'polite' }, note ? el('b', { text: note }) : null);
+  const eg = (n) => n || 'You';
+  const kSave = kv('A save', ''), kEnd = kv('Credits', ''), kRoom = kv('Play together', '');
+  const draw = () => {
+    const n = cleanName(input.value);
+    if (n && msg.textContent.startsWith('Type a name')) msg.textContent = '';
+    kSave.lastChild.textContent = `${eg(n)} saved Grace`; kEnd.lastChild.textContent = n ? `Saved by ${n}` : 'No name shown';
+    kRoom.lastChild.textContent = n ? `Your partner sees ${n}` : 'Your partner sees your lead';
+    const lab = goRow.querySelector('.lab span'); lab.textContent = renaming ? 'Save the name' : n && n.toLowerCase() === had.toLowerCase() ? `Play as ${n}` : 'Continue';
+  };
+  const go = (e) => {
+    e?.preventDefault();
+    const n = cleanName(input.value);
+    if (!n) { msg.replaceChildren(el('b', { text: 'Type a name first.' }), renaming ? '' : ' Or choose Skip: the game plays the same without one.'); input.focus(); return; }
+    if (renaming) player.rename(n); else player.enter(n);
+    drawHud(); next();
+  };
+  const goRow = row('Continue', go, { sub: `Up to ${player.NAME_MAX} letters. No account, nothing personal` });
+  const rows = [goRow];
+  if (!renaming && !had) rows.push(row('Skip', () => next(), { sub: 'Play without a name. Your progress stays on this laptop' }));
+  if (!renaming && had) rows.push(row(`Not ${had}`, () => { player.forget(true); drawHud(); nameScreen({ next, back, path, note: 'A new player. The night starts from the beginning.' }); }, { sub: 'Somebody else is playing: start them fresh' }));
+  if (!renaming) rows.push(row('I have a save code', () => codeScreen({ back: () => nameScreen({ next, back, path }), path: [...path, ['Save code', () => {}]] }), { sub: 'Carry on a game from another laptop' }));
+  input.addEventListener('input', draw);
+  screen('name', [el('div', { class: 'cols' },
+    listCol(path, renaming ? 'Your name' : 'Who is playing', rows),
+    box('Your name', { text: [el('form', { on: { submit: go }, novalidate: true }, el('label', { class: 'lbl', for: 'player-name' }, 'What should the game call you', input)), msg] }),
+    box('Where it shows', { kids: [subStrip('On screen'), kSave, kEnd, kRoom, kv('Spoken', 'Never. The voices are recorded'),
+      subStrip('Kept online'), kv('What', 'Name, levels, times'), kv('Why', 'Saves follow you. Fastest saves'), kv('Status', serverText())] }),
+  )], { backTo: back, tab: state.tab === 'settings' ? 'settings' : 'home', hints: [['Enter', 'OK']], say: 'A nickname is all the game asks for. You can skip it.' });
+  draw(); input.select?.();
+}
+// a save from another laptop, by its six-character code
+function codeScreen({ back = home, path = [['Home', home], ['Save code', () => {}]], done = home } = {}) {
+  const input = el('input', { type: 'text', id: 'save-code', maxlength: '7', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'data-first': true });
+  const msg = el('p', { class: 'error', 'aria-live': 'polite' });
+  let trying = 0;
+  const go = (e) => {
+    e?.preventDefault();
+    const code = cleanCode(input.value), mine = ++trying;
+    if (code.length !== 6) { msg.replaceChildren(el('b', { text: 'Needs six letters or digits.' }), ` You typed ${code.length}.`); return; }
+    msg.replaceChildren(el('b', { text: 'Looking for your save.' }));
+    player.load(code).then((got) => {
+      if (mine !== trying) return;
+      state.lead = store.get('lead', 'sam'); drawHud();
+      const n = got.saved.filter((v) => v !== 'end').length;
+      done(); ticker.textContent = `Welcome back, ${got.name}. ${n} of ${MISSIONS.length} saved so far.`;
+    }).catch((err) => {
+      if (mine !== trying) return;
+      if (err.message === 'none') msg.replaceChildren(el('b', { text: 'No save with that code.' }), ' Check the six characters. It has no I, O, 0 or 1.');
+      else msg.replaceChildren(el('b', { text: 'Could not reach the save server.' }), ' Check the internet and try again.');
+    });
+  };
+  screen('savecode', [el('div', { class: 'cols' },
+    listCol(path, 'Load a save', [row('Load', go)]),
+    box('Save code', { text: [el('form', { on: { submit: go }, novalidate: true }, el('label', { class: 'lbl', for: 'save-code' }, 'Type the six characters', input)), msg] }),
+    box('How it works', { kids: [el('div', { class: 'tx' }, el('p', { text: 'Your code is under Settings, Player, on the laptop you played on. Loading it here replaces the progress on this laptop with yours.' })), subStrip('Server'), kv('Status', serverText())] }),
+  )], { backTo: back, tab: state.tab === 'settings' ? 'settings' : 'home', hints: [['Enter', 'Load']], say: 'Carry on a game you started on another laptop.' });
+}
+// Settings > Player: the name, the save code, a save from another laptop
+function playerScreen(note = '') {
+  const back = () => settingsScreen('master');
+  const desc = box('Description', { text: [note || 'Your name is written on the screen when you save someone. Nobody in the game says it out loud.'] });
+  let held = !!note;   // what just happened stays up until the selection moves
+  const say = (t) => () => { if (held) { held = false; return; } desc.querySelector('.tx p').textContent = t; };
+  const here = [['Home', state.paused ? pause : home], ['Settings', back], ['Player', () => playerScreen()]];
+  const copy = row('Copy the save code', async () => {
+    const lab = copy.querySelector('.lab span');
+    try { await navigator.clipboard.writeText(player.code); lab.textContent = 'Copied'; } catch { lab.textContent = showCode(player.code); }
+    setTimeout(() => { if (copy.isConnected) lab.textContent = 'Copy the save code'; }, 2000);
+  }, { chev: false, value: showCode(player.code), onFocus: say('Type this code on another laptop (Settings, Player, Load a save) and your progress is there too. Keep it to yourself.') });
+  const best = player.best;
+  screen('player', [el('div', { class: 'cols' },
+    listCol(here, 'Player', [
+      row('Name', () => nameScreen({ renaming: true, next: () => playerScreen('Name saved.'), back: () => playerScreen(), path: [...here, ['Name', () => {}]] }), { first: true, value: player.name || 'Not set', onFocus: say('Change how your name is spelled. Your saves stay yours.') }),
+      player.code ? copy : null,
+      row('Load a save', () => codeScreen({ back: () => playerScreen(), path: [...here, ['Load a save', () => {}]], done: () => playerScreen('Your save is on this laptop now.') }), { onFocus: say('Bring a game from another laptop here with its six-character code.') }),
+      player.name ? row('Forget me on this laptop', () => { player.forget(); drawHud(); playerScreen('This laptop no longer knows your name. Your save is still online under your code.'); }, { chev: false, onFocus: say('Takes your name off this laptop. The progress here stays, and nothing more is sent online.') }) : null,
+    ]),
+    desc,
+    box('Player summary', { kids: [subStrip('You'), kv('Name', player.name || 'Not set', true), kv('Save code', showCode(player.code) || 'None'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`),
+      subStrip('Your fastest saves'), ...(Object.keys(best).length ? MISSIONS.filter((m) => best[m.id]).map((m) => kv(m.who, clockText(best[m.id]))) : [kv('None yet', 'Save someone')]),
+      subStrip('Online'), kv('Status', player.name ? serverText() : 'Off. No name given')] }),
+  )], { backTo: back, tab: 'settings', say: 'Only a nickname, your levels and your times are kept online.' });
+}
+
 // ------------------------------------------------------------------ new game: mode, then who you are
 function modePick() {
   const d = { solo: ['Solo', 'You play one lead. The other follows your call: press Q to send them to a knot.', '/home/tile-story.jpg'],
@@ -312,17 +406,17 @@ function modePick() {
   const desc = box('Description', { text: [''], pic: d.solo[2], alt: '' });
   const showD = (k) => () => { desc.querySelector('.tx p').textContent = d[k][1]; desc.querySelector('.pic img').src = d[k][2]; };
   screen('newgame', [el('div', { class: 'cols' },
-    listCol([['Home', home], ['New game', modePick]], 'New game', [
+    listCol([['Home', home], ['New game', newGame]], 'New game', [
       row('Solo', () => { state.mode = 'solo'; leadPick(); }, { first: true, onFocus: showD('solo') }),
       row('Together', () => { state.mode = 'together'; together(); }, { onFocus: showD('together') }),
     ]),
     desc,
     box('Your game', { kids: [subStrip('Story'), kv('Opens on', 'The skywalk'), kv('First level', (openLevels()[0] || LEVELS[0]).name), subStrip('Progress'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`), kv('Levels open', `${openLevels().length} of ${MISSIONS.length}`)] }),
-  )], { backTo: home, tab: 'home', say: 'New game. Choose how you play.' });
+  )], { backTo: newGame, tab: 'home', say: player.name ? `New game. Choose how you play, ${player.name}.` : 'New game. Choose how you play.' });
 }
 
 // "Who are you": the last step of New game, and the first of Continue. `from` says where it came from and what Begin does.
-const NEW_GAME = { path: () => [['Home', home], ['New game', modePick]], backTo: () => modePick, label: 'Begin', begin: () => intro(() => start(firstLevel())) };
+const NEW_GAME = { path: () => [['Home', home], ['New game', newGame], ['Solo', modePick]], backTo: () => modePick, label: 'Begin', begin: () => intro(() => start(firstLevel())) };
 const continueFrom = (id) => ({ path: () => [['Home', home], ['Continue', () => leadPick(continueFrom(id))]], backTo: () => home, label: 'Continue', begin: () => start(id) });
 function leadPick(from) {
   if (!from || typeof from.begin !== 'function') from = NEW_GAME;
@@ -356,17 +450,20 @@ const leaveRoom = () => { if (lobbyRoom) { lobbyRoom.close(); lobbyRoom = null; 
 const serverText = () => (supabaseReady() ? 'Online' : 'This laptop only');
 const otherLead = (id) => (id === 'tanu' ? 'sam' : 'tanu');
 const leadName = (id) => LEADS.find((l) => l.id === id)?.name || id;
+// a player in a room: their own name with their lead beside it, or the lead alone when they gave no name
+const asLead = (name, id) => (name ? `${name} (${leadName(id)})` : leadName(id));
 function playRoom(code, role) { hide(); location.assign(`/skywalk.html?play&room=${code}&as=${role}&lead=${state.lead}`); }
 function together() {
   leaveRoom();
   state.mode = 'together';   // the corner says "Two" on the room screens, not "Solo"
-  const d = { host: 'You get a four-letter code. Read it out to your partner.', join: 'Type the four-letter code your partner reads out.' };
+  const d = { host: 'You get a four-letter code. Read it out to your partner.', join: 'Type the four-letter code your partner reads out.', name: 'Your partner sees this name in the room and on their screen while you play.' };
   const desc = box('Description', { text: [d.host], pic: '/home/tile-together.jpg', alt: 'Two people in the kitchen with the thread of light between them.' });
   const showD = (k) => () => { desc.querySelector('.tx p').textContent = d[k]; };
   screen('together', [el('div', { class: 'cols' },
-    listCol([['Home', home], ['Play together', together]], 'Room', [row('Host a room', host, { first: true, onFocus: showD('host') }), row('Join a room', join, { onFocus: showD('join') })]),
+    listCol([['Home', home], ['Play together', together]], 'Room', [row('Host a room', host, { first: true, onFocus: showD('host') }), row('Join a room', join, { onFocus: showD('join') }),
+      row('Your name', () => nameScreen({ renaming: true, next: together, back: together, path: [['Home', home], ['Play together', together], ['Your name', () => {}]] }), { value: player.name || 'Not set', onFocus: showD('name') })]),
     desc,
-    box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), kv('Here', '1'), subStrip('Level'), kv('Plays', 'The skywalk, then the kitchen'), subStrip('Server'), kv('Status', serverText())] }),
+    box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), kv('Here', '1'), kv('You', player.name || 'No name given'), subStrip('Level'), kv('Plays', 'The skywalk, then the kitchen'), subStrip('Server'), kv('Status', serverText())] }),
   )], { backTo: home, tab: 'together', say: 'Play together. Each of you opens the game on your own laptop.' });
 }
 function host() {
@@ -380,7 +477,7 @@ function host() {
   }, { first: true, chev: false });
   const begin = row('Start together', () => { if (!lobbyRoom?.here) return; store.set('lead', state.lead); lobbyRoom.send('go', { code }); setTimeout(() => playRoom(code, 'host'), 250); }, { disabled: true });
   const status = el('p', { class: 'room-status', 'aria-live': 'polite', text: 'Waiting for your partner to type the code.' });
-  const here = kv('Here', '1', true), you = kv('You', leadName(state.lead)), them = kv('Partner', leadName(otherLead(state.lead)));
+  const here = kv('Here', '1', true), you = kv('You', asLead(player.name, state.lead)), them = kv('Partner', leadName(otherLead(state.lead)));
   screen('host', [el('div', { class: 'cols' },
     listCol([['Home', home], ['Play together', together], ['Host', host]], 'Your room', [copy, begin, row('Start without them', () => { leaveRoom(); state.mode = 'solo'; leadPick(); })]),
     box('Room code', { text: [el('p', { class: 'code', text: code, 'aria-label': `Room code ${code.split('').join(' ')}` }), status] }),
@@ -389,13 +486,16 @@ function host() {
   const setHere = (on) => {
     here.querySelector('b, strong, span:last-child').textContent = on ? '2' : '1';
     begin.disabled = !on;
-    status.textContent = on ? 'Your partner is in. Start when you are both ready.' : 'Waiting for your partner to type the code.';
-    ticker.textContent = on ? 'Your partner is in.' : 'Waiting for your partner.';
+    const pn = on ? cleanName(lobbyRoom?.partner?.name) : '';
+    them.lastChild.textContent = asLead(pn, otherLead(state.lead));
+    status.textContent = on ? `${pn || 'Your partner'} is in. Start when you are both ready.` : 'Waiting for your partner to type the code.';
+    ticker.textContent = on ? `${pn || 'Your partner'} is in.` : 'Waiting for your partner.';
     if (on) begin.focus();
   };
   openRoom(code, 'host').then((r) => {
     lobbyRoom = r; r.hello({ lead: state.lead, code });
     r.onPartner(setHere);
+    r.on('hi', (h) => { if (r.here && h?.name) setHere(true); });   // their name can arrive a moment after they do
   }).catch(() => { status.textContent = 'Could not reach the room server. Check the internet, or play solo.'; });
 }
 function join() {
@@ -426,7 +526,8 @@ function join() {
         // (for this room only: backing out gives you your own lead again, and it stays the one the menu remembers)
         if (!ownLead) ownLead = state.lead;
         state.lead = otherLead(h.lead); drawHud();   // the corner names the lead you were just given
-        msg.replaceChildren(el('b', { text: `In the room. You are ${leadName(state.lead)}.` }), ` Your partner plays ${leadName(h.lead)} and starts the night.`);
+        const pn = cleanName(h.name);
+        msg.replaceChildren(el('b', { text: `In the room${player.name ? `, ${player.name}` : ''}. You are ${leadName(state.lead)}.` }), ` ${pn || 'Your partner'} plays ${leadName(h.lead)} and starts the night.`);
       });
       r.onPartner((on) => { if (!on) msg.replaceChildren(el('b', { text: 'Your partner left the room.' }), ' Wait for them, or play solo.'); });
       r.on('go', () => playRoom(code, 'guest'));
@@ -450,7 +551,19 @@ function missions() {
     info.replaceChildren(
       el('div', { class: 'hd' }, el('span', { text: 'Level info' })), subStrip(m === ENDING ? 'The ending' : `Level ${m.id}`),
       kv('Place', m.name), kv('Person', m.who), kv('Clock', m.time), kv('Status', why(m), true),
-      subStrip('The thread'), el('div', { class: 'tx' }, el('p', { text: m.text })), isOpen(m) ? picEl(m.img, m.name) : null);
+      subStrip('The thread'), el('div', { class: 'tx' }, el('p', { text: m.text })), ...(m !== ENDING && m.built ? fastest(m) : []), isOpen(m) ? picEl(m.img, m.name) : null);
+  };
+  // the fastest saves of the level in focus, from every named player (src/net/player.js); your own best sits under them
+  let boardFor = null;
+  const fastest = (m) => {
+    const list = el('div', { class: 'board' }, kv('Fastest saves', 'Looking'));
+    boardFor = m.id;
+    player.board(m.id).then((rows) => {
+      if (boardFor !== m.id || !list.isConnected) return;
+      list.replaceChildren(...(rows.length ? rows.map((r, i) => kv(`${i + 1}. ${r.name}${r.coop ? ' (together)' : ''}`, clockText(r.secs), r.name === player.name)) : [kv('Nobody yet', 'Be the first')]));
+    }).catch(() => { if (boardFor === m.id && list.isConnected) list.replaceChildren(kv('Not reachable', 'Offline')); });
+    const mine = player.best[m.id];
+    return [subStrip('Fastest saves'), list, mine ? kv(player.name ? `${player.name}, your best` : 'Your best', clockText(mine), true) : null];
   };
   // from the pause screen a level opens on a fresh page, so the one being played is freed
   const go = (m) => () => {
@@ -470,7 +583,7 @@ function missions() {
     el('section', { class: 'table' },
       el('div', { class: 'hd' }, el('span', { text: 'Levels' }), el('small', { text: selectOpen() ? 'Every level is open. Start where you like' : 'Beat one level and every level opens' })),
       head, rows,
-      el('div', { class: 'ft' }, el('span', { text: `${openLevels().length} of ${MISSIONS.length} open` }), el('span', { text: `${savedCount()} saved` }))),
+      el('div', { class: 'ft' }, el('span', { text: `${openLevels().length} of ${MISSIONS.length} open` }), el('span', { text: player.name ? `${player.name}: ${savedCount()} saved` : `${savedCount()} saved` }))),
     info,
   )], { backTo: back, tab: 'missions', say: 'One mission. Six levels, one tower, one night.' });
 }
@@ -546,6 +659,7 @@ function settingsScreen(focusKey = 'master') {
   screen('settings', [el('div', { class: 'cols' },
     listCol([['Home', back], ['Settings', () => settingsScreen()]], 'General', [...rows,
       row('Keys', () => keysScreen(), { value: changedKeys() ? `${changedKeys()} changed` : 'Change', onFocus: () => { cur = 'keys'; desc.querySelector('.tx p').textContent = 'Choose your own keys for walking, Use, Send your partner and Try again.'; desc.classList.remove('sampling'); for (const o of rows) o.removeAttribute('aria-current'); drawSum(); } }),
+      row('Player', () => playerScreen(), { value: player.name || 'No name', onFocus: () => { cur = 'player'; desc.querySelector('.tx p').textContent = 'Your name, your save code, and loading a save from another laptop.'; desc.classList.remove('sampling'); for (const o of rows) o.removeAttribute('aria-current'); drawSum(); } }),
       row('Reset all', () => { Object.assign(settings, DEFAULTS, { keys: {} }); step(SETTINGS[0], 0); settingsScreen(); }, { chev: false })]),
     desc, sum,
   )], { backTo: back, tab: 'settings', hints: [['Up Down', 'Move'], ['Left Right', 'Change']], say: 'Settings are saved on this laptop as you change them.' });
@@ -662,6 +776,7 @@ function pause() {
   };
   const tally = el('div', { class: 'tally' },
     el('div', { class: 't' }, kbd(String(m.id)), `Level. ${m.name}`),
+    player.name ? el('div', { class: 'n who' }, el('span', { text: 'Playing' }), el('span', { text: player.name })) : null,
     el('div', { class: 'n' }, el('span', { text: 'Saved' }), el('span', { text: String(savedCount()) })),
     el('div', { class: 'n' }, el('span', { text: 'In progress' }), el('span', { text: '1' })),
     el('div', { class: 'n' }, el('span', { text: 'Still to come' }), el('span', { text: String(MISSIONS.length - savedCount() - 1) })));

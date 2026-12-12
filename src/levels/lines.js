@@ -14,7 +14,7 @@ export function turn(x) {
 }
 
 export function linesOf(cfg) {
-  const out = [], who = cfg.who?.id, leads = ['sam', 'tanu'];
+  const out = [], leads = ['sam', 'tanu'], duo = cfg.who?.id === 'partner', who = duo ? null : cfg.who?.id;   // in the finale the one in danger is the other lead
   const add = (speakers, x, mood) => { for (const text of variants(x)) for (const speaker of speakers) out.push({ speaker, text, mood, level: cfg.id }); };
   const K = cfg.talk;
   if (K && who) {
@@ -23,6 +23,6 @@ export function linesOf(cfg) {
     for (const [say, reply] of K.bad) { add(leads, say, 'scared'); add([who], reply, 'calm'); }
   }
   for (const s of cfg.saves || []) add(leads, s.say, 'shaken');
-  if (who) for (const l of Object.values(cfg.text?.after || {})) add([who], l, 'calm');
+  if (who || duo) for (const l of Object.values(cfg.text?.after || {})) add(duo ? leads : [who], l, duo ? 'shaken' : 'calm');
   return out;
 }
