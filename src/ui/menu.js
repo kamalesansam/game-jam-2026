@@ -10,7 +10,7 @@ import { makeLiveLobby } from './lobby3d.js';
 // a level page records that by adding its id to localStorage 'bat.saved' (a JSON array). ?all opens every built level.
 const LEVELS = [
   { id: 1, name: 'The skywalk', who: 'Four strangers', time: '11:10 PM', built: true, page: '/skywalk.html?play', img: '/home/lobby/lobby-empty-1680.jpg', text: 'A bolt, a pebble and one hairline crack. The span is about to go with four people on it.' },
-  { id: 2, name: 'The cafe kitchen', who: 'Grace', time: '11:20 PM', built: true, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
+  { id: 2, name: 'The cafe kitchen', who: 'Grace', time: '11:20 PM', built: true, page: '/?level=2', pageCheck: false, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
   { id: 3, name: 'The gym', who: 'Joel', time: '11:31 PM', built: false, img: '/home/tile-howto.jpg', text: 'Not built yet.' },
   { id: 4, name: 'The car park', who: 'Frank', time: '11:42 PM', built: false, img: '/home/tile-missions.jpg', text: 'Not built yet.' },
   { id: 5, name: 'The studio', who: 'Claire', time: '11:53 PM', built: false, img: '/home/tile-missions.jpg', text: 'Not built yet.' },
@@ -22,7 +22,7 @@ const ALL_OPEN = new URLSearchParams(location.search).has('all');
 for (const l of LEVELS) Object.defineProperty(l, 'open', { get: () => l.built && (ALL_OPEN || LEVELS.every((p) => p.id >= l.id || !p.built || doneLevels().includes(p.id))) });
 // a level with its own page counts as built only when that page is really there: a missing page falls back to the menu,
 // which looked like Start doing nothing. The page names its own script, so the check is exact.
-for (const l of LEVELS) if (l.page) {
+for (const l of LEVELS) if (l.page && l.pageCheck !== false) {
   l.built = false;
   fetch(l.page, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => { l.built = /skywalk-main|data-level/.test(t); })
     .catch(() => {}).finally(() => { if (!root.hidden && state.tab === 'home') home(); });
@@ -498,7 +498,7 @@ function pause() {
     ['restart', 'Restart the level', 'Game', () => { const g = window.__game; leavePause(); hide(); g?.mission?.stop?.(); g?.walk?.(); }],
     ['settings', 'Settings', 'Options', () => settingsScreen()],
     ['howto', 'How to play', 'Options', () => howTo()],
-    ['quit', 'Quit to home', 'Game', () => { leavePause(); show(); }],
+    ['quit', 'Quit to home', 'Game', () => { leavePause(); if (goLevel) location.assign('/'); else show(); }],   // a level page frees its level by leaving
   ];
   const wheel = el('div', { class: 'wheel' });
   const label = el('div', { class: 'label' }, el('small'), el('b'));
@@ -567,11 +567,18 @@ function start(id) {
   }
   store.set('progress', { mission: id });
   const level = LEVELS.find((l) => l.id === id);
-  if (level?.page) { hide(); location.assign(level.page); return; }   // a level with its own page: it starts itself on Enter
+  // each level loads on its own page (finished levels are freed); on that page already, it is the start card below
+  const here = level?.page && new URL(level.page, location.href).search === location.search && new URL(level.page, location.href).pathname === location.pathname;
+  if (level?.page && !here) { hide(); location.assign(level.page); return; }
   hide();
   // walk() captures the mouse, so it has to run inside a click or key press
   const card = el('div', { id: 'begin' }, el('button', { type: 'button', text: 'Click to begin' }));
-  card.querySelector('button').addEventListener('click', () => { card.remove(); g.walk(); }, { once: true });
+  const btn = card.querySelector('button');
+  btn.addEventListener('click', () => {
+    const game = window.__game;
+    if (!game) { btn.textContent = 'Still loading. Click again in a moment.'; return; }   // a level page can be faster than its level
+    card.remove(); game.walk();
+  });
   document.body.append(card);
   card.querySelector('button').focus();
 }
@@ -641,11 +648,11 @@ const goLevel = Number(new URLSearchParams(location.search).get('level'));
   show();
   // the live lobby starts loading once the game is in; until it draws its first frame, the pictures show
   // the live lobby is on: Sam approved its two avatars as they are (2026-12-12). ?still shows the Blender pictures instead.
-  if (!new URLSearchParams(location.search).has('still')) {
+  if (!new URLSearchParams(location.search).has('still') && !goLevel) {   // a level page never builds the lobby
     live = makeLiveLobby(lobbyEl, { reduced });
     live?.onChange(() => lobbyEl.classList.toggle('live-on', !!(live.ready() && live.hasLead() && !live.failed)));
     live?.loaded.then(() => { if (state.tab === 'home' && !root.hidden && !root.classList.contains('behind')) { live.wanted = true; live.setLead(state.lead); live.start(); } });
   }
-  const l = LEVELS.find((x) => x.id === goLevel && !x.page);
-  if (l && l.open) start(l.id);
+  const l = LEVELS.find((x) => x.id === goLevel);
+  if (l && l.built) start(l.id);   // the menu checked it was open before sending the player here
 });
