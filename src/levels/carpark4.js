@@ -38,7 +38,7 @@ export default {
     },
   },
   tasks: {
-    lever: { type: 'skill', kind: 'The small push', name: 'Lever the van up so the chock goes in', short: 'the lever', label: 'Steel pipe', what: 'lever the van up', at: [1.0, 0.6, -1.05], stand: [1.45, 0, -1.05], reach: 1.4, kills: 'a' },
+    lever: { type: 'skill', kind: 'The small push', name: 'Lever the van up so the chock goes in', short: 'the lever', label: 'Steel pipe', what: 'lever the van up', at: [0.3, 0.3, -1.05], stand: [1.5, 0, -0.35], reach: 1.4, kills: 'a' },
     sign: { type: 'carry', kind: 'An object', name: 'Stand the wet-floor sign by the valve', short: 'the sign', label: 'Wet-floor sign', what: 'wet-floor sign', prop: 'wet_sign', to: [-7.55, 0, 2.15], kills: 'root', sound: 'slide' },
     lock: { type: 'press', kind: 'An action', name: 'Throw the barrier\'s manual lock', short: 'the lock', label: 'Barrier lock', what: 'throw the barrier\'s lock', at: [7.4, 1.0, 3.35], stand: [8.0, 0, 3.95], kills: 'b', sounds: ['switch', 'locked'] },
     frank: { type: 'talk', kind: 'A character', name: 'Get Frank out of the booth', short: 'Frank', label: 'Frank', kills: 'away' },
@@ -163,9 +163,9 @@ export default {
     // Push down on the far end. Too far from the van and you cannot move it; too close and it barely lifts. Find the
     // spot where one person's weight lifts a van just enough for Tanu to kick the chock in square.
     const LV = { load: [-1.4, -1.05], len: 2.4, y0: 0.1, top: 0.2, push: 75, van: 650, travel: 0.62, need: 0.045, dL: 0.75 };
-    const steelM = new THREE.MeshStandardMaterial({ color: 0x6d7177, metalness: 0.9, roughness: 0.35 });
+    const steelM = new THREE.MeshStandardMaterial({ color: 0xc4c8ce, metalness: 0.7, roughness: 0.3, emissive: new THREE.Color(0.05, 0.05, 0.06) });
     const lvPivot = new THREE.Group(); room.group.add(lvPivot);
-    const lvPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, LV.len, 14), steelM);
+    const lvPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, LV.len, 14), steelM);
     lvPipe.rotation.z = Math.PI / 2; lvPipe.castShadow = true; lvPivot.add(lvPipe);
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.3, 14), new THREE.MeshStandardMaterial({ color: 0xd2a514, roughness: 0.6 }));
     grip.rotation.z = Math.PI / 2; lvPivot.add(grip);
@@ -207,7 +207,7 @@ export default {
         const pushing = c.input.down('KeyE');
         if (!pushing) {
           const dir = (c.input.down('KeyW') ? -1 : 0) + (c.input.down('KeyS') ? 1 : 0);   // W: toward the van
-          if (dir && lv.p < 0.01) { lv.dL = THREE.MathUtils.clamp(lv.dL + dir * 0.28 * dt, 0.1, 1.2); lv.scrape -= dt; if (lv.scrape <= 0) { lv.scrape = 0.35; c.sound.play('slide', 0.2); } }
+          if (dir && lv.p < 0.01) { lv.dL = THREE.MathUtils.clamp(lv.dL + dir * 0.28 * dt, 0.1, 1.2); lv.scrape -= dt; if (lv.scrape <= 0) { lv.scrape = 0.35; c.sound.play('slide', 0.2); } c.ui.say('Slide the block until both bars turn green, then hold E.'); }
           lv.p = Math.max(0, lv.p - dt * 1.2);
         } else {
           if (!lv.tried) { lv.tried = 1; c.player.play('reach', { once: true }); }

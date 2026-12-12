@@ -133,7 +133,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     for (const t of tasks) if (st.done[t.id]) { if (t.kills) cut[t.kills] = true; if (t.type === 'carry') cut.moved.add(t.prop); }
     return cut;
   }
-  const isSaved = (cut) => cut.root || (cut.a && cut.b) || cut.away;
+  const isSaved = (cut) => (cfg.rule ? cfg.rule(cut) : cut.root || (cut.a && cut.b) || cut.away);
 
   function resetWorld() {
     st.done = {}; st.carry = null; closeChat(); st.saved = false; st.awayPath = null; st.cut = NONE;
@@ -162,6 +162,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     st.phase = 'film'; panel.hidden = true; hud.show(false); talk.show(false);
     place(); player.root.visible = partner.root.visible = false; lastT = -1;
     sound.unlock(); await sound.ready(); if (cfg.beds) for (const b of cfg.beds) sound.bed(b, true);
+    try { renderer.compile(scene, camera); } catch { /* best effort: avoids a hitch on the first wide shot */ }
     await cinema.play(pace([...chain.film, card(), { ...chain.film[1], sounds: ['rewind'], chain: [0, 0], caption: cfg.text.back }]), { pose: (t) => poseAt(t, NONE) });
     chain.pose(-1, NONE); bursts.clear();
     player.root.visible = partner.root.visible = true;
@@ -179,7 +180,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     if (phase === 'saved') {
       sound.play('saved');
       const pay = !st.savedPaid, plus = pay ? ' +50 coins.' : '';
-      const how = st.cut.root ? 'root' : st.cut.a && st.cut.b ? 'strands' : 'away';
+      const how = st.cut.root ? 'root' : (cfg.rule ? st.cut.a || st.cut.b : st.cut.a && st.cut.b) ? 'strands' : 'away';
       hud.result(cfg.text.saved[how][0], cfg.text.saved[how][1] + plus);
       if (pay) { st.savedPaid = true; coins.add(50, `${cfg.name} saved`); }
       st.saved = true; drawPanel();
@@ -343,11 +344,15 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     return cfg.text.hint;
   }
 
+  const tmpEye = new THREE.Vector3();
   function frame(dt, time) {
     hud.tick(dt, tmp);
     bursts.update(dt * (cinema.active ? 1 : play.timeScale));
     if (slowUntil && performance.now() > slowUntil) { slowUntil = 0; play.timeScale = 1; }
     for (const sk of Object.values(chain.skills || {})) if (sk.frame) sk.frame(dt, time, st.skill && st.skill.sk === sk);
+    if (chain.frame) chain.frame(dt, time, { phase: st.phase, done: st.done, who, skill: !!st.skill });
+    // a lead standing right on the camera fills the screen: hide them while they are that close
+    if (st.phase !== 'film' && st.phase !== 'off') for (const a of [player, partner]) { const d = camera.position.distanceTo(tmpEye.set(a.pos.x, a.pos.y + 1.0, a.pos.z)); a.root.visible = d > 1.0; }
     if (!st.paused) talk.tick(dt);
     if (cinema.active) return;
     const read = st.phase === 'read';

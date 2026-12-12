@@ -9,7 +9,7 @@ import { makeChainLevel } from './levels/chainlevel.js';
 import { showChapter } from './story/intro.js';
 // the chapter card before each vision (src/story/intro.js), the same as every other chapter
 const CHAPTERS = {
-  gym: { n: 3, title: 'The gym', tasks: 'Push the heavy bag in time with its swing, move the flask, pull a plug, and get Joel off the platform.' },
+  gym: { n: 3, title: 'The bench', tasks: 'Clip the collar back on, turn his phone face down, set the safety arms, or talk Joel off the bench.' },
   carpark: { n: 4, title: 'The car park', tasks: 'Stand a sign by the valve, lever the van up so its chock goes in, lock the barrier, and get Frank out of the booth.' },
   studio: { n: 5, title: 'The studio', tasks: 'Route the rolling coaster into the ice, shut the boiling tap, tie off the blind cord, and get Claire away from the table.' },
 };

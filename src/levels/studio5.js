@@ -107,7 +107,7 @@ export default {
       [T.freeze - 0.08, (cut) => { if (falls(cut)) { kit.sound.play('crash'); kit.bursts.impact(at([0.4, 0.5, -0.6]), 1.3); } }],
     ];
     const film = [
-      { dur: 1.2, lens: 24, chain: [-0.3, 0], cam: { pos: [-4.4, 1.55, 3.6], look: [0.6, 1.8, -1.6] }, shake: 0.015, sounds: ['bang'], caption: 'A vision. 11:20 PM, the studio on the top floor.' },
+      { dur: 1.2, lens: 28, chain: [-0.3, 0], cam: { pos: [-1.2, 1.7, 3.0], look: [0.4, 1.4, -1.2] }, to: { pos: [-1.0, 1.7, 2.8], look: [0.4, 1.4, -1.2] }, sounds: ['bang'], caption: 'A vision. 11:20 PM, the studio on the top floor.' },
       { dur: 1.8, lens: 50, chain: [0, 0.2], cam: { pos: [0.4, 1.55, -2.0], look: [0.4, 1.3, -0.15] }, to: { pos: [0.4, 1.55, -1.9], look: [0.4, 1.3, -0.15] }, caption: 'Claire, bent over her notes at the low table.' },
       { dur: 2.2, lens: 85, chain: [T.coaster, T.panel], ease: 'ramp', cam: { pos: [-1.7, 1.05, 0.2], look: [-2.35, 0.7, -0.2] }, sounds: ['drop'], caption: 'It starts with a coaster, one millimetre over the edge of the bar. The pipes knock.' },
       { dur: 1.6, lens: 35, chain: [T.blinds, T.blinds + 1.2], cam: { pos: [0.0, 1.6, 1.0], look: [5.0, 1.8, -1.6] }, sounds: ['slide'], caption: 'It lands on the floor panel. The night scene runs: every blind comes down.' },
@@ -191,6 +191,7 @@ export default {
     };
     const route = {
       walk: true,
+      set(states) { states.forEach((v, i) => { GUIDES[i].state = v; }); placeGuides(); },   // test hook
       reset() { rt.run = null; rt.x = START; rt.t = 0; rt.after = 0; rt.won = 0; rt.tries = 0; for (const g of GUIDES) g.state = 0; placeGuides(); for (const b of bottles) { b.position.copy(b.userData.rest); b.rotation.set(0, 0, 0); } reset('coaster'); },
       enter(c) { c.ui.show('Route the coaster', 'Look at a spoon, straw or stirrer and press E to turn it. T: Tanu knocks the pipe. Q steps away.'); c.ui.say('The knock will send the coaster rolling west along the bar. Make it end in the ice bucket.'); },
       exit(c) { for (const g of GUIDES) g.mesh.material.emissive.setRGB(0, 0, 0); if (!rt.won) { rt.run = null; reset('coaster'); } void c; },

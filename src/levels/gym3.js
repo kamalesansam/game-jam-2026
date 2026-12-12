@@ -1,22 +1,34 @@
 import * as THREE from 'three';
 
-// Level 3. The gym, ninth floor, 11:16 PM. Joel. Design: docs/superpowers/specs/2026-12-12-levels-deaths-and-chains.md, level 3.
-// The chain: a cotter pin drops out of the parked weight stack. The stack slams, the cable whips, the handle bats the
-// medicine ball under the running treadmill, which jams and bucks. Two strands then:
-//   a  the bucking walks Joel's steel flask off the console; it rolls a line of water under the ring light, which falls
-//      into it live: a dead short
-//   b  the jammed motor pulls four times its current into the stuck main breaker
-// Either one slams the breaker, the air handler restarts with a thump, and the light rail's worn fixings walk out over
-// the platform where Joel is training.
+// Level 3. The gym, ninth floor, 11:16 PM. Joel. Chapter III, "The bench".
+// The chain: Joel benches alone, earbuds in, no spotter. One spring collar (a 30 g clip) is lying on the floor, so the
+// plates on the left of his bar creep out a few millimetres with every rep. On a late rep his phone lights up beside
+// his head; he turns to look, the bar dips left, the loose plates slide off, the bar see-saws, and the heavy side comes
+// down across his throat. The safety arms are in the lowest hole, where he left them after squats, too low to catch it.
+// Small things that stop it:
+//   root  clip the collar back on: the plates cannot move
+//   a     turn his phone face down: he never looks away, finishes the set and racks the bar
+//   b     set the safety arms at the right height (the gym's skill): the bar lands on steel, not on Joel
+//   away  talk him off the bench
+// Any one of them is enough (rule below).
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const span = (t, a, b) => clamp01((t - a) / (b - a));
 const ease = (k) => k * k * (3 - 2 * k);
 const fall = (k) => k * k;
-const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
 const V = (a) => new THREE.Vector3().fromArray(a);
+const lerp = THREE.MathUtils.lerp;
 
-// The rack GLB came apart in conversion (every mesh was rescaled on its own, so the dumbbells float through the
-// shelves). Build a clean two-tier rack with graded hex dumbbells in its place.
+// The bench station (flat_bench at -0.5, 0, 2.55 carries its own uprights). Heights are bar centres.
+const B = {
+  x: -0.47, z: 2.24,          // the bar's centre over Joel's chest
+  hooks: 0.81, top: 1.16, chest: 0.68, throat: 0.53,
+  pad: 0.47,                  // the bench pad's top
+  half: 1.1, sleeve: 0.66,    // half the bar's length; where the sleeves start
+  pinX: 0.58, pinZ: [1.86, 2.7], holes: Array.from({ length: 18 }, (_, i) => 0.26 + i * 0.04),
+  pinOk: [0.55, 0.665],       // where the top of a safety arm has to be: under the rep, over his throat
+};
+const pinTop = (h) => h + 0.025;
+const pinGood = (h) => pinTop(h) >= B.pinOk[0] && pinTop(h) <= B.pinOk[1];
 function rebuildRack(room) {
   const prop = room.props.dumbbell_rack; if (!prop || prop.userData.rebuilt) return;
   prop.userData.rebuilt = true;
@@ -59,218 +71,310 @@ function rebuildRack(room) {
   }
 }
 
-// The gym's own skill: the heavy bag. A swing is built from small pushes, each one given just as the bag comes back to
-// you and turns. Push at the wrong moment and it fights you. Five or six good ones and its swing reaches the treadmill's
-// red stop button and smashes it in: the treadmill is dead before the night starts, so the ball has nothing to jam.
-const BAG = { pivot: [-0.55, 3.55, -2.95], length: 2.3, hit: -0.35, push: 0.27 };
-
 export default {
-  id: 3, room: 'gym', place: 'the gym', person: 'joel', name: 'Joel', clip: 'reach',
-  at: [1.2, -0.1], face: [1.0, -0.7], away: [2.6, 3.1],
-  start: { a: [-3.1, 3.2], b: [-2.3, 3.4], look: [0.5, -1.5] },
-  cardCam: { pos: [-3.0, 1.6, 3.6], look: [0.6, 1.2, -1.2] },
-  card: ['11:16 PM. The gym, ninth floor.', 'Joel trains late with his music up. He has not looked up in an hour.'],
+  id: 3, room: 'gym', place: 'the gym', person: 'joel', name: 'Joel', clip: 'idle',
+  at: [B.x, B.z + 1.35], face: [B.x, B.z + 3], away: [-2.6, 3.4],
+  start: { a: [2.9, 2.9], b: [3.8, 2.5], look: [B.x, B.z] },
+  cardCam: { pos: [1.6, 1.5, 0.6], look: [B.x, 0.7, B.z] },
+  card: ['11:16 PM. The gym, ninth floor.', 'Joel is benching alone. Earbuds in, no spotter.'],
   cardLine: 'Level 3, 11:16 PM',
   beds: ['hum', 'rain'],
   read: 75,
+  // any one small thing is enough here: each one breaks the only chain there is
+  rule: (cut) => cut.root || cut.a || cut.b || cut.away,
   text: {
-    panel: 'A pin the size of a nail starts it. Each small thing you do is +20 coins. Enter lets the night run.',
+    panel: 'A 30-gram clip on the floor starts it. Each small thing you do is +20 coins. Enter lets the night run.',
     rescue: 'Joel walks out of the gym',
-    hint: 'Look for the glowing labels: the heavy bag, the flask, the plug, the breaker and Joel.',
+    hint: 'Look for the glowing labels: the collar, his phone, the safety arms and Joel.',
     back: 'Snap back. 11:16 PM. It has not happened yet.',
-    miss: 'The rail came down on Joel.',
+    miss: 'The bar came down on Joel.',
     saved: {
-      root: ['Joel never looked up.', 'The bag had already stopped the treadmill. The ball just bumped it.'],
-      strands: ['Joel blamed the tripod.', 'No short, no surge. The breaker held.'],
-      away: ['Joel was at the door.', 'The rail came down on an empty platform.'],
+      root: ['Joel finished his set.', 'The collar held the plates. He never knew they could move.'],
+      strands: ['Joel finished his set.', 'The bar never reached him.'],
+      away: ['Joel was by the door.', 'The bench stayed empty.'],
     },
   },
   tasks: {
-    bag: { type: 'skill', kind: 'The small push', name: 'Swing the heavy bag into the stop button', short: 'the bag', label: 'Heavy bag', what: 'push the heavy bag in time with its swing', at: [0.05, 1.25, -2.95], stand: [0.6, 0, -2.6], reach: 1.4, kills: 'root' },
-    flask: { type: 'carry', kind: 'An object', name: 'Take Joel\'s flask off the treadmill', short: 'the flask', label: 'Steel flask', what: 'steel flask', prop: 'flask', to: [-1.9, 0, 2.7], kills: 'a', sound: 'tray' },
-    plug: { type: 'press', kind: 'An action', name: 'Unplug the ring light', short: 'the plug', label: 'Ring light plug', what: 'pull the ring light\'s plug', at: [4.92, 0.32, -2.55], stand: [4.22, 0, -2.55], kills: 'a', sounds: ['cut'] },
-    breaker: { type: 'press', kind: 'An action', name: 'Free the stuck breaker', short: 'the breaker', label: 'Main breaker', what: 'work the stuck breaker free', at: [4.98, 1.45, 1.7], stand: [4.23, 0, 1.7], kills: 'b', sounds: ['switch', 'locked'] },
-    joel: { type: 'talk', kind: 'A character', name: 'Talk Joel off the platform', short: 'Joel', label: 'Joel', kills: 'away' },
+    collar: { type: 'press', kind: 'An object', name: 'Clip the collar back on the bar', short: 'the collar', label: 'Spring collar', what: 'clip the collar onto the bar', at: [B.x - 0.78, B.hooks, B.z], stand: [B.x - 0.95, 0, B.z + 0.75], reach: 1.5, kills: 'root', sounds: ['locked'] },
+    phone: { type: 'press', kind: 'An object', name: 'Turn Joel\'s phone face down', short: 'the phone', label: 'Joel\'s phone', what: 'turn the phone face down', at: [B.x + 0.92, 0.02, 1.72], stand: [B.x + 1.35, 0, 1.4], reach: 1.4, kills: 'a', sounds: ['tray'] },
+    pins: { type: 'skill', kind: 'The small push', name: 'Set the safety arms', short: 'the safety arms', label: 'Safety arms', what: 'set the safety arms at the right height', at: [B.x + B.pinX, 0.5, B.z + 0.2], stand: [B.x + 1.15, 0, B.z + 0.55], reach: 1.5, kills: 'b' },
+    joel: { type: 'talk', kind: 'A character', name: 'Talk Joel off the bench', short: 'Joel', label: 'Joel', kills: 'away' },
   },
   talk: {
-    open: ['Hey. Give me two more sets, I am nearly done.', 'That treadmill has been running on its own all night.', 'Mind the flask, it is open.', 'Did the lights just flicker?'],
+    open: ['One more set. I am going for a new best.', 'Spotter? Nah, I do this every night.', 'Do not touch the music, it is my zone.', 'If my phone goes, ignore it.'],
     good: ['Joel, the night desk is calling for you. Something about your car.', 'My car? Ugh. Fine, I will go see.'],
-    bad: [['Joel, the ceiling is about to fall on you!', 'Sure it is. Two more sets.'], ['Nice form.', 'Thanks. Now let me finish.'], ['Can I borrow your flask?', 'Get your own water.'], ['We saw the future. Move.', 'You two need sleep.']],
+    bad: [['Joel, that bar is going to kill you!', 'It is a hundred kilos, I have done it a hundred times.'], ['Nice form.', 'Thanks. Now let me finish.'], ['Can I work in?', 'After this set.'], ['We saw the future. Get up.', 'You two need sleep.']],
     after: 'Desk says it was nothing. I will wait by the door till you two are done.',
   },
   say: {
-    intro: (p, q) => [[p, 'The gym. Same vision: a pin, a ball, a treadmill, and the rail comes down on Joel.'], [q, 'Everything here starts with that tiny pin.'],
-      [p, 'Then small things stop it. That heavy bag hangs right by the treadmill\'s stop button.'], [q, 'Seventy-five seconds. Go.']],
-    bag: (p, q) => [[q, 'Little pushes, and it smashed the stop button!'], [p, 'Treadmill is dead. Nothing for the ball to jam.']],
-    flask: (p, q) => [[q, 'No flask, no water under that ring light.']],
-    plug: (p, q) => [[p, 'Ring light is unplugged. If it falls, it falls dark.']],
-    breaker: (p, q) => [[q, 'Breaker is free. It will trip clean now, no slam.']],
-    joel: (p, q) => [[q, 'He is off the platform.']],
+    intro: (p, q) => [[p, 'The gym. Joel benches alone, and the bar comes down on his throat.'], [q, 'And it all starts with that little clip on the floor.'],
+      [p, 'So the fixes are small too. A clip, a phone, two steel pins.'], [q, 'Seventy-five seconds. Go.']],
+    collar: (p, q) => [[q, 'Collar is on. Those plates are not going anywhere.']],
+    phone: (p, q) => [[p, 'Phone is face down. Nothing to look at.']],
+    pins: (p, q) => [[q, 'Safety arms are set. If the bar drops, it lands on steel.'], [p, 'Two pins in the right holes.']],
+    joel: (p, q) => [[q, 'He is off the bench.']],
     saved: {
-      root: (p, q, w) => [[w, 'Did the stack just drop? Weird.'], [p, 'Just the pin, Joel. All fine.'], [q, 'A few small pushes. That is all it took.']],
-      strands: (p, q, w) => [[w, 'Who knocked my tripod over?'], [q, 'It was like that when we came in.'], [p, 'The thread is still moving. Downstairs.']],
-      away: (p, q, w) => [[w, 'What was that crash?!'], [p, 'The light rail. You were not under it.'], [q, 'Next time we stop it sooner.']],
+      root: (p, q, w) => [[w, 'New best! Did you see that?'], [p, 'We saw it.'], [q, 'One little clip. That is all it ever was.']],
+      strands: (p, q, w) => [[w, 'That was close. Good thing the arms were up.'], [q, 'Good thing.'], [p, 'The thread is going down. Next floor.']],
+      away: (p, q, w) => [[w, 'False alarm, the desk says.'], [p, 'Better safe.'], [q, 'Next time we stop it sooner.']],
     },
-    miss: (p, q) => [[q, 'Too late. The rail came down.'], [p, 'Again. Stop it small this time.']],
+    miss: (p, q) => [[q, 'Too late. The bar came down.'], [p, 'Again. Stop it small this time.']],
   },
   next: '/level.html?room=carpark&play',
 
   make(room, kit) {
     rebuildRack(room);
-    const P = room.props, rest = {};
-    for (const n of ['medicine_ball', 'flask', 'ring_light', 'treadmill', 'track_spot_0', 'track_spot_1', 'track_spot_2', 'lat_pulldown']) if (P[n]) rest[n] = { p: P[n].position.clone(), q: P[n].quaternion.clone() };
-    const reset = (n) => { const o = P[n], r = rest[n]; if (o && r) { o.position.copy(r.p); o.quaternion.copy(r.q); } return o; };
-    const tilt = (o, axis, a) => { if (o) o.rotateOnWorldAxis(axis, a); };
-    const lights = Object.values(room.lights), base = lights.map((l) => l.color.clone()), red = new THREE.Color(1, 0.06, 0.04);
-    const T = { pin: 0, stack: 0.6, ball: 0.7, tread: 1.6, flask: 2.2, tripod: 5.0, plug: 5.8, breaker: 5.9, rail: 6.9, freeze: 7.4 };
-    // the water line behind the rolling flask
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.22), new THREE.MeshStandardMaterial({ color: 0x0b0f14, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.75 }));
-    water.rotation.x = -Math.PI / 2; water.position.y = 0.006; water.visible = false; room.group.add(water);
-    const falls = (cut) => !cut.root && !(cut.a && cut.b);
-    function pose(t, cut) {
-      const flaskHere = !cut.moved.has('flask');
-      const shake = t > T.stack && t < T.stack + 0.4 ? Math.sin(t * 90) * 0.01 : 0;
-      const lp = reset('lat_pulldown'); if (lp) lp.position.x += shake;
-      const ball = reset('medicine_ball');
-      if (ball && t > T.ball) {
-        const k = ease(span(t, T.ball, T.tread));
-        ball.position.lerpVectors(rest.medicine_ball.p, cut.root ? V([-2.3, 0, -1.95]) : V([-2.6, 0, -1.8]), k);
-        if (cut.root && t > T.tread) ball.position.z += 0.25 * ease(span(t, T.tread, T.tread + 0.8));   // it bumps the dead machine and rolls back
-        tilt(ball, X, -k * 9);
+    const P = room.props;
+    // the bench's own barbell is part of its model: hide it, the bar here is built to move
+    if (P.bench_press) P.bench_press.traverse((o) => { if (/barbell/i.test(o.name)) o.visible = false; });
+    const steel = new THREE.MeshStandardMaterial({ color: 0x9a9fa6, metalness: 1, roughness: 0.3 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x1c1e22, metalness: 0.6, roughness: 0.45 });
+    const rubber = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.8 });
+    const cyl = (r, l, m, seg = 24) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, seg), m); o.rotation.z = Math.PI / 2; o.castShadow = true; return o; };
+
+    // the bar, the plates (2 x 20 kg, 1 x 10 kg a side) and the collars
+    const bar = new THREE.Group(); room.group.add(bar);
+    bar.add(cyl(0.014, B.sleeve * 2, steel, 12));
+    for (const s of [-1, 1]) { const sl = cyl(0.025, B.half - B.sleeve, steel, 16); sl.position.x = s * (B.half + B.sleeve) / 2; bar.add(sl); }
+    const plateSet = (side) => { const g = new THREE.Group(); [[0.225, 0.045, 0], [0.225, 0.045, 0.05], [0.165, 0.035, 0.095]].forEach(([r, t, x]) => { const p = cyl(r, t, rubber, 32); p.position.x = x * side; g.add(p); }); return g; };
+    const plates = { L: plateSet(-1), R: plateSet(1) };
+    room.group.add(plates.L); bar.add(plates.R); plates.R.position.x = B.sleeve + 0.04;
+    const collarGeo = () => { const g = new THREE.Group(); const ring = cyl(0.04, 0.03, steel, 16); g.add(ring); const handle = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.006, 6, 16, Math.PI), steel); handle.rotation.y = Math.PI / 2; g.add(handle); return g; };
+    const collarR = collarGeo(); collarR.position.x = B.sleeve + 0.18; bar.add(collarR);
+    const collar = collarGeo(); room.group.add(collar);
+    const COLLAR_FLOOR = V([B.x - 0.95, 0.03, B.z - 0.05]);
+
+    // the phone on the floor by his head
+    const phone = new THREE.Group(); room.group.add(phone);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.009, 0.155), dark); phone.add(body);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.142), new THREE.MeshBasicMaterial({ color: 0x0b0d10, fog: false }));
+    screen.rotation.x = -Math.PI / 2; screen.position.y = 0.0051; phone.add(screen);
+    const glow = new THREE.PointLight(0x9cc8ff, 0, 1.6, 2); glow.position.y = 0.15; phone.add(glow);
+    phone.position.fromArray([B.x + 0.92, 0.005, 1.72]); phone.rotation.y = 0.4;
+
+    // the safety arms: two steel arms either side of the bench on uprights with a row of holes
+    const arms = [], ARM_LEN = B.pinZ[1] - B.pinZ[0];
+    for (const s of [-1, 1]) {
+      for (const z of B.pinZ) {
+        const up = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.0, 0.06), dark); up.position.set(B.x + s * B.pinX, 0.5, z); up.castShadow = true; room.group.add(up);
+        for (const h of B.holes) { const dot = new THREE.Mesh(new THREE.CircleGeometry(0.009, 8), rubber); dot.position.set(B.x + s * (B.pinX + 0.0305), h, z); dot.rotation.y = s * Math.PI / 2; room.group.add(dot); }
       }
-      const tr = reset('treadmill'); if (tr && !cut.root && t > T.tread) { tr.position.x += Math.sin(t * 45) * 0.012; tr.position.z += Math.max(0, Math.sin(t * 13)) * 0.01; }
-      water.visible = false;
-      if (flaskHere) {
-        const fl = reset('flask');
-        if (fl && !cut.root && t > T.flask) {
-          const drop = span(t, T.flask, T.flask + 0.35), roll = span(t, T.flask + 0.35, T.tripod + 0.6);
-          fl.position.y = rest.flask.p.y * (1 - fall(drop)) + 0.04 * fall(drop);
-          fl.position.x = rest.flask.p.x + 6.4 * roll; fl.position.z = -3.35;
-          tilt(fl, Z, Math.PI / 2); tilt(fl, X, roll * 30);
-          if (roll > 0) { const x0 = rest.flask.p.x, x1 = fl.position.x; water.visible = true; water.scale.x = Math.max(0.01, x1 - x0); water.position.set((x0 + x1) / 2, 0.006, -3.3); }
-        }
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, ARM_LEN + 0.1), new THREE.MeshStandardMaterial({ color: 0xb8241c, metalness: 0.5, roughness: 0.4, emissive: new THREE.Color(0, 0, 0) }));
+      arm.castShadow = true; arm.position.set(B.x + s * B.pinX, 0, (B.pinZ[0] + B.pinZ[1]) / 2); room.group.add(arm); arms.push(arm);
+    }
+    // two lines on the uprights while you set them: where his rep goes down to (white) and his throat (red)
+    const line = (c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(B.pinX * 2 + 0.12, 0.006, 0.07), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, depthWrite: false, fog: false })); m.position.set(B.x, 0, B.pinZ[0]); room.group.add(m); return m; };
+    const repLine = line(new THREE.Color(1.6, 1.6, 1.6)), throatLine = line(new THREE.Color(2.0, 0.2, 0.15));
+    repLine.position.y = B.chest - 0.014; throatLine.position.y = B.throat + 0.014;
+    const setPins = (h) => { for (const a of arms) a.position.y = h; };
+
+    // ------------------------------------------------------------ the night, as a pure function of chain time
+    const T = { lift: 0, rep0: 0.4, rep: 2.2, phone: 7.0, turn: 7.1, dip: 7.5, slide: 7.65, off: 8.0, tip: 8.05, drop: 8.45, freeze: 9.3 };
+    const S = { y: B.hooks, tilt: 0, dz: 0, creep: 0, slide: 0, drop: 0, head: 0, lit: 0, down: false, collar: false, pin: B.holes[0], joel: true };
+    const skillPin = { h: B.holes[0] };
+    function compute(t, cut) {
+      Object.assign(S, { y: B.hooks, tilt: 0, dz: 0, creep: 0, slide: 0, drop: 0, head: 0, lit: 0, down: !!cut.a, collar: !!cut.root, pin: cut.b ? skillPin.h : B.holes[0], joel: !cut.away });
+      if (t < 0 || cut.away) return;
+      S.y = lerp(B.hooks, B.top, ease(span(t, 0, T.rep0)));
+      if (t >= T.rep0) { const n = (t - T.rep0) / T.rep, u = n % 1; S.y = B.top - (B.top - B.chest) * Math.sin(Math.PI * u) ** 2; if (!cut.root) S.creep = 0.012 * Math.min(n, 3.3); }
+      if (t < T.phone) return;
+      S.lit = cut.a ? 0 : 0.75 + 0.25 * Math.sin(t * 6);
+      if (cut.root || cut.a) {   // he finishes the set; with the collar on he glances, the bar wobbles, he steadies it
+        if (!cut.a) S.head = 0.5 * Math.sin(Math.PI * span(t, T.turn, T.turn + 1.0)), S.tilt = 0.05 * Math.sin(Math.PI * span(t, T.dip, T.dip + 0.8));
+        if (t > T.freeze - 0.9) S.y = lerp(S.y, B.hooks, ease(span(t, T.freeze - 0.9, T.freeze)));
+        return;
       }
-      const ring = reset('ring_light'); if (ring && flaskHere && !cut.root) tilt(ring, X, -1.35 * fall(span(t, T.tripod, T.plug)));
-      const isRed = falls(cut) && t > T.breaker;
-      lights.forEach((l, i) => l.color.copy(isRed ? red : base[i]));
-      for (let i = 0; i < 3; i++) {
-        const sp = reset('track_spot_' + i); if (!sp) continue;
-        if (!falls(cut)) continue;
-        const k = fall(span(t, T.rail, T.freeze)), w = (2 - i) / 2;   // the west end lets go first
-        sp.position.y -= 3.0 * k * (0.55 + 0.45 * w); tilt(sp, Z, 0.5 * k * w);
-        if (t > T.breaker && t < T.rail) sp.position.x += Math.sin(t * 70) * 0.006;
+      S.head = 0.9 * ease(span(t, T.turn, T.turn + 0.3));
+      S.y = lerp(B.top, B.chest + 0.02, ease(span(t, T.phone, T.dip)));
+      S.tilt = 0.14 * ease(span(t, T.dip, T.slide + 0.15));
+      S.slide = ease(span(t, T.slide, T.off));
+      S.drop = fall(span(t, T.off, T.off + 0.35));
+      if (t > T.tip) {
+        const k = span(t, T.tip, T.drop), floor = cut.b ? pinTop(skillPin.h) + 0.016 : B.throat;
+        S.tilt = lerp(0.14, cut.b ? -0.12 : -0.34, ease(k));
+        S.y = lerp(B.chest + 0.02, floor, fall(k));
+        S.dz = (cut.b ? -0.04 : -0.14) * ease(k);
       }
     }
-    const at = (a) => V(a);
+    const tmp = new THREE.Vector3(), q = new THREE.Quaternion();
+    function apply() {
+      bar.position.set(B.x, S.y, B.z + S.dz); bar.rotation.set(0, 0, S.tilt); bar.updateMatrixWorld(true);
+      // the left plates ride the sleeve, creep out, slide off the end and drop
+      const lx = -(B.sleeve + 0.04 + S.creep + S.slide * 0.62);
+      tmp.set(lx, 0, 0).applyMatrix4(bar.matrixWorld);
+      plates.L.position.copy(tmp); plates.L.quaternion.copy(bar.quaternion);
+      if (S.drop > 0) { plates.L.position.y = lerp(tmp.y, 0.23, S.drop); plates.L.position.x -= 0.15 * S.drop; q.setFromAxisAngle(V([0, 0, 1]), -1.2 * S.drop); plates.L.quaternion.premultiply(q); }
+      if (S.collar) { tmp.set(-(B.sleeve + 0.2), 0, 0).applyMatrix4(bar.matrixWorld); collar.position.copy(tmp); collar.quaternion.copy(bar.quaternion); }
+      else { collar.position.copy(COLLAR_FLOOR); collar.rotation.set(0, 0.6, Math.PI / 2); }
+      phone.rotation.set(S.down ? Math.PI : 0, 0.4, 0);
+      screen.material.color.setRGB(...(S.lit && !S.down ? [0.55 * S.lit + 0.1, 0.75 * S.lit + 0.1, 1.0 * S.lit + 0.15] : [0.03, 0.035, 0.04]));
+      glow.intensity = S.down ? 0 : S.lit * 1.4;
+      setPins(S.pin);
+    }
+    function pose(t, cut) { compute(t, cut); apply(); }
+
+    // ------------------------------------------------------------ Joel on the bench (the clips are all standing ones:
+    // he is laid on his back and his arms and legs are placed with two-bone IK, in world terms, so any Bip01 rig works)
+    const W = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
+    function aim(bone, child, target) {
+      const bp = bone.getWorldPosition(W()), cp = child.getWorldPosition(W());
+      const from = cp.sub(bp).normalize(), to = target.clone().sub(bp).normalize();
+      if (from.lengthSq() < 1e-8 || to.lengthSq() < 1e-8) return;
+      const r = Q().setFromUnitVectors(from, to), pq = bone.parent.getWorldQuaternion(Q());
+      bone.quaternion.premultiply(pq.clone().invert().multiply(r).multiply(pq));
+      bone.updateMatrixWorld(true);
+    }
+    function ik(upper, lower, end, target, pole) {
+      const s = upper.getWorldPosition(W()), e = lower.getWorldPosition(W()), h = end.getWorldPosition(W());
+      const L1 = s.distanceTo(e), L2 = e.distanceTo(h);
+      const d = target.clone().sub(s), dist = THREE.MathUtils.clamp(d.length(), 0.02, (L1 + L2) * 0.998), dir = d.normalize();
+      const a = (L1 * L1 - L2 * L2 + dist * dist) / (2 * dist), hgt = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+      const p = pole.clone().sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
+      aim(upper, lower, s.clone().addScaledVector(dir, a).addScaledVector(p, hgt));
+      aim(lower, end, s.clone().addScaledVector(dir, dist));
+    }
+    let bones = null;
+    const lieAt = { y: B.pad + 0.12, z: B.z + 1.32 };
+    function layJoel(who) {
+      const m = who.look && who.look.model; if (!m) return;
+      if (!bones || bones.model !== m) {
+        const g = (n) => m.getObjectByName(`Bip01_${n}`) || m.getObjectByName(`Bip01 ${n.replace(/_/g, ' ')}`);
+        bones = { model: m, head: g('Head') };
+        for (const s of ['L', 'R']) bones[s] = { upper: g(`${s}_UpperArm`), fore: g(`${s}_Forearm`), hand: g(`${s}_Hand`), thigh: g(`${s}_Thigh`), calf: g(`${s}_Calf`), foot: g(`${s}_Foot`) };
+        bones.ok = !!(bones.L.upper && bones.L.hand && bones.R.thigh && bones.R.foot);
+      }
+      const r = who.root;
+      r.position.set(B.x, lieAt.y, lieAt.z); r.rotation.order = 'YXZ'; r.rotation.set(-Math.PI / 2, 0, 0);
+      r.updateMatrixWorld(true);
+      if (!bones.ok) return;
+      for (const [s, side] of [['L', 1], ['R', -1]]) {
+        const b = bones[s];
+        // hands on the bar a shoulder-and-a-half apart; elbows out and down
+        const grip = W().set(side * 0.42, 0, 0).applyMatrix4(bar.matrixWorld);
+        ik(b.upper, b.fore, b.hand, grip, W().set(side * 0.7, -0.7, 0.1));
+        // feet planted on the floor either side of the bench, knees up
+        ik(b.thigh, b.calf, b.foot, W().set(B.x + side * 0.3, 0.09, B.z + 0.95), W().set(side * 0.2, 1, 0.4));
+      }
+      if (bones.head && S.head) {   // he turns his face toward the phone
+        const r2 = Q().setFromAxisAngle(V([0, 0, 1]), -S.head), pq = bones.head.parent.getWorldQuaternion(Q());
+        bones.head.quaternion.premultiply(pq.clone().invert().multiply(r2).multiply(pq)); bones.head.updateMatrixWorld(true);
+      }
+    }
+
+    // ------------------------------------------------------------ the vision and the night
+    const CAM = {
+      wide: { pos: [1.6, 1.65, 3.6], look: [B.x, 0.6, B.z] },
+      joel: { pos: [B.x + 1.5, 1.2, B.z + 0.9], look: [B.x, 0.75, B.z + 0.3] },
+      collar: { pos: [B.x - 1.35, 0.32, B.z + 0.5], look: [B.x - 0.95, 0.04, B.z - 0.05] },
+      plates: { pos: [B.x - 1.9, 1.15, B.z + 0.7], look: [B.x - 0.85, 1.0, B.z] },
+      arms: { pos: [B.x + 1.35, 0.38, B.z + 0.7], look: [B.x + B.pinX, 0.28, B.z] },
+      phone: { pos: [B.x + 1.9, 1.0, 1.1], look: [B.x + 0.4, 0.22, 1.72] },
+      slide: { pos: [B.x - 0.1, 1.6, B.z + 1.6], look: [B.x - 0.9, 0.6, B.z] },
+      drop: { pos: [B.x + 1.6, 1.0, B.z + 0.7], look: [B.x, 0.6, B.z - 0.1] },
+      wide2: { pos: [1.6, 1.65, 3.6], look: [B.x, 0.45, B.z] },
+      pinned: { pos: [B.x + 1.1, 0.85, B.z - 0.2], look: [B.x, 0.6, B.z] },
+    };
+    // a work light over the bench, so the vision can be read
+    const lamp = new THREE.SpotLight(0xffd9b0, 18, 5, 0.75, 0.6, 1.6); lamp.position.set(B.x + 0.3, 2.7, B.z + 0.4); lamp.target.position.set(B.x, 0.4, B.z + 0.3); room.group.add(lamp, lamp.target);
+    const at = V;
     const events = [
-      [T.stack, () => { kit.sound.play('bang'); kit.bursts.dust(at([-4.0, 0.3, 0.6]), 60, 1.2); }],
-      [T.ball, () => kit.sound.play('slide')],
-      [T.tread, (cut) => { if (cut.root) { kit.sound.play('locked'); return; } kit.sound.play('surge'); kit.bursts.sparks(at([-2.6, 0.2, -2.2]), 30, 1.5); }],
-      [T.flask, (cut) => { if (!cut.root && !cut.moved.has('flask')) kit.sound.play('tray'); }],
-      [T.plug, (cut) => {
-        if (cut.root || cut.moved.has('flask')) return;
-        kit.sound.play('crash');
-        if (cut.a) { kit.bursts.water(at([3.7, 0.1, -2.9]), 60, 1.6); return; }   // the plug is out: it only splashes
-        kit.sound.play('spark'); kit.bursts.sparks(at([3.7, 0.15, -2.9]), 140, 3.6); kit.bursts.water(at([3.7, 0.1, -2.9]), 70, 2.0);
+      [T.rep0 + 0.1, () => kit.sound.play('tray', 0.25)],
+      [T.phone, (cut) => { if (!cut.a) kit.sound.play('switch', 0.5); }],
+      [T.slide, (cut) => { if (!cut.root && !cut.a && !cut.away) kit.sound.play('slide'); }],
+      [T.off + 0.3, (cut) => { if (!cut.root && !cut.a && !cut.away) { kit.sound.play('crash'); kit.bursts.dust(at([B.x - 1.2, 0.05, B.z]), 90, 1.4); } }],
+      [T.drop, (cut) => {
+        if (cut.root || cut.a || cut.away) return;
+        if (cut.b) { kit.sound.play('locked'); kit.sound.play('bang'); kit.bursts.sparks(at([B.x - B.pinX, pinTop(skillPin.h), B.z]), 70, 2.4); kit.bursts.sparks(at([B.x + B.pinX, pinTop(skillPin.h), B.z]), 70, 2.4); return; }
+        kit.sound.play('bang'); kit.sound.play('crash'); kit.bursts.impact(at([B.x + 0.9, 0.05, B.z]), 0.8);
       }],
-      [T.breaker, (cut) => { if (!falls(cut)) { kit.sound.play('switch'); return; } kit.sound.play('surge'); kit.sound.play('bang'); kit.bursts.sparks(at([4.9, 1.45, 1.7]), 90, 2.6); }],
-      [T.rail, (cut) => { if (falls(cut)) { kit.sound.play('peg'); kit.bursts.dust(at([1.0, 3.5, -0.6]), 50, 0.8); } }],
-      [T.freeze - 0.12, (cut) => { if (falls(cut)) { kit.sound.play('crash'); kit.bursts.impact(at([1.0, 0.3, -0.6]), 1.3); } }],
     ];
-    // the vision, shot by shot, with what the seer sees spelled out underneath
     const film = [
-      { dur: 1.1, lens: 24, chain: [-0.2, 0.1], cam: { pos: [-3.0, 1.6, 3.6], look: [0.6, 1.2, -1.2] }, shake: 0.02, sounds: ['surge'], caption: 'A vision. 11:16 PM, the gym on the ninth floor.' },
-      { dur: 1.8, lens: 50, chain: [0.1, 0.3], cam: { pos: [1.9, 1.6, -1.6], look: [1.2, 1.45, -0.1] }, to: { pos: [1.8, 1.6, -1.45], look: [1.2, 1.45, -0.1] }, caption: 'Joel, training alone. Music up, back to everything.' },
-      { dur: 2.0, lens: 85, chain: [-0.1, T.stack + 0.1], ease: 'ramp', cam: { pos: [-3.2, 1.0, 0.9], look: [-4.0, 0.9, 0.6] }, sounds: ['drop'], caption: 'It starts with a cotter pin, smaller than a nail, sliding out of the weight stack.' },
-      { dur: 1.4, lens: 35, chain: [T.ball, T.tread + 0.2], cam: { pos: [-1.4, 0.6, -0.4], look: [-2.8, 0.3, -1.6] }, sounds: ['slide'], caption: 'The stack slams. The handle bats the medicine ball under the running treadmill.' },
-      { dur: 1.2, lens: 50, chain: [T.tread + 0.3, T.flask + 0.4], cam: { pos: [-1.2, 1.3, -2.0], look: [-2.4, 1.0, -3.2] }, sounds: ['tray'], caption: 'It jams and bucks. The chain splits in two.' },
-      { dur: 1.6, lens: 135, chain: [T.flask + 0.6, T.tripod], cam: { pos: [4.6, 0.25, -3.2], look: [-2.0, 0.1, -3.35] }, sounds: ['slide'], caption: 'One: Joel\'s open flask rolls a line of water toward the ring light.' },
-      { dur: 1.3, lens: 50, chain: [T.tripod, T.plug], cam: { pos: [2.4, 1.3, -1.6], look: [3.7, 1.0, -2.75] }, sounds: ['spark'], caption: 'The light falls in, still plugged in.' },
-      { dur: 1.3, lens: 24, chain: [T.breaker - 0.1, T.rail - 0.3], cam: { pos: [-3.5, 2.6, 3.3], look: [1.0, 1.5, -1.0] }, sounds: ['surge'], caption: 'Two: the jammed motor overloads the stuck main breaker. It slams.' },
-      { dur: 1.9, lens: 24, chain: [T.rail - 0.1, T.rail + 0.35], ease: 'ramp', cam: { pos: [2.0, 0.6, 0.8], look: [1.0, 2.6, -0.6] }, to: { pos: [2.0, 0.6, 0.8], look: [1.0, 3.3, -0.6] }, sounds: ['peg'], caption: 'The light rail\'s worn fixings walk out, right over Joel.' },
-      { dur: 0.6, lens: 50, chain: [T.rail + 0.35, T.rail + 0.45], cam: { pos: [1.5, 1.6, -1.25], look: [1.2, 1.5, -0.1] }, caption: '' },
+      { dur: 1.1, lens: 24, chain: [-0.3, -0.1], cam: CAM.wide, shake: 0.02, sounds: ['surge'], caption: 'A vision. 11:16 PM, the gym on the ninth floor.' },
+      { dur: 2.2, lens: 35, chain: [0, T.rep0 + T.rep], cam: CAM.joel, caption: 'Joel, benching alone. Earbuds in. No spotter.' },
+      { dur: 1.8, lens: 50, chain: [T.rep0 + T.rep, T.rep0 + T.rep * 1.5], cam: CAM.collar, caption: 'It starts with a spring collar. A 30-gram clip, on the floor where it fell.' },
+      { dur: 2.0, lens: 85, chain: [T.rep0 + T.rep * 1.5, T.phone - 0.1], cam: CAM.plates, caption: 'Without it, the plates on the left creep out a little with every rep.' },
+      { dur: 1.6, lens: 35, chain: [T.phone - 0.1, T.phone - 0.1], cam: CAM.arms, caption: 'The safety arms are in the lowest hole, where he left them after squats.' },
+      { dur: 1.4, lens: 50, chain: [T.phone - 0.1, T.turn + 0.3], cam: CAM.phone, sounds: ['switch'], caption: 'Rep eight. His phone lights up beside his head. He turns to look.' },
+      { dur: 1.3, lens: 28, chain: [T.turn + 0.3, T.off + 0.2], ease: 'ramp', cam: CAM.slide, sounds: ['slide'], caption: 'The bar dips to the left. The loose plates slide off.' },
+      { dur: 1.6, lens: 24, chain: [T.off + 0.2, T.drop + 0.1], ease: 'ramp', cam: CAM.drop, shake: 0.02, caption: 'The bar see-saws, and the heavy side comes down on his throat.' },
+      { dur: 1.8, lens: 35, chain: [T.drop + 0.1, T.freeze], cam: CAM.wide2, caption: 'Earbuds in, the gym empty. Nobody hears.' },
     ];
-    // the night as it really runs, in real time, with what you did in it
     function live(cut) {
-      const F = falls(cut), flaskHere = !cut.moved.has('flask'), s = [];
-      s.push({ dur: 1.0, lens: 35, chain: [-0.3, T.stack + 0.1], cam: { pos: [-2.6, 1.2, 1.9], look: [-4.0, 0.8, 0.6] }, sounds: ['drop'], caption: 'The pin drops. The stack slams.' });
-      s.push({ dur: 1.0, lens: 35, chain: [T.ball, T.tread + 0.1], cam: { pos: [-1.2, 0.7, -0.3], look: [-2.6, 0.3, -1.9] }, caption: 'The ball rolls for the treadmill.' });
-      if (cut.root) {
-        s.push({ dur: 2.0, lens: 35, chain: [T.tread + 0.1, T.tread + 1.6], cam: { pos: [-0.6, 0.9, -1.2], look: [-2.3, 0.4, -2.4] }, caption: 'It bumps a treadmill the bag already stopped. Nothing else moves.' });
-        s.push({ dur: 2.4, lens: 50, chain: [T.tread + 1.6, T.tread + 1.8], cam: { pos: [1.9, 1.6, -1.6], look: [1.2, 1.45, -0.1] }, caption: 'Joel never looks up.' });
+      const s = [];
+      if (cut.away) {
+        s.push({ dur: 2.0, lens: 35, chain: [-0.3, 0], cam: CAM.joel, caption: 'The bench is empty. The bar sits on its hooks.' });
+        s.push({ dur: 2.2, lens: 35, chain: [0, 0], cam: { pos: [0.4, 1.6, 0.6], look: [-2.6, 1.4, 3.4] }, caption: 'Joel is by the door, on the phone to the night desk.' });
         return s;
       }
-      s.push({ dur: 0.9, lens: 50, chain: [T.tread + 0.1, T.flask + 0.3], cam: { pos: [-1.2, 1.3, -2.0], look: [-2.4, 1.0, -3.2] }, caption: flaskHere ? 'It jams and bucks. The flask walks off the console.' : 'It jams and bucks, but the flask is not on the console any more.' });
-      if (flaskHere) {
-        s.push({ dur: 2.4, lens: 85, chain: [T.flask + 0.4, T.tripod], cam: { pos: [4.6, 0.3, -3.0], look: [-1.0, 0.1, -3.35] }, caption: 'Water runs under the ring light.' });
-        s.push({ dur: 1.2, lens: 50, chain: [T.tripod, T.plug + 0.2], cam: { pos: [2.4, 1.3, -1.6], look: [3.7, 1.0, -2.75] }, caption: cut.a ? 'It falls into the water, but it is unplugged. Nothing.' : 'It falls in live. A dead short.' });
-      }
-      const why = !cut.a && !cut.b ? 'The short and the overload hit the stuck breaker.' : !cut.a ? 'The short hits the main breaker.' : 'The jammed motor overloads the stuck breaker.';
-      if (!F) {
-        s.push({ dur: 2.0, lens: 24, chain: [T.breaker - 0.1, T.rail], cam: { pos: [-3.5, 2.6, 3.3], look: [1.0, 1.5, -1.0] }, caption: 'The breaker trips clean. The rail stays where it is.' });
-        s.push({ dur: 2.4, lens: 50, chain: [T.rail, T.rail + 0.1], cam: { pos: [1.9, 1.6, -1.6], look: [1.2, 1.45, -0.1] }, caption: 'Joel never knows.' });
+      s.push({ dur: 2.0, lens: 35, chain: [0, T.rep0 + T.rep], cam: CAM.joel, caption: 'Joel starts his set.' });
+      s.push({ dur: 1.6, lens: 85, chain: [T.rep0 + T.rep, T.phone - 0.1], cam: CAM.plates, caption: cut.root ? 'The collar holds the plates tight.' : 'The left plates creep out with every rep.' });
+      if (cut.root || cut.a) {
+        s.push({ dur: 1.8, lens: 50, chain: [T.phone - 0.1, T.dip + 0.8], cam: CAM.phone, caption: cut.a ? 'His phone buzzes face down. He never looks.' : 'His phone lights up. He turns, the bar wobbles, and he steadies it.' });
+        s.push({ dur: 2.4, lens: 35, chain: [T.dip + 0.8, T.freeze], cam: CAM.joel, caption: 'He finishes the set and racks the bar.' });
         return s;
       }
-      s.push({ dur: 1.0, lens: 24, chain: [T.breaker - 0.1, T.rail - 0.1], cam: { pos: [-3.5, 2.6, 3.3], look: [1.0, 1.5, -1.0] }, shake: 0.02, caption: why + ' It slams.' });
-      s.push({ dur: cut.away ? 1.4 : 2.0, lens: 24, chain: [T.rail - 0.1, T.freeze], ease: cut.away ? undefined : 'ramp', cam: { pos: [2.6, 0.7, 1.4], look: [1.0, 1.6, -0.6] }, shake: 0.01, caption: cut.away ? 'The rail comes down on an empty platform.' : 'The rail comes down.' });
-      if (cut.away) s.push({ dur: 2.2, lens: 35, chain: [T.freeze, T.freeze], cam: { pos: [0.8, 1.6, 3.6], look: [2.6, 1.4, 3.1] }, caption: 'Joel is at the door, staring.' });
+      s.push({ dur: 1.3, lens: 50, chain: [T.phone - 0.1, T.turn + 0.3], cam: CAM.phone, caption: 'His phone lights up. He turns to look.' });
+      s.push({ dur: 1.3, lens: 28, chain: [T.turn + 0.3, T.off + 0.2], ease: 'ramp', cam: CAM.slide, caption: 'The bar dips. The loose plates slide off.' });
+      s.push({ dur: 1.6, lens: 24, chain: [T.off + 0.2, T.drop + 0.1], ease: 'ramp', cam: CAM.drop, shake: 0.015, caption: cut.b ? 'The bar comes down, onto the safety arms.' : 'The bar comes down.' });
+      if (cut.b) s.push({ dur: 2.4, lens: 50, chain: [T.drop + 0.1, T.freeze], cam: CAM.pinned, caption: 'It stops a hand\'s width above his throat. Joel slides out from under it.' });
       return s;
     }
-    // ---- the heavy bag and the treadmill's stop button
-    const leather = new THREE.MeshStandardMaterial({ color: 0x3a0f0e, roughness: 0.55, metalness: 0.05 });
-    const pivot = new THREE.Group(); pivot.position.fromArray(BAG.pivot); room.group.add(pivot);
-    const chainM = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, BAG.length - 0.55, 6), new THREE.MeshStandardMaterial({ color: 0x8c8f94, metalness: 1, roughness: 0.35 }));
-    chainM.position.y = -(BAG.length - 0.55) / 2; pivot.add(chainM);
-    const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 1.05, 28), leather); bag.position.y = -BAG.length; bag.castShadow = true; pivot.add(bag);
-    for (const y of [-0.42, 0.42]) { const band = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.195, 0.05, 28), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.7 })); band.position.y = y; bag.add(band); }
-    const stopPost = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.95, 10), new THREE.MeshStandardMaterial({ color: 0x2a2c30, metalness: 0.7, roughness: 0.4 }));
-    stopPost.position.set(-1.52, 0.475, -2.95); room.group.add(stopPost);
-    const stopCap = new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xc4231b, emissive: new THREE.Color(0.6, 0.05, 0.03), roughness: 0.4 }));
-    stopCap.position.set(-1.52, 0.96, -2.95); stopCap.rotation.z = Math.PI / 2 - 0.0; stopCap.rotation.set(0, 0, Math.PI / 2); room.group.add(stopCap);
-    const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.012, 8, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.4, 1.0), transparent: true, opacity: 0, depthWrite: false, fog: false }));
-    ringM.rotation.x = Math.PI / 2; bag.add(ringM);
-    const w0 = Math.sqrt(9.81 / BAG.length);
-    const sw = { th: 0, om: 0, amp: 0, pushes: 0, good: 0, hit: false, hitAt: 0, wonAt: 0 };
-    const bagAt = new THREE.Vector3();
-    const swing = {
-      reset() { Object.assign(sw, { th: 0, om: 0, amp: 0, pushes: 0, good: 0, hit: false, hitAt: 0, wonAt: 0 }); pivot.rotation.z = 0; stopCap.scale.set(1, 1, 1); stopCap.material.emissive.setRGB(0.6, 0.05, 0.03); },
-      enter(c) { c.ui.show('The heavy bag', 'E pushes. Mouse looks around. Q steps away.'); c.ui.say('Push as the bag swings back to you and turns. Small pushes at the right moment add up.'); },
-      exit() { ringM.material.opacity = 0; },
-      // the moment to push: it has come back to you and is turning (or it is still)
-      ready: () => sw.amp < 0.03 || (sw.th > 0.3 * sw.amp && sw.om <= 0.02),
+
+    // ------------------------------------------------------------ the gym's skill: set the safety arms
+    // W/S moves both arms a hole at a time. E asks Joel for one slow rep: the bar's lowest point shows as a white line.
+    // The arms have to sit under that line (or he cannot touch his chest, and pulls them out) and over the red one, his
+    // throat (or a falling bar reaches him first).
+    const rep = { t: -1, clank: false, seen: false, won: 0 };
+    const repY = (k, h) => {   // one slow rep, k 0..1: off the hooks, down, up, back on the hooks
+      const low = Math.max(B.chest, pinTop(h) + 0.016);
+      if (k < 0.15) return lerp(B.hooks, B.top, ease(k / 0.15));
+      if (k < 0.5) return lerp(B.top, low, ease((k - 0.15) / 0.35));
+      if (k < 0.85) return lerp(low, B.top, ease((k - 0.5) / 0.35));
+      return lerp(B.top, B.hooks, ease((k - 0.85) / 0.15));
+    };
+    const hole = () => B.holes.indexOf(skillPin.h);
+    const pins = {
+      reset() { skillPin.h = B.holes[0]; Object.assign(rep, { t: -1, clank: false, seen: false, won: 0 }); repLine.material.opacity = 0; throatLine.material.opacity = 0; S.pin = skillPin.h; S.y = B.hooks; apply(); },
+      enter(c) { c.ui.show('The safety arms', 'W/S moves the arms a hole. E: ask Joel for one slow rep. Mouse looks around. Q steps away.'); c.ui.say('The red line is his throat. Ask for a rep to see how low the bar goes. The arms belong in between.'); throatLine.material.opacity = 0.75; if (rep.seen) repLine.material.opacity = 0.75; },
+      exit() { repLine.material.opacity = 0; throatLine.material.opacity = 0; for (const a of arms) a.material.emissive.setRGB(0, 0, 0); if (!rep.won) { rep.t = -1; S.y = B.hooks; apply(); } },
       update(dt, c) {
-        if (sw.wonAt) { sw.wonAt += dt; return sw.wonAt > 2.2 ? 'won' : null; }
-        if (c.input.hit('KeyE')) {
-          sw.pushes++;
-          c.player.play('reach', { once: true });
-          if (swing.ready()) { sw.om -= BAG.push; sw.good++; c.sound.play('toaster', 0.6); }
-          else { sw.om *= 0.45; c.sound.play('locked', 0.7); c.ui.say('Too soon. It pushed back. Wait for it to come back to you and turn.'); }
+        if (rep.won) { rep.won += dt; return rep.won > 1.6 ? 'won' : null; }
+        if (rep.t < 0) {
+          const i = hole(), d = (c.input.hit('KeyW') ? 1 : 0) - (c.input.hit('KeyS') ? 1 : 0);
+          if (d) { const j = THREE.MathUtils.clamp(i + d, 0, B.holes.length - 1); if (j !== i) { skillPin.h = B.holes[j]; S.pin = skillPin.h; apply(); c.sound.play('switch', 0.4); } }
+          if (c.input.hit('KeyE')) { rep.t = 0; rep.clank = false; c.ui.say('"One slow one? Fine."'); c.sound.play('tray', 0.3); }
+        } else {
+          rep.t += dt / 3.2;
+          const k = Math.min(1, rep.t);
+          S.y = repY(k, skillPin.h);
+          if (!rep.clank && k >= 0.5 && pinTop(skillPin.h) + 0.016 > B.chest) { rep.clank = true; c.sound.play('locked'); c.bursts.sparks(V([B.x - B.pinX, pinTop(skillPin.h), B.z]), 30, 1.4); }
+          if (k >= 0.5 && !rep.seen) { rep.seen = true; repLine.material.opacity = 0.75; }
+          apply();
+          if (k >= 1) {
+            rep.t = -1;
+            if (rep.clank) c.ui.say('"The bar hits the arms before my chest. I would just pull them out." Too high: lower them (S).');
+            else if (!pinGood(skillPin.h)) c.ui.say('A clean rep. But the arms are under the red line: a falling bar would reach his throat first. Raise them (W).');
+            else { rep.won = 0.001; c.sound.play('locked'); c.sound.play('switch'); c.ui.big('PINNED'); c.ui.say('Under his rep, over his throat. If the bar falls tonight, it lands on steel.'); }
+          }
         }
-        // a pendulum with a little drag
-        sw.om += (-(9.81 / BAG.length) * Math.sin(sw.th) - 0.02 * sw.om) * dt;
-        sw.th += sw.om * dt;
-        sw.amp = Math.max(Math.abs(sw.th), sw.amp * Math.exp(-0.05 * dt));
-        if (!sw.hit && sw.th <= BAG.hit) {   // it reaches the stop button: the smash
-          sw.hit = true; sw.om = -sw.om * 0.25; sw.th = BAG.hit; sw.wonAt = 0.001;
-          bag.getWorldPosition(bagAt); bagAt.x = -1.6; bagAt.y = 0.96;
-          c.bursts.impact(bagAt, 1.1); c.bursts.sparks(bagAt, 160, 3.4);
-          c.sound.play('crash'); c.sound.play('bang'); c.sound.play('locked');
-          stopCap.scale.set(1, 0.35, 1); stopCap.material.emissive.setRGB(0, 0, 0);
-          c.slow(0.6, 0.2); c.ui.big('SMASH'); c.ui.say(`${sw.good} small pushes. The treadmill is dead.`);
-        }
-        const k = Math.min(1, sw.amp / Math.abs(BAG.hit));
-        c.ui.gauges([{ label: `Swing: ${Math.round(THREE.MathUtils.radToDeg(sw.amp))} of ${Math.round(THREE.MathUtils.radToDeg(-BAG.hit))} degrees`, value: k, mark: 1, good: k > 0.99 }]);
-        if (!sw.hit && sw.good && swing.ready() && c.input.hit('KeyE') === false) c.ui.say(sw.good < 2 ? 'Good. Again, as it comes back.' : 'Now. Push.');
+        const top = pinTop(skillPin.h);
+        c.ui.gauges([{ label: `Arms: hole ${hole() + 1} of ${B.holes.length}, ${Math.round(top * 100)} cm`, value: (top - 0.25) / 0.75, mark: (B.chest - 0.25) / 0.75, good: pinGood(skillPin.h) && rep.seen }]);
+        for (const a of arms) a.material.emissive.setRGB(...(pinGood(skillPin.h) && rep.seen ? [0.05, 0.35, 0.1] : [0.25, 0.03, 0.02]));
         return null;
       },
-      frame(dt, time, on) {
-        pivot.rotation.z = sw.th;
-        ringM.material.opacity = on && !sw.hit ? (swing.ready() ? 0.85 : 0.15) : 0;
-        ringM.material.color.setRGB(...(swing.ready() ? [0.6, 1.8, 0.7] : [1.6, 1.4, 1.0]));
-        if (!on && !sw.hit) { sw.om += (-(9.81 / BAG.length) * Math.sin(sw.th) - 0.4 * sw.om) * dt; sw.th += sw.om * dt; }   // it settles when you leave it
-        void w0; void time;
-      },
+      frame() {},
     };
-    return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), film, live, events, skills: { bag: swing } };
+
+    // every frame, after the people have moved: the room follows what is done, and Joel stays on his back
+    function frame(dt, time, c) {
+      if (c.phase === 'read' || c.phase === 'card' || c.phase === 'off') {
+        S.collar = !!c.done.collar; S.down = !!c.done.phone; S.joel = !(c.done.joel || c.done.away);
+        if (!c.skill) S.pin = skillPin.h;
+        S.lit = 0; apply();
+      }
+      if (S.joel && c.who) layJoel(c.who);
+    }
+    pose(-1, { root: false, a: false, b: false, away: false, moved: new Set() });
+    return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), film, live, events, skills: { pins }, frame };
   },
 };

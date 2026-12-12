@@ -253,239 +253,11 @@
  },
  {
   "speaker": "sam",
-  "text": "The pebble lands right by the bolt. Look at the glass there."
- },
- {
-  "speaker": "tanu",
-  "text": "The pebble lands right by the bolt. Look at the glass there."
- },
- {
-  "speaker": "sam",
-  "text": "Too much weight on that one pane. Get Meera off it, and do not stand on it yourself."
- },
- {
-  "speaker": "tanu",
-  "text": "Too much weight on that one pane. Get Meera off it, and do not stand on it yourself."
- },
- {
-  "speaker": "sam",
-  "text": "Could you come with me? Just a few steps."
- },
- {
-  "speaker": "tanu",
-  "text": "Could you come with me? Just a few steps."
- },
- {
-  "speaker": "sam",
-  "text": "Wait here, please."
- },
- {
-  "speaker": "tanu",
-  "text": "Wait here, please."
- },
- {
-  "speaker": "sam",
-  "text": "Look at the glass. It is cooling down."
- },
- {
-  "speaker": "tanu",
-  "text": "Look at the glass. It is cooling down."
- },
- {
-  "speaker": "sam",
-  "text": "That is it? A ping?"
- },
- {
-  "speaker": "tanu",
-  "text": "That is it? A ping?"
- },
- {
-  "speaker": "sam",
-  "text": "One step to the left. That was all it took."
- },
- {
-  "speaker": "tanu",
-  "text": "One step to the left. That was all it took."
- },
- {
-  "speaker": "stranger_strip",
-  "text": "Me? I was only looking at the view."
- },
- {
-  "speaker": "stranger_strip",
-  "text": "Fine, lead the way."
- },
- {
-  "speaker": "stranger_strip",
-  "text": "Here? All right."
- },
- {
-  "speaker": "stranger_brace",
-  "text": "Is something wrong with the floor?"
- },
- {
-  "speaker": "stranger_brace",
-  "text": "Okay, okay. I am coming."
- },
- {
-  "speaker": "stranger_brace",
-  "text": "Waiting."
- },
- {
-  "speaker": "stranger_rail",
-  "text": "You work here?"
- },
- {
-  "speaker": "stranger_rail",
-  "text": "Sure, why not."
- },
- {
-  "speaker": "stranger_rail",
-  "text": "Fine by me."
- },
- {
-  "speaker": "stranger_rib",
-  "text": "Sorry, am I in the way?"
- },
- {
-  "speaker": "stranger_rib",
-  "text": "Lead on."
- },
- {
-  "speaker": "stranger_rib",
-  "text": "I will stay here."
- },
- {
-  "speaker": "sam",
-  "text": "The gym. Same vision: a pin, a ball, a treadmill, and the rail comes down on Joel."
- },
- {
-  "speaker": "tanu",
-  "text": "The gym. Same vision: a pin, a ball, a treadmill, and the rail comes down on Joel."
- },
- {
-  "speaker": "sam",
-  "text": "Everything here starts with that tiny pin."
- },
- {
-  "speaker": "tanu",
-  "text": "Everything here starts with that tiny pin."
- },
- {
-  "speaker": "sam",
-  "text": "Then small things stop it. That heavy bag hangs right by the treadmill's stop button."
- },
- {
-  "speaker": "tanu",
-  "text": "Then small things stop it. That heavy bag hangs right by the treadmill's stop button."
- },
- {
-  "speaker": "sam",
   "text": "Seventy-five seconds. Go."
  },
  {
   "speaker": "tanu",
   "text": "Seventy-five seconds. Go."
- },
- {
-  "speaker": "sam",
-  "text": "Little pushes, and it smashed the stop button!"
- },
- {
-  "speaker": "tanu",
-  "text": "Little pushes, and it smashed the stop button!"
- },
- {
-  "speaker": "sam",
-  "text": "Treadmill is dead. Nothing for the ball to jam."
- },
- {
-  "speaker": "tanu",
-  "text": "Treadmill is dead. Nothing for the ball to jam."
- },
- {
-  "speaker": "sam",
-  "text": "No flask, no water under that ring light."
- },
- {
-  "speaker": "tanu",
-  "text": "No flask, no water under that ring light."
- },
- {
-  "speaker": "sam",
-  "text": "Ring light is unplugged. If it falls, it falls dark."
- },
- {
-  "speaker": "tanu",
-  "text": "Ring light is unplugged. If it falls, it falls dark."
- },
- {
-  "speaker": "sam",
-  "text": "Breaker is free. It will trip clean now, no slam."
- },
- {
-  "speaker": "tanu",
-  "text": "Breaker is free. It will trip clean now, no slam."
- },
- {
-  "speaker": "sam",
-  "text": "He is off the platform."
- },
- {
-  "speaker": "tanu",
-  "text": "He is off the platform."
- },
- {
-  "speaker": "joel",
-  "text": "Did the stack just drop? Weird."
- },
- {
-  "speaker": "sam",
-  "text": "Just the pin, Joel. All fine."
- },
- {
-  "speaker": "tanu",
-  "text": "Just the pin, Joel. All fine."
- },
- {
-  "speaker": "sam",
-  "text": "A few small pushes. That is all it took."
- },
- {
-  "speaker": "tanu",
-  "text": "A few small pushes. That is all it took."
- },
- {
-  "speaker": "joel",
-  "text": "Who knocked my tripod over?"
- },
- {
-  "speaker": "sam",
-  "text": "It was like that when we came in."
- },
- {
-  "speaker": "tanu",
-  "text": "It was like that when we came in."
- },
- {
-  "speaker": "sam",
-  "text": "The thread is still moving. Downstairs."
- },
- {
-  "speaker": "tanu",
-  "text": "The thread is still moving. Downstairs."
- },
- {
-  "speaker": "joel",
-  "text": "What was that crash?!"
- },
- {
-  "speaker": "sam",
-  "text": "The light rail. You were not under it."
- },
- {
-  "speaker": "tanu",
-  "text": "The light rail. You were not under it."
  },
  {
   "speaker": "sam",
@@ -497,35 +269,11 @@
  },
  {
   "speaker": "sam",
-  "text": "Too late. The rail came down."
- },
- {
-  "speaker": "tanu",
-  "text": "Too late. The rail came down."
- },
- {
-  "speaker": "sam",
   "text": "Again. Stop it small this time."
  },
  {
   "speaker": "tanu",
   "text": "Again. Stop it small this time."
- },
- {
-  "speaker": "joel",
-  "text": "Hey. Give me two more sets, I am nearly done."
- },
- {
-  "speaker": "joel",
-  "text": "That treadmill has been running on its own all night."
- },
- {
-  "speaker": "joel",
-  "text": "Mind the flask, it is open."
- },
- {
-  "speaker": "joel",
-  "text": "Did the lights just flicker?"
  },
  {
   "speaker": "sam",
@@ -541,18 +289,6 @@
  },
  {
   "speaker": "sam",
-  "text": "Joel, the ceiling is about to fall on you!"
- },
- {
-  "speaker": "tanu",
-  "text": "Joel, the ceiling is about to fall on you!"
- },
- {
-  "speaker": "joel",
-  "text": "Sure it is. Two more sets."
- },
- {
-  "speaker": "sam",
   "text": "Nice form."
  },
  {
@@ -562,26 +298,6 @@
  {
   "speaker": "joel",
   "text": "Thanks. Now let me finish."
- },
- {
-  "speaker": "sam",
-  "text": "Can I borrow your flask?"
- },
- {
-  "speaker": "tanu",
-  "text": "Can I borrow your flask?"
- },
- {
-  "speaker": "joel",
-  "text": "Get your own water."
- },
- {
-  "speaker": "sam",
-  "text": "We saw the future. Move."
- },
- {
-  "speaker": "tanu",
-  "text": "We saw the future. Move."
  },
  {
   "speaker": "joel",
@@ -1038,5 +754,177 @@
  {
   "speaker": "claire",
   "text": "Not my car after all. I will wait by the lift."
+ },
+ {
+  "speaker": "sam",
+  "text": "The gym. Joel benches alone, and the bar comes down on his throat."
+ },
+ {
+  "speaker": "tanu",
+  "text": "The gym. Joel benches alone, and the bar comes down on his throat."
+ },
+ {
+  "speaker": "sam",
+  "text": "And it all starts with that little clip on the floor."
+ },
+ {
+  "speaker": "tanu",
+  "text": "And it all starts with that little clip on the floor."
+ },
+ {
+  "speaker": "sam",
+  "text": "So the fixes are small too. A clip, a phone, two steel pins."
+ },
+ {
+  "speaker": "tanu",
+  "text": "So the fixes are small too. A clip, a phone, two steel pins."
+ },
+ {
+  "speaker": "sam",
+  "text": "Collar is on. Those plates are not going anywhere."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Collar is on. Those plates are not going anywhere."
+ },
+ {
+  "speaker": "sam",
+  "text": "Phone is face down. Nothing to look at."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Phone is face down. Nothing to look at."
+ },
+ {
+  "speaker": "sam",
+  "text": "Safety arms are set. If the bar drops, it lands on steel."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Safety arms are set. If the bar drops, it lands on steel."
+ },
+ {
+  "speaker": "sam",
+  "text": "Two pins in the right holes."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Two pins in the right holes."
+ },
+ {
+  "speaker": "sam",
+  "text": "He is off the bench."
+ },
+ {
+  "speaker": "tanu",
+  "text": "He is off the bench."
+ },
+ {
+  "speaker": "joel",
+  "text": "New best! Did you see that?"
+ },
+ {
+  "speaker": "sam",
+  "text": "We saw it."
+ },
+ {
+  "speaker": "tanu",
+  "text": "We saw it."
+ },
+ {
+  "speaker": "sam",
+  "text": "One little clip. That is all it ever was."
+ },
+ {
+  "speaker": "tanu",
+  "text": "One little clip. That is all it ever was."
+ },
+ {
+  "speaker": "joel",
+  "text": "That was close. Good thing the arms were up."
+ },
+ {
+  "speaker": "sam",
+  "text": "Good thing."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Good thing."
+ },
+ {
+  "speaker": "sam",
+  "text": "The thread is going down. Next floor."
+ },
+ {
+  "speaker": "tanu",
+  "text": "The thread is going down. Next floor."
+ },
+ {
+  "speaker": "joel",
+  "text": "False alarm, the desk says."
+ },
+ {
+  "speaker": "sam",
+  "text": "Better safe."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Better safe."
+ },
+ {
+  "speaker": "sam",
+  "text": "Too late. The bar came down."
+ },
+ {
+  "speaker": "tanu",
+  "text": "Too late. The bar came down."
+ },
+ {
+  "speaker": "joel",
+  "text": "One more set. I am going for a new best."
+ },
+ {
+  "speaker": "joel",
+  "text": "Spotter? Nah, I do this every night."
+ },
+ {
+  "speaker": "joel",
+  "text": "Do not touch the music, it is my zone."
+ },
+ {
+  "speaker": "joel",
+  "text": "If my phone goes, ignore it."
+ },
+ {
+  "speaker": "sam",
+  "text": "Joel, that bar is going to kill you!"
+ },
+ {
+  "speaker": "tanu",
+  "text": "Joel, that bar is going to kill you!"
+ },
+ {
+  "speaker": "joel",
+  "text": "It is a hundred kilos, I have done it a hundred times."
+ },
+ {
+  "speaker": "sam",
+  "text": "Can I work in?"
+ },
+ {
+  "speaker": "tanu",
+  "text": "Can I work in?"
+ },
+ {
+  "speaker": "joel",
+  "text": "After this set."
+ },
+ {
+  "speaker": "sam",
+  "text": "We saw the future. Get up."
+ },
+ {
+  "speaker": "tanu",
+  "text": "We saw the future. Get up."
  }
 ]
