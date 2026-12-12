@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { sound } from '../engine/sound.js';
 import { makeDeathCard } from '../ui/deathcard.js';
+import { captionPacer } from '../story/captions.js';
 
 // Engine cinematics: a premonition is a list of shots played on the live scene, so any new avatar or room file is in
 // the film the moment it lands. Design: docs/superpowers/specs/2026-12-12-levels-deaths-and-chains.md, sections 4.2 and 7.
@@ -14,6 +15,8 @@ import { makeDeathCard } from '../ui/deathcard.js';
 //   shake   metres of handheld shake
 //   sounds  names for engine/sound.js, played as the shot starts; at(t) is called every frame with the chain time
 //   card    { name, line, portrait, len }: shows the red death card instead of a camera shot
+//   caption a line under the picture (src/story/captions.js, teammate t4nu's); it stays up until a shot gives a new
+//           one ('' clears it), and every line stays long enough to be read
 const SCOPE = 2.39;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (k) => k * k * (3 - 2 * k);
@@ -27,6 +30,7 @@ export function makeCinema({ camera, canvas }) {
     document.body.appendChild(b); return b;
   });
   const card = makeDeathCard();
+  const pace = captionPacer();
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const tmp = new THREE.Vector3(), look = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
   let run = null;
@@ -47,6 +51,7 @@ export function makeCinema({ camera, canvas }) {
     const s = run.shots[i]; run.i = i; run.local = 0;
     if (!s) return finish();
     for (const n of s.sounds || []) sound.play(n);
+    if (s.caption !== undefined) pace.want(s.caption);
     if (s.card) {
       card.show({ portrait: s.card.portrait ? s.card.portrait() : null, name: s.card.name || '', line: s.card.line || '', len: s.card.len || 'level', reduced: reduced.matches, seed: s.card.seed || 7 });
       return;
@@ -54,8 +59,10 @@ export function makeCinema({ camera, canvas }) {
     card.hide();
     if (s.lens) lens(s.lens);
   }
-  function finish() {
+  // skipped: the words go with the picture; played to the end: the last line stays until it has been read
+  function finish(skipped = false) {
     card.hide(); letterbox(false);
+    if (skipped) pace.stop(); else pace.linger();
     const done = run.done; run = null; done();
   }
 
@@ -68,12 +75,13 @@ export function makeCinema({ camera, canvas }) {
         letterbox(true); begin(0);
       });
     },
-    skip() { if (run) finish(); },
+    skip() { if (run) finish(true); },
     // once a frame, real seconds
     tick(dt) {
       if (!run) return;
       const s = run.shots[run.i];
       run.local += dt;
+      pace.tick(dt);
       if (s.card) {
         if (!card.tick(dt)) begin(run.i + 1);
         return;

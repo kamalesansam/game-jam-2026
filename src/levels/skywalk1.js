@@ -7,6 +7,7 @@ import { makeDeathCard, portraitOf } from '../ui/deathcard.js';
 import { makeShots } from './skywalk1-shots.js';
 import { makeSparks } from './skywalk1-sparks.js';
 import { makeCollapse } from './skywalk1-physics.js';
+import { makeSkywalkTalk } from '../story/skywalk-talk.js';
 
 // Level 1, the glass skywalk, 24 floors up. Design: docs/superpowers/specs (draft 5), section "Level 1".
 // The collapse is one continuous chain on real physics (skywalk1-physics.js): the span, the strip, the braces, the rails,
@@ -188,6 +189,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
   // ------------------------------------------------------------ hazards: does this piece reach someone standing at (x, z) at time t?
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+  // what the leads say, and the opening's captions (teammate t4nu's voices and lines: src/story)
+  const story = makeSkywalkTalk({ camera, st, T, player, partner });
   const HEAD = 1.7, R = 0.28;
   const hazards = {
     strip(x, z, t) {
@@ -518,6 +521,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
       try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const done = Array.isArray(v) ? v : []; if (!done.includes(1)) localStorage.setItem('bat.saved', JSON.stringify([...done, 1])); } catch { /* storage off: the menu keeps level 2 shut */ }
     }
+    story.enter(phase);
   }
 
   // a lead's death: slow into it, cut to the card before the contact, then wind back and go again
@@ -667,6 +671,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
   function frame(dt, time) {
     realTime(dt);
+    story.frame(dt);
     hud.tick(dt, tmp);
     layDead();
     lookDown();
@@ -700,7 +705,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
 
   const level = {
-    st, T, hud, card, pose, fall, player, partner, four, strangers, hazards, send, kill,
+    st, T, hud, card, pose, fall, player, partner, four, strangers, hazards, send, kill, story,
     get timeScale() { return st.timeScale; },
     start() {
       let lead = player.id;
@@ -708,7 +713,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       if (lead !== player.id && lead === partner.id) { player.swapLook(partner); const id = player.id; player.id = partner.id; partner.id = id; }
       for (const a of [player, partner, ...crowd]) a.root.visible = true;
       sound.unlock(); sound.bed('rain', true); sound.bed('hum', true);
-      st.paused = false; play.frozen = false; hud.show(true);
+      st.paused = false; play.frozen = false; hud.show(true); story.start();
       enter(new URLSearchParams(location.search).has('live') ? 'live' : 'premo');
     },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },
