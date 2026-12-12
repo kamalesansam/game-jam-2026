@@ -80,7 +80,7 @@ export default {
   card: ['11:16 PM. The gym, ninth floor.', 'Joel is benching alone. Earbuds in, no spotter.'],
   cardLine: 'Level 3, 11:16 PM',
   beds: ['hum', 'rain'],
-  read: 75,
+  read: 150,   // a mystery needs time: the hints escalate at 25, 55 and 90 s
   // any one small thing is enough here: each one breaks the only chain there is
   rule: (cut) => cut.root || cut.a || cut.b || cut.away,
   text: {
@@ -95,6 +95,14 @@ export default {
       away: ['Joel was by the door.', 'The bench stayed empty.'],
     },
   },
+  // the mystery: no list and no labels. If the player is stuck, these come one at a time (vague, clearer, near)
+  clues: [
+    { id: 'collar', texts: ['Something small is missing from Joel\'s bar.', 'Look at both ends of the bar. One end has nothing holding its plates on.', 'The spring collar is on the floor by the bench. Clip it back on the bar.'] },
+    { id: 'phone', texts: ['What will take his eyes off the bar?', 'Something on the floor by his head is about to light up.', 'Turn Joel\'s phone face down.'] },
+    { id: 'pins', texts: ['If the bar does come down, what would catch it?', 'The rack has safety arms, and they are set far too low.', 'Set the safety arms just under his chest, then have him test a rep.'] },
+    { id: 'joel', texts: ['He trusts you. You could just talk to him.', 'His earbuds are in. Get his attention.', 'Talk Joel off the bench.'] },
+  ],
+  lost: { title: 'Joel never walked out of the gym.', cause: 'A 30-gram spring collar, left on the floor.' },
   tasks: {
     collar: { type: 'press', kind: 'An object', name: 'Clip the collar back on the bar', short: 'the collar', label: 'Spring collar', what: 'clip the collar onto the bar', at: [B.x - 0.78, B.hooks, B.z], stand: [-1.9, 0, 1.5], reach: 1.5, kills: 'root', sounds: ['locked'] },
     phone: { type: 'press', kind: 'An object', name: 'Turn Joel\'s phone face down', short: 'the phone', label: 'Joel\'s phone', what: 'turn the phone face down', at: [B.x + 1.12, 0.02, 1.6], stand: [1.4, 0, 1.6], reach: 1.4, kills: 'a', sounds: ['tray'] },
@@ -396,6 +404,14 @@ export default {
       if (S.joel && c.who) layJoel(c.who);
     }
     pose(-1, { root: false, a: false, b: false, away: false, moved: new Set() });
-    return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), film, live, events, skills: { pins }, frame };
+    // what you missed: the chain read backwards, one shot per link, the moment itself never shown
+    const failure = () => [
+      { text: 'The bar came down. Nobody heard: his earbuds were in and the gym was empty.', t: T.drop + 0.1, cam: CAM.floor },
+      { text: 'The loose plates slid off the left end, and the bar tipped.', t: T.off, cam: CAM.slide },
+      { text: 'On rep eight his phone lit up beside his head. He turned to look.', t: T.turn + 0.3, cam: CAM.phone },
+      { text: 'The safety arms were in the lowest hole. Nothing could catch the bar.', t: T.phone - 0.1, cam: CAM.arms },
+      { text: 'With no collar on the bar, the plates crept out a little with every rep.', t: T.rep0 + T.rep * 1.5, cam: CAM.collar },
+    ];
+    return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), film, live, events, skills: { pins }, frame, failure };
   },
 };

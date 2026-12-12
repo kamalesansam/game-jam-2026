@@ -25,7 +25,7 @@ export default {
   card: ['11:20 PM. The studio, top floor.', 'Claire is going over her notes at the low table. The storm leans on the glass.'],
   cardLine: 'Level 5, 11:20 PM',
   beds: ['rain', 'hum'],
-  read: 75,
+  read: 150,   // a mystery needs time: the hints escalate at 25, 55 and 90 s
   colliders: [],
   text: {
     panel: 'A coaster starts it. Each small thing you do is +20 coins. Enter lets the night run.',
@@ -39,6 +39,13 @@ export default {
       away: ['Claire was by the lift.', 'The hoist came down on an empty table.'],
     },
   },
+  clues: [
+    { id: 'route', texts: ['Something on the bar is about to fall.', 'The coaster on the edge of the bar drops onto the floor panel that runs the night scene.', 'Turn the spoon, straw and stirrer so the coaster rolls into the ice bucket.'] },
+    { id: 'tap', texts: ['Somebody left something running.', 'The boiling tap is on. Its steam will reach the smoke sensor.', 'Shut the boiling tap.'] },
+    { id: 'cord', texts: ['When the blinds come down, they all come down together.', 'The last blind drags the roof vent\'s pull cord.', 'Tie off the blind cord by the window.'] },
+    { id: 'claire', texts: ['Claire is sitting right under the hoist.', 'Find a reason to get Claire away from the table.', 'Talk to Claire.'] },
+  ],
+  lost: { title: 'Claire never walked out into the night.', cause: 'A coaster, one millimetre over the edge of the bar.' },
   tasks: {
     route: { type: 'skill', kind: 'The small push', name: 'Route the coaster into the ice bucket', short: 'the coaster', label: 'Coaster on the bar', what: 'turn the spoon, straw and stirrer so the coaster rolls into the ice', at: [-3.2, 1.0, -0.8], stand: [-3.2, 0, 0.35], reach: 1.8, kills: 'root' },
     tap: { type: 'press', kind: 'An action', name: 'Shut the boiling tap', short: 'the tap', label: 'Boiling tap', what: 'shut the tap\'s lever', at: [-4.35, 1.4, -1.15], stand: [-4.75, 0, -0.15], reach: 1.5, kills: 'b', sounds: ['valve'] },
@@ -245,6 +252,16 @@ export default {
     };
     route.reset();
     const frame = (dt, time, c) => { if (c.phase === 'read' || c.phase === 'card') knot.visible = !!c.done.cord; };
-    return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), film, live, events, skills: { route }, frame };
+    const failure = (cut) => [
+      { text: 'The hoist\'s hook jumped off its eye, over Claire\'s table.', t: T.hoist + 0.2, cam: { pos: [-0.6, 0.6, -2.2], look: [0.4, 3.0, -0.5] } },
+      { text: 'The vent was thrown open into the storm, and slammed.', t: T.vent + 0.1, cam: { pos: [-1.0, 1.5, 2.0], look: [0.2, 4.5, -0.9] } },
+      cut.b ? { text: 'You shut the tap, so there was no steam.', t: T.bucket + 0.5, cam: { pos: [-2.6, 1.5, 0.3], look: [-4.1, 1.1, -1.05] } }
+        : { text: 'Steam from the boiling tap found the smoke sensor.', t: T.bucket + 0.5, cam: { pos: [-2.6, 1.5, 0.3], look: [-4.1, 1.1, -1.05] } },
+      cut.a ? { text: 'You tied off the cord, so the last blind stopped short.', t: T.cord, cam: { pos: [3.8, 1.5, -2.6], look: [5.3, 1.45, -4.1] } }
+        : { text: 'The last blind dragged the roof vent\'s pull cord.', t: T.cord, cam: { pos: [3.8, 1.5, -2.6], look: [5.3, 1.45, -4.1] } },
+      { text: 'The night scene ran. Every blind came down.', t: T.blinds + 0.6, cam: { pos: [0.0, 1.6, 1.0], look: [5.0, 1.8, -1.6] } },
+      { text: 'It began with a coaster, one millimetre over the edge of the bar.', t: 0.2, cam: { pos: [-1.3, 1.4, 0.9], look: [-2.4, 0.8, -0.3] } },
+    ];
+    return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), film, live, events, skills: { route }, frame, failure };
   },
 };

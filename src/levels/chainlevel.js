@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { Actor } from '../engine/actor.js';
 import { loadPerson } from '../engine/people.js';
 import { makeHud } from '../missions/hud.js';
+import { hints } from '../story/hints.js';
+import { failure } from '../story/failure.js';
 import { sound } from '../engine/sound.js';
 import { coins } from '../story/coins.js';
 import { makeTalk } from '../story/talk.js';
@@ -175,7 +177,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     st.phase = phase; st.t = 0; st.said = null; say('enter'); hud.tip('', 0.01);
     if (phase === 'card') { resetWorld(); place(); hud.show(true); hud.card(cfg.card[0], cfg.card[1]); hud.clock(''); play.cinema = { pos: cfg.cardCam.pos, look: cfg.cardCam.look }; }
     if (phase === 'read') {
-      play.cinema = null; play.input.release(); panel.hidden = false; talk.show(true); coins.show(true);
+      play.cinema = null; play.input.release(); talk.show(true); coins.show(true); armHints();
       if (!st.intro) { st.intro = true; hud.keys(KEYS, 12); talk.say(cfg.say.intro(player, partner, who), { interrupt: true }); }
     }
     if (phase === 'live') runNight();
@@ -189,7 +191,8 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const list = Array.isArray(v) ? v : []; if (!list.includes(cfg.id)) localStorage.setItem('bat.saved', JSON.stringify([...list, cfg.id])); } catch { /* no storage */ }
       talk.say(cfg.say.saved[how](player, partner, who), { interrupt: true });
     }
-    if (phase === 'miss') { sound.play('freeze'); hud.result(cfg.text.miss, 'Press R to try again. Everything you did is undone.'); talk.say(cfg.say.miss(player, partner, who), { interrupt: true }); }
+    if (phase === 'miss') { chain.pose(-1, NONE); bursts.clear(); who.root.visible = false;   // behind the card: the empty place they never came back to
+      hud.result(cfg.lost ? cfg.lost.title : cfg.text.miss, 'Press R to go back before it happened. Everything you did is undone.'); talk.say(cfg.say.miss(player, partner, who), { interrupt: true }); }
     if (phase === 'done') { hud.result(null); hud.tip(cfg.next ? 'Press Enter to follow the thread to the next level. M for the menu.' : 'That was the last of them. Press M for the menu.', 1e9); }
   }
 
@@ -197,16 +200,39 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     if (st.carry) dropCarry();
     closeChat(); endSkill();
     st.cut = cutNow(); const cut = st.cut;
-    panel.hidden = true; hud.clock(''); hud.clearLabels(); for (const t of tasks) { t.ring.visible = false; if (t.ghost) t.ghost.visible = false; }
+    panel.hidden = true; hud.card(null); hud.clock(''); hud.clearLabels(); hints.clear(); for (const t of tasks) { t.ring.visible = false; if (t.ghost) t.ghost.visible = false; }
     talk.show(false); lastT = -1; bursts.clear();
     if (cut.away) who.teleport(cfg.away[0], cfg.away[1], Math.atan2(cfg.away[0] - cfg.at[0], cfg.away[1] - cfg.at[1]) + Math.PI);
     const shots = chain.live(cut);
     const dies = !isSaved(cut);
     say('night ' + JSON.stringify({ ...cut, moved: [...cut.moved] }));
-    await cinema.play(pace(dies ? [...shots, card()] : shots), { pose: (t) => poseAt(t, cut) });
+    await cinema.play(pace(shots), { pose: (t) => poseAt(t, cut) });
     if (st.phase !== 'live') return;
+    if (dies) { await lostTrace(cut); if (st.phase !== 'live') return; }
     talk.show(true);
     enter(dies ? 'miss' : 'saved');
+  }
+
+  // ------------------------------------------------------------ the mystery: no list, no labels; hints only when stuck
+  function armHints() {
+    hints.arm('level' + cfg.id, (cfg.clues || []).filter((c) => !st.done[c.id]).map((c) => {
+      const t = tasks.find((x) => x.id === c.id);
+      const at = c.at || (t && t.type === 'talk' ? [who.pos.x, (who.height || 1.75) + 0.1, who.pos.z] : t && t.type === 'carry' && t.o ? [t.o.position.x, t.o.position.y + 0.3, t.o.position.z] : t && t.at);
+      return { id: c.id, at, texts: c.texts };
+    }));
+  }
+  // after a miss: the chain read backwards, one camera cut per link, then what started it
+  async function lostTrace(cut) {
+    const steps = chain.failure ? chain.failure(cut) : [];
+    talk.show(false); hud.tip('', 0.01);
+    await failure.show({
+      title: cfg.lost ? cfg.lost.title : cfg.text.miss,
+      cause: cfg.lost ? cfg.lost.cause : '',
+      steps: steps.map((x) => ({ text: x.text })),
+      sound: 'freeze',
+      onStep(i) { const x = steps[i]; if (!x) return; bursts.clear(); poseAt(x.t, cut); play.cinema = { pos: x.cam.pos, look: x.cam.look }; },
+    });
+    play.cinema = null;
   }
 
   // ------------------------------------------------------------ doing the small things
@@ -224,6 +250,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
   }
   function done(t) {
     st.done[t.id] = true; drawPanel(); say('done ' + t.id); st.said = null;
+    hints.solve(t.id); hints.progress();
     if (!st.paid[t.id]) { st.paid[t.id] = true; coins.add(20, t.short); }
     if (t.onDone) t.onDone(kit);
     const lines = cfg.say[t.id]; if (lines) talk.say(lines(player, partner, who), { interrupt: false });
@@ -315,6 +342,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     }
     if (st.phase === 'read') {
       stepWho(dt); if (!st.skill || st.skill.sk.walk) stepPartner(dt); else partner.walk(0, 0, dt);
+      if (!st.skill && !st.chat) hints.update(dt, camera);
       if (!st.skill && !st.chat) st.read -= dt;
       hud.clock(st.skill ? '' : Math.max(0, st.read).toFixed(1));
       if (st.skill) {
@@ -339,12 +367,10 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
   function guide() {
     if (st.skill) return '';
     if (st.chat) return `Press 1, 2 or 3 to answer ${cfg.name}.`;
-    if (st.carry) { const t = tasks.find((x) => x.id === st.carry); return `Carry the ${t.what} to its glowing outline and press E.`; }
+    if (st.carry) { const t = tasks.find((x) => x.id === st.carry); return `Carrying the ${t.what}. Press E to set it down.`; }
     const t = nearTask();
-    if (t) return t.type === 'carry' ? `Press E to pick up the ${t.what}.` : t.type === 'talk' ? `Press E to talk to ${cfg.name}.` : t.type === 'skill' ? `Press E: ${t.what}.` : `Press E: ${t.what}.`;
-    const left = tasks.filter((x) => !st.done[x.id]);
-    if (isSaved(cutNow())) return left.length ? 'That is enough to stop it. Do the rest for coins, or press Enter to let the night run.' : 'Everything is done. Press Enter to let the night run.';
-    return cfg.text.hint;
+    if (t) return t.type === 'carry' ? `Press E to pick up the ${t.what}.` : t.type === 'talk' ? `Press E to talk to ${cfg.name}.` : `Press E: ${t.what}.`;
+    return '';
   }
 
   const tmpEye = new THREE.Vector3(), tmpF = new THREE.Vector3();
@@ -374,10 +400,9 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     const read = st.phase === 'read';
     for (const t of tasks) {
       const on = read && !st.done[t.id] && !st.skill;
-      if (t.ghost) { t.ghost.visible = on && st.carry === t.id; t.ghost.userData.mat.opacity = 0.18 + 0.14 * Math.sin(time * 4); }
+      if (t.ghost) t.ghost.visible = false;
       const at = t.type === 'carry' && t.o ? [t.o.position.x, t.o.position.y + 0.35, t.o.position.z] : t.type === 'talk' && !t.at ? [who.pos.x, (who.height || 1.75) + 0.15, who.pos.z] : [t.at[0], t.at[1] + 0.3, t.at[2]];
-      if (on && st.carry !== t.id) hud.label('task-' + t.id, `${t.label}  +20`, at, 'knot'); else hud.unlabel('task-' + t.id);
-      t.ring.visible = on && t.type !== 'carry' && t.type !== 'talk' && flat(player.pos, spotOf(t)) < 4;
+      void at; void on; hud.unlabel('task-' + t.id); t.ring.visible = false;
       if (t.type === 'talk') t.ring.position.set(who.pos.x, 0.02, who.pos.z);
       t.ring.scale.setScalar(1 + 0.06 * Math.sin(time * 5));
     }
@@ -395,15 +420,15 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       if (film) await vision(); else enter('card');
     },
     // after a miss: the room as it was, the planning time again (the vision is not shown twice)
-    again() { resetWorld(); place(); st.read = cfg.read || 75; st.intro = true; captions.hide(); enter('read'); },
+    again() { who.root.visible = true; resetWorld(); place(); st.read = cfg.read || 75; st.intro = true; captions.hide(); hud.result(null); enter('read'); },
     skip() { if (cinema.active) cinema.skip(); },
-    stop() { endSkill(); hud.clearLabels(); closeChat(); talk.show(false); coins.show(false); panel.hidden = true; st.phase = 'off'; hud.show(false); sound.quiet(); },
+    stop() { endSkill(); hud.clearLabels(); hints.clear(); closeChat(); talk.show(false); coins.show(false); panel.hidden = true; st.phase = 'off'; hud.show(false); sound.quiet(); },
     pause(on) {
       if (st.phase === 'off' || st.phase === 'film' || st.phase === 'live' || st.paused === on) return;
       st.paused = on; play.frozen = on; hud.card(on ? 'Paused' : null, on ? 'Click to carry on. R starts this level again. M goes to the menu.' : '');
       if (!on && st.phase === 'card') hud.card(cfg.card[0], cfg.card[1]);
     },
-    restart() { st.paused = false; play.frozen = false; resetWorld(); place(); st.read = cfg.read || 75; enter('read'); },
+    restart() { who.root.visible = true; st.paused = false; play.frozen = false; resetWorld(); place(); st.read = cfg.read || 75; enter('read'); },
     step, frame,
     skipTo(phase) { if (phase === 'live') { enter('read'); enter('live'); } else enter(phase); },
     doAll(ids) { for (const id of ids) { const t = tasks.find((x) => x.id === id); if (t && !st.done[id]) { if (t.type === 'carry' && t.o) t.o.position.fromArray(t.to); if (t.type === 'talk') st.awayPath = cfg.away.slice(); done(t); } } },

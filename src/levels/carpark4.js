@@ -24,7 +24,7 @@ export default {
   card: ['11:18 PM. The car park, basement.', 'Frank is writing up his log in the booth. Water drips somewhere in the dark.'],
   cardLine: 'Level 4, 11:18 PM',
   beds: ['hum'],
-  read: 80,
+  read: 150,   // a mystery needs time: the hints escalate at 25, 55 and 90 s
   // the test valve on the first column is not in the room's build yet: a small red one is added here
   text: {
     panel: 'A rolling flask starts it. Each small thing you do is +20 coins. Enter lets the night run.',
@@ -38,6 +38,13 @@ export default {
       away: ['Frank was by the lift.', 'The sign came down on an empty booth.'],
     },
   },
+  clues: [
+    { id: 'sign', texts: ['Where does tonight begin? Go and look at the ramp.', 'Something rolling down the ramp knocks the trolley into the sprinkler valve on the first column.', 'Stand the wet-floor sign by the valve, so the trolley hits the sign instead.'] },
+    { id: 'lever', texts: ['That van is parked on a slope.', 'Its wheel chock is skewed. Water will float it right out.', 'Use the steel pipe by the van to lever it up, so the chock goes in square.'] },
+    { id: 'lock', texts: ['Frank said the barrier arm sticks.', 'If the trolley hits the barrier on its release side, the arm flies up.', 'Throw the barrier\'s manual lock.'] },
+    { id: 'frank', texts: ['Frank is sitting right under it all.', 'Find a reason to get Frank out of his booth.', 'Talk to Frank.'] },
+  ],
+  lost: { title: 'Frank never went home.', cause: 'Joel\'s flask, rolling down the ramp into a trolley left at the bottom.' },
   tasks: {
     lever: { type: 'skill', kind: 'The small push', name: 'Lever the van up so the chock goes in', short: 'the lever', label: 'Steel pipe', what: 'lever the van up', at: [0.3, 0.3, -1.05], stand: [1.5, 0, -0.35], reach: 1.4, kills: 'a' },
     sign: { type: 'carry', kind: 'An object', name: 'Stand the wet-floor sign by the valve', short: 'the sign', label: 'Wet-floor sign', what: 'wet-floor sign', prop: 'wet_sign', to: [-7.55, 0, 2.15], kills: 'root', sound: 'slide' },
@@ -266,6 +273,16 @@ export default {
       frame(dt, time, on) { blockRing.material.opacity = on && !lv.won ? 0.4 + 0.3 * Math.sin(time * 5) : 0; },
     };
     leverSkill.reset();
-    return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), film, live, events, skills: { lever: leverSkill } };
+    const failure = (cut) => [
+      { text: 'The PARK sign swung off its hook, over Frank\'s booth.', t: T.sign + 0.1, cam: { pos: [8.4, 0.6, -0.6], look: [9.2, 1.9, 0.6] } },
+      { text: 'The sprinkler main shook loose of its hangers.', t: T.arm + 0.6, cam: { pos: [5.5, 1.3, 2.6], look: [8.5, 2.5, 0.2] } },
+      cut.b ? { text: 'You locked the barrier arm, so the trolley only rattled it.', t: T.arm + 0.2, cam: { pos: [4.6, 1.5, 0.6], look: [7.4, 1.4, 3.0] } }
+        : { text: 'The trolley hit the barrier, and its arm flew up into the main.', t: T.arm + 0.2, cam: { pos: [4.6, 1.5, 0.6], look: [7.4, 1.4, 3.0] } },
+      cut.a ? { text: 'You chocked the van. It stayed put.', t: T.chock, cam: { pos: [0.2, 1.1, 1.2], look: [-1.6, 0.2, -0.7] } }
+        : { text: 'Water floated the chock out. The van rolled into the main\'s hanger.', t: T.chock, cam: { pos: [0.2, 1.1, 1.2], look: [-1.6, 0.2, -0.7] } },
+      { text: 'The trolley clipped the sprinkler test valve open.', t: T.valve, cam: { pos: [-6.0, 1.6, -0.4], look: [-8.2, 0.4, 1.8] } },
+      { text: 'It began with Joel\'s flask, rolling down the ramp into a trolley.', t: 1.2, cam: { pos: [-11.2, 0.5, -0.4], look: [-12.9, 0.5, -1.0] } },
+    ];
+    return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), film, live, events, skills: { lever: leverSkill }, failure };
   },
 };
