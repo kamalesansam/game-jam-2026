@@ -8,6 +8,8 @@ import * as THREE from 'three';
 // Nobody shows fear the same way. LOOKS gives every character their own fear, scream, gasp and wince as a mix of those
 // pushes: one freezes with tight lips, one shouts with the brows down, one wails with the eyes shut. Each face is built
 // with just those four shapes (morph targets), already mixed for that person.
+// The two leads are the exception that matters most: their heads are one sealed skin (SEALED below), so their mouths
+// never open and their eyes never shut. Their faces keep their own features and show it with the brows and lips.
 // face.set('scream', 1, 0.12) eases into one; tick(dt) every frame. No gore: a face only ever shows fear, never harm.
 export const EXPRESSIONS = ['fear', 'scream', 'gasp', 'wince'];   // 'calm' is none of them
 const BASIS = ['jaw', 'part', 'wide', 'frown', 'upper', 'lower', 'pucker', 'press', 'chin', 'skew', 'nose',
@@ -26,18 +28,19 @@ const MACROS = {
 // Everyone's own way of showing it. Mouth: jaw (drops), part (lips only), wide, frown, upper (lip lifts), lower (lip
 // pulls down), pucker, press, chin (bunches up), skew (to their left; negative right), nose (wrinkles).
 export const LOOKS = {
-  // the leads
+  // the leads: sealed faces (see SEALED). Mouth closed, eyes open, every feature where it was drawn; the brows and
+  // the set of the lips carry it, gently. Their voices do the screaming (react.js).
   sam: {
-    fear: { jaw: 0.3, browsUp: 0.7, worry: 0.3, eyesWide: 1 },                                          // slack-jawed stare
-    scream: { jaw: 0.6, wide: 0.45, upper: 0.6, browsDown: 0.8, squint: 0.4, nose: 0.7 },                  // a shout: "no!"
-    gasp: { browsUp: 0.9, eyesWide: 1, jaw: 0.22, pucker: 0.6 },
-    wince: { shut: 0.9, browsDown: 0.9, press: 0.8, wide: 0.5, nose: 0.7 },
+    fear: { worry: 0.35, eyesWide: 0.3, frown: 0.3 },                                                     // a hard, wide stare
+    scream: { browsDown: 0.8, squint: 0.3, wide: 0.4, frown: 0.5, nose: 0.5 },                             // teeth set, braced against it
+    gasp: { browsUp: 0.35, eyesWide: 0.3, pucker: 0.4 },
+    wince: { browsDown: 0.8, squint: 0.45, press: 0.35, wide: 0.3, nose: 0.5 },
   },
   tanu: {
-    fear: { browsDown: 0.45, worry: 0.6, eyesWide: 0.8, press: 0.6, frown: 0.5 },                         // tight-lipped alarm
-    scream: { jaw: 0.28, part: 0.4, wide: 0.2, upper: 0.3, shut: 1, browsDown: 0.8, nose: 0.5 },         // cries out, eyes screwed shut
-    gasp: { browL: 1, browR: 0.45, eyesWide: 0.9, part: 0.5, pucker: 0.35 },
-    wince: { shut: 1, browsDown: 0.8, nose: 0.5, press: 0.9, skew: 0.4 },
+    fear: { worry: 0.5, eyesWide: 0.2, frown: 0.35, chin: 0.3 },                                          // brows knot upward, the mouth turns down
+    scream: { worry: 0.7, squint: 0.3, frown: 0.5, wide: 0.15, chin: 0.4 },                                // a cry held behind closed lips
+    gasp: { browsUp: 0.5, eyesWide: 0.25, pucker: 0.4 },
+    wince: { browsDown: 0.6, squint: 0.4, press: 0.3, skew: 0.25, nose: 0.3 },
   },
   // the four the thread runs through
   grace: {
@@ -115,13 +118,22 @@ export const LOOKS = {
     wince: { shut: 0.85, browsDown: 0.9, wide: 0.5, press: 0.4 },
   },
 };
-// a look as plain pushes: [[index in BASIS, how much], ...] and how far the mouth is open (0..1)
-function compile(look = {}) {
+// A sealed face is one skin with the features drawn on it: nothing behind the lips, no lid that can come down over the
+// eye (the two leads; FIX sealed). Opening that mouth tears a ragged hole in it and shutting those eyes smears them
+// into a dark line, so on a sealed face those pushes are held at nothing whatever a look asks for, and the rest stay
+// inside what was looked at up close and found to keep the face its own (face-lab.html). Anything past these is cut.
+const SEALED = { jaw: 0, part: 0, upper: 0, lower: 0, hideL: 0, hideR: 0, closeL: 0.25, closeR: 0.25, openL: 0.3, openR: 0.3,
+  press: 0.4, wide: 0.4, frown: 0.55, pucker: 0.5, chin: 0.5, skew: 0.3, nose: 0.5, cheekL: 0.4, cheekR: 0.4,
+  browInL: 0.75, browInR: 0.75, browOutL: 0.5, browOutR: 0.5, knit: 0.8 };
+// a look as plain pushes: [[index in BASIS, how much], ...] and how far the mouth is open (0..1). caps: the most each
+// push may be, either way (SEALED).
+function compile(look = {}, caps = null) {
   const c = new Float32Array(BASIS.length);
   for (const [k, v] of Object.entries(look)) {
     if (k in B) c[B[k]] += v;
     else if (MACROS[k]) for (const [b, w] of Object.entries(MACROS[k])) c[B[b]] += w * v;
   }
+  if (caps) for (const [k, most] of Object.entries(caps)) c[B[k]] = Math.max(-most, Math.min(most, c[B[k]]));
   const list = []; c.forEach((v, i) => { if (v) list.push([i, v]); });
   return { list, open: Math.min(1, 1.5 * (c[B.jaw] + 0.8 * c[B.part] + 0.3 * c[B.lower])) };
 }
@@ -268,10 +280,11 @@ function sculpt(p, L, out, isEye) {
   }
 }
 
-// faces whose features sit off their face bones (read off front and side renders on a centimetre grid, face-lab.html)
+// faces whose features sit off their face bones (read off front and side renders on a centimetre grid, face-lab.html).
+// sealed: the head is one skin, with no mouth behind the lips and no lids to close (SEALED above): the two leads.
 export const FIX = {
-  sam: { eyes: [-0.0685, -0.0272, 0.0075], abs: { eyeL: [0.038, 1.638, 0.066], eyeR: [-0.023, 1.638, 0.066], up: [0.008, 1.578, 0.088], low: [0.008, 1.568, 0.085], cL: [0.032, 1.576, 0.078], cR: [-0.016, 1.576, 0.078] }, seamY: 1.5762, fused: true },
-  tanu: { eyes: [-0.0751, -0.0271, 0.011], abs: { eyeL: [0.042, 1.547, 0.06], eyeR: [-0.02, 1.547, 0.06], up: [0.007, 1.4875, 0.075], low: [0.007, 1.478, 0.073], cL: [0.028, 1.485, 0.066], cR: [-0.016, 1.485, 0.066] }, seamY: 1.4855, fused: true, throat: 0.12, jawWide: [0.8, 1.15] },
+  sam: { eyes: [-0.0685, -0.0272, 0.0075], abs: { eyeL: [0.038, 1.638, 0.066], eyeR: [-0.023, 1.638, 0.066], up: [0.008, 1.578, 0.088], low: [0.008, 1.568, 0.085], cL: [0.032, 1.576, 0.078], cR: [-0.016, 1.576, 0.078] }, seamY: 1.5762, sealed: true },
+  tanu: { eyes: [-0.0751, -0.0271, 0.011], abs: { eyeL: [0.042, 1.547, 0.06], eyeR: [-0.02, 1.547, 0.06], up: [0.007, 1.4875, 0.075], low: [0.007, 1.478, 0.073], cL: [0.028, 1.485, 0.066], cR: [-0.016, 1.485, 0.066] }, seamY: 1.4855, sealed: true, throat: 0.12, jawWide: [0.8, 1.15] },
   // Joel and Claire (scans) have a real mouth behind their lips (sink 0: nothing to pull out of the way), and their
   // eyes sit well under their eye bones
   joel: { abs: { eyeL: [0.0216, 1.6748, 0.051], eyeR: [-0.0363, 1.6748, 0.051] }, brow: 0.2, lid: 0.075, mouth: [0, -0.011, 0], seamY: 1.6105, sink: 0 },
@@ -346,23 +359,25 @@ export function addFace(root, id = '', opts = {}) {
   if (hb && built.has(hb)) return built.get(hb);   // once per head: a second call hands back the same face
   const fix = typeof id === 'string' ? FIX[id] || {} : id || {};
   const look = { ...(LOOKS[typeof id === 'string' ? id : ''] || LOOKS.default), ...(opts.looks || {}) };
-  const names = Object.keys(look), recipes = names.map((n) => compile(look[n]));
+  const sealed = !!fix.sealed;
+  const names = Object.keys(look), recipes = names.map((n) => compile(look[n], sealed ? SEALED : null));
+  const opens = recipes.some((r) => r.open > 0);   // does any of this face's looks part the lips at all
   const L = landmarks(root, fix);
   if (!L) return null;
-  const meshes = [], jaws = [], cavityRest = new THREE.Vector3();
+  const meshes = [], jaws = [];
   const out = BASIS.map(() => new THREE.Vector3());
   const p = new THREE.Vector3(), d = new THREE.Vector3();
   // one look's move for the vertex sculpt() was last run on
   const mixed = (r, v) => {
     v.set(0, 0, 0);
     for (const [bi, w] of r.list) v.addScaledVector(out[bi], w);
-    if (out.sink) { v.z -= out.sink * L.s * 0.75 * r.open; v.y -= out.sink * L.s * 0.2 * r.open; }
+    if (out.sink && r.open) { v.z -= out.sink * L.s * 0.75 * r.open; v.y -= out.sink * L.s * 0.2 * r.open; }
     return v;
   };
   const toRoot = new THREE.Matrix4(), inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), lin = new THREE.Matrix3();
   root.traverse((o) => {
     if (!o.isMesh || !o.geometry?.attributes?.position) return;
-    if (o.name === 'face_mouth' || HAIR.test(o.name) || HAIR.test(o.material?.name || '')) return;
+    if (HAIR.test(o.name) || HAIR.test(o.material?.name || '')) return;
     const isEye = EYEBALL.test(o.name) || EYEBALL.test(o.material?.name || '');
     if (isEye) return;
     // the rest pose of the skin, in the character's space
@@ -371,7 +386,7 @@ export function addFace(root, id = '', opts = {}) {
     const pos = o.geometry.attributes.position, n = pos.count;
     const targets = names.map(() => new Float32Array(n * 3));
     const dark = new Float32Array(n); let anyDark = false, any = false;
-    const behind = L.sink === 0 ? behindLips(o, toRoot, L) : null;
+    const behind = opens && L.sink === 0 ? behindLips(o, toRoot, L) : null;
     for (let i = 0; i < n; i++) {
       p.fromBufferAttribute(pos, i).applyMatrix4(toRoot);
       if (Math.abs(p.y - L.eyeY) > L.s * 3.2 || Math.abs(p.x - L.mouth.x) > L.s * 2.2) continue;
@@ -391,7 +406,8 @@ export function addFace(root, id = '', opts = {}) {
     o.updateMorphTargets();
     o.morphTargetDictionary = Object.fromEntries(names.map((k, j) => [k, j]));
     o.morphTargetInfluences = names.map(() => 0);
-    if (anyDark) {
+    // A face whose mouth never opens keeps its own material, untouched: nothing on it is ever darkened.
+    if (opens && anyDark) {
       // inside the mouth: the skin that joined the lips sinks in and goes dark as the mouth opens
       g.setAttribute('aDark', new THREE.BufferAttribute(dark, 1));
       const jaw = { value: 0 }; jaws.push(jaw);
@@ -410,39 +426,10 @@ export function addFace(root, id = '', opts = {}) {
     meshes.push(o);
   });
   if (!meshes.length) return null;
-  // Faces whose lips are one sheet of skin (FIX fused) have nothing behind them: they get a dark oval on the head bone,
-  // just behind the lips. Closed lips hide it; as they part it fills the gap (the skin that joined them sinks away
-  // behind it). The other heads have a real mouth inside and need none.
-  const headBone = bone(root, 'Head');
-  let cavity = null;
-  const gap = [], midY = [], wid = [], shx = [];   // per look: how tall the opening is, where its middle goes, how the corners move
-  if (headBone && fix.fused) {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-    const gr = x.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, '#000'); gr.addColorStop(0.6, '#0b0404'); gr.addColorStop(0.92, '#2a0d0c'); gr.addColorStop(1, 'rgba(42,13,12,0)');
-    x.fillStyle = gr; x.beginPath(); x.arc(32, 32, 32, 0, Math.PI * 2); x.fill();
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-    cavity = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: true, toneMapped: false }));
-    cavity.name = 'face_mouth'; cavity.visible = false; cavity.renderOrder = -1;
-    // place it in the head bone's space, at the mouth at rest, facing forward (the character's +z at rest)
-    headBone.add(cavity);
-    cavity.position.copy(L.mouth).applyMatrix4(L.rest.headInv);
-    L.rest.headInv.decompose(new THREE.Vector3(), cavity.quaternion, new THREE.Vector3());
-    cavityRest.copy(cavity.position);
-    // measure each look at the lips: just above and below the seam at the middle, and at the two corners
-    const mx = (L.cL.x + L.cR.x) / 2, at = (x0, y0, z0) => { sculpt(p.set(x0, y0, z0), L, out, false); out.sink = 0; };
-    const a = new THREE.Vector3(), b = new THREE.Vector3();
-    recipes.forEach((r, j) => {
-      at(mx, L.seamY + L.s * 0.07, L.up.z); mixed(r, a); at(mx, L.seamY - L.s * 0.07, L.up.z); mixed(r, b);
-      gap[j] = Math.max(0, a.y - b.y); midY[j] = (a.y + b.y) / 2;
-      at(L.cL.x, L.cL.y, L.cL.z); mixed(r, a); at(L.cR.x, L.cR.y, L.cR.z); mixed(r, b);
-      wid[j] = a.x - b.x; shx[j] = (a.x + b.x) / 2;
-    });
-  }
   const now = Object.fromEntries(names.map((k) => [k, 0])), want = { ...now };
   let rate = 8, jitter = 0, t = 0;
-  const downV = new THREE.Vector3();
   const face = {
-    meshes, landmarks: L, names, get cavity() { return cavity; },
+    meshes, landmarks: L, names, sealed,
     // true once the face is back at rest and nothing is asked of it
     get resting() { return names.every((k) => want[k] === 0 && Math.abs(now[k]) < 0.003); },
     // ease toward a look by name ('calm' or any unknown name is the face at rest), or a mix of looks { fear: 0.5, gasp: 0.5 },
@@ -463,23 +450,15 @@ export function addFace(root, id = '', opts = {}) {
     },
     apply() {
       const tremble = jitter ? 0.05 * Math.sin(t * 37) * Math.sin(t * 23) : 0;
+      const v = names.map((s) => Math.max(0, now[s] + (now[s] > 0.05 ? tremble : 0)));
+      // a sealed face never goes past one whole look, however many are asked for at once
+      const total = v.reduce((a, b) => a + b, 0), keep = sealed && total > 1 ? 1 / total : 1;
       let open = 0;
-      names.forEach((s, j) => {
-        const v = Math.max(0, now[s] + (now[s] > 0.05 ? tremble : 0));
-        open += v * recipes[j].open;
-        for (const m of meshes) m.morphTargetInfluences[j] = v;
+      v.forEach((x, j) => {
+        open += x * keep * recipes[j].open;
+        for (const m of meshes) m.morphTargetInfluences[j] = x * keep;
       });
       for (const j of jaws) j.value = Math.min(1, open * 2);
-      if (cavity) {
-        let h = 0, my = 0, w = 0, sx = 0;
-        names.forEach((s, j) => { const v = Math.max(0, now[s]); h += v * gap[j]; my += v * midY[j]; w += v * wid[j]; sx += v * shx[j]; });
-        cavity.visible = h > L.s * 0.01;
-        // the oval sits in the head bone's space, which is in metres scaled by the skeleton: undo that scale
-        const k = L.rest.headInv.getMaxScaleOnAxis();
-        cavity.scale.set(Math.max(L.s * 0.2, (Math.abs(L.cL.x - L.cR.x) + w) * 0.78) * k, (h * 1.15 + L.s * 0.08) * k, 1);
-        cavity.position.copy(cavityRest);
-        cavity.position.add(downV.set(sx, L.seamY - L.mouth.y + my - L.s * 0.01, -L.s * 0.45).applyQuaternion(cavity.quaternion).multiplyScalar(k));
-      }
     },
   };
   if (hb) built.set(hb, face);

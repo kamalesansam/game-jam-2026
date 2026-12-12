@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { loadGLB } from './engine/assets.js';
-import { addFace } from './engine/face.js';
+import { addFace, landmarks, FIX } from './engine/face.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // A bench for the face shapes (src/engine/face.js): one character's head, lit evenly, front and three quarter views.
-// ?c=grace  ?view=front|three|side  ?grid  ?set=scream  ?set=jaw:1,worry:0.5
+// ?c=grace  ?view=front|three|side  ?grid  ?set=scream  ?set=jaw:1,worry:0.5  ?noface (the model as it is, no face built)
 const q = new URLSearchParams(location.search);
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -15,19 +15,22 @@ const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(0.6, 1.2
 const gltf = await loadGLB(`/characters/${q.get('c') || 'grace'}.glb`);
 const root = gltf.scene; scene.add(root);
 root.updateMatrixWorld(true);
-// ?set=scream (one of the character's own looks) or ?set=jaw:1,worry:0.5 (a mix of pushes to try)
+// ?set=scream (one of the character's own looks) or ?set=jaw:1,worry:0.5 (a mix of pushes to try). On the two leads a
+// mix is held to what a sealed face may do (SEALED in face.js): the bench shows only what the game can show.
 const setQ = q.get('set') || '';
 const mix = setQ.includes(':') ? Object.fromEntries(setQ.split(',').map((kv) => { const [k, v] = kv.split(':'); return [k, +v]; })) : null;
-const face = addFace(root, q.get('c') || 'grace', mix ? { looks: { lab: mix } } : {});
-if (setQ) face.snap(mix ? 'lab' : setQ);
-if (q.has('nocav') && face.cavity) face.cavity.visible = false;
+const id = q.get('c') || 'grace';
+// ?noface leaves the model exactly as loaded: a picture of it must match the face at rest, pixel for pixel
+const face = q.has('noface') ? null : addFace(root, id, mix ? { looks: { lab: mix } } : {});
+const marks = face ? face.landmarks : landmarks(root, FIX[id] || {});
+if (face && setQ) face.snap(mix ? 'lab' : setQ);
 console.log('face meshes', face && face.meshes.map((m) => m.name).join(','));
 const head = root.getObjectByName('Bip01_Head');
 const hp = head.getWorldPosition(new THREE.Vector3());
 const view = q.get('view') || 'front';
 const half = +(q.get('half') || 0.13);
 // ?at=eyes or ?at=mouth centres the view there; ?cy= a height in metres; otherwise a little above the head bone
-const cy = q.get('at') === 'eyes' ? face.landmarks.eyeY : q.get('at') === 'mouth' ? face.landmarks.seamY : q.get('at') === 'face' ? (face.landmarks.eyeY + face.landmarks.seamY) / 2 : q.has('cy') ? +q.get('cy') : hp.y + +(q.get('dy') || 0.05);
+const cy = q.get('at') === 'eyes' ? marks.eyeY : q.get('at') === 'mouth' ? marks.seamY : q.get('at') === 'face' ? (marks.eyeY + marks.seamY) / 2 : q.has('cy') ? +q.get('cy') : hp.y + +(q.get('dy') || 0.05);
 let camera;
 if (view === 'front' || view === 'side') {
   const a = innerWidth / innerHeight;
@@ -55,7 +58,7 @@ if (q.has('grid')) {
 if (q.has('marks') && view === 'front') {
   // where the face code thinks the features are: eyes and lid edges (yellow), lips and seam (red), corners (magenta), brows (green)
   const g = document.getElementById('g'); if (!q.has('grid')) { g.width = innerWidth; g.height = innerHeight; } const x = g.getContext('2d');
-  const ppm = innerHeight / (2 * half), L = face.landmarks; console.log('landmarks', JSON.stringify({ eyeL: L.eyeL.toArray(), eyeR: L.eyeR.toArray(), bInL: L.bInL.toArray(), bOutL: L.bOutL.toArray(), s: L.s, seamY: L.seamY, cL: L.cL.toArray() }));
+  const ppm = innerHeight / (2 * half), L = marks; console.log('landmarks', JSON.stringify({ eyeL: L.eyeL.toArray(), eyeR: L.eyeR.toArray(), bInL: L.bInL.toArray(), bOutL: L.bOutL.toArray(), s: L.s, seamY: L.seamY, cL: L.cL.toArray() }));
   const P = (v) => [innerWidth / 2 + v.x * ppm, innerHeight / 2 - (v.y - cy) * ppm];
   const dot = (v, c) => { const [a, b] = P(v); x.fillStyle = c; x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill(); };
   const line = (x0, x1, y, c) => { x.strokeStyle = c; x.beginPath(); x.moveTo(innerWidth / 2 + x0 * ppm, innerHeight / 2 - (y - cy) * ppm); x.lineTo(innerWidth / 2 + x1 * ppm, innerHeight / 2 - (y - cy) * ppm); x.stroke(); };
