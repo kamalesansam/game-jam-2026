@@ -11,7 +11,6 @@ import { makeLiveLobby } from './lobby3d.js';
 const LEVELS = [
   { id: 1, name: 'The skywalk', who: 'Four strangers', time: '11:10 PM', built: true, page: '/skywalk.html?play', img: '/home/lobby/lobby-empty-1680.jpg', text: 'A bolt, a pebble and one hairline crack. The span is about to go with four people on it.' },
   { id: 2, name: 'The cafe kitchen', who: 'Grace', time: '11:20 PM', built: true, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
-  { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '12:04 AM', built: false, img: '/home/skywalk.jpg', text: 'Not built yet.' },
 ];
 const doneLevels = () => { try { const v = JSON.parse(localStorage.getItem('bat.saved')); return Array.isArray(v) ? v : []; } catch { return []; } };
 const ALL_OPEN = new URLSearchParams(location.search).has('all');

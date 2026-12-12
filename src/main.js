@@ -13,8 +13,6 @@ let introSeen = false;
 const BUDGET = { triangles: 350000, calls: 300 };
 
 const canvas = document.getElementById('stage');
-// from=city: the city hub opened this room, so M goes back to the city, not the menu
-const fromCity = new URLSearchParams(location.search).get('from') === 'city';
 if (new URLSearchParams(location.search).has('stats')) document.documentElement.classList.add('stats');
 const hudView = document.getElementById('hud-view');
 const hudStats = document.getElementById('hud-stats');
@@ -99,8 +97,8 @@ async function walk(opts = {}) {
     mission.grace.root.visible = true; mission.player.root.visible = false; mission.partner.root.visible = false;
     mission.grace.teleport(kitchen.data.spots.mat[0], kitchen.data.spots.mat[2]);
     renderer.shadowMap.autoUpdate = true;
-    // the film has sound: start audio inside the key press or click that began the level, with the room's rain and hum
-    sound.unlock(); await sound.ready(); sound.bed('rain', true); sound.bed('hum', true);
+    // the film has sound: start audio inside the key press or click that began the level, with the room's hum
+    sound.unlock(); await sound.ready(); sound.bed('hum', true);
     if (!chapter.skip) await cinema.play(film(), { pose: (t) => mission.pose(t, { lever: null, breaker: null }) });
   }
   play.start();
@@ -124,7 +122,7 @@ window.addEventListener('keydown', (e) => {
   if (play.active) {
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { const on = !mission.st.paused; mission.pause(on); if (!on) play.input.lock(); }
     else if (mission.st.paused && (e.key === 'r' || e.key === 'R')) { mission.restart(); play.input.lock(); }
-    else if ((mission.st.paused || mission.st.phase === 'done' || mission.st.phase === 'lost') && (e.key === 'm' || e.key === 'M')) { if (fromCity) location.assign('/city.html'); else if (window.__home) window.__home.show(); }
+    else if ((mission.st.paused || mission.st.phase === 'done' || mission.st.phase === 'lost') && (e.key === 'm' || e.key === 'M')) { if (window.__home) window.__home.show(); }
     return;
   }
   const i = '123'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);

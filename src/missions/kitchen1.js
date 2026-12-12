@@ -26,7 +26,7 @@ const TEXT = {
   stepWait: 'Stay here. When the ring pulses, press E.', stepNow: 'Press E when the ring pulses.', stepCut: 'Cut. Hold still.',
   saved: 'Grace never looked up.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
   nobody: 'Nobody was at the knots.', again: 'Press R to try again.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
-  next: 'The thread has not stopped. Follow it. Press M for the menu.', nextCity: 'The thread has not stopped. Follow it. Press M for the city.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
+  next: 'The thread has not stopped. Follow it. Press M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
   stepSmall: 'Small things start disasters, and small things stop them. Find the two sugar cubes on the island, and Grace.',
   oneLeft: (where) => `Only one strand is left. Walk to the ${where} and face it.`,
   noneLeft: 'Both strands are dead. Hold your nerve, or catch the first drop too.', noneLive: 'Hold still. Nothing can fall now.',
@@ -382,7 +382,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     st.phase = phase; st.t = 0; say('enter'); st.said = null; hud.tip('', 0.01);
     if (phase === 'card') { resetWorld(); place(); graceU = graceWant = 0; hud.card(TEXT.card1, TEXT.card2); hud.clock(''); play.cinema = cameras.hero; }
     if (phase === 'read') {
-      resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; play.input.release(); sound.bed('rain', true); sound.bed('hum', true);
+      resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; play.input.release(); sound.bed('hum', true);
       if (!st.intro) { st.intro = true; hud.keys(TEXT.keys, 10); talk.say(SAY.intro(player, partner), { interrupt: true }); }
     }
     if (phase === 'live') {
@@ -411,7 +411,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     }
     if (phase === 'lost') sound.play('freeze');
     if (phase === 'lost') hud.result(TEXT.lost, TEXT.lostSmall, true);
-    if (phase === 'done') { hud.result(null); hud.tip(new URLSearchParams(location.search).get('from') === 'city' ? TEXT.nextCity : TEXT.next, 6); }
+    if (phase === 'done') { hud.result(null); hud.tip(TEXT.next, 6); }
   }
 
   function tryCut(actor, id, t) {
@@ -623,7 +623,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       let lead = player.id;
       try { lead = JSON.parse(localStorage.getItem('bat.lead') || 'null') || lead; } catch { /* keep */ }
       if (lead !== player.id && lead === partner.id) player.swapLook(partner);
-      for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true);
+      for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true);
       st.intro = false; talk.show(true); coins.show(true); if (P.board) P.board.visible = false; enter('card'); },
     stop() { for (const k of Object.values(knots)) k.ring.visible = false; flick.cancel(); for (const c of Object.values(carry)) flick.show(c.setup, false); if (P.board) P.board.visible = true; closeChat(); marker.visible = false; hud.clearLabels();
       talk.show(false); coins.show(false); panel.hidden = true; for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },

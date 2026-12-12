@@ -32,7 +32,7 @@ const TEXT = {
   near: 'Stay by the door. It opens when the floor moves.',
   holdWait: 'Stay here. When the floor moves, hold E.', holdNow: 'Hold E.',
   go: 'Through the door. Now.', wait: 'Wait for your partner.',
-  win: 'You made it off the glass.', winSmall: 'Press Enter for the kitchen. R plays it again. M for the menu.', winSmallCity: 'Press Enter for the city. R plays it again. M for the city.',
+  win: 'You made it off the glass.', winSmall: 'Press Enter for the kitchen. R plays it again. M for the menu.',
   paused: 'Paused', pausedSmall: 'Click to carry on. R starts again. M for the menu.',
   dead: { strip: 'The light strip came down.', brace: 'The cross brace came in.', rail: 'The handrail tore loose.', door: 'The door stayed shut.', rib: 'The roof rib came down.', span: 'The span went.' },
 };
@@ -399,10 +399,10 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       sound.play('saved'); st.winT = 0; st.said = null; hud.tip('', 0.01); hud.unlabel('release'); }
     if (phase === 'done') {
       if (st.held) {
-        hud.result('The glass held.', 'One small step, and the pebble only pinged. ' + (cityExit() ? TEXT.winSmallCity : TEXT.winSmall));
+        hud.result('The glass held.', 'One small step, and the pebble only pinged. ' + TEXT.winSmall);
         if (!st.paid) { st.paid = true; coins.add(50, 'the glass held'); }
         talk.say([[partner, 'That is it? A ping?'], [player, 'One step to the left. That was all it took.']], { interrupt: true });
-      } else hud.result(TEXT.win, cityExit() ? TEXT.winSmallCity : TEXT.winSmall);
+      } else hud.result(TEXT.win, TEXT.winSmall);
       // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
       try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const done = Array.isArray(v) ? v : []; if (!done.includes(1)) localStorage.setItem('bat.saved', JSON.stringify([...done, 1])); } catch { /* storage off: the menu keeps level 2 shut */ }
     }
@@ -644,7 +644,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       try { lead = JSON.parse(localStorage.getItem('bat.lead') || 'null') || lead; } catch { /* keep */ }
       if (lead !== player.id && lead === partner.id) { player.swapLook(partner); const id = player.id; player.id = partner.id; partner.id = id; }
       for (const a of [player, partner, ...crowd]) a.root.visible = true;
-      sound.unlock(); sound.bed('rain', true); sound.bed('hum', true);
+      sound.unlock(); sound.bed('hum', true);
       st.paused = false; play.frozen = false; hud.show(true); talk.show(true); coins.show(true);
       const q = new URLSearchParams(location.search);
       enter(q.has('live') ? 'live' : q.has('weigh') ? 'weigh' : opts.skipFilm ? 'title' : 'premo');
@@ -678,6 +678,3 @@ function skywalkFailure(how) {
     sound: 'freeze',
   });
 }
-
-// from=city: the city hub opened this chapter, so the way out goes back to the city
-function cityExit() { return new URLSearchParams(location.search).get('from') === 'city'; }
