@@ -11,6 +11,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildSkywalk, SKY_TURN } from '../rooms/skywalk.js';
 import { makePost } from '../engine/post.js';
 import { HairSway } from '../engine/hairsway.js';
+import { makeContactShadow, LAYER as SHADOW_LAYER } from './contact-shadow.js';
 
 // the lobby camera and the lead's mark, as in tools/blender/skywalk.py (Blender (x, y, z) is game (x, z, -y))
 const CAM = new THREE.Vector3(-5.0, 0.95, -0.3);
@@ -41,6 +42,7 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
   camera.lookAt(CAM.clone().add(ahead));
   const base = camera.quaternion.clone();
 
+  let shadows = [];
   let room = null, post = null, lead = null, ready = false, running = false, raf = 0, last = 0, leadId = null;
   const listeners = new Set();
   const emit = () => { for (const f of listeners) f(api); };
@@ -61,6 +63,20 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     const fill = new THREE.PointLight(0x9fb4d0, 4, 6, 2); fill.position.set(LEAD.x - 2.2, 1.2, LEAD.z + 0.9); scene.add(fill);
     const rim = new THREE.SpotLight(0xffa060, 40, 8, 0.6, 0.7, 2);
     rim.position.set(LEAD.x + 2.4, 2.0, LEAD.z - 0.5); rim.target.position.set(LEAD.x, 1.3, LEAD.z); scene.add(rim, rim.target);
+    // a soft fill on the face from the camera's side, a little above the eyes, as a portrait is lit: the key is high, and
+    // alone it left the eyes in black sockets and the jaw in a hard black shadow. A narrow cone that reaches the head only.
+    {
+      const face = new THREE.SpotLight(0xffe6d6, 2.5, 3, 0.16, 1, 2);
+      const toCam = new THREE.Vector3(CAM.x - LEAD.x, 0, CAM.z - LEAD.z).normalize();
+      face.position.set(LEAD.x + toCam.x * 1.1, 1.72, LEAD.z + toCam.z * 1.1); face.target.position.set(LEAD.x, 1.5, LEAD.z); scene.add(face, face.target);
+    }
+    // the lead stands on the glass: a tight dark contact shadow where the soles meet it, and a wide faint one from the
+    // whole figure blocking the broad lamp row overhead. Without them the lead reads as floating over the street.
+    shadows = [
+      makeContactShadow(renderer, { size: 1.1, height: 0.22, res: 256, blur: 1.6, darkness: 1.6, opacity: 0.9 }),
+      makeContactShadow(renderer, { size: 2.4, height: 1.6, res: 128, blur: 3.5, darkness: 1.2, opacity: 0.6 }),
+    ];
+    for (const s of shadows) { s.group.position.set(LEAD.x, 0, LEAD.z); scene.add(s.group); }
     // the lobby is a still frame people read text over: far less glow than the level, so lamps stay crisp lines, not haze
     post = makePost(renderer, scene, camera, { ...(room.look.post || {}), bloom: 0.06, bloomRadius: 0.25, bloomThreshold: 1.4 });
     resize();
@@ -85,7 +101,7 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
 
   function makePerson(gltf) {
     const model = gltf.scene;
-    model.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = false; } });
+    model.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = false; m.layers.enable(SHADOW_LAYER); } });
     const root = new THREE.Group();
     root.add(model);
     root.position.copy(LEAD);
@@ -163,6 +179,7 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     }
     room.tick?.(t);
     lead?.update(dt);
+    if (lead) for (const s of shadows) s.update(scene);
     if (post) post.render(t, dt); else renderer.render(scene, camera);   // post.render takes the clock, not the scene
     if (!ready) { ready = true; canvas.classList.add('on'); emit(); }
     // a machine that cannot keep up gets the still pictures back instead of a stuttering lobby
