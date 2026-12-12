@@ -3,6 +3,7 @@ import { Actor } from '../engine/actor.js';
 import { loadPerson } from '../engine/people.js';
 import { makeHud } from '../missions/hud.js';
 import { sound } from '../engine/sound.js';
+import { music } from '../engine/music.js';
 import { makeDeathCard, portraitOf } from '../ui/deathcard.js';
 import { makeShots } from './skywalk1-shots.js';
 import { makeSparks } from './skywalk1-sparks.js';
@@ -291,7 +292,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
 
   // sounds fire once, when the chain clock crosses their moment
-  const CUES = [[POP, 'drop'], [0.0, 'drop'], [T.crack, 'freeze'], [T.bolt, 'bang'], [T.strip, 'spark'], [T.stripLet, 'tray'], [T.power, 'surge'], [T.brace, 'bang'], [T.rail, 'slide'], [T.rail + 0.3, 'peg'], [T.rib, 'bang'], [T.bearing, 'bang'], [T.bearing + 0.6, 'slide']];
+  // what breaks, when: the glass, the bolt, the strip arcing then landing, the brace and the rib letting go and coming down, the rail tearing, the span
+  const CUES = [[POP, 'drop'], [0.0, 'drop'], [T.crack, 'glass_crack'], [T.bolt, 'bolt_shear'], [T.strip, 'arc_1'], [T.stripLet, 'peg_snap'], [T.stripLet + landT, 'strip_land'], [T.power, 'surge'],
+    [T.brace, 'peg_snap'], [T.brace + 0.5, 'brace_hit'], [T.rail, 'metal_tear'], [T.rib, 'peg_snap'], [T.rib + 0.5, 'rib_hit'], [T.bearing, 'groan'], [T.bearing + 0.6, 'collapse']];
   function cues(t0, t1) {
     for (const [at, name] of CUES) if (t0 < at && t1 >= at) sound.play(name);
     if (t0 < T.power && t1 >= T.power && !st.jammed) sound.play('locked');
@@ -712,11 +715,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       try { lead = JSON.parse(localStorage.getItem('bat.lead') || 'null') || lead; } catch { /* keep */ }
       if (lead !== player.id && lead === partner.id) { player.swapLook(partner); const id = player.id; player.id = partner.id; partner.id = id; }
       for (const a of [player, partner, ...crowd]) a.root.visible = true;
-      sound.unlock(); sound.bed('rain', true); sound.bed('hum', true);
+      sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); music.play('skywalk');   // the whole level is the span coming down: no tune, only its drone
       st.paused = false; play.frozen = false; hud.show(true); story.start();
       enter(new URLSearchParams(location.search).has('live') ? 'live' : 'premo');
     },
-    pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },
+    pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; music.duck('pause', on); hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },
     restart() { st.paused = false; play.frozen = false; hud.card(null); enter('live'); },
     step, frame, skip,
     skipTo(phase, t = 0) { enter(phase); st.t = t; pose(t); },
