@@ -106,6 +106,8 @@ export async function makePlay({ canvas, camera, room, scene }) {
     push(x, z, seconds) { script = { x, z, until: this.time + seconds }; },
     // throw a loose thing (every piece of it) at vel [x, y, z] m/s, turning at spin [x, y, z] rad/s
     toss(name, vel, spin = [0, 0, 0]) { for (const it of loose.items) if (it.name === name && !it.broken) physics.release(it.body, vel, spin); },
+    // knock a person down as a ragdoll ('player', 'grace', 'sam', 'tanu'): how is { push, kick, tone } (see ragdoll.js)
+    fell(name, how = {}) { const a = actors.find((x) => x.name === name); return a ? a.fall(how) : false; },
     turn(yaw, pitch = follow.pitch) { follow.yaw = yaw; follow.pitch = pitch; },
   };
   return play;

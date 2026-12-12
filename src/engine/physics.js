@@ -7,25 +7,28 @@ let J = null;
 export const initPhysics = async () => { J ||= await initJolt(); };
 export const joltApi = () => J;   // for worlds that need Jolt's shapes and constraints directly (the skywalk collapse)
 
-const STATIC = 0, MOVING = 1, PROBE = 2, DYNAMIC = 3;   // object layers: the room, people, rays that only see the room, loose things
+// object layers: the room, people, rays that only see the room, loose things, and people who have fallen (ragdolls)
+const STATIC = 0, MOVING = 1, PROBE = 2, DYNAMIC = 3, BODY = 4, LAYERS = 5;
 
 export class Physics {
   // data: the room (size, colliders). walls: false leaves out the four walls, for a small world that only holds a few things.
-  // floor: false leaves out the floor too. apart: loose things pass through each other and only meet the room.
+  // floor: false leaves out the floor too. apart: loose things pass through each other and only meet the room (a fallen
+  // person still lands on them).
   // swap: { name: [boxes] } stands boxes of { half, pos, rotY } in for a collider (a range is a cooktop and a back
   // riser, not one tall block). extra: more boxes (shelves on a wall).
   constructor(data, { walls = true, floor = true, apart = false, skip = [], swap = {}, extra = [] } = {}) {
     const settings = new J.JoltSettings();
-    const pairs = new J.ObjectLayerPairFilterTable(4);
+    const pairs = new J.ObjectLayerPairFilterTable(LAYERS);
     pairs.EnableCollision(STATIC, MOVING); pairs.EnableCollision(MOVING, MOVING); pairs.EnableCollision(PROBE, STATIC);
     pairs.EnableCollision(DYNAMIC, STATIC); if (!apart) pairs.EnableCollision(DYNAMIC, DYNAMIC); pairs.EnableCollision(DYNAMIC, MOVING);
-    const bp = new J.BroadPhaseLayerInterfaceTable(4, 2);
+    for (const l of [STATIC, MOVING, DYNAMIC, BODY]) pairs.EnableCollision(BODY, l);
+    const bp = new J.BroadPhaseLayerInterfaceTable(LAYERS, 2);
     const bpStatic = new J.BroadPhaseLayer(0), bpMoving = new J.BroadPhaseLayer(1);
     bp.MapObjectToBroadPhaseLayer(STATIC, bpStatic); bp.MapObjectToBroadPhaseLayer(MOVING, bpMoving); bp.MapObjectToBroadPhaseLayer(PROBE, bpMoving);
-    bp.MapObjectToBroadPhaseLayer(DYNAMIC, bpMoving);
+    bp.MapObjectToBroadPhaseLayer(DYNAMIC, bpMoving); bp.MapObjectToBroadPhaseLayer(BODY, bpMoving);
     settings.mObjectLayerPairFilter = pairs;
     settings.mBroadPhaseLayerInterface = bp;
-    settings.mObjectVsBroadPhaseLayerFilter = new J.ObjectVsBroadPhaseLayerFilterTable(bp, 2, pairs, 4);
+    settings.mObjectVsBroadPhaseLayerFilter = new J.ObjectVsBroadPhaseLayerFilterTable(bp, 2, pairs, LAYERS);
     this.jolt = new J.JoltInterface(settings);
     J.destroy(settings);
     this.system = this.jolt.GetPhysicsSystem();
@@ -59,7 +62,7 @@ export class Physics {
     };
     const t = 0.5;
     this.fixed = fixed;
-    this.layers = { STATIC, MOVING, PROBE, DYNAMIC };
+    this.layers = { STATIC, MOVING, PROBE, DYNAMIC, BODY };
     if (floor) fixed(W, t, D, 0, -t, 0);                   // floor
     if (walls) {
       fixed(W / 2 + t, H, t, 0, H / 2, -D / 2 - t);          // north wall
