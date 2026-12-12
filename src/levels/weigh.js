@@ -11,7 +11,7 @@ import { coins } from '../story/coins.js';
 export const LIMIT = 80;          // percent: under this, the pane does not settle onto the pebble
 const SIGMA = 1.0;                 // metres: how far a person's weight spreads to the bolt pane
 const SCALE = 0.95;                // kg of weighted load that reads as one percent
-const TIME = 40;                   // seconds before the pebble falls (Enter lets it fall sooner)
+const TIME = 90;                   // seconds before the pebble falls (Enter lets it fall sooner)
 const PEOPLE = 8;
 
 // where the strangers stand while the pebble is still up there, and what they weigh
