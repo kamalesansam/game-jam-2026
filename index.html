@@ -37,8 +37,9 @@
       })(document.documentElement);
     </script>
     <script>
-      // The opening (src/intro). Decided before first paint: it plays once a visit, on the plain home address only,
-      // never with reduced motion or data saver. ?intro=1 plays it again, ?intro=0 keeps it away.
+      // The opening (src/intro). Decided here: it is due once a visit, on the plain home address only, never with
+      // reduced motion or data saver. ?intro=1 plays it again, ?intro=0 keeps it away. It plays when the loading
+      // screen has finished (src/ui/loader.js puts its sheet up as it leaves), so nothing loads while it flies.
       (function (root) {
         try {
           var q = new URLSearchParams(location.search), ask = q.get('intro');
@@ -54,7 +55,7 @@
             seen = /\bintro:seen\b/.test(window.name);
             if (!seen) window.name += ' intro:seen';
           }
-          if (ask === '1' || !seen) root.setAttribute('data-intro', 'play');
+          if (ask === '1' || !seen) root.setAttribute('data-intro-due', '');
         } catch (e) { /* no intro: the page is there */ }
       })(document.documentElement);
     </script>
@@ -149,7 +150,7 @@
     <script type="module">import('/src/main.js');</script>
     <script type="module" src="/src/ui/loader.js"></script>
     <script type="module" src="/src/ui/menu.js"></script>
-    <!-- The opening: its plan. The engine and its pictures are fetched only when the gate above said play. -->
+    <!-- The opening: its plan. The engine and its pictures are fetched only when the gate above said it is due. -->
     <script type="module" src="/src/intro/start.js"></script>
   </body>
 </html>

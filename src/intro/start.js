@@ -2,8 +2,10 @@
   start.js: the plan for the opening, and the one place it is started from.
 
   The engine (intro.js, from the cinematic-intro skill in kamalesansam/gta-6-intro) is fetched
-  only when the gate in index.html has decided the intro will play, so a visitor who has seen
-  it, or who asks for less motion, never downloads it or its pictures.
+  only when the gate in index.html has decided the intro is due, so a visitor who has seen
+  it, or who asks for less motion, never downloads it or its pictures. On the home page it
+  plays when the loading screen has finished, over the menu that is ready underneath: played
+  while the game was still arriving, the game's own work froze it for seconds at a time.
 
   Three frames, each built round the two leads: Sam on the left, Tanu on the right, in
   mirrored poses, with the frame's way through between them.
@@ -136,11 +138,25 @@ const plan = {
   time: { world: 2.2, rest: 2 },
 };
 
-if (document.documentElement.dataset.intro === 'play') {
+const root = document.documentElement;
+const play = () =>
   import('./intro.js')
     .then(({ mount }) => mount(plan))
     .catch(() => {
       // The engine did not arrive. Take the cover away at once instead of waiting for it to lift.
-      document.documentElement.dataset.intro = 'done';
+      root.dataset.intro = 'done';
     });
+
+if (root.dataset.intro === 'play') {
+  play(); // a page that plays it at once (tools/intro/preview.html)
+} else if ('introDue' in root.dataset) {
+  // The home page: the loading screen says when (src/ui/loader.js, as it leaves). Until then the pictures are
+  // fetched quietly behind the game's own files, so the flight never waits for one.
+  window.addEventListener('bat:intro', play, { once: true });
+  const names = new Set(plan.worlds.flatMap((world) => [world.image, ...world.layers.map((layer) => layer.image)]));
+  for (const src of names) {
+    const img = new Image();
+    img.fetchPriority = 'low';
+    img.src = src;
+  }
 }

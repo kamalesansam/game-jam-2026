@@ -199,8 +199,6 @@ function start() {
   const onRejection = (e) => { if (e.reason?.name !== 'AbortError') fail(); };
   // while this screen is up, keys do not reach the menu or the game behind it. The one button keeps Enter and Space.
   function onKey(e) {
-    // the opening (src/intro) plays over this screen: its Skip keeps Tab, Enter and Escape
-    if (/^play/.test(document.documentElement.dataset.intro || '')) return;
     e.stopImmediatePropagation();
     if (e.key !== 'Tab' && e.key !== 'Enter' && e.key !== ' ') return;
     if (e.target === actEl && e.key !== 'Tab') return;
@@ -232,6 +230,7 @@ function start() {
   function openMenu() {   // the button after 45 seconds: the menu, while the kitchen carries on arriving behind it
     phase = 'opening';
     stopWatching();
+    delete document.documentElement.dataset.introDue;   // asked for the menu while things still arrive: no opening over it
     release();
     leave();
   }
@@ -240,6 +239,10 @@ function start() {
     phase = 'leaving';
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('keyup', onKey, true);
+    // The opening (src/intro) is due on this visit: its sheet goes up over this screen now, with the menu ready under both.
+    // It waits for the loading to finish because the game's own work stalls every frame while it arrives.
+    const html = document.documentElement;
+    if ('introDue' in html.dataset) { delete html.dataset.introDue; html.dataset.intro = 'play'; window.dispatchEvent(new Event('bat:intro')); }
     if (reduced()) { gone(); return; }
     root.classList.add('leaving');
     root.addEventListener('transitionend', (e) => { if (e.target === root) gone(); });

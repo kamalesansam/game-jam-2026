@@ -153,8 +153,10 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
   let frames = 0, slow = 0;
   function frame(ms) {
     raf = requestAnimationFrame(frame);
-    // while the opening (src/intro) plays over the page, the lobby draws its first frame and then leaves the frames to it
-    if (ready && /^play/.test(document.documentElement.dataset.intro || '')) { last = 0; return; }
+    // while the opening (src/intro) plays over the page, the lobby leaves every frame to it. The lobby's own first frame
+    // sends every texture to the graphics card in one go, seconds of work, so it is drawn before the opening or after it,
+    // never under it.
+    if (/^play/.test(document.documentElement.dataset.intro || '')) { last = 0; return; }
     const dt = Math.min(0.05, last ? (ms - last) / 1000 : 0.016);
     last = ms;
     const t = ms / 1000;
