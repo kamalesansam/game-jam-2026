@@ -50,6 +50,7 @@ if (pebble) { room.group.attach(pebble); pebble.position.fromArray(PEBBLE); pebb
 room.span.visible = false;
 // the span's lamps went with it. The people are lit by the portal's warm strips behind them and the city in front.
 const warmLight = new THREE.PointLight(0xffc58a, 12, 8, 2); warmLight.position.set(-6.1, 2.75, 0); room.group.add(warmLight);
+for (const z of [-1.55, 1.55]) { const l = new THREE.PointLight(0xffd6a8, 4.5, 4.5, 2); l.position.set(-5.25, 2.1, z); room.group.add(l); }   // the two leads stand at the ends of the line, furthest from the strips
 const cityLight = new THREE.PointLight(0x9fc0ff, 7, 9, 2); cityLight.position.set(-3.6, 2.2, 0.4); room.group.add(cityLight);
 const pebbleLight = new THREE.SpotLight(0xffe0bc, 3, 2.5, 0.5, 0.6, 2); pebbleLight.position.set(PEBBLE[0] - 0.3, 1.2, PEBBLE[2] + 0.2); pebbleLight.target.position.fromArray(PEBBLE); room.group.add(pebbleLight, pebbleLight.target);
 room.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });   // the light is baked in: only people cast live shadows
@@ -78,9 +79,9 @@ player.teleport(room.data.spots.start_a[0], room.data.spots.start_a[2], EAST);
 const partner = await mk(player.id === 'tanu' ? 'sam' : 'tanu', room.data.spots.start_b[0], room.data.spots.start_b[2], EAST);
 loadStep(loadTotal - 2, 'Bringing everyone up');
 // the four: where each stands at the end, and the doorway they step out of
-// one line across the landing, looking out at the gap: the leads at the two ends, a step ahead of the four
-const FOUR = [['grace', -6.35, -0.84], ['joel', -6.45, -0.28], ['frank', -6.45, 0.28], ['claire', -6.35, 0.84]];
-const LEADS = { player: [-5.95, 1.38], partner: [-5.95, -1.38] };
+// two short rows across the landing, looking out at the gap: the four at the doors, the leads a step ahead at the ends
+const FOUR = [['grace', -6.4, -0.78], ['joel', -6.5, -0.26], ['frank', -6.5, 0.26], ['claire', -6.4, 0.78]];
+const LEADS = { player: [-5.75, 1.08], partner: [-5.75, -1.08] };   // inside the walls the lead's own body is held by (z within 1.1)
 const four = [];
 for (const [id, x, z] of FOUR) { const a = await mk(id, x - 0.75, z * 0.8, EAST); a.root.visible = false; four.push({ a, x, z }); }
 loadStep(loadTotal - 1, 'Almost there');
@@ -102,8 +103,8 @@ const credits = makeCredits({
 // ---- the film: fixed shots that move, one after another. Each: [from, to, pos0, pos1, look0, look1, fov0, fov1]
 const SHOTS = [
   [0.0, 2.4, [-4.9, 0.2, 0.78], [-5.0, 0.15, 0.66], [-5.3, 0.03, 0.25], [-5.3, 0.03, 0.25], 30, 27],           // the pebble, close; the lead steps up behind it
-  [2.4, 9.0, [-4.6, 1.0, 0.5], [-4.2, 1.58, 0.0], [-5.9, 1.15, 0.0], [-6.2, 1.38, 0.0], 46, 44],                 // up and back: they are all there, looking out
-  [9.0, 15.0, [-5.0, 1.5, -1.75], [-5.0, 1.5, 1.75], [-6.3, 1.5, -1.45], [-6.3, 1.5, 1.45], 28, 28],              // along the six faces
+  [2.4, 9.0, [-4.6, 1.0, 0.5], [-3.9, 1.58, 0.0], [-5.9, 1.15, 0.0], [-6.2, 1.3, 0.0], 46, 54],                 // up and back: they are all there, looking out
+  [9.0, 15.0, [-4.6, 1.5, -1.0], [-4.6, 1.5, 1.0], [-6.2, 1.5, -1.1], [-6.2, 1.5, 1.1], 30, 30],              // along the six faces
   [15.0, 27.0, [-4.3, 1.68, 0.2], [5.6, 2.3, 0.5], [-6.1, 1.3, 0], [-6.1, 1.25, 0], 46, 24],                     // back across the gap to the east door, where level 1 ended
 ];
 const FILM = { pebbleGone: 2.4, fourOut: 2.4, line: 19.0, black: 26.0, title: 27.5, credits: 32.0 };
@@ -136,7 +137,7 @@ function stepFilm(dt) {
   if (t < FILM.pebbleGone) player.glide(Math.min(PEBBLE[0] - 0.42, player.pos.x + 0.5 * dt), player.pos.z, dt);
   else for (const [a, [x, z]] of [[player, LEADS.player], [partner, LEADS.partner]]) {
     const dx = x - a.pos.x, dz = z - a.pos.z, d = Math.hypot(dx, dz), step = Math.min(d, 0.85 * dt);
-    if (d > 0.02) a.glide(a.pos.x + dx / d * step, a.pos.z + dz / d * step, dt); else { a.moving = 0; a.face(a.pos.x + 5, a.pos.z, dt); }
+    if (d > 0.03 && t < FILM.pebbleGone + 4) a.glide(a.pos.x + dx / d * step, a.pos.z + dz / d * step, dt); else { a.moving = 0; a.face(a.pos.x + 5, a.pos.z, dt); }
   }
   if (t < FILM.fourOut + dt && t >= FILM.fourOut) for (const f of four) window.dispatchEvent(new CustomEvent('bat:react', { detail: { actor: f.a, expression: 'calm', secs: 20 } }));
   const s = SHOTS.find((x) => t < x[1]) || SHOTS[SHOTS.length - 1];
