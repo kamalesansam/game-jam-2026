@@ -28,14 +28,14 @@ export class Input {
     canvas.addEventListener('pointerdown', (e) => {
       if (!this.enabled || e.button !== 0) return;
       clearTimeout(press?.timer);
-      press = { t: performance.now(), moved: 0, fired: false, timer: 0 };
+      press = { moved: 0, fired: false, timer: 0 };
       press.timer = setTimeout(() => { if (press && !press.fired && press.moved < 8) { press.fired = true; this.pressed.add('KeyE'); } }, 380);
     });
     window.addEventListener('pointermove', (e) => { if (press) press.moved += Math.hypot(e.movementX || 0, e.movementY || 0); });
     window.addEventListener('pointerup', (e) => {
       if (!press || e.button !== 0) return;
       clearTimeout(press.timer);
-      if (!press.fired && press.moved < 8 && performance.now() - press.t < 380) this.pressed.add('KeyE');
+      if (!press.fired && press.moved < 8) this.pressed.add('KeyE');   // a click, or a still press that ended before its timer
       press = null;
     });
     window.addEventListener('mouseup', () => { this.dragging = false; });
