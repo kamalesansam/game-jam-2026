@@ -114,6 +114,22 @@ export async function buildSkywalk(renderer, onProgress) {
   return room;
 }
 
+// The lamp rows sit just outside the walkable box the room loader keeps lights for, so none of the twelve ever came
+// through and nobody on the span was lit by them. Three lights down the middle of the soffit stand in for the two
+// rows: a person under them gets what the strips either side would give. They ride with the span, and the level dims
+// and kills them with the rest of the lamp row (it takes every light named lamp_). For the level only: the lobby
+// lights its lead its own way.
+export function lampLights(room) {
+  if (Object.keys(room.lights).some((n) => n.startsWith('lamp_'))) return;
+  const row = room.data.lights.find((l) => l.name.startsWith('lamp_'));
+  if (!row) return;
+  for (const [i, x] of [-2.8, 0, 2.8].entries()) {
+    const l = new THREE.PointLight(new THREE.Color().setRGB(row.color[0], row.color[1], row.color[2]), 5.5, 6, 2);
+    l.name = `lamp_mid_${i}`; l.position.set(x, row.pos[1], 0);
+    room.group.add(l); room.group.updateMatrixWorld(true); room.span.attach(l); room.lights[l.name] = l;
+  }
+}
+
 // The live look of the two landings (see buildSkywalk). Everything is given for the east end; the west end is its
 // mirror in x. Strips are [bottom or one end, top or the other end, the way the diffuser faces].
 const LAND = {
