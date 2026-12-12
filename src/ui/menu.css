@@ -135,7 +135,9 @@
 #home .key { display: flex; align-items: center; gap: calc(var(--u) * 8); font-size: var(--t-sm); line-height: 1; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
 
 /* ------------------------------------------------ home: a banner and four tiles on the left, the lead on the right */
-#home .hub { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.92fr); grid-template-rows: minmax(0, 1.26fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); }
+/* compact: the banner and four short tiles sit at the top of the frame; the rest is the lobby */
+#home .hub { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.92fr); grid-template-rows: calc(var(--u) * 168) calc(var(--u) * 64) calc(var(--u) * 64); gap: var(--gap); align-content: start; }
+#home .wrap[data-screen="home"] { align-self: stretch; }
 #home .tile { appearance: none; position: relative; overflow: hidden; border: 0; margin: 0; padding: 0; min-width: 0; min-height: 0; background: var(--strip); color: var(--page); text-align: left; display: block; }
 #home .tile.banner { grid-column: 1 / span 2; }
 #home .tile img { position: absolute; top: 0; right: 0; width: 72%; height: 100%; object-fit: cover; }
@@ -158,7 +160,13 @@
 /* plain tiles: a quiet panel, the icon and the name on one line; nothing behind them but the lobby */
 #home .tile.plain { background: color-mix(in srgb, var(--dark) 72%, transparent); }
 #home .tile.plain .slab { width: auto; right: auto; background: none; clip-path: none; padding: 0 0 0 var(--pad); place-items: center start; }
-#home .tile.plain .slab .glyph svg { width: calc(var(--u) * 34); }
+#home .tile.plain .slab .glyph svg { width: calc(var(--u) * 34); height: calc(var(--u) * 34); }
+#home .tile.plain .slab .glyph { display: block; line-height: 0; }
+/* selected, a plain tile turns light like the others, on one line: the help line would not fit its height */
+#home .tile.plain .sel { grid-template-rows: minmax(0, 1fr); }
+#home .tile.plain .sel .help { display: none; }
+#home .tile.plain .sel .big { font-size: max(15px, calc(var(--u) * 19)); padding: 0 var(--pad); gap: calc(var(--u) * 14); }
+#home .tile.plain .sel .big .glyph svg { width: calc(var(--u) * 34); height: calc(var(--u) * 34); }
 #home .tile.plain .name { left: calc(var(--pad) * 2 + var(--u) * 34); top: 0; display: flex; align-items: center; background: none; padding: 0 var(--pad) 0 calc(var(--u) * 6); font-size: max(15px, calc(var(--u) * 19)); }
 /* the third column is where the lead stands in the picture. It holds one short strip at its top left, clear of the lead */
 #home .lead-col { grid-column: 3; grid-row: 1 / span 3; min-width: 0; display: flex; align-items: flex-start; pointer-events: none; }
