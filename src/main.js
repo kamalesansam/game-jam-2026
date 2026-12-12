@@ -94,7 +94,7 @@ async function walk(opts = {}) {
     // the first time in a visit: what the game is about, before the vision
     if (!introSeen && introDue()) { introSeen = true; sound.unlock(); await showIntro(); }
     // Space on the card skips the vision it leads into: the room is still set up, only the film is not played
-    const chapter = await showChapter({ n: 2, title: 'The cafe kitchen' });
+    const chapter = await showChapter({ n: 2, title: 'The cafe kitchen', vision: false });
     // the film plays on the live room: Grace at her mat, the leads out of shot
     mission.grace.root.visible = true; mission.player.root.visible = false; mission.partner.root.visible = false;
     mission.grace.teleport(kitchen.data.spots.mat[0], kitchen.data.spots.mat[2]);

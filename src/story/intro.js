@@ -40,15 +40,15 @@ export function showIntro() {
   });
 }
 
-// The card before each chapter: the title, one clue, and the tiny thing that makes a huge impact. showChapter({ n, title }) resolves on
+// The card before each chapter: the title, one clue, and the tiny thing that makes a huge impact. showChapter({ n, title, vision }) resolves on
 // Enter, Space, Escape or a click. It resolves { skip }: true when Space or Escape was the key, so the vision is skipped.
-export function showChapter({ n, title }) {
+export function showChapter({ n, title, vision = true }) {
   const el = document.createElement('div'); el.id = 'chapter';
   const h = document.createElement('p'); h.className = 'num'; h.textContent = `Chapter ${['I', 'II', 'III', 'IV', 'V', 'VI'][n - 1] || n}`;
   const t = document.createElement('h2'); t.textContent = title;
-  const lead = document.createElement('p'); lead.className = 'lead'; lead.textContent = 'How tonight ends if nobody acts. Watch for the small thing that starts it.';
+  const lead = document.createElement('p'); lead.className = 'lead'; lead.textContent = vision ? 'How tonight ends if nobody acts. Watch for the small thing that starts it.' : 'Look around. Something small here is already moving.';
   const q = document.createElement('blockquote'); q.textContent = 'They are tiny. But they make a huge impact.';
-  const go = document.createElement('p'); go.className = 'go'; go.textContent = 'Press Enter to see the vision. Space skips a vision.';
+  const go = document.createElement('p'); go.className = 'go'; go.textContent = vision ? 'Press Enter to see the vision. Space skips a vision.' : 'Press Enter to begin.';
   const rule = document.createElement('div'); rule.className = 'rule';
   const sign = document.createElement('p'); sign.className = 'sign'; sign.textContent = 'By a thread';
   const sheet = document.createElement('div'); sheet.className = 'sheet'; sheet.append(h, t, rule, lead, q, sign);
@@ -61,7 +61,7 @@ export function showChapter({ n, title }) {
       if (e) { e.preventDefault(); e.stopImmediatePropagation(); }
       window.removeEventListener('keydown', done, true); window.removeEventListener('mousedown', done, true);
       // Space and Escape skip the vision the card leads into; Enter and a click watch it
-      const skip = !!e && e.type === 'keydown' && (e.key === ' ' || e.key === 'Escape');
+      const skip = !vision || (!!e && e.type === 'keydown' && (e.key === ' ' || e.key === 'Escape'));
       el.classList.add('out'); setTimeout(() => { el.remove(); open = false; resolve({ skip }); }, 350);
     };
     window.addEventListener('keydown', done, true); window.addEventListener('mousedown', done, true);
