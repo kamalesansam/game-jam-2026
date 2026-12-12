@@ -16,7 +16,7 @@ export const ROUND = {
   who: 'grace', floor: 15, length: 150,          // seconds from the hint to the bead
   hour: 23, minute: 14, second: 0,               // when it lets go
   rideBase: 8, rideSpan: 7,                      // a ride costs 8 to 15 s of the clock, by how far it goes
-  rideShow: [2.6, 4.6],                          // and takes this long to watch
+  rideShow: [2.4, 4.6],                          // and the car is moving for this long
 };
 
 // the hint: fragments of Grace's chain, each a tight close-up with its own sound. Never a face, never the room.
@@ -28,11 +28,23 @@ export const FRAGMENTS = [
 ];
 
 export const PANEL = [29, 24, 21, 15, 3];   // top to bottom, as the buttons sit on the plate
+// The car park is the basement: its button reads B1, and the counter passes 1 and G on the way down to it.
+// (Its id stays 3, the number it had before it moved under the ground.)
+export const LEVEL = { 29: 29, 24: 24, 21: 21, 15: 15, 3: -1 };
+export const label = (id) => (id === 3 ? 'B1' : String(id));
+export const levelText = (n) => (n >= 1 ? String(n) : n === 0 ? 'G' : `B${-n}`);
+// which floor a button of the car's plate (public/rooms/lift/room.json, "plate") stands for
+export const BUTTON = { 29: 29, 24: 24, 21: 21, 15: 15, B1: 3 };
+
+// A floor's lift: door is the point you look at to call it, out and partner are where the leads stand when they have
+// stepped out. x is the middle of its doorway and face the front of its shut leaves (north is -z, so the doorway looks
+// north from the south wall), w and h the opening. The cafe kitchen has no lift doors of its own (its look is locked):
+// the leads go through its alley door, and face is just clear of that door's push bar.
 
 export const FLOORS = {
   29: {
     id: 29, room: 'studio', plate: 'Studio',
-    lift: { door: [3.4, 1.15, 3.95], out: [3.4, 0, 2.85], partner: [2.5, 0, 3.25] },
+    lift: { door: [3.4, 1.15, 3.95], out: [3.4, 0, 2.85], partner: [2.5, 0, 3.25], x: 3.4, face: 4.118, wall: 4.25, w: 1.088, h: 2.3 },
     person: { id: 'claire', at: [0.4, -0.15], face: [0.4, -0.75], clip: 'reach', pace: 0.4 },
     things: [
       { id: 'coaster', name: 'A coaster on the bar', at: [-2.4, 0.96, -0.43], size: 0.3, real: true, text: 'A cork coaster, half over the edge of the bar.' },
@@ -47,7 +59,7 @@ export const FLOORS = {
   24: { id: 24, plate: 'Skywalk', locked: true },
   21: {
     id: 21, room: 'gym', plate: 'Gym',
-    lift: { door: [-3.2, 1.15, 4.0], out: [-3.2, 0, 2.95], partner: [-2.3, 0, 3.35] },
+    lift: { door: [-3.2, 1.15, 4.0], out: [-3.2, 0, 2.95], partner: [-2.3, 0, 3.35], x: -3.2, face: 3.903, wall: 4.0, w: 1.088, h: 2.15 },
     person: { id: 'joel', at: [1.2, -0.1], face: [1.0, -0.7], clip: 'reach', pace: 0.4 },
     things: [
       { id: 'pin', name: 'The weight stack', at: [-4.1, 0.95, 0.6], size: 0.8, gain: 2.2, real: true, text: 'The weight stack is pinned at the top. The pin sits half out of its hole.' },
@@ -62,7 +74,7 @@ export const FLOORS = {
   },
   15: {
     id: 15, room: 'kitchen', plate: 'Cafe',
-    lift: { door: [3.2, 1.15, 3.98], out: [2.7, 0, 2.9], partner: [3.7, 0, 2.5] },
+    lift: { door: [3.2, 1.15, 3.98], out: [2.7, 0, 2.9], partner: [3.7, 0, 2.5], x: 3.2, face: 3.84, wall: 4.0 },
     things: [
       { id: 'pipe', name: 'The cold pipe', at: [-0.85, 3.37, 0.47], size: 0.35, real: true, frag: 'bead', text: 'A cold pipe runs over the island. One bead of water hangs under it, growing.' },
       { id: 'strip', name: 'The power strip', at: [-0.85, 0.96, 0.45], size: 0.4, real: true, use: 'strip', text: 'A power strip on the marble, switched on, its sockets facing up.' },
@@ -77,7 +89,7 @@ export const FLOORS = {
   },
   3: {
     id: 3, room: 'carpark', plate: 'Car park',
-    lift: { door: [-1.0, 1.15, 6.5], out: [-1.6, 0, 5.3], partner: [-0.4, 0, 5.2] },
+    lift: { door: [-1.0, 1.15, 6.5], out: [-1.6, 0, 5.3], partner: [-0.4, 0, 5.2], x: -1.0, face: 6.403, wall: 6.5, w: 1.088, h: 2.15 },
     person: { id: 'frank', at: [9.2, 0.8], face: [9.0, 4.2], clip: 'reach', pace: 0.35 },
     things: [
       { id: 'trolley', name: 'A shopping trolley', at: [-9.4, 0.75, 0.9], size: 0.9, real: true, text: 'A trolley at the foot of the ramp. One front wheel is turned sideways.' },
@@ -99,8 +111,8 @@ export function clockText(left) {
   const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
 }
-// what a ride from one floor to another costs on the clock, and how long it takes to watch
+// what a ride from one floor to another costs on the clock, and how long the car is moving
 export function rideOf(from, to) {
-  const k = Math.min(1, Math.abs(to - from) / 26);
+  const k = Math.min(1, Math.abs(LEVEL[to] - LEVEL[from]) / 26);
   return { cost: ROUND.rideBase + ROUND.rideSpan * k, show: ROUND.rideShow[0] + (ROUND.rideShow[1] - ROUND.rideShow[0]) * k };
 }

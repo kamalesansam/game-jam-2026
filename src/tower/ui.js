@@ -1,9 +1,8 @@
-import { FLOORS, PANEL, FRAGMENTS, clockText } from './floors.js';
+import { FLOORS, PANEL, FRAGMENTS, clockText, label } from './floors.js';
 import './tower.css';
 
 // Everything the tower hunt writes on screen: the clock, the dot you look with, one instruction at a time, the line
-// under a thing you look at closely, the lift (the indicator over its doors and the brass plate of floors) and the
-// notes page. The page (src/tower-main.js) decides what happens; this only shows it.
+// under a thing you look at closely and the notes page. (The lift's buttons and counters are in the car itself.) The page (src/tower-main.js) decides what happens; this only shows it.
 const el = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v); }
@@ -18,18 +17,6 @@ export function makeTowerUi() {
   const cut = el('div', { id: 't-cut' }), flash = el('div', { id: 't-flash', hidden: '' });
   const say = el('div', { id: 't-say', hidden: '' }, el('p', { class: 'big' }), el('p', { class: 'small' }));
 
-  // the lift
-  const num = el('span', { class: 'num' }), arrow = el('span', { class: 'arrow' }), time = el('span', { class: 'time' });
-  const plate = el('ol', { class: 'plate' });
-  const rows = new Map();
-  for (const id of PANEL) {
-    const li = el('li', { 'data-floor': id }, el('span', { class: 'btn', text: String(id) }), el('span', { class: 'what', text: FLOORS[id].plate }));
-    if (FLOORS[id].locked) li.classList.add('no');
-    rows.set(id, li); plate.append(li);
-  }
-  const liftLine = el('p', { class: 'line' });
-  const lift = el('div', { id: 't-lift', hidden: '' }, el('div', { class: 'ind' }, num, el('span', { class: 'side' }, arrow, time)), plate, liftLine);
-
   // the notes
   const fragCards = new Map();
   const frags = el('div', { class: 'frags' });
@@ -41,15 +28,15 @@ export function makeTowerUi() {
   const floorsEl = el('div', { class: 'floors' });
   const notes = el('div', { id: 't-notes', hidden: '' }, el('h2', { text: 'The hint' }), frags, floorsEl, el('p', { class: 'foot', text: 'Tab closes your notes. The clock does not stop.' }));
 
-  root.append(clock, floor, dot, flash, bars, see, tip, lift, notes, say, cut);
+  root.append(clock, floor, dot, flash, bars, see, tip, notes, say, cut);
   document.body.append(root);
 
   let tipUntil = 0, now = 0, cutFor = 0, flashFor = 0;
   const ui = {
     root,
     show(on) { root.hidden = !on; },
-    clock(left, on = true) { clock.hidden = !on; const t = clockText(left); clock.textContent = t; time.textContent = t; clock.classList.toggle('late', left < 20); },
-    floor(id) { floor.textContent = id ? `${id}  ${FLOORS[id].plate}` : ''; },
+    clock(left, on = true) { clock.hidden = !on; clock.textContent = clockText(left); clock.classList.toggle('late', left < 20); },
+    floor(id) { floor.textContent = id ? `${label(id)}  ${FLOORS[id].plate}` : ''; },
     dot(state) { dot.hidden = state === null; dot.classList.toggle('on', !!state); },
     // one instruction: it stays until the thing is done (seconds = 0) or for a while
     tip(text, seconds = 0) { tip.textContent = text || ''; tip.classList.toggle('on', !!text); tipUntil = text && seconds ? now + seconds : 0; },
@@ -63,14 +50,6 @@ export function makeTowerUi() {
     cut(seconds) { cut.classList.add('on'); cutFor = seconds; },
     // dark: on black. low: in the lower third, so the picture's subject stays clear of the words
     say(big, small = '', dark = false, low = false) { say.hidden = !big; say.classList.toggle('dark', dark); say.classList.toggle('low', low); say.children[0].textContent = big || ''; say.children[1].textContent = small || ''; },
-    lift: {
-      get open() { return !lift.hidden; },
-      show(on, inCar = false) { lift.hidden = !on; lift.classList.toggle('car', on && inCar); if (!on) lift.classList.remove('riding'); },
-      at(id, dir = '') { num.textContent = id === null ? '' : String(id); arrow.textContent = dir === 'up' ? '▲' : dir === 'down' ? '▼' : ''; },
-      select(id, here) { for (const [f, li] of rows) { li.classList.toggle('sel', f === id); li.classList.toggle('here', f === here); li.classList.remove('lit'); } },
-      press(id) { rows.get(id)?.classList.add('lit'); lift.classList.add('riding'); },
-      line(text) { liftLine.textContent = text || ''; },
-    },
     notes: {
       get open() { return !notes.hidden; },
       // book: { shots: { fragId: dataUrl }, seen: { '15:pipe': true }, hint: bool }
@@ -81,13 +60,13 @@ export function makeTowerUi() {
           c.pic.style.backgroundImage = book.hint && book.shots[f.id] ? `url(${book.shots[f.id]})` : '';
           const where = [];
           for (const id of PANEL) for (const th of FLOORS[id].things || []) if (th.frag === f.id && book.seen[`${id}:${th.id}`] && !where.includes(id)) where.push(id);
-          c.seen.textContent = where.length ? `Like something on ${where.join(', ')}` : '';
+          c.seen.textContent = where.length ? `Like something on ${where.map(label).join(', ')}` : '';
         }
         floorsEl.replaceChildren(...PANEL.filter((id) => !FLOORS[id].locked).map((id) => {
           const got = (FLOORS[id].things || []).filter((th) => book.seen[`${id}:${th.id}`]);
           const list = got.length ? el('ul', {}, ...got.map((th) => el('li', {}, el('b', { text: th.name }), el('span', { text: th.text }))))
             : el('p', { class: 'none', text: book.been[id] ? 'Nothing looked at yet.' : 'Not been here yet.' });
-          return el('div', { class: 'floor' }, el('h3', {}, el('b', { text: String(id) }), ` ${FLOORS[id].plate}`), list);
+          return el('div', { class: 'floor' }, el('h3', {}, el('b', { text: label(id) }), ` ${FLOORS[id].plate}`), list);
         }));
       },
     },
