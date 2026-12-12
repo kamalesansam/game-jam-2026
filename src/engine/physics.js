@@ -160,7 +160,12 @@ export class Physics {
 
   speed(b) { const v = this.bodies.GetLinearVelocity(b.id); return Math.hypot(v.GetX(), v.GetY(), v.GetZ()); }
 
-  free() { J.destroy(this.jolt); }
+  // the world first, then the helpers made for it, which live in Jolt's own memory and are not garbage collected
+  free() {
+    J.destroy(this.jolt);
+    for (const f of [this.fMove, this.fProbe]) { J.destroy(f.bp); J.destroy(f.obj); }
+    for (const o of [this.bodyFilter, this.shapeFilter, this.gravity, this.v, this.rv, this.update, this.ray_, this.raySettings, this.rayHit, this.versus, this.identity, this.q, this.w]) J.destroy(o);
+  }
 
   // Distance to the first solid thing along a ray, or null. Used to keep the camera out of walls. People are not seen.
   ray(origin, dir, max) {

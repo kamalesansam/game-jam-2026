@@ -163,7 +163,9 @@ export function makeCollapse({ d, T, span, pieces, extra = {}, debrisParent, gla
     const bb = new THREE.Box3().setFromObject(mesh, true), h = bb.getSize(new THREE.Vector3()).multiplyScalar(0.5);
     const body = make(box([Math.max(h.x, 0.006), Math.max(h.y, 0.004), Math.max(h.z, 0.004)]), at, DYNAMIC, J.EMotionType_Kinematic, opts);
     const x = { mesh, body, id: body.GetID(), at: at.clone(), show: release.t, ...release };
-    if (x.mode === 'held') { BI.SetMotionType(x.id, J.EMotionType_Dynamic, J.EActivation_Activate); x.hold = hold(body); }
+    // until its moment a piece is held to the span, so it rides with it and is never an immovable thing in the span's
+    // way; only a piece with a path of its own ('kin') is moved by hand
+    if (x.mode !== 'kin') { BI.SetMotionType(x.id, J.EMotionType_Dynamic, J.EActivation_Activate); x.hold = hold(body); }
     debris.push(x);
     return x;
   };
@@ -213,8 +215,7 @@ export function makeCollapse({ d, T, span, pieces, extra = {}, debrisParent, gla
   const bc = brace.centre, bTop = new THREE.Vector3(bc.x, bc.y + brace.half.y - 0.12, bc.z);
   const pinOut = 0.11, pinFrom = T.brace - 0.2;
   const pin = loose(bolt(0.012, 0.2), null, bTop.clone(), { mass: 0.25, friction: 0.5, restitution: 0.3, spin: 0.1 },
-    { mode: 'kin', show: -Infinity, t: T.brace, v: [0, 0.2, -0.9], w: [6, 3, 0],
-      path: (t) => { const k = Math.min(1, Math.max(0, (t - pinFrom) / (T.brace - pinFrom))); return bTop.clone().setZ(bTop.z - pinOut * k * k + (k > 0 && k < 1 ? 0.002 * Math.sin(t * 140) : 0)); } });
+    { show: -Infinity, t: pinFrom, v: [0, 0.25, -pinOut / (T.brace - pinFrom)], w: [0, 0, 9] });
   // the rib's splice bolts shear one by one before it swings down
   const rc = rib.centre, rTop = new THREE.Vector3(rc.x, rc.y + rib.half.y - 0.1, rc.z);
   const splice = [-0.09, 0, 0.09].map((dx, i) => loose(bolt(0.009, 0.16), null, rTop.clone().setX(rTop.x + dx), { mass: 0.12, friction: 0.5, restitution: 0.3, spin: 0.1 },
@@ -299,7 +300,8 @@ export function makeCollapse({ d, T, span, pieces, extra = {}, debrisParent, gla
   world.free();
 
   // ---- reading it back
-  const fi = (t) => { const x = Math.max(0, Math.min(N - 1.001, (t - tStart) / STEP - 1)), i0 = Math.floor(x); return [i0 * SL, Math.min(N - 1, i0 + 1) * SL, x - i0]; };
+  const F = [0, 0, 0];   // the two recorded frames either side of t and how far between them; reused, nothing made per call
+  const fi = (t) => { const x = Math.max(0, Math.min(N - 1.001, (t - tStart) / STEP - 1)), i0 = Math.floor(x); F[0] = i0 * SL; F[1] = Math.min(N - 1, i0 + 1) * SL; F[2] = x - i0; return F; };
   const pa = new THREE.Vector3(), pb = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
   const read = (k, t, pos, quat) => {
     const [A, B, s] = fi(t), a = A + k * 7, b = B + k * 7;
@@ -322,10 +324,12 @@ export function makeCollapse({ d, T, span, pieces, extra = {}, debrisParent, gla
     });
   }
   // the strip's two ends (x, y) at chain time t, east end first
+  const ENDS = [0, 0, 0, 0];
   const stripEnds = (t) => {
     read(1 + items.indexOf(strip), t, pa, qa);
     const e = tmp.set(strip.half.x, 0, 0).applyQuaternion(qa);
-    return [pa.x + e.x, pa.y + e.y, pa.x - e.x, pa.y - e.y];
+    ENDS[0] = pa.x + e.x; ENDS[1] = pa.y + e.y; ENDS[2] = pa.x - e.x; ENDS[3] = pa.y - e.y;
+    return ENDS;
   };
   const angle = (name, t) => { const [A, B, s] = fi(t), k = name === 'brace' ? SL - 2 : SL - 1; return frames[A + k] + (frames[B + k] - frames[A + k]) * s; };
   const centreOf = (name, t) => { read(1 + items.findIndex((i) => i.name === name), t, pa, qa); return pa.clone(); };
