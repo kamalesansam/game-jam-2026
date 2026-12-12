@@ -1,12 +1,13 @@
-// The score: one loop for the menus and a suspense underscore for each level (public/music, made from the credited
-// tracks by tools/music/build.py). Each file is cut so its end runs into its start, so it loops with no seam.
-// It plays under the rain and the voices: a pause, the opening film, the intro video or a death card turn it down.
+// The score (public/music, made from the credited tracks by tools/music/build.py): one loop for the menus, a suspense
+// underscore while a level is quiet, and a dark drone with no chords for everything that kills: the premonition
+// films, the chain while it runs, a death card. Each file is cut so its end runs into its start, so it loops.
 // The level is Volume x Music from Settings (src/ui/menu.js sends 'bat:settings').
-const CUES = { menu: 121.8766, skywalk: 121.931, kitchen: 90.2846 };   // seconds in one loop, from build.py
-const DUCK = { pause: 0.35, card: 0.25, film: 0.55, intro: 0 };        // how far each reason turns it down
+const CUES = { menu: 121.8766, kitchen: 90.2846, dread: 175.7461 };   // seconds in one loop, from build.py
+const DUCK = { pause: 0.35, intro: 0 };        // how far each reason turns it down
 const FADE = 1.6;
 
-let ctx = null, out = null, duckGain = null, level = 0.48, want = null, cur = null;
+let ctx = null, out = null, duckGain = null, level = 0.48, want = null, cur = null, base = null;
+const dreads = new Set();   // why the dark drone is on, if it is
 const buffers = {}, ducks = new Set();
 
 function ensure() {
@@ -44,22 +45,28 @@ async function start(name) {
   const src = ctx.createBufferSource(), g = ctx.createGain();
   src.buffer = buf; src.loop = true; src.loopStart = 0; src.loopEnd = Math.min(CUES[name] || buf.duration, buf.duration);
   g.gain.value = 0; src.connect(g).connect(duckGain);
-  const t = ctx.currentTime;
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + FADE * 1.5);
+  const t = ctx.currentTime, quick = name === 'dread';   // dread arrives at once; everything else eases in
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + (quick ? 0.5 : FADE * 1.5));
   src.start(t);
-  fadeOut(cur, FADE);
+  fadeOut(cur, quick ? 0.6 : FADE);
   cur = { name, src, g };
+}
+// what should be heard now: the dark drone while anything deadly is on screen, otherwise the cue that was asked for
+function apply() {
+  want = dreads.size ? 'dread' : base;
+  if (!ctx) return;
+  if (!want) { if (cur) { fadeOut(cur, FADE); cur = null; } return; }
+  load(want);
+  if (ctx.state === 'suspended' && !document.hidden) ctx.resume().then(() => start(want)).catch(() => {}); else start(want);
 }
 
 export const music = {
   // the cue for what is on screen now; it fades across from the last one
-  play(name) {
-    if (!CUES[name]) return; want = name; if (!ctx) return;
-    load(name);
-    if (ctx.state === 'suspended' && !document.hidden) ctx.resume().then(() => start(name)).catch(() => {}); else start(name);
-  },
-  stop(secs = FADE) { want = null; if (ctx && cur) { fadeOut(cur, secs); cur = null; } },
-  // turn the music down for a reason (pause, card, film, intro) until the same reason lets it go
+  play(name) { if (!CUES[name]) return; base = name; apply(); },
+  stop() { base = null; dreads.clear(); apply(); },
+  // the dark drone takes over for a reason (film, chain, card) until every reason has let go
+  dread(reason, on) { if (on) dreads.add(reason); else dreads.delete(reason); apply(); },
+  // turn the music down for a reason (pause, intro) until the same reason lets it go
   duck(reason, on) {
     if (on) ducks.add(reason); else ducks.delete(reason);
     if (duckGain) duckGain.gain.setTargetAtTime(duckLevel(), ctx.currentTime, on ? 0.15 : 0.6);

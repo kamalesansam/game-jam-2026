@@ -512,7 +512,6 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
   function enter(phase) {
     st.phase = phase; say('enter');
-    music.duck('film', phase === 'premo');   // the opening film has its own voices: the score waits under them
     if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
     if (phase === 'title') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; camera.position.set(-6.4, 1.5, 0.6); camera.lookAt(4.6, 1.25, 0); hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
     if (phase === 'live') {
@@ -716,7 +715,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       try { lead = JSON.parse(localStorage.getItem('bat.lead') || 'null') || lead; } catch { /* keep */ }
       if (lead !== player.id && lead === partner.id) { player.swapLook(partner); const id = player.id; player.id = partner.id; partner.id = id; }
       for (const a of [player, partner, ...crowd]) a.root.visible = true;
-      sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); music.play('skywalk');
+      sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); music.play('dread');   // the whole level is the span coming down: no tune, only the drone
       st.paused = false; play.frozen = false; hud.show(true); story.start();
       enter(new URLSearchParams(location.search).has('live') ? 'live' : 'premo');
     },

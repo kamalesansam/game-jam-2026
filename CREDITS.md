@@ -111,8 +111,8 @@ Licence: https://pixabay.com/service/license-summary/
 | File | Where it plays | Track | Author | Source |
 |---|---|---|---|---|
 | `public/music/menu.mp3` | Home screen and menus | Melancholic Ambient Background | Universfield | https://pixabay.com/music/ambient-melancholic-ambient-background-351787/ |
-| `public/music/skywalk.mp3` | Level 1, the skywalk | Suspense | leberch | https://pixabay.com/music/suspense-suspense-578410/ |
-| `public/music/kitchen.mp3` | Level 2, the kitchen | Suspense | leberch | https://pixabay.com/music/ambient-suspense-581371/ |
+| `public/music/kitchen.mp3` | Level 2, the kitchen, while it is quiet | Suspense | leberch | https://pixabay.com/music/ambient-suspense-581371/ |
+| `public/music/dread.mp3` | The premonition films, level 1, the chain running in level 2, the death card | Horror Soundscape | Sub_Clair | https://pixabay.com/music/horror-scene-horror-soundscape-641063/ |
 
 Each track is trimmed and its end crossfaded into its start by `tools/music/build.py`, so it loops. As with the sound effects below, Pixabay does not say on each page how an upload was made, so we cannot rule out that some were AI-generated.
 

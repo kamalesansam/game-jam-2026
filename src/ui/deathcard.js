@@ -229,7 +229,7 @@ export function makeDeathCard() {
     // portrait: a canvas from portraitOf (or null). len: 'level' (about 3.3 s) or 'film' (about 2.3 s).
     // The card runs on its own clock; tick(dt) advances it and returns true while it is showing.
     show({ portrait = null, name = '', line = '', len = 'level', reduced = false, seed = 7 } = {}) {
-      music.duck('card', true);
+      music.dread('card', true);
       const P = plan(len);
       cur = { P, who: buildPerson(portrait, seed), name, line, reduced, t: 0, end: reduced ? 1.2 : P.end };
       cv.setAttribute('aria-label', name ? `${name}. ${line}` : 'A stranger');
@@ -242,7 +242,7 @@ export function makeDeathCard() {
       if (cur.t >= cur.end) { cur = null; return false; }
       return true;
     },
-    hide() { cur = null; cv.hidden = true; music.duck('card', false); },
+    hide() { cur = null; cv.hidden = true; music.dread('card', false); },
     duration(len = 'level', reduced = false) { return reduced ? 1.2 : plan(len).end; },
   };
   return card;

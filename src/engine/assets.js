@@ -9,6 +9,25 @@ const models = new Map();
 
 export const loadGLB = (url) => gltfLoader.loadAsync(url);
 
+// A GLB fetched by hand so its bytes can be counted as they arrive (the level loading screens show them),
+// then parsed exactly as loadGLB would. onBytes(got, total) is called as each chunk lands; total is 0 if unknown.
+export async function loadGLBCounted(url, onBytes) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  const total = Number(res.headers.get('content-length')) || 0;
+  onBytes?.(0, total);
+  const reader = res.body.getReader(), chunks = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value); got += value.length; onBytes?.(got, total);
+  }
+  const buf = new Uint8Array(got);
+  let at = 0; for (const c of chunks) { buf.set(c, at); at += c.length; }
+  return gltfLoader.parseAsync(buf.buffer, url.slice(0, url.lastIndexOf('/') + 1));
+}
+
 export async function loadModels(names, onProgress) {
   let done = 0;
   await Promise.all(names.map(async (name) => {

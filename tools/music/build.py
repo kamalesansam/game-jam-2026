@@ -1,4 +1,4 @@
-"""Turns the three music tracks (Pixabay, credited in CREDITS.md, kept in assets-src/music) into the game's loops in
+"""Turns the music tracks (Pixabay, credited in CREDITS.md, kept in assets-src/music) into the game's loops in
 public/music. Each track's last 5 s are crossfaded into its first 5 s, so it loops with no seam, and it is set to a
 quiet level so it sits under the rain, the effects and the voices.
 
@@ -8,7 +8,7 @@ import array, math, os, re, subprocess
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 SRC, OUT = os.path.join(ROOT, 'assets-src/music'), os.path.join(ROOT, 'public/music')
 SR, X = 44100, 5
-for name, lufs in (('menu', -19), ('skywalk', -18), ('kitchen', -18)):
+for name, lufs in (('menu', -19), ('kitchen', -18), ('dread', -17)):
     # drop the silence at both ends first, so the loop point is in the music
     raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f'{SRC}/{name}.mp3', '-af',
                           'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse',
