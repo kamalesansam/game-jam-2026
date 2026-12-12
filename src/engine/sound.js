@@ -56,10 +56,26 @@ const SOUNDS = {
   send: () => tone({ freq: 660, release: 0.08, peak: 0.08 }),
 };
 
+// A knock, by what was hit and how hard (k, 0 to 1). Each is made fresh and a little different, so a pan that bounces
+// three times does not ring the same note three times.
+const HIT = {
+  metal: (k, r) => { const f = 280 + r * 520; ring([f, f * 2.76, f * 5.4], 0.2 + k * 0.6, 0.13 * k); noise({ freq: 3200, hold: 0.004, release: 0.03, peak: 0.16 * k }); },
+  wood: (k, r) => { noise({ freq: 600 + r * 350, q: 3, hold: 0.008, release: 0.06, peak: 0.4 * k }); tone({ freq: 170 + r * 70, to: 110, release: 0.07, peak: 0.25 * k }); },
+  glass: (k, r) => { ring([2300 + r * 700, 3900 + r * 900, 6100 + r * 600], 0.1 + k * 0.2, 0.07 * k); noise({ type: 'highpass', freq: 5000, hold: 0.003, release: 0.03, peak: 0.1 * k }); },
+  ceramic: (k, r) => { ring([1400 + r * 450, 2650 + r * 500], 0.08 + k * 0.12, 0.09 * k); noise({ freq: 2500, hold: 0.004, release: 0.04, peak: 0.22 * k }); },
+  plastic: (k, r) => { noise({ freq: 1000 + r * 300, q: 1.4, hold: 0.01, release: 0.05, peak: 0.3 * k }); tone({ freq: 320, to: 200, release: 0.05, peak: 0.14 * k }); },
+  card: (k) => noise({ type: 'lowpass', freq: 480, hold: 0.02, release: 0.09, peak: 0.45 * k }),
+};
+SOUNDS.shatter = () => {
+  noise({ type: 'highpass', freq: 3600, attack: 0.002, hold: 0.04, release: 0.38, peak: 0.45 });
+  for (let i = 0; i < 9; i++) tone({ freq: 2400 + Math.random() * 4600, release: 0.05 + Math.random() * 0.1, peak: 0.05, at: Math.random() * 0.45 });
+};
+
 export const sound = {
   // call from a key press or click: browsers only start audio after one
   unlock() { const c = ensure(); if (c && c.state === 'suspended') c.resume(); },
   play(name) { if (!ctx || ctx.state !== 'running' || !SOUNDS[name]) return; SOUNDS[name](); },
+  hit(kind, k) { if (!ctx || ctx.state !== 'running' || !HIT[kind] || k < 0.02) return; HIT[kind](Math.min(1, k), Math.random()); },
   // a steady layer that fades in and out: rain on the glass, the room's hum, the thread
   bed(name, on) {
     if (!ctx) return;

@@ -42,6 +42,43 @@ export async function buildKitchen(renderer, onProgress) {
   room.props.glass = tumbler;
   room.props.bead = bead;
 
+  // Everything loose in the kitchen is a Jolt rigid body that can be knocked, pushed, taken and thrown
+  // (src/engine/loose.js): its mass in kg, how it slides and bounces, what it sounds like when it hits something, and
+  // how its model comes apart (the tea set into its pot, bowl, cups and saucers; the pots from their lids; the bottles
+  // and the two bins one by one). The power strip and the skillet stay where the chain needs them.
+  room.loose = {
+    board: { mass: 1.4, friction: 0.5, sound: 'wood' },
+    spoon: { mass: 0.06, friction: 0.5, sound: 'wood' },
+    metal_jug: { mass: 0.9, friction: 0.35, sound: 'metal' },
+    glass: { mass: 0.32, friction: 0.4, restitution: 0.1, sound: 'glass', glass: { breakAt: 2.2, material: glassMat } },
+    plant: { mass: 2.6, friction: 0.7, sound: 'ceramic' },
+    wine: { mass: 5.2, split: 'nodes', friction: 0.45, sound: 'glass' },
+    stock_pot_n: { mass: 3.2, split: 'parts', friction: 0.4, sound: 'metal' },
+    kettle: { mass: 1.2, friction: 0.45, sound: 'metal' },
+    tea_set: { mass: 1.8, split: 'parts', friction: 0.5, sound: 'ceramic' },
+    pots_n: { mass: 6, split: 'parts', attach: 0.55, friction: 0.4, sound: 'metal' },
+    pots_e: { mass: 6, split: 'parts', attach: 0.55, friction: 0.4, sound: 'metal' },
+    stock_pot: { mass: 3.2, split: 'parts', friction: 0.4, sound: 'metal' },
+    stock_pot_b: { mass: 2.4, friction: 0.4, sound: 'metal' },
+    enamel_pot: { mass: 2.2, split: 'parts', attach: 0.2, friction: 0.45, sound: 'metal' },
+    extinguisher: { mass: 6.5, friction: 0.5, sound: 'metal' },
+    crate: { mass: 1.5, sound: 'plastic' },
+    carton: { mass: 4, sound: 'card' },
+    stool: { mass: 4.5, friction: 0.5, sound: 'metal' },
+    trash: { mass: 14, split: 'parts', attach: 0.5, sound: 'metal' },
+  };
+  // What they land on, where the room's blocks are not the real shape: a range is a cooktop and a back riser (one
+  // block as tall as the riser held the pots in the air), and the steel shelves on the walls are real shelves.
+  const range = (z) => [{ name: 'range', half: [0.465, 0.465, 0.504], pos: [4.47, 0.465, z] }, { name: 'range', half: [0.035, 0.2635, 0.504], pos: [4.9, 1.1935, z] }];
+  room.solids = {
+    swap: { range: range(-0.65), range_b: range(1.35) },
+    extra: [
+      { name: 'line_shelf', half: [0.15, 0.015, 0.6], pos: [4.85, 1.55, 2.4] },
+      { name: 'line_shelf_b', half: [0.15, 0.015, 0.6], pos: [4.85, 1.95, 2.4] },
+      { name: 'dish_shelf_a', half: [0.15, 0.015, 1.7], pos: [-4.85, 1.5, 1.2] },
+    ],
+  };
+
   // the lamp's beam through the haze
   const cone = lightCone({ color: 0xff9a4d, height: key.position.y - 0.9, radius: 2.1, intensity: 0.55 });
   cone.position.copy(key.position);
