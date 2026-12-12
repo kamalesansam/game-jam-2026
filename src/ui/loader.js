@@ -137,7 +137,7 @@ function start() {
   // ---------------------------------------------------------------- the menu's first view: its faces and the lobby picture
   async function fonts() {
     const face = FACE[saved('settings', null)?.font] || FACE.barlow;
-    const wanted = [[face, 400], [face, 600], ['DM Serif Display', 400]];
+    const wanted = [[face, 400], [face, 600]];   // the title beside the mark is drawn lettering, not a face
     let n = 0;
     const lost = [];
     await Promise.all(wanted.map(async ([family, weight]) => {
@@ -230,6 +230,7 @@ function start() {
   function openMenu() {   // the button after 45 seconds: the menu, while the kitchen carries on arriving behind it
     phase = 'opening';
     stopWatching();
+    delete document.documentElement.dataset.introDue;   // asked for the menu while things still arrive: no opening over it
     release();
     leave();
   }
@@ -238,6 +239,10 @@ function start() {
     phase = 'leaving';
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('keyup', onKey, true);
+    // The opening (src/intro) is due on this visit: its sheet goes up over this screen now, with the menu ready under both.
+    // It waits for the loading to finish because the game's own work stalls every frame while it arrives.
+    const html = document.documentElement;
+    if ('introDue' in html.dataset) { delete html.dataset.introDue; html.dataset.intro = 'play'; window.dispatchEvent(new Event('bat:intro')); }
     if (reduced()) { gone(); return; }
     root.classList.add('leaving');
     root.addEventListener('transitionend', (e) => { if (e.target === root) gone(); });

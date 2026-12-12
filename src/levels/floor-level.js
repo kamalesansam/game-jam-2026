@@ -68,10 +68,19 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     scene.add(a.root); play.actors.push(a); return a;
   };
   const partner = await mk(player.id === 'tanu' ? 'sam' : 'tanu', cfg.start.b);
-  const W = cfg.who;
-  const who = W ? await mk(W.id, W.at) : null;
-  if (who) who.ghost = true;   // set down on their spot, through the furniture they work at
+  // the finale (who.id 'partner'): the one in danger is the other lead, who stands where they stand and is never placed
+  const duo = !!cfg.who && cfg.who.id === 'partner';
+  const W = duo ? { ...cfg.who, id: partner.id, name: partner.id[0].toUpperCase() + partner.id.slice(1) } : cfg.who;
+  const who = duo ? partner : W ? await mk(W.id, W.at) : null;
+  if (who && !duo) who.ghost = true;   // set down on their spot, through the furniture they work at
   const faceOf = (at, to) => Math.atan2(to[0] - at[0], to[1] - at[1]);
+  // the finale's films show the two leads themselves: for a film they stand on the level's marks (who.marks, Sam's then
+  // Tanu's), facing what is coming. The function it returns puts them back where they stood.
+  function onMarks() {
+    const stood = [player, partner].map((p) => [p, p.pos.x, p.pos.z, p.facing]);
+    for (const p of [player, partner]) { const m = W.marks[p.id === 'sam' ? 0 : 1]; p.teleport(m[0], m[1], faceOf(m, W.danger)); p.root.visible = true; }
+    return () => { for (const [p, x, z, f] of stood) p.teleport(x, z, f); };
+  }
   // the save moment, the same on every level (src/ui/savebeat.js): they turn, the word SAVED, then the reward and the faces
   const beat = makeSaveBeat({ play, camera });
   // faces and screams (src/engine/react.js, the premonition thread's): used only when that file is in the build
@@ -86,7 +95,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   const again = (i, text, reply) => { const kind = i === 0 ? 'warn' : /saw the future|how tonight ends/i.test(text) ? 'future' : null; let r = null; if (kind && againReply) { try { r = againReply(W.id, kind); } catch { r = null; } } return (typeof r === 'string' ? r : r && r.text) || reply; };
 
   // ------------------------------------------------------------ the chain
-  const kit = { room, bursts, scene, camera, reduced, prop, part, sound: { play: (n) => sound.play(SND[n] || n) } };
+  const kit = { room, bursts, scene, camera, reduced, prop, part, who, sound: { play: (n) => sound.play(SND[n] || n) } };
   const chain = cfg.make(room, kit);
   const T = chain.T;
   const st = { phase: 'off', left: cfg.read, t: 0, cut: NONE(), n: 0, paused: false, menu: false, calm: false, carry: {}, set: {}, hint: 0, hintIn: 0, cardT: 0, missT: 0, doneT: 0, asked: 0, result: null };
@@ -201,7 +210,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
         list.push({ id: s.id + ':set', name: s.toName, action: s.toAction, reach: s.toReach ?? 1.5, at: at3(s.to), when: () => st.phase === 'read' && st.carry[s.id] === me(), use: () => useSave(s, 'set') });
       } else list.push({ id: s.id, name: s.name, action: s.action, reach: s.reach ?? 1.4, at: at3(s.at), when: () => st.phase === 'read' && !st.cut[s.cut], use: () => useSave(s) });
     }
-    if (who) list.push({ id: 'who', name: W.name, action: 'Talk', reach: 1.9, at: () => tmp.set(who.pos.x, 1.45, who.pos.z), when: () => st.phase === 'read' && !st.cut.away && !chat.isOpen, use: openTalk });
+    if (who && cfg.talk) list.push({ id: 'who', name: W.name, action: 'Talk', reach: 1.9, at: () => tmp.set(who.pos.x, 1.45, who.pos.z), when: () => st.phase === 'read' && !st.cut.away && !chat.isOpen, use: openTalk });
     if (lift && cfg.next) list.push({ id: 'lift', name: 'Lift', action: cfg.liftAction || 'Call it', reach: 1.9, at: at3(lift.door), when: () => st.phase === 'done', use: goNext });
     prompts.set(list);
   }
@@ -232,7 +241,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   let awayPath = null;
   function sendAway() { awayPath = (W.path || []).concat([W.away]).map((p) => p.slice()); who.busy = false; who.current = null; }
   function stepWho(dt) {
-    if (!who) return;
+    if (!who || duo) return;
     if (awayPath && awayPath.length) {
       const [x, z] = awayPath[0], dx = x - who.pos.x, dz = z - who.pos.z, d = Math.hypot(dx, dz);
       if (d < 0.15) { awayPath.shift(); if (!awayPath.length) who.walk(0, 0, dt); } else who.walk(dx / d, dz / d, dt, { hurry: false });
@@ -240,7 +249,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   }
   function placeWho(away) {
     awayPath = null;
-    if (!who) return;
+    if (!who || duo) return;
     if (away) { who.busy = false; who.current = null; who.teleport(W.away[0], W.away[1], faceOf(W.away, W.at)); return; }
     who.teleport(W.at[0], W.at[1], faceOf(W.at, W.face));
     who.busy = true; who.play(W.clip || 'reach'); if (who.current) who.current.timeScale = W.pace ?? 0.4;
@@ -280,7 +289,8 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     const leadsSeen = [player.root.visible, partner.root.visible];
     player.root.visible = partner.root.visible = false;
     const stood = who ? [who.pos.x, who.pos.z, who.facing, who.busy] : null;
-    if (who) { if (shot.who) placeWho(false); else who.root.visible = false; }
+    const back = duo && shot.who && W.marks ? onMarks() : null;   // the finale's last hint is the two of you
+    if (who && !duo) { if (shot.who) placeWho(false); else who.root.visible = false; }
     talk.stop();
     tag('Premonition');
     fired = Infinity;   // a vision makes no sound of its own and breaks nothing
@@ -290,14 +300,15 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     lightHint(shot, false);
     fired = -Infinity;
     poseAt(0, st.cut, true);
+    if (back) back();
     player.root.visible = leadsSeen[0]; partner.root.visible = leadsSeen[1];
-    if (who) { who.root.visible = true; if (st.cut.away) { who.busy = false; who.current = null; who.teleport(stood[0], stood[1], stood[2]); } else placeWho(false); }
+    if (who && !duo) { who.root.visible = true; if (st.cut.away) { who.busy = false; who.current = null; who.teleport(stood[0], stood[1], stood[2]); } else placeWho(false); }
     st.hintIn = 16 + Math.random() * 14;
     if (st.phase === 'off') return;
     backToPlay();
     // the lead who saw it says so, and the other one says where to look (src/story/banter.js), or one plain line
     const seer = coop && !coop.host ? partner : player, other = seer === player ? partner : player;
-    if (afterVision) afterVision(talk, { seer, partner: other, key: `${cfg.room}:${shot.key}` });
+    if (afterVision) afterVision(talk, { seer, partner: other, key: `${cfg.banter || cfg.room}:${shot.key}` });
     else if (shot.say) talk.say([[seer, turn(shot.say)]], { interrupt: true });
   }
   // The minute itself: the night as it really runs, with what was done in it
@@ -309,7 +320,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     const fatal = dead(cut);
     for (const id of Object.keys(st.carry)) if (st.carry[id]) { st.carry[id] = null; st.set[id] = true; }   // nobody holds a thing through the film
     talk.stop();
-    player.root.visible = partner.root.visible = false;
+    if (duo && W.marks) onMarks(); else player.root.visible = partner.root.visible = false;   // the finale: the film is of the two of you
     if (who) { awayPath = null; placeWho(cut.away); }
     tag(cfg.clockText);
     sound.hush?.('chain', true); music.dread('chain', fatal);
@@ -385,7 +396,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     const after = () => { if (who && cfg.text.after) talk.say([[who, turn(cfg.text.after[how] || cfg.text.after.any)]].filter((l) => l[1]), { interrupt: true }); };
     if (!who) { st.doneT = 0.01; return; }
     if (who.busy) { who.busy = false; who.current = null; }   // they stop what they were doing and turn to it
-    beat.run({ id: W.id, actor: who, name: W.name, line: `You saved ${W.name}`, miss: null, turnTo: W.danger || W.face, done: after, after: () => { if (st.phase === 'done') st.doneT = 0.01; } });
+    beat.run({ id: W.id, actor: who, name: W.name, line: duo ? 'You saved each other' : `You saved ${W.name}`, miss: null, turnTo: W.danger || W.face, done: after, after: () => { if (st.phase === 'done') st.doneT = 0.01; } });
   }
   const clock = () => {
     const end = cfg.clock[0] * 3600 + cfg.clock[1] * 60 + cfg.clock[2], t = Math.max(0, Math.round(end - Math.max(0, st.left)));

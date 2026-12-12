@@ -4,7 +4,7 @@ import { access, ACTIONS, canBind, keyName } from './access.js';   // first: the
 import './menu.css';
 import './cursor.js';
 import { boot } from './loader.js';
-import { emblem, glyph } from './emblem.js';
+import { emblem, glyph, wordmark } from './emblem.js';
 import { makeLiveLobby } from './lobby3d.js';
 import { openRoom, supabaseReady } from '../net/room.js';
 import { music } from '../engine/music.js';
@@ -18,7 +18,7 @@ const LEVELS = [
   { id: 3, name: 'The gym', who: 'Joel', time: '11:16 PM', built: true, page: '/?level=3', pageCheck: false, img: '/home/level-gym.jpg', text: 'Joel trains late, with his music up. A pin the size of a nail is about to start something.' },
   { id: 4, name: 'The car park', who: 'Frank', time: '11:18 PM', built: true, page: '/?level=4', pageCheck: false, img: '/home/level-carpark.jpg', text: 'Frank is writing up his log in the basement. A flask left by a stair door is about to start something.' },
   { id: 5, name: 'The studio', who: 'Claire', time: '11:20 PM', built: true, page: '/?level=5', pageCheck: false, img: '/home/level-studio.jpg', text: 'Claire is going over her notes on the top floor. A coaster on the edge of the bar is about to start something.' },
-  { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '11:22 PM', built: false, img: '/home/skywalk.jpg', text: 'Not built yet.' },
+  { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '11:22 PM', built: true, page: '/?level=6', pageCheck: false, img: '/home/level-landing.jpg', text: 'The span is gone and the four are safe. That leaves the two of you, at the edge where it was. A steel bolt cap by the lift doors is about to start something.' },
 ];
 const doneLevels = () => { try { const v = JSON.parse(localStorage.getItem('bat.saved')); return Array.isArray(v) ? v : []; } catch { return []; } };
 const ALL_OPEN = new URLSearchParams(location.search).has('all');
@@ -170,7 +170,7 @@ root.append(
   el('header', { class: 'hud' }, el('div', { class: 'me' }, meName, meSub), tabsEl, el('div', { class: 'wallet' }, el('span', { class: 'lbl', text: 'Saved' }), wSaved, wClock)),
   el('div', { class: 'ticker' }, ticker), resumeBtn,
   stage,
-  el('footer', { class: 'foot' }, el('div', { class: 'mark' }, emblem({ size: 40 }), el('b', { text: 'By a Thread' })), el('div', { class: 'foot-r' }, keys, fsBtn)),
+  el('footer', { class: 'foot' }, el('div', { class: 'mark' }, emblem({ size: 40 }), wordmark()), el('div', { class: 'foot-r' }, keys, fsBtn)),
 );
 document.body.append(root);
 const cursor = { on() {}, off() {} };   // the pointer is a CSS cursor (src/ui/cursor.css): nothing to switch here
@@ -735,7 +735,7 @@ function credits() {
     el('div', { class: 'col' }, el('div', { class: 'hd', text: 'Credits' }),
       st('Made by', 'Sam Kamalesan, Tanushka V'), st('Engine', 'three.js, Vite'), st('Physics', 'Jolt Physics, Recast Navigation'), st('Scenes', 'Blender, rendered in Cycles'),
       st('Models', 'Poly Haven (CC0)'), st('Models', 'Sketchfab artists (CC BY 4.0)'), st('People', 'Microsoft Rocketbox (MIT)'),
-      st('Textures', 'Poly Haven, ambientCG (CC0)'), st('Type', 'DM Serif Display, Barlow, Archivo'), st('Type', 'IBM Plex Sans, DSEG7 (OFL)'),
+      st('Textures', 'Poly Haven, ambientCG (CC0)'), st('Type', 'Barlow, Archivo, Cinzel'), st('Type', 'IBM Plex Sans, DSEG7 (OFL)'),
       st('Code help', 'Claude'),
       el('div', { class: 'rank' }, el('span', { text: 'Every artist by name' }), el('span', { text: 'CREDITS.md' }))),
   );
@@ -879,6 +879,7 @@ window.addEventListener('keydown', (e) => {
   // F switches full screen anywhere: in the menus, in a level, on the pause screen (never while typing)
   if ((e.key === 'f' || e.key === 'F') && !keyListen && !e.repeat && !e.metaKey && !e.ctrlKey && document.activeElement?.tagName !== 'INPUT') { setFull(!document.fullscreenElement); }
   if (document.getElementById('intro')) return;
+  if (/^play/.test(document.documentElement.dataset.intro || '')) return;   // the opening (src/intro) is over the page: keys are its own
   if (root.hidden) {
     if (document.getElementById('begin')) e.stopPropagation();
     // in a mission with the mouse already free, Esc opens the pause screen
