@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>By a Thread: the ending</title>
+    <meta name="description" content="The end of By a Thread. The west landing, where the span was." />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/story/story.css" />
+  </head>
+  <body>
+    <canvas id="stage" aria-label="The west landing"></canvas>
+    <p id="press" hidden>Click to begin.</p>
+    <style>
+      #press { position: fixed; left: 0; right: 0; bottom: calc(var(--s6, 48px) + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-family: var(--font-ui); font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--page); pointer-events: none; z-index: 5; }
+      #press[hidden] { display: none; }
+      #end-line { position: fixed; left: 0; right: 0; top: 74%; margin: 0; text-align: center; z-index: 20; pointer-events: none; opacity: 0; transition: opacity 1.6s ease;
+        font-family: var(--play-font, var(--font-ui)); font-weight: 600; font-size: clamp(30px, 4.6vw, 64px); letter-spacing: 0.01em; color: #f4ede2; text-shadow: 0 2px 30px rgba(0, 0, 0, 0.8); }
+      #end-line.on { opacity: 1; }
+      #end-line.title { top: 42%; }
+      #end-line small { display: block; margin-top: 14px; font-size: 14px; font-weight: 600; letter-spacing: 0.34em; text-transform: uppercase; color: #ffc98a; }
+      #end-black { position: fixed; inset: 0; z-index: 19; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.9s ease; }
+      #end-black.on { opacity: 1; }
+      #end-black.cut { transition: none; }
+    </style>
+    <div id="end-black"></div>
+    <p id="end-line"></p>
+    <p id="small" hidden>By a Thread needs a window at least 900 pixels wide. Make this one wider, or open it on a laptop.</p>
+    <script type="module" src="/src/ending-main.js"></script>
+  </body>
+</html>
