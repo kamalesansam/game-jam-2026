@@ -24,6 +24,8 @@ export async function makePlay({ canvas, camera, room, scene }) {
   const loose = makeLoose(physics, Object.fromEntries(Object.entries(PUSH).map(([k, v]) => [k, { ...v, o: room.props && room.props[k] }])));
   const input = new Input(canvas);
   const follow = new FollowCamera(camera, physics);
+  // the room's own box (its size, centred on the floor's middle): the camera stays inside it, so zooming out never shows the outside or the roof
+  if (room.data.size) { const [sx, sy, sz] = room.data.size; follow.setBox(new THREE.Vector3(-sx / 2, 0, -sz / 2), new THREE.Vector3(sx / 2, sy, sz / 2)); }
   const s = room.data.spots;
   const player = new Actor('player', physics, s.start_a[0], s.start_a[2]);
   scene.add(player.root);
