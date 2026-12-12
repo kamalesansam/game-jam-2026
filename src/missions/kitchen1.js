@@ -26,42 +26,42 @@ const TEXT = {
   saved: 'Grace never looked up.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
   next: 'The thread has not stopped. Follow it: the gym opens in a moment. Enter goes now, M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
   // the planning time: one instruction at a time, the next when the last is done
-  planDrip: 'A drop from the cold pipe will land on the power strip. Look at the cutting board beside it and press E.',
-  planSkillet: 'The skillet sits in line with the steam lever. Look at the skillet and press E.',
+  planDrip: 'A drop from the cold pipe will land on the power strip. Look at the cutting board, press E, and carry it over the strip.',
+  planSkillet: 'The skillet sits in line with the steam lever. Look at it, press E, and carry it clear of the lever.',
   planGrace: 'Grace stands right under the pot rack. Walk up to her and press E.',
-  planBreaker: 'When the drop hits the strip, a spark runs down the cable to the steam valve. The breaker is on the wall by the door.',
-  aim: (what) => `Press E to aim a sugar cube at the ${what}.`,
-  aiming: (n) => `Hold the left button and drag to aim, let go to throw. Move the mouse to look around, scroll to zoom, right click to stop. Sugar cubes: ${n}`,
-  flickLost: 'Out of sugar cubes. Press E to try again.', talk: 'Press E to talk to Grace.',
-  rootDone: 'The board is over the power strip. When the drop falls, it lands on wood.',
-  graceDone: 'Grace is off the mat. Whatever falls now falls on nobody.',
+  planBreaker: 'Press T to let the night run. The breaker is on the wall by the door.',
+  hold: (what) => `Carry the ${what} with the mouse. Press E to put it down.`,
+  pick: (what) => `Press E to pick up the ${what}.`,
+  talk: 'Press E to talk to Grace.',
+  rootDone: 'The board is over the power strip. When the drop falls, it lands on wood. Press T to let the night run.',
+  graceDone: 'Grace is off the mat. Whatever falls now falls on nobody. Press T to let the night run.',
   // the night
   runBreaker: 'The spark is running down the cable. Get to the breaker by the door and press E.',
   cutNow: 'Press E to cut the power.', powerOff: 'The power is off.', noneLive: 'Hold still. Nothing can fall now.',
-  rootSaved: 'Grace never knew.', rootSmall: 'The drop landed on a board. One sugar cube put it there.',
+  rootSaved: 'Grace never knew.', rootSmall: 'The drop landed on a board. One move put it there.',
   powerSaved: 'The power was off before the drop landed.', powerSmall: 'No spark, no chain. One switch did it.',
   graceSaved: 'Grace was at the door.', graceSmall: 'The rack came down on an empty mat.',
-  keys: 'W A S D to move. Mouse to look. Anything with an E over it: look at it and press E. 1 2 3 answer Grace.',
+  keys: 'W A S D to move. Mouse to look. E picks up or puts down the board and the skillet. T lets the night run. 1 2 3 answer Grace.',
 };
 // The small beginnings, in the theme's own words: an object, an action, a character, an idea. Each is one small
 // thing the player does in the room, and each changes what the chain can do. Every one is one visible cause:
-//   drip     an object: a flicked sugar cube knocks the cutting board under the drip, so the drop lands on wood
-//   skillet  an action: a flicked sugar cube knocks the skillet back from the edge, clear of the steam lever
+//   drip     an object: the cutting board is carried over the power strip, so the drop lands on wood
+//   skillet  an action: the skillet is carried clear of the steam lever, off the line it slides on
 //   grace    a character: the right word sends Grace to the door, so even if the rack falls it falls on an empty mat
 //   idea     the breaker: cut the power before the spark running down the cable reaches the steam valve
 // stops: the link in the chain a fix takes out (the steam lever, for the skillet)
 const FIXES = {
-  drip: { kind: 'An object', name: 'One sugar cube: slide the board under the drip', short: 'the board', stops: null },
-  skillet: { kind: 'An action', name: 'One sugar cube: knock the skillet back from the lever', short: 'the skillet', stops: 'lever' },
+  drip: { kind: 'An object', name: 'Carry the board over the power strip', short: 'the board', stops: null },
+  skillet: { kind: 'An action', name: 'Carry the skillet clear of the lever', short: 'the skillet', stops: 'lever' },
   grace: { kind: 'A character', name: 'Talk Grace away from the mat', short: 'Grace', stops: null },
 };
 const SAY = {
   intro: (p, q) => [[p, 'That vision again. One drop of water, and Grace is under the rack.'], [q, 'One drop. Something that small started all of it.'],
-    [p, 'Then something small can stop it. A sugar cube. The skillet. A word to Grace.'], [q, 'Two minutes. Go!']],
-  drip: (p, q) => [[p, 'One sugar cube, and the board is over the strip.'], [q, 'No drop on the strip, no spark, no chain.']],
+    [p, 'Then something small can stop it. A board. The skillet. A word to Grace.'], [q, 'Two minutes. Go!']],
+  drip: (p, q) => [[p, 'The board is over the strip.'], [q, 'No drop on the strip, no spark, no chain.']],
   skillet: (p, q) => [[q, 'The skillet is out of line. Nothing can knock that lever now.']],
   grace: (p, q) => [[q, 'Nice. She is out of the way.']],
-  savedRoot: (p, q, g) => [[g, 'Huh. Quiet night for once.'], [q, 'One sugar cube. That is all it took.']],
+  savedRoot: (p, q, g) => [[g, 'Huh. Quiet night for once.'], [q, 'One move of the board. That is all it took.']],
   savedGrace: (p, q, g) => [[g, 'What was that crash?!'], [p, 'Just the pans, Grace. You are okay.'], [q, 'Next time, let us stop it before it starts.']],
   saved: (p, q, g) => [[g, 'Did that rack just... no. I must be tired.'], [p, 'Close one.'], [q, 'Next time, we catch it sooner.']],
   miss: (p, q) => [[q, 'Too late. The thread got through.'], [p, 'Again. This time we stop it small.']],
@@ -269,162 +269,114 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (t < T.strip) { st.root = true; st.cut.root = true; st.powerFirst = true; }   // a dead strip: the drop does nothing
   }
 
-  // ------------------------------------------------------------ a flicked sugar cube: look at the thing, press E
-  // The cube flies from your hand to what you are looking at, in plain sight, and knocks it where it needs to be:
-  // the cutting board under the drip, the skillet back from the steam lever. Nothing hides, the camera stays put.
+  // ------------------------------------------------------------ carrying the board and the skillet
+  // E picks up what the crosshair is on, within reach, and E sets it down again. In hand, it follows the crosshair across
+  // the counter: never off the edge, never out of reach, never through the other thing. Where it is set down is what the
+  // chain sees: the board over the power strip, and the skillet moved clear of the steam lever's path.
   keep(P.metal_jug); keep(P.board); keep(P.glass);
-  const cube = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.02), new THREE.MeshStandardMaterial({ color: 0xf6f3ec, roughness: 0.55, emissive: 0x3a352c }));
-  cube.visible = false; cube.castShadow = true; room.group.add(cube);
-  const boardFrom = P.board ? P.board.position.clone() : null;
-  let boardTo = null, glassOff = null;
-  if (P.board) {
-    const bb = new THREE.Box3().setFromObject(P.board), sb = P.power_strip ? new THREE.Box3().setFromObject(P.power_strip) : null;
-    const stripTop = sb ? sb.max.y : isl.top + 0.035;
-    boardTo = new THREE.Vector3(stripAt.x, P.board.position.y + (stripTop - bb.min.y) + 0.003, stripAt.z);
-    if (P.glass) glassOff = P.glass.position.clone().sub(P.board.position);   // the glass of water stands on the board and rides with it
+  const REACH = 1.6, HOLD_UP = 0.12, GRIP = 14;   // metres to the thing; how high it is carried over the counter; how fast it follows
+  const grip = {};   // what can be carried: the cutting board (drip) and the skillet (skillet)
+  for (const [id, what, obj] of [['drip', 'cutting board', P.board], ['skillet', 'skillet', P.skillet]]) {
+    if (!obj) continue;
+    const bb = new THREE.Box3().setFromObject(obj), c = bb.getCenter(new THREE.Vector3());
+    grip[id] = { id, what, obj, want: null,
+      off: { x: c.x - obj.position.x, z: c.z - obj.position.z },              // from its origin to the middle of it
+      half: { x: (bb.max.x - bb.min.x) / 2, z: (bb.max.z - bb.min.z) / 2 },   // half its size across the counter
+      below: obj.position.y - bb.min.y };                                      // from its origin down to its bottom
   }
-  const skilletSafe = skilletFrom.clone().add(new THREE.Vector3(0.1, 0, -0.4));   // back from the edge, out of the tray's way
-  const TARGETS = {
-    drip: { obj: P.board, what: 'cutting board', from: boardFrom, to: boardTo, turn: 0.25, hit: 'box' },
-    skillet: { obj: P.skillet, what: 'skillet', from: skilletFrom, to: skilletSafe, turn: 0.5, hit: 'pans' },
-  };
-  // what the player is looking at, within a throw (the E over it shows from the same distance)
-  const THROW = 1.8;
-  function aimed() {
-    if (st.phase !== 'read' || st.chat || st.aim || st.throwing || st.sliding) return null;
+  const glassOff = P.glass && P.board ? P.glass.position.clone().sub(P.board.position) : null;   // the glass stands on the board and rides with it
+  const stripTop = P.power_strip ? new THREE.Box3().setFromObject(P.power_strip).max.y : isl.top + 0.035;
+  const cc = new THREE.Vector3(), oc = new THREE.Vector3(), aimAt = new THREE.Vector3();
+  const centreOf = (g, out) => out.set(g.obj.position.x + g.off.x, 0, g.obj.position.z + g.off.z);
+  // the distance from a point to the line between a and b, across the counter
+  function segDist(p, a, b) {
+    const vx = b.x - a.x, vz = b.z - a.z, L = vx * vx + vz * vz || 1;
+    const k = clamp01(((p.x - a.x) * vx + (p.z - a.z) * vz) / L);
+    return Math.hypot(p.x - (a.x + vx * k), p.z - (a.z + vz * k));
+  }
+  // the drop lands on the board when the strip's point is under it
+  const coversStrip = (g) => { const c = centreOf(g, cc); return Math.abs(stripAt.x - c.x) <= g.half.x - 0.01 && Math.abs(stripAt.z - c.z) <= g.half.z - 0.01; };
+  // the skillet is clear when its middle is off the lever's path and off the tray's
+  const skilletClear = (g) => { const c = centreOf(g, cc); return segDist(c, skilletFrom, skilletTo) > 0.3 && segDist(c, trayFrom, trayTo) > 0.3; };
+  // the point on the counter the crosshair is on, at the height things are carried; null when the view is level or up
+  function counterAt(out) {
     camera.getWorldDirection(tmp2);
-    let best = null, bestA = 0.2;
-    for (const [id, tg] of Object.entries(TARGETS)) {
-      if (st.fixed[id] || !tg.obj || !tg.to) continue;
-      tg.obj.getWorldPosition(tmp); tmp.y += 0.03;
-      if (Math.hypot(tmp.x - player.pos.x, tmp.z - player.pos.z) > THROW) continue;
-      const a = Math.acos(Math.min(1, tmp.sub(camera.position).normalize().dot(tmp2)));
+    if (tmp2.y > -0.02) return null;
+    const k = (isl.top + HOLD_UP - camera.position.y) / tmp2.y;
+    if (!(k > 0 && k < 8)) return null;
+    return out.copy(camera.position).addScaledVector(tmp2, k);
+  }
+  // keep a thing on the counter: inside its edges, in reach of you, and not on top of the other thing
+  function fitOnCounter(g, x, z) {
+    const h = g.half;
+    const dx = x - player.pos.x, dz = z - player.pos.z, d = Math.hypot(dx, dz);
+    if (d > REACH) { x = player.pos.x + (dx * REACH) / d; z = player.pos.z + (dz * REACH) / d; }
+    x = Math.min(isl.x + isl.w / 2 - h.x - 0.02, Math.max(isl.x - isl.w / 2 + h.x + 0.02, x));
+    z = Math.min(isl.z + isl.d / 2 - h.z - 0.02, Math.max(isl.z - isl.d / 2 + h.z + 0.02, z));
+    const other = grip[g.id === 'drip' ? 'skillet' : 'drip'];
+    if (other && other.obj) {
+      centreOf(other, oc);
+      const ox = x - oc.x, oz = z - oc.z, dd = Math.hypot(ox, oz), need = Math.hypot(h.x, h.z) + Math.hypot(other.half.x, other.half.z) + 0.02;
+      if (dd < need) { x = oc.x + (dd > 1e-4 ? (ox / dd) * need : need); z = oc.z + (dd > 1e-4 ? (oz / dd) * need : 0); }
+    }
+    return { x, z };
+  }
+  // the thing the crosshair is on, within reach: its E badge shows from the same distance
+  function grabbable() {
+    if (st.phase !== 'read' || st.chat || st.hold) return null;
+    camera.getWorldDirection(tmp2);
+    let best = null, bestA = 0.22;
+    for (const [id, g] of Object.entries(grip)) {
+      centreOf(g, cc); cc.y = isl.top + 0.05;
+      if (Math.hypot(cc.x - player.pos.x, cc.z - player.pos.z) > REACH) continue;
+      const a = Math.acos(Math.min(1, aimAt.copy(cc).sub(camera.position).normalize().dot(tmp2)));
       if (a < bestA) { bestA = a; best = id; }
     }
     return best;
   }
-  // Aiming, as the flick did (story/flick.js, 53ae9df): E on the board or the skillet starts it. Hold the left button
-  // and drag to aim (sideways turns the throw, back and forth sets how hard), let go to throw. The mouse alone orbits
-  // the camera round the throw, the wheel zooms, a right click stops aiming without using a cube. A faint arc shows
-  // where the cube will land, warm when it will hit. Three sugar cubes a go, one a throw.
-  const CUBES = 3, LIFT = 0.5;   // radians the throw leaves the hand at, above level
-  const ARC_N = 28;
-  const arcDots = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(ARC_N * 3), 3)),
-    new THREE.PointsMaterial({ map: dot, size: 0.03, color: new THREE.Color(1.6, 1.5, 1.3), transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-  arcDots.frustumCulled = false; arcDots.visible = false; room.group.add(arcDots);
-  const handAt = (out) => { const fx = Math.sin(player.facing), fz = Math.cos(player.facing); return out.set(player.pos.x + fx * 0.25, 1.22, player.pos.z + fz * 0.25); };
-  const targetPoint = (id, out) => TARGETS[id].obj.getWorldPosition(out).add(new THREE.Vector3(0, 0.04, 0));
-  // the flight for an aim: samples every 1/120 s from the hand until it lands on the counter or the floor
-  function flight(aim) {
-    const from = handAt(new THREE.Vector3()), v = 1 + 5 * aim.power, yaw = aim.base + aim.yaw;
-    const vel = new THREE.Vector3(Math.sin(yaw) * Math.cos(LIFT) * v, Math.sin(LIFT) * v, Math.cos(yaw) * Math.cos(LIFT) * v);
-    const pts = [from.clone()], p = from.clone(), tgt = targetPoint(aim.id, new THREE.Vector3());
-    const R = aim.id === 'drip' ? 0.14 : 0.12;
-    let hit = false;
-    for (let i = 0; i < 360; i++) {
-      vel.y -= 9.81 / 120; p.addScaledVector(vel, 1 / 120);
-      const onTop = Math.abs(p.x - isl.x) < isl.w / 2 && Math.abs(p.z - isl.z) < isl.d / 2;
-      const floor = onTop ? isl.top + 0.01 : 0.01;
-      if (p.distanceTo(tgt) < R) hit = true;
-      if (p.y <= floor) { p.y = floor; pts.push(p.clone()); break; }
-      pts.push(p.clone());
-      if (hit) break;
-    }
-    return { pts, hit };
+  function pickUp(id) {
+    const g = grip[id];
+    st.hold = id; g.want = { x: g.obj.position.x, z: g.obj.position.z };
+    say('pick ' + id); sound.play('box', 0.5); st.said = null;
   }
-  // the speed that lands the cube on the target, to start the aim a little short of it (the arc shows the rest)
-  function exactPower(id, base) {
-    const from = handAt(new THREE.Vector3()), tgt = targetPoint(id, new THREE.Vector3());
-    const dx = Math.hypot(tgt.x - from.x, tgt.z - from.z), dy = tgt.y - from.y, c = Math.cos(LIFT), t = Math.tan(LIFT);
-    const den = 2 * c * c * (dx * t - dy);
-    const v = den > 0 ? Math.sqrt((9.81 * dx * dx) / den) : 3;
-    return clamp01((v - 1) / 5);
+  // E again: the thing is set down where it is, and the chain checks where it went
+  function putDown() {
+    const id = st.hold; if (!id) return;
+    const g = grip[id];
+    st.hold = null; g.want = null;
+    g.obj.position.y = (coversStrip(g) ? stripTop : isl.top) + g.below + 0.002;
+    if (id === 'drip' && glassOff && P.glass) P.glass.position.copy(g.obj.position).add(glassOff);
+    say('put down ' + id); sound.play('box', 0.35);
+    checkFix(id);
   }
-  function startAim(id) {
-    const tgt = targetPoint(id, new THREE.Vector3());
-    const base = Math.atan2(tgt.x - player.pos.x, tgt.z - player.pos.z);
-    player.facing = base; player.locked = true;
-    st.aim = { id, base, yaw: 0, power: exactPower(id, base) * 0.8, pulling: false, cubes: st.aim && st.aim.id === id ? st.aim.cubes : CUBES, orbit: { yaw: 0, pitch: 0, zoom: 1 } };
-    st.aimLeft = st.aim.cubes;
-    say('aim ' + id); sound.play('send');
-    play.onLook = (dx, dy) => {
-      const a = st.aim; if (!a) return;
-      if (!play.input.dragging) { a.orbit.yaw -= dx * 0.004; a.orbit.pitch = Math.max(-0.4, Math.min(0.7, a.orbit.pitch - dy * 0.003)); return; }
-      a.pulling = true; a.power = clamp01(a.power + dy * 0.0035); a.yaw = Math.max(-0.6, Math.min(0.6, a.yaw - dx * 0.0018));
-    };
+  // what the chain sees: the board over the strip fixes the drop; the skillet clear of the lever fixes the lever
+  function checkFix(id) {
+    const g = grip[id];
+    const now = id === 'drip' ? coversStrip(g) : skilletClear(g);
+    if (now && !st.fixed[id]) done(id);
+    else if (!now && st.fixed[id]) { st.fixed[id] = false; drawPanel(); say('unfix ' + id); st.said = null; }
   }
-  function endAim() {
-    if (!st.aim) return;
-    st.aim = null; play.onLook = null; play.cinema = null; arcDots.visible = false; player.locked = false;
+  // in hand, a thing follows the crosshair across the counter; the glass rides with the board
+  function stepHeld(dt) {
+    const id = st.hold; if (!id) return;
+    if (st.phase !== 'read' || st.chat) { putDown(); return; }
+    const g = grip[id];
+    const spot = counterAt(aimAt);
+    if (spot) { const f = fitOnCounter(g, spot.x, spot.z); g.want = { x: f.x - g.off.x, z: f.z - g.off.z }; }
+    const w = g.want; if (!w) return;
+    const k = Math.min(1, dt * GRIP);
+    g.obj.position.x += (w.x - g.obj.position.x) * k;
+    g.obj.position.z += (w.z - g.obj.position.z) * k;
+    g.obj.position.y += (isl.top + HOLD_UP + g.below - g.obj.position.y) * k;
+    if (id === 'drip' && glassOff && P.glass) P.glass.position.copy(g.obj.position).add(glassOff);
   }
-  // the camera: behind and above the thrower, looking at the middle of the throw; the mouse turns it round, the wheel zooms
-  function aimView(a) {
-    const hand = handAt(tmp), tgt = targetPoint(a.id, new THREE.Vector3());
-    const mid = hand.clone().lerp(tgt, 0.5);
-    const r = (1.6 + hand.distanceTo(tgt) * 0.6) * a.orbit.zoom, yaw = a.base + Math.PI + a.orbit.yaw, pitch = 0.42 + a.orbit.pitch;
-    return { pos: [mid.x + r * Math.cos(pitch) * Math.sin(yaw), mid.y + r * Math.sin(pitch), mid.z + r * Math.cos(pitch) * Math.cos(yaw)], look: mid.toArray(), ease: 0.18 };
-  }
-  renderer.domElement.addEventListener('wheel', (e) => { if (st.aim) st.aim.orbit.zoom = Math.max(0.5, Math.min(1.8, st.aim.orbit.zoom * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: true });
-  renderer.domElement.addEventListener('mousedown', (e) => { if (st.aim && e.button === 2) { say('aim off'); endAim(); } });
-  renderer.domElement.addEventListener('contextmenu', (e) => { if (st.aim || st.phase === 'read') e.preventDefault(); });
-  function stepAim() {
-    const a = st.aim; if (!a) return;
-    if (st.phase !== 'read' || st.throwing || st.sliding) { arcDots.visible = false; return; }
-    play.cinema = aimView(a);
-    const f = flight(a);
-    const arr = arcDots.geometry.attributes.position;
-    for (let i = 0; i < ARC_N; i++) { const q = f.pts[Math.min(f.pts.length - 1, Math.round((i / (ARC_N - 1)) * (f.pts.length - 1)))]; arr.setXYZ(i, q.x, q.y, q.z); }
-    arr.needsUpdate = true; arcDots.visible = true;
-    arcDots.material.color.setRGB(...(f.hit ? [2.6, 1.8, 0.8] : [1.6, 1.5, 1.3]));
-    if (a.pulling && !play.input.dragging) {   // let go: throw
-      a.pulling = false; a.cubes -= 1; st.aimLeft = a.cubes;
-      st.throwing = { id: a.id, pts: f.pts, hit: f.hit, i: 0, rest: 0 };
-      cube.position.copy(f.pts[0]); cube.visible = true; arcDots.visible = false;
-      player.play('reach', { once: true }); sound.play('send'); say('throw ' + a.id + (f.hit ? ' hit' : ' miss'));
-    }
-  }
-  // the cube in the air, along the flight that was aimed; then what it hit slides where it needs to be
-  function stepThrow(dt) {
-    const th = st.throwing;
-    if (th) {
-      if (th.i < th.pts.length - 1) {
-        th.i = Math.min(th.pts.length - 1, th.i + dt * 120);
-        const i0 = Math.floor(th.i), k = th.i - i0;
-        cube.position.lerpVectors(th.pts[i0], th.pts[Math.min(th.pts.length - 1, i0 + 1)], k);
-        cube.rotation.x += dt * 14; cube.rotation.z += dt * 9;
-      } else if (th.hit) {
-        cube.visible = false; st.throwing = null; st.sliding = { id: th.id, k: 0 }; sound.play(TARGETS[th.id].hit, 0.9); sound.play('slide', 0.6);
-        endAim();
-      } else {   // a miss: the cube lies where it landed for a moment
-        if (th.rest === 0) sound.play('early', 0.6);
-        th.rest += dt;
-        if (th.rest > 0.8) {
-          cube.visible = false; st.throwing = null;
-          if (st.aim && st.aim.cubes <= 0) { endAim(); st.outUntil = st.t + 3; }
-        }
-      }
-    }
-    const sl = st.sliding;
-    if (sl) {
-      const tg = TARGETS[sl.id];
-      sl.k = Math.min(1, sl.k + dt / 0.55); const e = 1 - (1 - sl.k) ** 3;
-      tg.obj.position.lerpVectors(tg.from, tg.to, e); tg.obj.quaternion.copy(rest.get(tg.obj).q); tg.obj.rotateY(e * tg.turn);
-      if (sl.id === 'drip' && glassOff && P.glass) P.glass.position.copy(tg.obj.position).add(glassOff);
-      if (sl.k >= 1) { st.sliding = null; done(sl.id); }
-    }
-  }
-  // finish whatever is in the air at once (the planning time ran out): a throw that was going to hit, hits
-  function settleThrow() {
-    const th = st.throwing;
-    if (th) { st.throwing = null; cube.visible = false; if (th.hit) st.sliding = { id: th.id, k: 0 }; }
-    if (st.sliding) { st.sliding.k = 1; stepThrow(0); }
-    endAim();
-  }
+  // no menu on a right click in the planning time
+  renderer.domElement.addEventListener('contextmenu', (e) => { if (st.phase === 'read') e.preventDefault(); });
   // ------------------------------------------------------------ E badges over everything you can use
   const marks = makeMarks(scene, camera);
-  const planning = () => st.phase === 'read' && !st.aim && !st.throwing && !st.sliding && !st.chat;
-  marks.add('board', { at: () => (P.board ? P.board.getWorldPosition(tmp3) : stripAt), lift: 0.16, range: THROW, when: () => planning() && !st.fixed.drip && !!P.board, near: () => aimed() === 'drip' });
-  marks.add('skillet', { at: () => P.skillet.getWorldPosition(tmp3), lift: 0.22, range: THROW, when: () => planning() && !st.fixed.skillet, near: () => aimed() === 'skillet' });
+  const planning = () => st.phase === 'read' && !st.chat;
+  marks.add('board', { at: () => (P.board ? P.board.getWorldPosition(tmp3) : stripAt), lift: 0.16, range: REACH, when: () => planning() && !!P.board && st.hold !== 'drip', near: () => grabbable() === 'drip' });
+  marks.add('skillet', { at: () => P.skillet.getWorldPosition(tmp3), lift: 0.22, range: REACH, when: () => planning() && st.hold !== 'skillet', near: () => grabbable() === 'skillet' });
   marks.add('grace', { at: () => grace.pos, lift: 2.05, when: () => planning() && !st.fixed.grace, near: () => nearGrace() });
   marks.add('breaker', { at: breakerAt, lift: 0.22, when: () => st.phase === 'live' && st.cut.breaker === null && !st.root && st.t < T.breaker, near: breakerInReach });
   const graceAway = [room.data.door ? room.data.door.pos[0] : 3.2, 0, (room.data.door ? room.data.door.pos[2] : 4) - 0.6];
@@ -506,7 +458,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   // ------------------------------------------------------------ state
   const st = { phase: 'off', t: 0, cut: { lever: null, breaker: null }, said: null,
-    paused: false, result: null, log: [], fixed: {}, paid: {}, mini: null, root: false, throwing: null, sliding: null, powerFirst: false, chat: null, graceSaved: false, ideaDone: false, gracePath: [], talkI: 0, intro: false, savedPaid: false };
+    paused: false, result: null, log: [], fixed: {}, paid: {}, mini: null, root: false, hold: null, powerFirst: false, chat: null, graceSaved: false, ideaDone: false, gracePath: [], talkI: 0, intro: false, savedPaid: false };
   const talk = makeTalk(camera);
   talk.show(false);
   // the list of small beginnings, top right, under the coins
@@ -530,8 +482,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   function resetWorld() {
     st.cut = { lever: null, breaker: null }; st.result = null; st.powerFirst = false;
     st.rewind = false; if (st.failing) { st.failing = null; failure.cancel(); }
-    st.fixed = {}; st.root = false; st.graceSaved = false; st.gracePath = []; closeChat(); reset(P.metal_jug); reset(P.board); reset(P.glass); drawPanel();
-    st.throwing = null; st.sliding = null; cube.visible = false; endAim(); st.outUntil = 0;
+    st.fixed = {}; st.root = false; st.graceSaved = false; st.gracePath = []; closeChat(); st.hold = null; reset(P.metal_jug); reset(P.board); reset(P.skillet); reset(P.glass); drawPanel();
     pose(0, st.cut); room.beadBusy = false; P.bead.visible = true; P.bead.position.fromArray(room.data.bead);
     if (play.loose) play.loose.reset();   // the crate and stool you knocked over stand where they were
     for (const a of [player, partner, grace]) { a.busy = false; a.locked = false; }
@@ -554,7 +505,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (phase === 'live') {
       hud.clock(''); graceU = graceWant = 12;
       // what was fixed in the planning time is out of the chain from the start
-      closeChat(); settleThrow();   // a cube still in the air lands now
+      closeChat(); putDown();   // a thing still in hand is set down where it is
       if (st.fixed.drip) { st.root = true; st.cut.root = true; }
       if (st.fixed.skillet) { st.cut.skilletAt = P.skillet.position.clone(); st.cut.skilletQ = P.skillet.quaternion.clone(); }
       for (const [id, f] of Object.entries(FIXES)) if (f.stops && st.fixed[id]) st.cut[f.stops] = 0;
@@ -599,7 +550,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     const input = play.input;
     if (st.phase === 'off' || st.paused) return;
     st.t += dt;
-    for (const a of [player, partner]) if (a.locked && st.phase !== 'live' && !(a === player && st.aim)) { a.locked = false; a.busy = false; }
+    for (const a of [player, partner]) if (a.locked && st.phase !== 'live') { a.locked = false; a.busy = false; }
     if (st.phase === 'card') {
       pose(0, { lever: null, breaker: null });   // just the title card: the premonition is now the film before it
       grace.glide(s.mat[0], s.mat[2], dt); grace.face(counter()[0], counter()[1], dt);
@@ -608,12 +559,12 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       return;
     }
     if (st.phase === 'read') {
-      stepGrace(dt, false); stepPartner(dt);
+      stepGrace(dt, false); stepPartner(dt); stepHeld(dt);
       hud.clock((T.read - st.t).toFixed(1));
       if (input.hit('KeyR')) { enter('read'); return; }
       if (input.hit('KeyE')) interact();
       if (st.chat) { for (const [i, code] of ['Digit1', 'Digit2', 'Digit3'].entries()) if (input.hit(code)) answer(i); if (Math.hypot(player.pos.x - grace.pos.x, player.pos.z - grace.pos.z) > 2.4) closeChat(); }
-      if (st.t >= T.read) enter('live');
+      if (input.hit('KeyT') || st.t >= T.read) enter('live');   // T lets the night run now
       return;
     }
     if (st.phase === 'live') {
@@ -645,12 +596,12 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   st.rewind = false;
 
   const nearGrace = () => Math.hypot(player.pos.x - grace.pos.x, player.pos.z - grace.pos.z) < 1.6;
-  // E in the planning time: flick a sugar cube at what you are looking at, or talk to Grace
+  // E in the planning time: pick up or put down the board or the skillet, or talk to Grace
   function interact() {
-    if (st.phase !== 'read' || st.chat || st.throwing || st.sliding) return;
-    if (st.aim) { say('aim off'); endAim(); return; }   // E again puts the cube away
-    const id = aimed();
-    if (id) { startAim(id); return; }
+    if (st.phase !== 'read' || st.chat) return;
+    if (st.hold) { putDown(); return; }
+    const id = grabbable();
+    if (id) { pickUp(id); return; }
     if (nearGrace()) openChat();
   }
   function done(id) {
@@ -685,11 +636,9 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   function guide(live) {
     if (!live) {
       if (st.chat) return 'Press 1, 2 or 3 to answer Grace.';
-      if (st.outUntil > st.t) return TEXT.flickLost;
-      if (st.aim && !st.throwing) return TEXT.aiming(st.aim.cubes);
-      if (st.throwing || st.sliding) return '';
-      const id = aimed();
-      if (id) return TEXT.aim(TARGETS[id].what);
+      if (st.hold) return TEXT.hold(grip[st.hold].what);
+      const id = grabbable();
+      if (id) return TEXT.pick(grip[id].what);
       if (nearGrace() && !st.fixed.grace) return TEXT.talk;
       if (st.fixed.drip) return TEXT.rootDone;
       if (st.fixed.grace) return TEXT.graceDone;
@@ -709,14 +658,13 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     marks.update(dt, player.pos);
     if (!st.paused && !st.mini) talk.tick(dt);
     const read = st.phase === 'read', live = st.phase === 'live';
-    if (!st.paused) { stepAim(); stepThrow(dt); }
     const g = read || live ? guide(live) : null;
     if (g !== null && g !== st.said) { st.said = g; hud.tip(g, g ? 1e9 : 0.01); if (g) sound.play('send'); }
     if (live && st.t > T.breaker && st.cut.breaker === null && !st.root && !reduced.matches) { camera.position.x += Math.sin(time * 80) * 0.004; camera.position.y += Math.cos(time * 95) * 0.004; }
   }
 
   const mission = {
-    st, T, hud, pose, player, partner, grace, send, chain, talk, interact, answer, aimed, startAim, endAim, cutPower, marks,
+    st, T, hud, pose, player, partner, grace, send, chain, talk, interact, answer, grabbable, pickUp, putDown, cutPower, marks,
     start() {
       // the lead picked on the home screen plays; the other one is the partner
       let lead = player.id;
@@ -747,8 +695,8 @@ const WHO = {
 // what the player did that held, in plain words, from what really happened this round
 function savedLinks(st) {
   const out = [];
-  if (st.fixed.drip) out.push('You slid the cutting board under the drip.');
-  if (st.fixed.skillet) out.push('You knocked the skillet back from the steam lever, so the lever stayed shut.');
+  if (st.fixed.drip) out.push('You carried the cutting board over the power strip.');
+  if (st.fixed.skillet) out.push('You carried the skillet clear of the steam lever, so the lever stayed shut.');
   if (st.fixed.grace) out.push('You talked Grace off the mat.');
   if (st.cut.breaker !== null && st.cut.breaker !== 0) out.push('You cut the power at the breaker.');
   return out;
