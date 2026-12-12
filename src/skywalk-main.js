@@ -72,6 +72,7 @@ function begin() {
   play.start();
   room.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });   // the light is baked in: only people cast live shadows
   play.input.lock();
+  document.getElementById('press').hidden = true;
   hudView.textContent = ''; hudStats.hidden = !q.has('stats'); document.getElementById('hud-title').hidden = true;
   level.start();
 }
@@ -125,4 +126,5 @@ renderer.setAnimationLoop(() => {
 window.__game = { scene, renderer, camera, controls, room, post, show, play, level, begin, mission: level };
 loadStep(loadTotal, 'Ready');
 if (q.has('view')) show(q.get('view') || 'hero'); else show('hero');
-if (q.has('play')) begin();
+// the waiting view says how to start; the menu's Begin skips it (?play)
+if (q.has('play')) begin(); else document.getElementById('press').hidden = false;

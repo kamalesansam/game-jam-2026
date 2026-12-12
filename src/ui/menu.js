@@ -9,7 +9,7 @@ import { makeLiveLobby } from './lobby3d.js';
 // one mission in six levels, in the order the four would have died. A level opens when the one before it is done:
 // a level page records that by adding its id to localStorage 'bat.saved' (a JSON array). ?all opens every built level.
 const LEVELS = [
-  { id: 1, name: 'The skywalk', who: 'Four strangers', time: '11:10 PM', built: true, page: '/skywalk.html', img: '/home/lobby/lobby-empty-1680.jpg', text: 'A bolt, a pebble and one hairline crack. The span is about to go with four people on it.' },
+  { id: 1, name: 'The skywalk', who: 'Four strangers', time: '11:10 PM', built: true, page: '/skywalk.html?play', img: '/home/lobby/lobby-empty-1680.jpg', text: 'A bolt, a pebble and one hairline crack. The span is about to go with four people on it.' },
   { id: 2, name: 'The cafe kitchen', who: 'Grace', time: '11:20 PM', built: true, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
   { id: 3, name: 'The gym', who: 'Joel', time: '11:31 PM', built: false, img: '/home/tile-howto.jpg', text: 'Not built yet.' },
   { id: 4, name: 'The car park', who: 'Frank', time: '11:42 PM', built: false, img: '/home/tile-missions.jpg', text: 'Not built yet.' },
