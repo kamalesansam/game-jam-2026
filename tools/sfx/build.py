@@ -1,12 +1,11 @@
-"""Cuts and layers the recorded sound effects into the game's files (public/sfx) and the levels' low tension bed
-(public/music/tension.mp3). The recordings are from Pixabay (Pixabay Content License), listed in CREDITS.md, and are
+"""Cuts and layers the recorded sound effects into the game's files (public/sfx). The recordings are from Pixabay (Pixabay Content License), listed in CREDITS.md, and are
 kept out of the repository in assets-src/sfx as <pixabay id>.mp3.
 
   python3 -I tools/sfx/build.py      (needs ffmpeg)
 """
 import os, subprocess
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-SRC, OUT, MUSIC = (os.path.join(ROOT, p) for p in ('assets-src/sfx', 'public/sfx', 'public/music'))
+SRC, OUT = (os.path.join(ROOT, p) for p in ('assets-src/sfx', 'public/sfx'))
 
 def cut(i, a, b, extra=''):   # one layer: source i from a to b seconds, faded at both ends
     d = b - a
@@ -48,15 +47,3 @@ make('tray_crash', [104527], [(0, 0.35, 1.5, 0, 0, '')], -3)
 make('scrape', [323864], [(0, 1.0, 1.75, 0, 0, ',highpass=f=500')], -9)
 make('pipe_burst', [606770, 29600], [(0, 0, 1.07, 0, 0, ''), (1, 6.4, 9.4, 0.06, -3, '')], -2)
 make('peg_snap', [493327], [(0, 0.48, 1.0, 0, 0, '')], -5)
-
-# ---- the levels' bed: a low, uneasy rumble. Its last 4 s are crossfaded into its first 4 s, so it loops with no seam.
-import array, math
-raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f'{SRC}/183748.mp3', '-ac', '2', '-ar', '44100', '-f', 's16le', '-'], capture_output=True, check=True).stdout
-pcm = array.array('h'); pcm.frombytes(raw[:len(raw) // 4 * 4])
-X = 4 * 44100 * 2   # samples in the crossfade (both channels)
-body = pcm[X:]
-for k in range(X):   # equal-power: the tail fades out as the head fades in
-    u = (k // 2) / (X // 2); body[len(body) - X + k] = int(body[len(body) - X + k] * math.cos(u * math.pi / 2) + pcm[k] * math.sin(u * math.pi / 2))
-subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 's16le', '-ac', '2', '-ar', '44100', '-i', '-', '-af', 'highpass=f=30,volume=-6dB',
-                '-c:a', 'libmp3lame', '-b:a', '128k', f'{MUSIC}/tension.mp3'], input=body.tobytes(), check=True)
-print('tension')

@@ -104,7 +104,7 @@ async function walk(opts = {}) {
     // a restart from the pause screen arrives with the level still running: during the film it is not, so Esc skips
     // the film as it does the first time, instead of opening the pause screen over it
     play.active = false;
-    music.play('tension'); music.duck('film', true);   // the score starts low under the film's voices
+    music.play('kitchen'); music.duck('film', true);   // the score starts low under the film's voices
     // the film camera (depth of field, motion blur) is on for the film only: src/engine/lens.js
     await post.film.play(cinema, film(), { pose: (t) => mission.pose(t, { lever: null, breaker: null }), reduced: () => !!mission.st.calm });
     music.duck('film', false);
