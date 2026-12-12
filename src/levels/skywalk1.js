@@ -436,7 +436,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       weigh.stop(); st.held = false;
       if (!st.talked) { st.talked = true; talk.say([[player, 'One pebble. That is all it took.'], [partner, 'Then we get everyone off the glass. Run for the door!'], [player, 'Go!']], { interrupt: true }); }
       resetWorld(); place(false, true); st.t = -0.6; play.cinema = null; player.locked = false; partner.locked = false;
-      camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('W A S D or the arrow keys to move. Hold to jog. Mouse to look. E uses whatever has an E over it.', 6);
+      camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('W A S D or the arrow keys to move. Hold to jog. Mouse to look. E uses whatever has an E over it. Scroll to zoom.', 6);
     }
     if (phase === 'won') {
       if (!st.paid) { st.paid = true; coins.add(50, 'off the glass'); }

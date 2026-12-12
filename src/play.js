@@ -10,6 +10,9 @@ import { makeLoose } from './engine/loose.js';
 const easePos = new THREE.Vector3(), easeLook = new THREE.Vector3(), tmpA = new THREE.Vector3();
 let eased = false;   // the eased camera has a place to come from (a fixed shot was showing last frame)
 const STEP = 1 / 60;   // the world advances in fixed steps, so a chain takes the same time on every machine
+// the mouse wheel zooms the follow camera of the level now playing (one listener for the page)
+let zoomOf = null;
+window.addEventListener('wheel', (e) => { if (zoomOf && zoomOf.canZoom()) zoomOf.zoomBy(-Math.sign(e.deltaY) * Math.min(1, Math.abs(e.deltaY) / 100)); }, { passive: true });
 
 // Walking around a room as one of the leads. The mission logic sits on top of this.
 export async function makePlay({ canvas, camera, room, scene }) {
@@ -71,6 +74,7 @@ export async function makePlay({ canvas, camera, room, scene }) {
         physics.step(STEP);
         loose.step();
         for (const actor of actors) actor.update(STEP);
+        if (follow.canZoom()) { if (input.hit('Equal') || input.hit('NumpadAdd')) follow.zoomBy(1); if (input.hit('Minus') || input.hit('NumpadSubtract')) follow.zoomBy(-1); }
         input.endFrame();
       }
       if (this.cinema) {   // a fixed shot, for the card and the premonition
@@ -96,5 +100,8 @@ export async function makePlay({ canvas, camera, room, scene }) {
     push(x, z, seconds) { script = { x, z, until: this.time + seconds }; },
     turn(yaw, pitch = follow.pitch) { follow.yaw = yaw; follow.pitch = pitch; },
   };
+  // the wheel and + - zoom only while the lead can be played: not in a shot, not paused, not while a mission takes the mouse
+  follow.canZoom = () => play.active && !play.frozen && !play.cinema && !play.onLook;
+  zoomOf = follow;
   return play;
 }

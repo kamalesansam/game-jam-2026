@@ -41,7 +41,7 @@ const TEXT = {
   rootSaved: 'Grace never knew.', rootSmall: 'The drop landed on a board. One move put it there.',
   powerSaved: 'The power was off before the drop landed.', powerSmall: 'No spark, no chain. One switch did it.',
   graceSaved: 'Grace was at the door.', graceSmall: 'The rack came down on an empty mat.',
-  keys: 'W A S D to move. Mouse to look. E picks up or puts down the board and the skillet. T lets the night run. 1 2 3 answer Grace.',
+  keys: 'W A S D to move. Mouse to look. E picks up or puts down the board and the skillet. T lets the night run. 1 2 3 answer Grace. Scroll to zoom.',
 };
 // The small beginnings, in the theme's own words: an object, an action, a character, an idea. Each is one small
 // thing the player does in the room, and each changes what the chain can do. Every one is one visible cause:
