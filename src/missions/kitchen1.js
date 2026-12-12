@@ -673,9 +673,13 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       const id = grabbable();
       if (id) return TEXT.pick(grip[id].what);
       if (nearGrace() && !st.fixed.grace) return TEXT.talk;
-      // out of E's reach but under the crosshair: a click does it from here
-      const far = marks.aimed();
-      if (far && !marks.isLit(far)) { if (far === 'grace') return TEXT.talkFar; const fid = far === 'board' ? 'drip' : far; if (grip[fid]) return TEXT.pickFar(grip[fid].what); }
+      // out of E's reach but looked at: a click does it from here. Not in the first seconds, so the task is read
+      // first; and Grace only when she is the one looked at (her badge alone would say it whenever she is in view)
+      const far = st.t > 5 ? marks.aimed() : null;
+      if (far && !marks.isLit(far)) {
+        if (far === 'grace') { aimAt.copy(grace.pos); aimAt.y += 1.2; if (offAim(aimAt) < 0.2) return TEXT.talkFar; }
+        else { const fid = far === 'board' ? 'drip' : far; if (grip[fid]) return TEXT.pickFar(grip[fid].what); }
+      }
       // one instruction at a time: the next task still to do. T is asked for only once all three are done.
       if (!st.fixed.drip && st.t < 30) return TEXT.planDrip;
       if (!st.fixed.skillet && (st.fixed.drip || st.t < 60)) return TEXT.planSkillet;
