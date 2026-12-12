@@ -7,7 +7,8 @@ import { makeFeet } from './feet.js';
 // Movement is made to look natural the way games usually do it:
 //  - speed builds up and dies away instead of switching on and off
 //  - the body turns at a human rate, and slows through a sharp turn
-//  - idle, walk and jog are blended by ground speed, and the two gaits share one step cycle so feet stay in step
+//  - idle, walk and jog are blended by ground speed, and the gaits share one step cycle so feet stay in step
+//  - a person whose file has a stroll walks slowly with it, instead of slowing the walk down until the feet slide
 //  - the step cycle runs at the rate that matches the ground covered, so feet do not slide
 // The blending itself is done by ozz-animation when its WebAssembly build is present (src/engine/ozz.js),
 // and by three.js's animation mixer otherwise. Both are fed the same clips, times and weights.
@@ -76,7 +77,9 @@ export class Actor {
   get currentName() { return this.current ? this.current.name : null; }
   get engine() { return this.look ? (this.look.rig ? 'ozz' : 'mixer') : 'none'; }
 
-  // model: a THREE.Object3D with a skeleton. clips: { idle, walk, jog, reach, ... } of THREE.AnimationClip.
+  // model: a THREE.Object3D with a skeleton. clips: { idle, walk, jog, reach, ... } of THREE.AnimationClip, and a stroll
+  // if the file has one. model.userData.gait, if the file carries it, gives each gait's own pace:
+  // { walk: { speed, stride, duration }, stroll: {...}, jog: {...} } in metres a second, metres a cycle and seconds.
   setModel(model, clips = {}, height = 1.75) {
     this.root.add(model);
     model.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; } });
@@ -96,27 +99,36 @@ export class Actor {
     }
     // soles kept on the floor after each pose (src/engine/feet.js), set up on the rest pose before any clip moves a bone
     const feet = makeFeet(model, have);
+    const gait = (model.userData && model.userData.gait) || {};
     const k = height / 1.8;
     const start = (people++ * 0.6180339887) % 1;
     this.look = {
       id: undefined, model, height, rig, mixer, actions, dur, sameGait: have.jog === have.walk, sway: null, feet,
-      w: { idle: 1, walk: 0, jog: 0, over: 0 },
+      w: { idle: 1, stroll: 0, walk: 0, jog: 0, over: 0 },
       ph: { idle: start, loco: start, over: 0 },
       // ground covered by one cycle of each gait, from the person's height (two steps to a cycle)
-      stride: { walk: 1.42 * k, jog: 2.05 * k }, land: { walk: 0, jog: 0 }, lean: 0, bank: 0, lastSpeed: 0, lastFacing: this.facing,
-      floor: { idle: 0, walk: 0, jog: 0 },   // how far the soles sit above the floor in each gait, as the clips pose them
+      stride: { stroll: 1.0 * k, walk: 1.42 * k, jog: 2.05 * k }, land: { stroll: 0, walk: 0, jog: 0 }, lean: 0, bank: 0, lastSpeed: 0, lastFacing: this.facing,
+      pace: { stroll: 0, walk: 0 },   // metres a second each gait covers at its own speed
+      floor: { idle: 0, stroll: 0, walk: 0, jog: 0 },   // how far the soles sit above the floor in each gait, as the clips pose them
     };
     // one clip alone at a point of its cycle, for the measurements below
     const poseAt = (g, r) => {
       if (rig) rig.pose([[g, r, 1]]);
       else { for (const a of Object.values(actions)) a.setEffectiveWeight(0); actions[g].time = r * dur[g]; actions[g].setEffectiveWeight(1); mixer.update(0); }
     };
-    // measure the real stride of each gait from its clip (falls back to the height rule if a clip has no clear steps)
-    for (const g of ['walk', 'jog']) {
+    // the real stride of each gait: the file's own, or else measured from its clip (or the height rule if a clip has no
+    // clear steps); and where in each clip the left foot lands, so the gaits blend with their steps lined up
+    for (const g of ['stroll', 'walk', 'jog']) {
       if (!have[g]) continue;
       const m = measureGait(this.root, model, dur[g], (r) => poseAt(g, r));
       if (m) { this.look.stride[g] = m.stride; this.look.land[g] = m.land; }
+      if (gait[g] && gait[g].stride > 0) this.look.stride[g] = gait[g].stride;
     }
+    for (const g of ['stroll', 'walk']) if (have[g]) this.look.pace[g] = gait[g] && gait[g].speed > 0 ? gait[g].speed : this.look.stride[g] / dur[g];
+    this.look.exact = !!(gait.walk && gait.walk.stride > 0);   // the strides are the file's own, not measured here
+    // a jog clip that covers less ground a second than the walk is no jog (some files carry one that barely moves):
+    // such a person walks at every speed, as one with no jog clip does
+    if (have.jog !== have.walk && have.walk && this.look.stride.jog / dur.jog <= this.look.stride.walk / dur.walk) this.look.sameGait = true;
     // where the floor is for each gait: some files sink the whole body into the floor (or hold it above it), and by a
     // different amount standing, walking and jogging, which bending the knees would only hide. The soles' height through
     // the idle (its average) and through the walk and the jog (the middle value: a foot is down most of the cycle) moves
@@ -128,12 +140,13 @@ export class Actor {
       const heights = (g, n) => { const ys = []; for (let i = 0; i < n; i++) { poseAt(g, i / n); ys.push(feet.lowest() - base); } return ys.sort((a, b) => a - b); };
       if (have.idle) { const ys = heights('idle', 8); this.look.floor.idle = ys.reduce((t, y) => t + y, 0) / ys.length; }
       if (have.walk) this.look.floor.walk = heights('walk', 24)[12];
-      this.look.floor.jog = have.jog && have.jog !== have.walk ? heights('jog', 24)[12] : this.look.floor.walk;
-      for (const g of ['idle', 'walk', 'jog']) if (Math.abs(this.look.floor[g]) < 0.01) this.look.floor[g] = 0;
+      this.look.floor.stroll = have.stroll ? heights('stroll', 24)[12] : this.look.floor.walk;
+      this.look.floor.jog = have.jog && !this.look.sameGait ? heights('jog', 24)[12] : this.look.floor.walk;
+      for (const g of ['idle', 'stroll', 'walk', 'jog']) if (Math.abs(this.look.floor[g]) < 0.01) this.look.floor[g] = 0;
       this.root.position.copy(at); this.root.quaternion.copy(turn);
     }
     // never run faster than the jog clip can carry without its feet skating: at most a third over its own pace
-    if (have.jog && have.jog !== have.walk) this.jogSpeed = Math.min(this.jogSpeed, (this.look.stride.jog / dur.jog) * 1.3);
+    if (have.jog && !this.look.sameGait) this.jogSpeed = Math.min(this.jogSpeed, (this.look.stride.jog / dur.jog) * 1.3);
     this.root.position.copy(this.pos); this.root.rotation.y = this.facing;
   }
 
@@ -147,7 +160,7 @@ export class Actor {
 
   // a one-off action over the walking blend (reaching for a switch), or a held one (wiping a counter)
   play(name, { once = false } = {}) {
-    if (!this.look || this.look.dur[name] === undefined || name === 'idle' || name === 'walk' || name === 'jog') return;
+    if (!this.look || this.look.dur[name] === undefined || ['idle', 'stroll', 'walk', 'jog'].includes(name)) return;
     if (this.current && this.current.name === name && !once) return;
     this.current = { name, once, timeScale: 1 };
     this.look.ph.over = 0;
@@ -222,21 +235,34 @@ export class Actor {
     // how much of each gait at this speed
     const go = Math.min(1, s / 0.45);
     const run = L.sameGait ? 0 : Math.min(1, Math.max(0, (s - this.speed * 1.12) / (this.jogSpeed * 0.9 - this.speed * 1.12)));
+    // slow walkers stroll: all stroll up to the stroll's own pace, all walk from the walk's own pace (or the walking
+    // speed, if that is lower), in between a blend
+    let amble = 0;
+    if (dur.stroll) {
+      const a = L.pace.stroll, b = Math.min(this.speed, L.pace.walk);
+      amble = b > a ? Math.min(1, Math.max(0, (b - s) / (b - a))) : 1;
+    }
     const over = this.busy && this.current ? 1 : 0;
     const k = Math.min(1, dt * 9);
     w.over += (over - w.over) * k;
     w.idle += ((1 - go) - w.idle) * k;
-    w.walk += (go * (1 - run) - w.walk) * k;
+    w.stroll += (go * (1 - run) * amble - w.stroll) * k;
+    w.walk += (go * (1 - run) * (1 - amble) - w.walk) * k;
     w.jog += (go * run - w.jog) * k;
     if (this.current && !this.busy && w.over < 0.02) this.current = null;   // the one-off has faded: back to the gaits
-    // clocks: idle runs at its own pace; walk and jog share one step cycle whose rate matches the ground covered
+    // clocks: idle runs at its own pace; the gaits share one step cycle whose rate matches the ground covered
     if (dur.idle) ph.idle = (ph.idle + dt / dur.idle) % 1;
     if (dur.walk) {
-      // one shared cycle: its length is the blend of the two measured strides, so ground covered = feet moved
+      // one shared cycle: its length is the blend of the gaits' strides, so ground covered = feet moved
       const mix = w.jog / (w.walk + w.jog + 1e-6);
-      const len = stride.walk + (stride.jog - stride.walk) * mix;
-      const cycle = dur.walk + ((dur.jog || dur.walk) - dur.walk) * mix;
-      const rate = THREE.MathUtils.clamp(s / len, 0.35 / cycle, 1.9 / cycle);   // cycles a second
+      let len = stride.walk + (stride.jog - stride.walk) * mix;
+      let cycle = dur.walk + ((dur.jog || dur.walk) - dur.walk) * mix;
+      if (dur.stroll) { const m = w.stroll / (w.stroll + w.walk + w.jog + 1e-6); len += (stride.stroll - len) * m; cycle += (dur.stroll - cycle) * m; }
+      // below 0.45 m/s the gaits are blended with the idle, which shortens each step by as much: with the file's own
+      // strides the cycle runs faster to make up for it, so the feet still keep pace with the ground (a measured stride
+      // is not close enough for that: the error would grow with it)
+      const share = L.exact ? Math.max(0.25, Math.min(1, w.stroll + w.walk + w.jog)) : 1;
+      const rate = THREE.MathUtils.clamp(s / (len * share), 0.35 / cycle, 1.9 / cycle);   // cycles a second
       ph.loco = (ph.loco + dt * (go > 0.05 ? rate : 0.5 / dur.walk)) % 1;
     }
     let overName = null;
@@ -248,6 +274,7 @@ export class Actor {
     const base = 1 - (overName ? w.over : 0);
     const layers = [['idle', ph.idle, w.idle * base], ['walk', ph.loco, (L.sameGait ? w.walk + w.jog : w.walk) * base]];
     if (!L.sameGait) layers.push(['jog', (ph.loco + L.land.jog - L.land.walk + 1) % 1, w.jog * base]);
+    if (dur.stroll) layers.push(['stroll', (ph.loco + L.land.stroll - L.land.walk + 1) % 1, w.stroll * base]);
     if (overName) layers.push([overName, ph.over, w.over]);
     if (L.rig) L.rig.pose(layers);
     else {
@@ -265,7 +292,8 @@ export class Actor {
     // the lean still pushes under the floor goes back on it
     if (L.feet) {
       const stand = w.idle * base + (overName ? w.over : 0), walk = (L.sameGait ? w.walk + w.jog : w.walk) * base, jog = L.sameGait ? 0 : w.jog * base;
-      L.model.position.y = -(L.floor.idle * stand + L.floor.walk * walk + L.floor.jog * jog) / Math.max(stand + walk + jog, 1e-6);
+      const amb = w.stroll * base;
+      L.model.position.y = -(L.floor.idle * stand + L.floor.stroll * amb + L.floor.walk * walk + L.floor.jog * jog) / Math.max(stand + amb + walk + jog, 1e-6);
       L.feet.fix(this.root, this.pos.y);
     }
     // hair that swings (Tanu): after the pose, so it follows the head
