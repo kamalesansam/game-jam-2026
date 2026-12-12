@@ -2,6 +2,26 @@
 // a few sine waves, shaped the way the real thing behaves (a tray rings, steam hisses, a breaker hums).
 let ctx = null, master = null, noiseBuf = null, level = 0.7;
 const beds = {};
+// The breaks and crashes are files (public/sfx, built by tools/sfx/make.py): glass, steel and steam need more than a
+// few sine waves. Each is fetched and decoded once, when the audio starts; until then, or with no file, the built
+// sound of the same kind plays instead (the name after the colon).
+const FILES = { glass_crack: 'freeze', bolt_shear: 'bang', arc_1: 'spark', arc_2: 'spark', strip_land: 'tray', brace_hit: 'bang', rib_hit: 'bang',
+  metal_tear: 'slide', groan: 'slide', collapse: 'bang', tray_crash: 'tray', scrape: 'slide', pipe_burst: 'steam', peg_snap: 'peg' };
+const GAIN = { collapse: 1.0, bolt_shear: 0.9, brace_hit: 0.9, rib_hit: 0.9, pipe_burst: 0.7, tray_crash: 0.7, metal_tear: 0.7, groan: 0.7, glass_crack: 0.6, strip_land: 0.6, arc_1: 0.5, arc_2: 0.5, scrape: 0.45, peg_snap: 0.6 };
+const samples = {};
+function loadSamples() {
+  for (const name of Object.keys(FILES)) {
+    if (name in samples) continue;
+    samples[name] = null;
+    fetch(`/sfx/${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)))
+      .then((buf) => { samples[name] = buf; }).catch(() => { /* the built sound stands in */ });
+  }
+}
+function sample(name) {
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = samples[name]; src.playbackRate.value = 0.97 + Math.random() * 0.06;   // never quite the same twice
+  g.gain.value = GAIN[name] ?? 0.7; src.connect(g).connect(master); src.start();
+}
 
 function ensure() {
   if (ctx) return ctx;
@@ -12,6 +32,7 @@ function ensure() {
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  loadSamples();
   return ctx;
 }
 const now = () => ctx.currentTime;
@@ -59,7 +80,12 @@ const SOUNDS = {
 export const sound = {
   // call from a key press or click: browsers only start audio after one
   unlock() { const c = ensure(); if (c && c.state === 'suspended') c.resume(); },
-  play(name) { if (!ctx || ctx.state !== 'running' || !SOUNDS[name]) return; SOUNDS[name](); },
+  play(name) {
+    if (!ctx || ctx.state !== 'running') return;
+    if (samples[name]) return sample(name);
+    const built = SOUNDS[name] || SOUNDS[FILES[name]];
+    if (built) built();
+  },
   // a steady layer that fades in and out: rain on the glass, the room's hum, the thread
   bed(name, on) {
     if (!ctx) return;
