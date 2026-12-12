@@ -81,7 +81,7 @@ export default {
     },
     miss: (p, q) => [[q, 'Too late. The hoist came down.'], [p, 'Again. The smallest thing first.']],
   },
-  next: null,   // the last room: its win card is the ending, then the menu
+  next: null,   // the last room: after its win card comes the ending (ending.html), which offers Play again or Main lobby
 
   make(room, kit) {
     const P = room.props, rest = {};
