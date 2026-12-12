@@ -623,11 +623,31 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
   Object.assign(white.style, { position: 'fixed', inset: '0', background: '#f3f1ec', opacity: '0', pointerEvents: 'none', zIndex: 31, transition: 'none' });
   document.body.appendChild(white);
 
+  // How people look once the bolt has gone (src/engine/react.js). In the vision everyone alive is afraid from the bang.
+  // In play it is whoever is still on the glass; the moment they are off it, a gasp (the escape), then their face settles.
+  const mood = new Map(); let gasped = -10;
+  function moods() {
+    if (st.t < T.bolt || st.rewind) return;
+    for (const a of [player, partner, ...crowd]) {
+      if (st.dead[a.id]) continue;
+      const was = mood.get(a) || '', on = st.phase === 'premo' || (a.pos.x > x0 && a.pos.x < x1);
+      if (on && was !== 'fear') { mood.set(a, 'fear'); react(a, 'fear'); }
+      else if (!on && was === 'fear') {
+        mood.set(a, 'gasp');
+        const loud = st.t > T.strip && st.t - gasped > 0.8;   // only a late escape is heard, and never a chorus
+        if (loud) gasped = st.t;
+        react(a, 'gasp', { voice: loud });
+        setTimeout(() => { if (mood.get(a) === 'gasp') { mood.set(a, ''); react(a, 'calm', { seconds: 1 }); } }, 1800);
+      }
+    }
+  }
+
   // ------------------------------------------------------------ phases
   function resetWorld() {
     st.dead = {}; st.doom = null; st.hold = null; st.jammed = false; st.doorK = 0; st.through = {}; st.west = {}; st.said = null; st.sent = false;
     errand.to = null; errand.hold = false; errand.through = false; st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
     for (const k of Object.keys(fallen)) fallen[k] = null;
+    mood.clear(); gasped = -10;
     pose(-0.6);
     for (const a of [player, partner, ...crowd]) { a.busy = false; a.locked = false; a.root.quaternion.identity(); a.root.visible = true; react(a, 'calm', { seconds: 0.02 }); }
     hud.result(null); hud.card(null); white.style.opacity = '0';
@@ -771,6 +791,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
         return;
       }
       const t0 = st.t; st.t += dt; const t = st.t;
+      moods();
       if (!st.doom) {
         if (leads() && hit('KeyR')) { enter('before'); return; }
         if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR');
@@ -828,6 +849,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     }
     if (st.t > T.end + 1.5 && !SHOTS.some((x) => x.cardFor === 'player')) { st.whiteT = 0; st.timeScale = 0; return; }   // a cut without the leads' cards still ends
     const t0 = st.t; st.t += dt;
+    moods();
     stepCrowd(dt, st.t, true, shot.slow); cues(t0, st.t); pose(st.t);
     nextShot();
     aim();
