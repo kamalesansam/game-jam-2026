@@ -97,10 +97,11 @@ function lobbySize() {
 // every rendered width goes in srcset, and sizes is the drawn width, so the browser takes the smallest file that is sharp
 function setPicture(layer, name) {
   const [source, img] = layer.children;
-  const key = `${name} ${LOBBY.sizes.join(' ')}`;
+  const widths = (LOBBY.sizesFor && LOBBY.sizesFor[name]) || LOBBY.sizes;   // a picture may come in more widths than the others
+  const key = `${name} ${widths.join(' ')}`;
   if (img.dataset.key === key) return false;
   img.dataset.key = key; img.dataset.name = name;
-  const set = (ext) => LOBBY.sizes.map((px) => `${LOBBY.dir}lobby-${name}-${px}.${ext} ${px}w`).join(', ');
+  const set = (ext) => widths.map((px) => `${LOBBY.dir}lobby-${name}-${px}.${ext} ${px}w`).join(', ');
   source.sizes = img.sizes = `${Math.ceil(lobbySize().w) || LOBBY.sizes[0]}px`;
   source.srcset = set('avif'); img.srcset = set('jpg'); img.src = `${LOBBY.dir}lobby-${name}-${LOBBY.sizes[0]}.jpg`;
   return true;
@@ -120,10 +121,10 @@ function layoutLobby() {
   const lead = LOBBY.leads[state.lead] || Object.values(LOBBY.leads)[0] || { x: 0.762 };
   const col = stage.querySelector('.lead-col');
   if (col && col.offsetParent) {
-    // two thirds of the way across the third column; in the one-column layout, the middle. The whole figure stays inside the column.
+    // the middle of the open space right of the menu (Sam's home layout). The whole figure stays inside the column.
     const c = col.getBoundingClientRect(), left = c.left - root.getBoundingClientRect().left;
     const before = lead.box ? (lead.x - lead.box[0]) * w : 0, after = lead.box ? (lead.box[2] - lead.x) * w : 0;
-    const want = left + c.width * (NARROW.matches ? 0.5 : 0.66);
+    const want = left + c.width * 0.5;   // the middle of the open space between the menu and the edge of the screen
     lobbyAt = (before + after < c.width ? Math.min(Math.max(want, left + before), left + c.width - after) : want) / W;
   } else if (lobbyAt == null) lobbyAt = NARROW.matches ? 0.5 : 0.83;
   // slid sideways to put the lead there, but never so far that the picture leaves an edge of the screen bare
@@ -143,6 +144,7 @@ fetch(`${LOBBY.dir}lobby.json`).then((r) => (r.ok ? r.json() : Promise.reject(ne
   if (Array.isArray(j?.frame) && j.frame[0] > 0 && j.frame[1] > 0) LOBBY.frame = [j.frame[0], j.frame[1]];
   if (sizes.length) LOBBY.sizes = sizes;
   LOBBY.leads = leads;
+  if (j?.sizesFor && typeof j.sizesFor === 'object') LOBBY.sizesFor = Object.fromEntries(Object.entries(j.sizesFor).filter(([k, v]) => /^[a-z0-9-]+$/.test(k) && Array.isArray(v) && v.every((n) => Number.isInteger(n) && n > 0)));
   setLobby(state.lead); layoutLobby();
 }).catch(() => { /* the values above stand */ });
 
@@ -245,9 +247,10 @@ const kv = (k, v, hot) => el('div', { class: `kv${hot ? ' hot' : ''}` }, el('spa
 const subStrip = (t) => el('div', { class: 'sub', text: t });
 
 // ------------------------------------------------------------------ home: a wide banner, four tiles, tonight's panel
+// only the banner carries a picture (where the player left off); the other tiles are plain: an icon and a name
 function tile(cls, icon, img, name, help, fn) {
-  return el('button', { class: `tile ${cls}`, type: 'button', on: { click: fn } },
-    el('img', { src: img, alt: '' }), el('span', { class: 'slab' }, glyph(icon, 48)), el('span', { class: 'name', text: name }),
+  return el('button', { class: `tile ${cls}${img ? '' : ' plain'}`, type: 'button', on: { click: fn } },
+    img ? el('img', { src: img, alt: '' }) : null, el('span', { class: 'slab' }, glyph(icon, 48)), el('span', { class: 'name', text: name }),
     el('span', { class: 'sel' }, el('span', { class: 'big' }, glyph(icon, 44), name), el('span', { class: 'help', text: help })));
 }
 function home() {
@@ -255,15 +258,17 @@ function home() {
   // Continue opens the first open chapter that is not done yet, so a stale saved place never skips chapter 1
   const todo = openLevels().find((l) => !doneLevels().includes(l.id));
   const m = todo || MISSIONS.find((x) => x.id === (saved?.mission || 1));
-  const first = LEVELS.find((l) => l.id === firstLevel()) || LEVELS[0];
   const lead = LEADS.find((l) => l.id === state.lead);
   screen('home', [
     el('div', { class: 'hub' },
-      tile('banner', 'play', m.img, saved ? 'Continue' : 'Start the story', `Chapter ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, () => (saved ? start(m.id) : modePick())),
-      tile('', 'fresh', '/home/skywalk.jpg', 'New game', `Chapter ${first.id}, ${first.name.toLowerCase()}. Play alone or with a partner`, modePick),
-      tile('', 'together', '/home/tile-together.jpg', 'Play together', 'Two laptops, one room code', together),
-      tile('', 'missions', '/home/tile-missions.jpg', 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions),
-      tile('', 'howto', '/home/tile-howto.jpg', 'How to play', 'The keys and the thread', howTo),
+      // one column of choices on the left: the start card (where you left off), then a plain list; the lead stands on the right
+      saved ? tile('banner', 'play', m.img, 'Continue', `Level ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, () => start(m.id))
+            : tile('banner', 'play', m.img, 'New game', `Level ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, modePick),
+      ...(saved ? [tile('', 'fresh', null, 'New game', 'Start again from level 1', modePick)] : []),
+      tile('', 'missions', null, 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions),
+      tile('', 'together', null, 'Play together', 'Two laptops, one room code', together),
+      tile('', 'settings', null, 'Settings', 'Sound, mouse, picture, full screen', () => settingsScreen()),
+      tile('', 'howto', null, 'How to play', 'The keys, one step at a time', howTo),
       el('div', { class: 'lead-col' },
         el('button', { class: 'lead-strip', type: 'button', 'aria-label': `You are ${lead.name}. Change lead`, on: { click: leadPick } },
           el('strong', { text: lead.name }), el('span', {}, 'Change lead', el('span', { class: 'chev', text: '›' })))),
@@ -376,7 +381,7 @@ function missions() {
       head, rows,
       el('div', { class: 'ft' }, el('span', { text: `${openLevels().length} of ${MISSIONS.length} open` }), el('span', { text: `${savedCount()} saved` }))),
     info,
-  )], { backTo: home, tab: 'missions', say: 'One mission. Six levels, one tower, one night.' });
+  )], { backTo: home, tab: 'missions', say: 'One mission. Five levels, one tower, one night.' });
 }
 
 // ------------------------------------------------------------------ settings: list, description, summary
@@ -644,7 +649,7 @@ const goNow = new URLSearchParams(location.search).has('go');
 (new URLSearchParams(location.search).has('noboot') ? Promise.resolve() : boot()).then(() => {
   if (!goNow) show();
   // the live lobby starts loading once the game is in; until it draws its first frame, the pictures show
-  if (!new URLSearchParams(location.search).has('still')) {
+  if (!new URLSearchParams(location.search).has('still') && !goLevel) {   // a level page never builds the lobby
     live = makeLiveLobby(lobbyEl, { reduced });
     live?.onChange(() => lobbyEl.classList.toggle('live-on', !!(live.ready() && live.hasLead() && !live.failed)));
     live?.loaded.then(() => { if (state.tab === 'home' && !root.hidden && !root.classList.contains('behind')) { live.wanted = true; live.setLead(state.lead); live.start(); } });

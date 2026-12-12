@@ -17,7 +17,7 @@ import { Natural, keepBind } from '../engine/natural.js';
 const CAM = new THREE.Vector3(-5.0, 0.95, -0.3);
 const LEAD = new THREE.Vector3(-1.0, 0.0, 0.6);
 const FOV = 40, ASPECT = 21 / 9;
-const SCREEN_X = 0.76;   // where across the frame the lead stands
+const SCREEN_X = 0.704;   // aims so the live lead lands where the lobby pictures put theirs (0.752 of the frame): the live model stands a little right of its mark
 
 export function makeLiveLobby(box, { reduced = () => false } = {}) {
   const canvas = document.createElement('canvas');
@@ -52,7 +52,7 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     scene.backgroundRotation.y = SKY_TURN.value = room.look.skyTurn || 0;
     scene.environment = room.env;
     scene.environmentIntensity = room.look.env ?? 0.7;
-    renderer.toneMappingExposure = room.look.exposure ?? 1;
+    renderer.toneMappingExposure = (room.look.exposure ?? 1) * 0.85;
     if (room.look.fog) { scene.fog.color.setRGB(...room.look.fog.color); scene.fog.density = room.look.fog.density; }
     scene.add(room.group);
     // the lead is not baked into the room: light them as the Blender lobby does, cool from the lamp row in front and
@@ -62,7 +62,8 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
     const fill = new THREE.PointLight(0x9fb4d0, 4, 6, 2); fill.position.set(LEAD.x - 2.2, 1.2, LEAD.z + 0.9); scene.add(fill);
     const rim = new THREE.SpotLight(0xffa060, 40, 8, 0.6, 0.7, 2);
     rim.position.set(LEAD.x + 2.4, 2.0, LEAD.z - 0.5); rim.target.position.set(LEAD.x, 1.3, LEAD.z); scene.add(rim, rim.target);
-    post = makePost(renderer, scene, camera, room.look.post || {});
+    // the lobby is a still frame people read text over: far less glow than the level, so lamps stay crisp lines, not haze
+    post = makePost(renderer, scene, camera, { ...(room.look.post || {}), bloom: 0.06, bloomRadius: 0.25, bloomThreshold: 1.4 });
     resize();
   }
 
