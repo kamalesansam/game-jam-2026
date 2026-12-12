@@ -114,8 +114,28 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
   // the pebble comes in on the courier's shoe, pops out on the threshold plate and skitters into the glass joint by the
   // bolt cover (CHIP), where the gust's pane edge closes on it and chips the glass. The crack runs from that chip.
+  // It is a grain of gravel about 1.6 cm across, smaller than the bolt's head: the model is larger, and is scaled here.
   const POP = -7.0, CHIP = [d.crack[2][0], 0, d.crack[2][2]];
+  if (parts.sw_pebble) {
+    const size = new THREE.Box3().setFromObject(parts.sw_pebble, true).getSize(new THREE.Vector3());
+    parts.sw_pebble.scale.multiplyScalar(0.016 / Math.max(size.x, size.y, size.z)); parts.sw_pebble.updateMatrixWorld(true);
+  }
   const pebbleHalf = parts.sw_pebble ? new THREE.Box3().setFromObject(parts.sw_pebble, true).getSize(new THREE.Vector3()).y / 2 : 0.01;
+  // its shape for Jolt: the points of its mesh furthest out in 62 directions, in the world at rest
+  const pebbleHull = (() => {
+    if (!parts.sw_pebble) return null;
+    const pts = [], v = new THREE.Vector3(), dir = new THREE.Vector3();
+    parts.sw_pebble.traverse((m) => { if (m.isMesh) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) pts.push(v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).clone()); } });
+    const out = new Set(), c = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
+    for (let k = 0; k < 62; k++) {
+      const y = 1 - (2 * (k + 0.5)) / 62, r = Math.sqrt(1 - y * y), a = k * 2.399963;
+      dir.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      let best = null, bd = -Infinity;
+      for (const p of pts) { const dd = (p.x - c.x) * dir.x + (p.y - c.y) * dir.y + (p.z - c.z) * dir.z; if (dd > bd) { bd = dd; best = p; } }
+      out.add(best);
+    }
+    return [...out];
+  })();
   const pebblePivot = parts.sw_pebble ? pivotFor(parts.sw_pebble, parts.sw_pebble.getWorldPosition(new THREE.Vector3())) : null;
 
   // ------------------------------------------------------------ people
@@ -185,7 +205,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       brace: { pivot: brace.piv, box: restBox(parts.brace_s) },
       rib: { pivot: rib.piv, box: restBox(parts.brace_n) },
       rails: rails.map((r, i) => ({ pivot: r.piv, box: restBox(parts['rail_' + i]), xa: r.xa, xb: r.xb })),
-      pebble: pebblePivot ? { pivot: pebblePivot, box: restBox(parts.sw_pebble) } : null,
+      pebble: pebblePivot ? { pivot: pebblePivot, box: restBox(parts.sw_pebble), hull: pebbleHull } : null,
     },
     extra: {
       // the courier's right sole: the pebble rides in its tread, lifting a few centimetres with each step

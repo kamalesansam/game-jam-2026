@@ -10,13 +10,35 @@ import { Physics, joltApi } from '../engine/physics.js';
 // pose(t) reads it back for any chain time, forwards or backwards, at any speed.
 const STEP = 1 / 60;
 
+// The pebble: a grain of granite about 1.6 cm across, so about 3 g, and its own shape (a hull round its mesh), not a box.
+const PEBBLE = { mass: 0.003, friction: 0.35, restitution: 0.5, damping: 0.05, spin: 0.3 };
+// a convex hull round points about the body's centre. Jolt's default rounding is bigger than the pebble: kept to 1 mm.
+function hullShape(J, pts) {
+  const s = new J.ConvexHullShapeSettings();
+  for (const p of pts) { const v = new J.Vec3(p[0], p[1], p[2]); s.mPoints.push_back(v); J.destroy(v); }
+  s.mMaxConvexRadius = 0.001;
+  return s;
+}
+// the body settings both worlds give the pebble
+function pebbleBody(J, shape, pos, motion, layer) {
+  const r = new J.RVec3(pos.x, pos.y, pos.z), q = new J.Quat(0, 0, 0, 1);
+  const cs = new J.BodyCreationSettings(shape, r, q, motion, layer); J.destroy(r); J.destroy(q);
+  cs.mOverrideMassProperties = J.EOverrideMassProperties_CalculateInertia; cs.mMassPropertiesOverride.mMass = PEBBLE.mass;
+  cs.mFriction = PEBBLE.friction; cs.mRestitution = PEBBLE.restitution; cs.mLinearDamping = PEBBLE.damping; cs.mAngularDamping = PEBBLE.spin;
+  cs.mAllowSleeping = false; cs.mMotionQuality = J.EMotionQuality_LinearCast;
+  return cs;
+}
+
 // The pebble's launch from the tread: tried on a bare deck of the same glass until it comes to rest at the chip.
-function calibratePebble(J, from, to, half) {
+function calibratePebble(J, from, to, hull, halfY) {
   const tryIt = (v) => {
     // the same glass as the deck (friction 0.45), and the same pebble
     const w = new Physics({ size: [30, 4, 8], colliders: [] }, { walls: false, floor: false });
     w.fixed(15, 0.25, 4, 0, -0.25, 0, 0, 0.45);
-    const b = w.addBody([Math.max(half.x, 0.012), Math.max(half.y, 0.012), Math.max(half.z, 0.012)], [from.x, Math.max(from.y, 0.03), from.z], [0, 0, 0, 1], { mass: 0.05, friction: 0.35, restitution: 0.5, damping: 0.05, spin: 0.3 });
+    const settings = hullShape(J, hull), shape = settings.Create().Get();
+    const cs = pebbleBody(J, shape, new THREE.Vector3(from.x, Math.max(from.y, halfY + 0.002), from.z), J.EMotionType_Dynamic, w.layers.DYNAMIC);
+    const body = w.bodies.CreateBody(cs); J.destroy(cs); J.destroy(settings);
+    const b = { id: body.GetID() }; w.bodies.AddBody(b.id, J.EActivation_Activate);
     w.release(b, v, [4, 1, 6]);
     for (let i = 0; i < 150; i++) w.step(STEP);
     const p = new THREE.Vector3(), q = new THREE.Quaternion(); w.pose(b, p, q); w.free();
@@ -100,7 +122,12 @@ export function makeCollapse({ d, T, span, pieces, extra = {}, debrisParent, gla
   const items = [];
   const piece = (name, p, opts) => {
     const c = p.box.getCenter(new THREE.Vector3()), h = p.box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-    const body = make(box([Math.max(h.x, 0.012), Math.max(h.y, 0.012), Math.max(h.z, 0.012)]), c.clone().setY(c.y + (p.lift || 0)), DYNAMIC, J.EMotionType_Dynamic, opts);
+    let body;
+    if (p.hull) {   // its own shape: points round its mesh, about the centre of its box
+      p.hullAt = p.hull.map((q) => [q.x - c.x, q.y - c.y, q.z - c.z]);
+      const settings = hullShape(J, p.hullAt), cs = pebbleBody(J, settings.Create().Get(), c, J.EMotionType_Dynamic, DYNAMIC);
+      body = BI.CreateBody(cs); J.destroy(cs); J.destroy(settings); BI.AddBody(body.GetID(), J.EActivation_Activate);
+    } else body = make(box([Math.max(h.x, 0.012), Math.max(h.y, 0.012), Math.max(h.z, 0.012)]), c.clone().setY(c.y + (p.lift || 0)), DYNAMIC, J.EMotionType_Dynamic, opts);
     // the pivot's place relative to the body at rest: pivot world = body world x rel
     p.pivot.updateMatrixWorld(true);
     const rel = new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z).multiply(p.pivot.matrixWorld);
@@ -112,7 +139,7 @@ export function makeCollapse({ d, T, span, pieces, extra = {}, debrisParent, gla
   const brace = piece('brace', pieces.brace, { mass: 70, friction: 0.6, restitution: 0.1, spin: 0.1 });
   const rib = piece('rib', pieces.rib, { mass: 70, friction: 0.6, restitution: 0.1, spin: 0.1 });
   const rails = pieces.rails.map((r, i) => Object.assign(piece('rail_' + i, r, { mass: 9, friction: 0.5, restitution: 0.2, spin: 0.6 }), { xa: r.xa, xb: r.xb }));
-  const pebble = pieces.pebble ? piece('pebble', pieces.pebble, { mass: 0.05, friction: 0.35, restitution: 0.5, spin: 0.3 }) : null;
+  const pebble = pieces.pebble ? piece('pebble', pieces.pebble, PEBBLE) : null;
 
   // holds, and the joints each piece turns on once it is let go
   const S = d.strip.p1;
@@ -135,7 +162,7 @@ export function makeCollapse({ d, T, span, pieces, extra = {}, debrisParent, gla
   if (pebble && extra.tread) { const p0 = extra.tread(tStart); BI.SetPosition(pebble.id, r3(p0.x, p0.y, p0.z), J.EActivation_Activate); }
   const popAt = extra.pop ?? -3, chipAt = extra.chip ? new THREE.Vector3(...extra.chip) : null;
   const tread = (t) => (extra.tread ? extra.tread(t) : pebble.centre.clone());
-  const launch = pebble && chipAt ? calibratePebble(J, tread(popAt), chipAt, pebble.half) : [0.2, 0.5, 0];
+  const launch = pebble && chipAt ? calibratePebble(J, tread(popAt), chipAt, pieces.pebble.hullAt, pebble.half.y) : [0.2, 0.5, 0];
 
   // ---- grit, glass and hardware: made here. Loose things are hidden until they fall; fittings are on show from the
   // start, held to the span until their moment.
