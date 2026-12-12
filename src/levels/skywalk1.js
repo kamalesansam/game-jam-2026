@@ -10,6 +10,7 @@ import { makeSparks } from './skywalk1-sparks.js';
 import { makeCollapse } from './skywalk1-physics.js';
 import { makeSkywalkTalk } from '../story/skywalk-talk.js';
 import { makePrompts } from '../ui/prompt.js';
+import { makeControlsIntro } from '../ui/controls-intro.js';
 import { makeEscort } from './skywalk-saves.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
 
@@ -135,6 +136,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const crowd = [...four.map((f) => f.a), ...strangers.map((s) => s.a), kid];
   // E on a person: they come with you (src/levels/skywalk-saves.js); every save has a prompt over it (src/ui/prompt.js)
   const prompts = makePrompts(camera);
+  // the controls, one at a time, the first time you are on the cracked glass (src/ui/controls-intro.js)
+  const controls = makeControlsIntro(play.input);
   const escort = makeEscort({
     people: [...strangers.map((s) => ({ a: s.a, name: s.name, home: (t, out) => strangerAt(s, t, out) })), { a: kid, name: 'The boy', home: (t, out) => kidAt(t, out) }],
     player, partner, x0, doorX, prompts, tip: (text) => hud.tip(text, 2.5),
@@ -284,7 +287,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (!together() || now - coop.sentAt < 120) return;   // about eight a second each: Supabase's free tier allows 100 a second for the project
     coop.sentAt = now;
     const holding = st.phase === 'live' && inReach(player) && play.input.down('KeyE') && !player.locked;
-    const m = { x: +player.pos.x.toFixed(3), z: +player.pos.z.toFixed(3), f: +player.facing.toFixed(3), ph: st.phase, paused: !!(st.paused || st.menu), hold: holding };
+    const m = { x: +player.pos.x.toFixed(3), z: +player.pos.z.toFixed(3), f: +player.facing.toFixed(3), ph: st.phase, paused: !!(st.paused || st.menu), hold: holding, learn: controls.on };
     if (coop.host) m.s = { ph: st.phase, night: st.night, t: st.t, hold: st.hold, jammed: st.jammed, through: st.through, rw: !!st.rewind, doom: st.doom ? { id: st.doom.a.id, how: st.doom.how } : null, west: st.west, esc: escort.netState(), bf: +st.before.toFixed(1) };
     coop.room.send('p', m);
   }
@@ -654,9 +657,12 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       resetWorld(); place(false); escort.reset(); st.t = HELD; pose(HELD); st.before = BEFORE; play.cinema = null; player.locked = false; partner.locked = false;
       for (const q of escort.people) { q.home(HELD, tmp); q.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
       for (const f of four) { fourAt(f, HELD, tmp); f.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
-      camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys(TEXT.before, 9); hud.tip(TEXT.beforeTip, 5);
+      camera.fov = 55; camera.updateProjectionMatrix(); play.input.release();
+      // a first-time player is taught the keys one at a time; the key line and the tip wait until that is done
+      controls.start(); if (!controls.on) { hud.keys(TEXT.before, 9); hud.tip(TEXT.beforeTip, 5); }
     }
     if (phase === 'live') {
+      controls.end();   // the night started (Enter, or the clock ran out): no more teaching over it
       // straight on from the time on the cracked glass: everyone stays where they are, and the chain clock runs on
       if (prev !== 'before') { resetWorld(); place(false); escort.reset(); }
       st.t = HELD; play.cinema = null; player.locked = false; partner.locked = false; st.night = (st.night || 0) + 1;
@@ -682,6 +688,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   function useKey(input) {
     const it = prompts.update(player.pos);
     if (!it || !input.hit('KeyE') || player.locked || it.id === 'release') return;
+    controls.did('use');
     if (leads()) { it.use(player); return; }
     if (it.id === 'wait') coop.room.send('stay');
     else coop.room.send('lead', { i: escort.people.findIndex((q) => 'p-' + q.a.id === it.id) });
@@ -751,7 +758,10 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       return;
     }
     if (st.phase === 'before') {
-      if (!together() || coop.host) st.before -= dt;
+      // the clock on the glass holds while either player is still being taught the keys
+      const learning = controls.on || (together() && !!coop.remote?.learn);
+      if (controls.on && !controls.tick(dt)) { hud.tip(TEXT.beforeTip, 5); }
+      if ((!together() || coop.host) && !learning) st.before -= dt;
       pose(HELD);
       if (together()) driveRemote(dt); else stepPartner(dt, HELD);
       for (const f of four) { fourAt(f, HELD, tmp); f.a.glide(tmp.x, tmp.z, dt); }

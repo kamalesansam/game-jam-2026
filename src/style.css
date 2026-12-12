@@ -24,7 +24,7 @@ html, body { margin: 0; height: 100%; background: var(--dark); overflow: hidden;
 #m-clock { position: absolute; left: var(--s4); top: var(--s4); font-size: 28px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 #m-keys { position: absolute; left: var(--s4); bottom: var(--s4); max-width: 34rem; font-size: 14px; line-height: 1.4; opacity: 1; transition: opacity 400ms cubic-bezier(0.2, 0, 0, 1); }
 #m-keys.gone { opacity: 0; }
-#m-tip { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); font-size: 16px; font-weight: 600; line-height: 1.4; text-align: center; max-width: 30rem; }
+#m-tip { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); font-family: var(--play-font, var(--font-ui)); font-size: var(--play-t-row, 16px); font-weight: 600; line-height: 1.4; text-align: center; max-width: 30rem; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
 #m-card, #m-result { position: absolute; left: var(--s4); right: var(--s4); top: 38%; display: flex; flex-direction: column; gap: var(--s2); align-items: center; text-align: center; }
 #m-result.dark { inset: 0; background: var(--dark); justify-content: center; }
 .m-big { font-size: clamp(2rem, 1.343rem + 2.697vw, 3.5rem); font-weight: 700; line-height: 1.05; letter-spacing: -0.015em; max-width: 18ch; text-wrap: balance; }
@@ -39,18 +39,66 @@ html, body { margin: 0; height: 100%; background: var(--dark); overflow: hidden;
 #hud { display: none; }
 html.stats #hud { display: flex; }
 
-/* the prompt over a thing that can save someone (src/ui/prompt.js): name · key · what it does */
-#m-prompt { position: absolute; left: 0; top: 0; margin: 0; display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 6px; background: rgba(10, 10, 12, 0.62); color: #f3efe8; font-size: 14px; font-weight: 600; line-height: 1.3; white-space: nowrap; will-change: transform; pointer-events: none; }
-#m-prompt[hidden] { display: none; }
-#m-prompt .p-name::after { content: '·'; margin-left: 8px; opacity: 0.6; }
-#m-prompt .p-key { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border: 1px solid rgba(243, 239, 232, 0.7); border-radius: 4px; font-size: 12px; }
-#m-prompt .p-key[hidden] { display: none; }
-#m-prompt[data-close="false"] .p-act { opacity: 0.7; font-weight: 500; }
+/* ---- words over play, set like the lobby (src/ui/menu.css): the menu's face, square keys, dark strips, uppercase
+   heads with a little tracking, and the red accent bar down the left of what is live. One look for the prompt, the
+   answers, the captions and the speech, on every level. */
+@font-face { font-family: "Barlow"; src: url("/fonts/barlow-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url("/fonts/barlow-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+:root {
+  --play-font: "Barlow", var(--font-ui);
+  --pu: clamp(0.8px, min(100vw / 1280, 100svh / 720), 2.25px);   /* the lobby's unit: 1 px at 1280 x 720 */
+  --play-strip: color-mix(in srgb, var(--dark) 84%, transparent);
+  --play-soft: color-mix(in srgb, var(--dark) 62%, transparent);
+  --play-row: color-mix(in srgb, var(--page) 9%, color-mix(in srgb, var(--dark) 80%, transparent));
+  --play-line: color-mix(in srgb, var(--page) 78%, transparent);
+  --play-dim: color-mix(in srgb, var(--page) 74%, var(--dark));
+  --play-t-xs: max(12px, calc(var(--pu) * 12.5));
+  --play-t-sm: max(12px, calc(var(--pu) * 13.5));
+  --play-t-md: max(13px, calc(var(--pu) * 15));
+  --play-t-row: max(14px, calc(var(--pu) * 16.5));
+}
+.play-kbd, #m-prompt .p-key, #m-choice li b, #choice kbd {
+  font: 600 var(--play-t-xs)/1 var(--play-font); color: inherit; border: 1px solid var(--play-line); border-radius: 0; box-sizing: border-box;
+  min-width: max(20px, calc(var(--pu) * 22)); height: max(20px, calc(var(--pu) * 22)); padding: 0 calc(var(--pu) * 5);
+  display: inline-grid; place-items: center; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; flex: none;
+}
 
-/* answers when you talk to someone (src/ui/choice.js) */
-#m-choice { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); margin: 0; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 22rem; max-width: 34rem; border-radius: 8px; background: rgba(10, 10, 12, 0.72); color: #f3efe8; font-size: 15px; line-height: 1.4; }
+/* the prompt over a thing that can save someone (src/ui/prompt.js): name · key · what it does */
+#m-prompt { position: absolute; left: 0; top: 0; margin: 0; display: flex; align-items: center; gap: calc(var(--pu) * 8); padding: calc(var(--pu) * 5) calc(var(--pu) * 10) calc(var(--pu) * 5) calc(var(--pu) * 12);
+  border-left: 3px solid var(--accent); background: var(--play-strip); color: var(--page); font-family: var(--play-font); font-size: var(--play-t-sm); font-weight: 600; line-height: 1.25;
+  letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; will-change: transform; pointer-events: none; }
+#m-prompt[hidden] { display: none; }
+#m-prompt .p-name::after { content: ''; display: inline-block; width: 1px; height: 0.9em; margin-left: calc(var(--pu) * 8); vertical-align: -0.1em; background: color-mix(in srgb, var(--page) 34%, transparent); }
+#m-prompt .p-key[hidden] { display: none; }
+#m-prompt .p-act { font-weight: 400; }
+#m-prompt[data-close="false"] { border-left-color: color-mix(in srgb, var(--page) 34%, transparent); }
+#m-prompt[data-close="false"] .p-act { color: var(--play-dim); text-transform: none; letter-spacing: 0.01em; }
+
+/* answers when you talk to someone (src/ui/choice.js): a panel like the lobby's, a head strip with who is speaking and
+   what they said, then one row per answer with its number key */
+#m-choice { position: absolute; left: 50%; bottom: max(128px, calc(var(--pu) * 128)); transform: translateX(-50%); margin: 0; padding: 0; display: flex; flex-direction: column;
+  width: min(calc(var(--pu) * 560), 92vw); background: none; color: var(--page); font-family: var(--play-font); font-size: var(--play-t-md); line-height: 1.35; }
 #m-choice[hidden] { display: none; }
-#m-choice .c-who { font-weight: 700; }
-#m-choice .c-said { margin-bottom: 4px; }
-#m-choice ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
-#m-choice li b { display: inline-block; min-width: 1.4em; }
+#m-choice .c-said { margin: 0; padding: calc(var(--pu) * 10) calc(var(--pu) * 14) calc(var(--pu) * 11); background: var(--play-strip); }
+#m-choice .c-who { display: block; margin-bottom: calc(var(--pu) * 3); font-size: var(--play-t-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--play-dim); }
+#m-choice .c-line { font-size: var(--play-t-row); }
+#m-choice ol { margin: calc(var(--pu) * 4) 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: calc(var(--pu) * 4); }
+#m-choice li { position: relative; display: flex; align-items: center; gap: calc(var(--pu) * 12); min-height: calc(var(--pu) * 44); padding: calc(var(--pu) * 6) calc(var(--pu) * 14); box-sizing: border-box;
+  background: var(--play-row); font-size: var(--play-t-row); }
+#m-choice li::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); opacity: 0.85; }
+
+/* the controls, taught one at a time at the start of level 1 (src/ui/controls-intro.js): bottom left like the key line,
+   a dark strip with the red bar, the step count and name as a small uppercase head, then the keys and one sentence */
+#m-controls { position: absolute; left: var(--s4); bottom: var(--s4); width: min(calc(var(--pu) * 420), calc(100vw - 2 * var(--s4)));
+  padding: calc(var(--pu) * 9) calc(var(--pu) * 14) calc(var(--pu) * 11) calc(var(--pu) * 14); box-sizing: border-box;
+  border-left: 3px solid var(--accent); background: var(--play-strip); color: var(--page); font-family: var(--play-font);
+  animation: m-controls-in 260ms cubic-bezier(0.2, 0, 0, 1); }
+#m-controls .k-head { display: flex; gap: calc(var(--pu) * 8); margin: 0 0 calc(var(--pu) * 7); font-size: var(--play-t-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--play-dim); }
+#m-controls .k-name { color: var(--page); }
+#m-controls .k-row { display: flex; align-items: center; gap: calc(var(--pu) * 12); margin: 0; font-size: var(--play-t-row); font-weight: 400; line-height: 1.35; }
+#m-controls .k-keys { display: flex; gap: calc(var(--pu) * 4); flex: none; }
+#m-controls .k-keys .play-kbd[data-wide] { padding: 0 calc(var(--pu) * 7); }
+#m-controls[data-done="true"] { border-left-color: color-mix(in srgb, var(--page) 70%, transparent); }
+#m-controls[data-done="true"] .k-name::after { content: ' \2713'; color: var(--page); }
+@keyframes m-controls-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #m-controls { animation: none; } }
