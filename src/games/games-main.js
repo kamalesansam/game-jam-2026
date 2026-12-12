@@ -22,10 +22,39 @@ function thumb(game, big = false) {
   canvases.push({ c, draw, live: big });
   return c;
 }
-function go(game) {
+// choosing a game: a loading screen with its art fills the window while its page and code are fetched, then it opens
+let going = false;
+async function go(game) {
+  if (going) return;
+  going = true;
   try { localStorage.setItem('bat.games.played', JSON.stringify([...new Set([...played, game.id])])); } catch { /* memory only */ }
+  const ov = document.createElement('div');
+  ov.className = 'g-load';
+  ov.innerHTML = `<div class="g-load-art"></div><div class="g-load-text"><p class="g-tag">${game.tag}</p><p class="g-load-name">${game.name}</p>
+    <p class="g-load-pitch">${game.pitch}</p><div class="g-bar"><i></i></div><p class="g-load-state" aria-live="polite">Loading</p></div>`;
+  const cv = thumb(game, true); canvases[canvases.length - 1].live = true;
+  ov.querySelector('.g-load-art').appendChild(cv);
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const bar = ov.querySelector('.g-bar i'), stateEl = ov.querySelector('.g-load-state');
+  let shown = 0, real = 0;
+  const tick = setInterval(() => { shown += (Math.max(real, shown + 0.004) - shown) * 0.25; bar.style.transform = `scaleX(${Math.min(1, shown)})`; }, 30);
+  const t0 = performance.now();
+  try {
+    // warm the browser's cache with the page and its scripts, so the game opens quickly after
+    const html = await fetch(game.href).then((r) => r.text()); real = 0.35;
+    const srcs = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);
+    await Promise.all(srcs.map((u) => fetch(u).catch(() => null))); real = 0.8;
+  } catch { /* open it anyway */ }
+  const wait = Math.max(0, 1300 - (performance.now() - t0));
+  await new Promise((r) => setTimeout(r, wait));
+  real = 1; stateEl.textContent = 'Ready';
+  await new Promise((r) => setTimeout(r, 350));
+  clearInterval(tick);
   location.assign(game.href);
 }
+// coming back with the browser's back button: no loading screen left over
+addEventListener('pageshow', (e) => { if (e.persisted) { document.querySelector('.g-load')?.remove(); going = false; } });
 function badge(game) {
   if (won.has(game.id)) return '<span class="g-badge g-won">Solved</span>';
   if (game.story) return '<span class="g-badge">Story</span>';

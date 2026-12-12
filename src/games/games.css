@@ -38,3 +38,18 @@ body.games { background: #070709; color: #e9e9ee; font-family: var(--font-ui); m
 .g-badge.g-won { background: #e9e9ee; color: #0b0b0d; }
 @media (max-width: 760px) { .g-feature { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .g-tile, .g-play { transition: none; } }
+
+/* the loading screen between the picker and a game */
+.g-load { position: fixed; inset: 0; z-index: 20; display: grid; grid-template-columns: 1.4fr 1fr; gap: 40px; align-items: center; padding: 6vw;
+  background: #050506; opacity: 0; transition: opacity 260ms ease; }
+.g-load.on { opacity: 1; }
+.g-load-art canvas { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 0 0 1px #26272e, 0 30px 80px #000; animation: g-zoom 2.4s ease-out forwards; }
+@keyframes g-zoom { from { transform: scale(0.96); } to { transform: scale(1.02); } }
+.g-load-name { margin: 6px 0 10px; font-size: clamp(2.2rem, 1.4rem + 2.6vw, 3.6rem); font-weight: 700; line-height: 1.02; }
+.g-load-pitch { margin: 0 0 28px; font-size: 17px; line-height: 1.5; color: #c3c6cf; max-width: 30ch; }
+.g-load .g-tag { color: #c8231b; }
+.g-bar { height: 4px; background: #1d1e24; border-radius: 2px; overflow: hidden; max-width: 320px; }
+.g-bar i { display: block; height: 100%; background: linear-gradient(90deg, #c8231b, #f2f2f5); transform: scaleX(0); transform-origin: left; }
+.g-load-state { margin: 12px 0 0; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #8e929c; }
+@media (max-width: 760px) { .g-load { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .g-load-art canvas { animation: none; } .g-load { transition: none; } }
