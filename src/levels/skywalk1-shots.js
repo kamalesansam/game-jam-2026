@@ -11,6 +11,8 @@
 //      on that link moving.
 //   6. A victim and what kills them share one frame, face on; the card cuts in before contact.
 //   7. Rhythm: a calm of longer shots, then cuts that shorten as the chain speeds up, then a held beat before the end.
+// And the jam's rule on gore: once a card has cut in, that person is never seen falling or lying. Every later shot is
+// framed to keep them out (checked against every body in a 60 fps export of the film).
 // The level only reads what makeShots returns; contract:
 //   { from?, to, cam(t) => { pos, look, fov }, slow?, cardFor?, speed? }, chain time in seconds from 11:10:51,
 //   +x east (the door), +y up, north -z. `speed` runs the chain clock slower for that shot, ramped in and out.
@@ -32,6 +34,12 @@ export function makeShots(k) {
     const h = hand(t, a), g = hand(t + 3.1, a * 0.5);
     return { pos: P(pos[0] + h[0], pos[1] + h[1], pos[2] + h[2]), look: P(look[0] + g[0], look[1] + g[1], look[2] + g[2]), fov: fov(mm) };
   };
+  // a look point L metres out from pos, on the line that puts `at` (an eye) ndcY of the way up the frame on an mm lens
+  const toward = (pos, at, mm, ndcY, L) => {
+    const v = at.map((x, i) => x - pos[i]), n = Math.hypot(...v);
+    const pitch = Math.asin(v[1] / n) - Math.atan(ndcY * Math.tan(Math.atan(10.125 / mm))), yaw = Math.atan2(v[2], v[0]);
+    return [pos[0] + L * Math.cos(pitch) * Math.cos(yaw), pos[1] + L * Math.sin(pitch), pos[2] + L * Math.cos(pitch) * Math.sin(yaw)];
+  };
   // who is who: the strip falls on the cleaner, the south brace on the courier, the rail on the office worker, the
   // north rib on the technician. Each walks east at its own pace until the bolt goes, then turns to look back at it.
   const [CLEANER, COURIER, OFFICE, TECH] = [0, 1, 2, 3];
@@ -40,9 +48,36 @@ export function makeShots(k) {
   const claireX = (t) => Math.max(-9.2, claire.x + 0.42 * Math.min(t, T.bolt + 0.3 + claire.delay));
   // You stand at the door facing it, your partner beside you. A camera that watches you stands between you and the
   // door, off your shoulder, and sees the whole tube behind you.
+  // These shots were framed on Sam leading with Tanu beside him, on the eyes below. Each shot of the two follows the
+  // eyes it was framed on: they are read once, as the two stand at their spots, and the camera moves by any difference,
+  // so the framing holds with Tanu leading, or after the rigs or their walks change height.
   const X0 = doorX - 0.09;
-  const you = (t, mm, look, a = 0.003, y = 1.64) => cam(t, [X0, y, -1.14], look, mm, a);
-  const mate = (t, mm, look, a = 0.003, y = 1.56) => cam(t, [X0, y, 1.12], look, mm, a);
+  const EYES = { player: [doorX - 0.418, 1.641, -0.683], partner: [doorX - 0.489, 1.607, 0.498] };
+  const EYE = { sam: [0.09, 0.065], tanu: [0.1, 0.11] };   // eyes ahead of and above the head bone, measured on frames
+  const ZERO = [0, 0, 0];
+  const lead = { bone: {}, off: {}, t: -Infinity, from: 0 };
+  const follow = (who, t) => {
+    if (lead.t === -Infinity || t < lead.t - 0.5) { lead.off = {}; lead.from = t; }   // the film starts (again)
+    lead.t = t;
+    if (lead.off[who]) return lead.off[who];
+    // on the film's first frame the two still wear the pose they had before it (13 cm off): read them from the next
+    if (t <= lead.from) return ZERO;
+    const a = k[who], m = a?.look?.model;
+    if (m && !lead.bone[who]) m.traverse((o) => { if (!lead.bone[who] && o.isBone && /(^|[^a-z])head$/i.test(o.name)) lead.bone[who] = o; });
+    const b = lead.bone[who]; if (!b) return ZERO;
+    b.updateWorldMatrix(true, false);
+    const e = b.matrixWorld.elements, [fw, up] = EYE[a.id] || [0.09, 0.08], f = a.facing || 0, r = EYES[who];
+    const o = [e[12] + fw * Math.sin(f) - r[0], e[13] + up - r[1], e[14] + fw * Math.cos(f) - r[2]];
+    if (Math.hypot(o[0], o[2]) > 0.3 || Math.abs(o[1]) > 0.25) return ZERO;   // not at the spot yet: look again next frame
+    const c = (v, lo, hi) => Math.max(lo, Math.min(hi, v));   // never more than 2 cm nearer the end wall behind the camera
+    return (lead.off[who] = [c(o[0], -0.05, 0.02), c(o[1], -0.15, 0.15), c(o[2], -0.04, 0.04)]);
+  };
+  const on = (who, t, pos, look, mm, a) => {
+    const o = follow(who, t), at = (p) => p.map((v, i) => v + o[i]);
+    return cam(t, at(pos), at(look), mm, a);
+  };
+  const you = (t, mm, look, a = 0.003, y = 1.64) => on('player', t, [X0, y, -1.14], look, mm, a);
+  const mate = (t, mm, look, a = 0.003, y = 1.56) => on('partner', t, [X0, y, 1.12], look, mm, a);
 
   return [
     // ------------------------------------------------------------------ CALM: the place, the witness, the pebble
@@ -103,13 +138,14 @@ export function makeShots(k) {
     // 17. The courier, face on, looking back at the bolt; the brace comes away off the south wall over his shoulder and
     // bursts the wall bay beside him. Slows into his card.
     { to: 3.65, cam: (t) => cam(t, [-3.4, 1.3, 0.25], [-2.25, 2.0, 1.0], 24, 0.014), slow: s[COURIER] },
-    // 18. You, in the emergency light; behind you the tube is coming apart.
-    { to: 4.6, cam: (t) => you(t, 32, [doorX - 1.68, 1.7, -0.05], 0.006, 1.5) },
+    // 18. You, in the emergency light, closer; behind you the tube's lamps are going. Kept up and off the floor of the
+    // tube, so the courier is not seen after his card.
+    { to: 4.6, cam: (t) => you(t, 45, [doorX - 1.143, 1.634, -0.073], 0.006, 1.58) },
     // 19. From the burst bay, east along the south rail: it tears out of its posts one after another, racing at the
     // office worker, who is looking back this way. Slows into her card.
     { to: 5.0, cam: (t) => cam(t, [-1.45, 1.42, 0.45], [0.96, 1.35, 1.1], 28, 0.014), slow: s[OFFICE] },
-    // 20. Your partner, beside you, hearing it come.
-    { to: 5.75, cam: (t) => mate(t, 32, [doorX - 1.49, 1.68, -0.22], 0.006, 1.5) },
+    // 20. Your partner, beside you, hearing it come: close, the tube behind her, the cleaner kept out of frame.
+    { to: 5.75, cam: (t) => mate(t, 45, [doorX - 1.043, 1.607, -0.034], 0.006, 1.5) },
     // 21. With the south side gone, the tube twists onto the north rib: its splice bolts shear, one, two, three. Slowed.
     { to: 6.2, speed: 0.4, cam: (t) => cam(t, [1.5, 2.5, -0.8], [2.3, 3.18, -1.55], 28, 0.008) },
     // 22. The technician, face on, looking back; the rib folds down off the north wall onto him. Slows into his card.
@@ -121,7 +157,15 @@ export function makeShots(k) {
     { to: 8.1, cam: (t) => cam(t, [5.05, 0.32, -1.3], [4.6, -0.02, 0.45], 32, 0.014) },
     // 25. Your partner. Their card.
     { to: T.you, cam: (t) => mate(t, 40, [doorX - 1.49, 1.6, -0.22], 0.012, 1.48), cardFor: 'partner' },
-    // 26. You. Your card, then white.
-    { to: T.end, cam: (t) => you(t, 40, [doorX - 1.68, 1.64, 0.06], 0.014, 1.5), cardFor: 'player' },
+    // 26. You, alone now, through the glass of the locked door, from 3 m back in the lobby. The camera pushes in and
+    // the lens closes from 100 to 150 mm: from you at the door with the dark tube behind you, to your face. Your
+    // partner, already gone, is outside this frame. Your card, then white. The level rides its fill light on the
+    // camera and hangs its key between the camera and the look point, and either one on the lobby side lights the door
+    // glass milky. So the camera stays 3 m back, and the look point sits 11 m down the tube, which puts the key inside
+    // the tube, off the glass.
+    { to: T.end, cam: (t) => {
+      const u = ease(t, 8.7, 9.5), p = [doorX + 3.45 - 0.4 * u, 1.62, -0.6], mm = 100 + 50 * u;
+      return on('player', t, p, toward(p, EYES.player, mm, 0.33, 11), mm, 0.01);
+    }, cardFor: 'player' },
   ];
 }
