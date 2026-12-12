@@ -137,4 +137,4 @@ The electrical crackle, steam hiss and mains hum are made in code (src/engine/so
 ## Made during the jam: small beginnings, story and sound (src/story, kitchen level)
 
 - The kitchen's small-beginning tasks (carry the jug, move the skillet, talk Grace away, the timed cut), coins, the Grace conversation, Sam and Tanu's lines, and the vision captions: designed with the team and written as code by Claude (Anthropic).
-- Character voices: planned with ElevenLabs (AI voice generation). Add here once the lines are generated.
+- Character voices: AI-generated with ElevenLabs (text to speech, model eleven_multilingual_v2), from lines written for the game. Premade voices: Liam (Sam), Sarah (Tanu), Lily (Grace). Files in public/voices, made with voices.html / tools/voices.mjs from src/story/voice-lines.json.
