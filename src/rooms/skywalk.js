@@ -81,6 +81,14 @@ export async function buildSkywalk(renderer, onProgress) {
   room.rain = fall;
 
   room.look = data.look || {};
+  // a cool rim from the city outside, low behind the north glass: it edges the panes, the frames and the people's
+  // backs in blue against the dark, without lighting their faces (no shadows; the city fill still lights those)
+  const rim = new THREE.DirectionalLight(new THREE.Color(0.55, 0.72, 1.0), 0.55);
+  rim.name = 'city_rim'; rim.position.set(1.5, 2.2, -7); rim.target.position.set(0, 1.2, 0);
+  group.add(rim, rim.target); room.rim = rim;
+  // a faint blue haze: bluer and a little thicker than the room's own, still clear across the span (at 8 m it
+  // takes under 4 per cent), so the four strangers stay readable end to end
+  room.look.fog = { color: [0.03, 0.045, 0.075], density: 0.024 };
   room.cameras = {
     // the lobby's view down the span from the west portal, and the reference's low view at the bolt
     hero: { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0], fov: 50 },
