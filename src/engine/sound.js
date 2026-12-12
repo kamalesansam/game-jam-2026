@@ -47,6 +47,13 @@ const SFX = {
   send: { files: ['switch_on'], level: 0.35 },
   saved: { files: ['coin'], level: 0.6 },
   rewind: { files: ['slide'], level: 0.5 },
+  // the leads' feet: a recorded shoe on wood for each step, a faster set for a run, and a landing after a jump.
+  // step2 and steprun2 are the partner's feet: the same recordings, sent quieter (footsteps.js gives the gain)
+  step: { files: ['step_walk1', 'step_walk2', 'step_walk3', 'step_walk4', 'step_walk5'], level: 0.9 },
+  steprun: { files: ['step_run1', 'step_run2', 'step_run3', 'step_run4', 'step_run5'], level: 0.9 },
+  step2: { files: ['step_walk1', 'step_walk2', 'step_walk3', 'step_walk4', 'step_walk5'], level: 0.9 },
+  steprun2: { files: ['step_run1', 'step_run2', 'step_run3', 'step_run4', 'step_run5'], level: 0.9 },
+  land: { files: ['step_land1', 'step_land2'], level: 0.9 },
   // the premonitions' breaks and falls: real recordings from Pixabay (credited in CREDITS.md), decoded from mp3
   glass_crack: { files: ['glass_crack'], level: 0.6 },
   bolt_shear: { files: ['bolt_shear'], level: 0.9 },
