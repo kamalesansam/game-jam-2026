@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makePost } from './engine/post.js';
-import { buildSkywalk, SKY_TURN } from './rooms/skywalk.js';
+import { buildSkywalk, lampLights, SKY_TURN } from './rooms/skywalk.js';
 import { makePlay } from './play.js';
 import { makeSkywalkLevel } from './levels/skywalk1.js';
 import { addLobby, makeWayOn } from './levels/skywalk-lobby.js';
 import { sound } from './engine/sound.js';
-import { preloadPeople } from './engine/people.js';
+import { preloadPeople, lightPeople } from './engine/people.js';
 import { levelBoot } from './ui/level-boot.js';
 
 // Only the ten people on the skywalk, fetched side by side from the first moment, behind the loading screen.
@@ -35,6 +35,7 @@ hudView.textContent = 'Loading the skywalk.';
 let loadTotal = 4;
 const loadStep = (done, label) => window.dispatchEvent(new CustomEvent('bat:load', { detail: { done, total: loadTotal, label } }));
 const room = await buildSkywalk(renderer, (n, total) => { loadTotal = total + 3; loadStep(n, 'Loading the skywalk'); });
+lampLights(room);
 scene.background = room.sky;
 SKY_TURN.value = Number(q.get('turn') || room.look.skyTurn || 0);
 scene.backgroundRotation.y = SKY_TURN.value;
@@ -45,6 +46,12 @@ if (room.look.fog) { scene.fog.color.setRGB(...room.look.fog.color); scene.fog.d
 scene.add(room.group);
 
 const post = makePost(renderer, scene, camera, room.look.post || {});
+// the people on the skywalk: a soft fill from the camera's side and a little from overhead, on them alone, so a lead in
+// dark clothes reads against the lit landing and the walls keep their own light. Cool under the span's lamp rows,
+// warm on the landings, where what reaches a person has come off warm-lit concrete.
+const PEOPLE = { fill: 4.5, color: 0xc4d4ec, ends: { from: 4.3, to: 5.2, color: 0xffc898, fill: 4.5 } };
+lightPeople(PEOPLE);
+const lamp0 = Object.entries(room.lights).find(([n]) => n.startsWith('lamp_'))?.[1], lamp0Full = lamp0 ? lamp0.intensity : 1;
 function resize() {
   const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio, 1.25);
   renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); post.setSize(w, h, dpr);
@@ -123,6 +130,9 @@ renderer.setAnimationLoop(() => {
   const dt = clock.getDelta(), t = clock.elapsedTime;
   room.tick(t, camera);
   if (play.active) { play.update(dt * level.timeScale); level.frame(dt, t); } else controls.update();
+  // when the span's lamps dip or die, the fill on the people under them drops with them to what the city alone gives
+  // (the same 0.3 the span's own baked light keeps); the landings keep theirs
+  if (lamp0) lightPeople({ ...PEOPLE, fill: PEOPLE.fill * (0.3 + 0.7 * Math.min(1, lamp0.intensity / lamp0Full)) });
   renderer.info.reset();
   post.render(t);
   warm += dt; if (warm < 1.5) return;
