@@ -27,6 +27,8 @@ html, body { margin: 0; height: 100%; background: var(--dark); overflow: hidden;
 #m-tip { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); font-size: 16px; font-weight: 600; line-height: 1.4; text-align: center; max-width: 30rem; }
 #m-card, #m-result { position: absolute; left: var(--s4); right: var(--s4); top: 38%; display: flex; flex-direction: column; gap: var(--s2); align-items: center; text-align: center; }
 #m-result.dark { inset: 0; background: var(--dark); justify-content: center; }
+/* the two cards sit in the same place: while the pause card is up, the result card's words step aside and come back with the game */
+#m-card:not([hidden]) ~ #m-result > * { visibility: hidden; }
 .m-big { font-size: clamp(2rem, 1.343rem + 2.697vw, 3.5rem); font-weight: 700; line-height: 1.05; letter-spacing: -0.015em; max-width: 18ch; text-wrap: balance; }
 .m-small { font-size: 16px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .m-label { position: absolute; left: 0; top: 0; font-size: 13px; font-weight: 600; line-height: 1.4; white-space: nowrap; padding-bottom: var(--s2); will-change: transform; }
