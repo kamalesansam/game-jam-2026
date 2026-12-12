@@ -55,6 +55,10 @@ for m in bpy.data.materials:
             nt.nodes.remove(t)
     if bsdf:
         bsdf.inputs["Roughness"].default_value = 0.62
+        # the FBX importer reads Rocketbox's reflection factor as Metallic 1, which three.js draws as chrome: people are not metal
+        for l in list(bsdf.inputs["Metallic"].links):
+            nt.links.remove(l)
+        bsdf.inputs["Metallic"].default_value = 0.0
         if "opacity" in m.name.lower():
             m.blend_method = "CLIP" if hasattr(m, "blend_method") else None
 
