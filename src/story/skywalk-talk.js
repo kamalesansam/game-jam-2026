@@ -23,7 +23,7 @@ const opening = (T) => [
   [T.partner, 'Your partner.'],
   [T.you, 'And you. All of it from one pebble.'],
 ];
-// What Death says over the opening, in its own voice (death.js): the villain, sure of itself. The captions above stay
+// What Death whispers over the opening, in its own voice (death.js): the villain, sure of itself. The captions above stay
 // the narration. Few lines, short, at the moments the film gives them room.
 const deathLines = (T) => [
   [-99, 'Ten past eleven. I am already here.'],

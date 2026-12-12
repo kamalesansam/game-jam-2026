@@ -18,7 +18,7 @@ import { death } from '../story/death.js';
 //   card    { name, line, portrait, len }: shows the red death card instead of a camera shot
 //   caption a line under the picture (src/story/captions.js, teammate t4nu's); it stays up until a shot gives a new
 //           one ('' clears it), and every line stays long enough to be read
-//   voice   a line Death says as the shot starts, in its own voice (src/story/death.js); the captions are the narration
+//   voice   a line Death whispers as the shot starts, in its own voice (src/story/death.js); the captions are the narration
 const SCOPE = 2.39;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (k) => k * k * (3 - 2 * k);
@@ -74,6 +74,7 @@ export function makeCinema({ camera, canvas }) {
     // play a list of shots; pose(t) puts the world at chain time t. Resolves when the last shot ends (or on skip).
     play(shots, { pose = () => {}, onFrame = () => {} } = {}) {
       return new Promise((done) => {
+        death.stop(0.1);   // a film played again starts clean
         run = { shots, pose, onFrame, done, i: 0, local: 0 };
         letterbox(true); begin(0);
       });

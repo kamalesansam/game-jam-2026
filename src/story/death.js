@@ -1,16 +1,26 @@
 import { voiceKey } from './voice-key.js';
 
-// Death's voice. In a premonition Death itself speaks, as the villain: a few short lines over the film, while the
-// captions under the picture (captions.js) carry the narration in silence. The files are public/voices/death/<key>.mp3,
-// made by tools/premonition-voice from the "death" lines of voice-lines.json. Each one breathes in for about a second
-// before its first word and rings on in a dark room after its last, so a new line may start over the last one's echo
-// but never over its words: it waits its turn. skip (the film was skipped) fades it out at once.
-const TAIL = 1.6;   // seconds of echo at the end of a file, with no words in them
+// Death's voice. In a premonition Death itself speaks, as the villain: a few short lines whispered over the film, while
+// the captions under the picture (captions.js) carry the narration in silence. It is a haunted whisper, breath with no
+// voice in it. The files are public/voices/death/<key>.mp3, made by tools/premonition-voice from the "death" lines of
+// voice-lines.json. Each one breathes in for most of a second before its first word and rings on in a dark room after
+// its last, so a new line may start over the last one's echo but never over its words: it waits its turn.
+// stop (the film was skipped, or is over) fades it out.
+const TAIL = 1.7;   // seconds of echo at the end of a file, with no words in them (tools/premonition-voice/make.py: PAD)
 let volume = 0.8;
 try { const v = JSON.parse(localStorage.getItem('bat.settings') || 'null'); if (v && Number.isFinite(v.master)) volume = v.master / 100; } catch { /* default */ }
 if (typeof window !== 'undefined') window.addEventListener('bat:settings', (e) => { if (e.detail && Number.isFinite(e.detail.master)) volume = e.detail.master / 100; });
 
-let now = null, waiting = [], timer = null;
+let now = null, waiting = [], timer = null, watch = null, aloud = false;
+// The music makes room for the whisper: 'bat:death' goes out on window, detail { speaking }, as Death's words start
+// and as they end (src/engine/music.js turns the drone down between the two).
+function tell(on) {
+  if (on === aloud) return;
+  aloud = on;
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bat:death', { detail: { speaking: on } }));
+  clearInterval(watch); watch = null;
+  if (on) watch = setInterval(() => { if (spoken() && !waiting.length) tell(false); }, 100);
+}
 const log = [];   // every line started, for the edge checks
 
 function fade(a, secs) {
@@ -33,7 +43,7 @@ function start(text) {
   const audio = new Audio(`/voices/death/${voiceKey(text)}.mp3`);
   audio.volume = Math.min(1, Math.max(0, volume));
   const item = { text, audio, failed: false };
-  now = item; log.push(text);
+  now = item; log.push(text); tell(true);
   audio.play().catch(() => { item.failed = true; });   // no file, or no sound yet: the film goes on without the line
 }
 function pump() {
@@ -51,7 +61,7 @@ export const death = {
   stop(secs = 0.25) {
     clearTimeout(timer); timer = null; waiting = [];
     if (now && !now.audio.paused) fade(now.audio, secs);
-    now = null;
+    now = null; tell(false);
   },
   get speaking() { return !spoken() || waiting.length > 0; },
 };

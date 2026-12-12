@@ -4,7 +4,7 @@ import { portraitOf } from '../ui/deathcard.js';
 // Shot list: design doc section 4.2, storyboard docs/superpowers/specs/boards/storyboard-level2-grace.jpg.
 // Chain times come from the kitchen level itself (src/missions/kitchen1.js, T), so the film shows exactly what will happen.
 // Captions are teammate t4nu's. The level's premonition is a hint, so they say where and who, never what causes what:
-// the chain is for the player to work out. Death speaks three times over it (voice: death.js), and gives nothing away either.
+// the chain is for the player to work out. Death whispers three times over it (voice: death.js), and gives nothing away either.
 export function kitchenPremonition({ mission, renderer }) {
   const T = mission.T, g = mission.grace;
   const at = (x) => x;   // positions are the built kitchen's, in metres (game axes, Y up)
@@ -21,13 +21,13 @@ export function kitchenPremonition({ mission, renderer }) {
     // 2b. it lets go and falls into the strip, at 40%
     { dur: 1.2, lens: 24, chain: [T.strip - 0.7, T.strip], cam: { pos: [-0.15, 1.12, 1.4], look: [-0.85, 2.0, 0.45] }, to: { pos: [-0.15, 1.1, 1.4], look: [-0.85, 1.4, 0.45] }, sounds: ['drop'] },
     // 3. the spark: one event, two strands. A whip toward the toaster at the end.
-    { dur: 0.8, lens: 35, chain: [T.strip, T.toaster + 0.1], cam: { pos: [0.4, 1.6, 1.6], look: [-0.8, 1.0, 0.45] }, to: { pos: [0.4, 1.6, 1.6], look: [-0.5, 1.05, 0.1] }, sounds: ['spark'] },
+    { voice: 'I am patient. I always start small.', dur: 0.8, lens: 35, chain: [T.strip, T.toaster + 0.1], cam: { pos: [0.4, 1.6, 1.6], look: [-0.8, 1.0, 0.45] }, to: { pos: [0.4, 1.6, 1.6], look: [-0.5, 1.05, 0.1] }, sounds: ['spark'] },
     // 4a-c. three tight shots on the strand the seer can see, cut on the motion
     { dur: 0.5, lens: 50, chain: [T.toaster + 0.1, T.skillet - 0.2], cam: { pos: [0.6, 1.5, 1.3], look: [-0.3, 1.1, 0.2] }, sounds: ['toaster'] },
     { dur: 0.55, lens: 50, chain: [T.skillet, T.skillet + 0.8], cam: { pos: [1.0, 1.4, 1.8], look: [0.8, 0.95, 0.7] }, sounds: ['slide'] },
     { dur: 0.55, lens: 50, chain: [T.lever - 0.3, T.lever + 0.1], cam: { pos: [0.3, 1.6, 1.9], look: [1.45, 1.3, 0.65] }, sounds: ['bang', 'steam'] },
     // 5. the other strand, seen only past Grace: the breaker box by the door, humming
-    { voice: 'I am patient. I always start small.', dur: 1.0, lens: 50, chain: [T.lever, T.breaker + 0.2], cam: { pos: [-0.6, 1.55, -1.9], look: [1.9, 1.4, 3.7] }, sounds: ['surge'] },
+    { dur: 1.0, lens: 50, chain: [T.lever, T.breaker + 0.2], cam: { pos: [-0.6, 1.55, -1.9], look: [1.9, 1.4, 3.7] }, sounds: ['surge'] },
     // 6. the held breath: steam on the peg, nothing falls yet
     { dur: 0.8, lens: 35, chain: [T.breaker + 0.3, T.peg - 0.4], cam: { pos: [-2.8, 2.2, 3.2], look: [0.4, 1.4, -0.4] } },
     // 7. the peg goes: the rack and Grace in one frame, low, tilting up, slowing to 25%
