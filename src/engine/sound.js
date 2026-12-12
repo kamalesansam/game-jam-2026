@@ -47,12 +47,28 @@ const SFX = {
   send: { files: ['switch_on'], level: 0.35 },
   saved: { files: ['coin'], level: 0.6 },
   rewind: { files: ['slide'], level: 0.5 },
+  // the premonitions' breaks and falls: real recordings from Pixabay (credited in CREDITS.md), decoded from mp3
+  glass_crack: { files: ['glass_crack'], level: 0.6 },
+  bolt_shear: { files: ['bolt_shear'], level: 0.9 },
+  arc_1: { files: ['arc_1'], level: 0.5 },
+  arc_2: { files: ['arc_2'], level: 0.5 },
+  peg_snap: { files: ['peg_snap'], level: 0.6 },
+  strip_land: { files: ['strip_land'], level: 0.6 },
+  metal_tear: { files: ['metal_tear'], level: 0.7 },
+  brace_hit: { files: ['brace_hit'], level: 0.9 },
+  rib_hit: { files: ['rib_hit'], level: 0.9 },
+  groan: { files: ['groan'], level: 0.7 },
+  collapse: { files: ['collapse'], level: 1.0 },
+  scrape: { files: ['scrape'], level: 0.45 },
+  pipe_burst: { files: ['pipe_burst'], level: 0.7 },
+  tray_crash: { files: ['tray_crash'], level: 0.7 },
 };
 // the steady layers: each a recording that loops, with its level in the mix
 const BEDS = {
   rain: { loops: [['rain_loop', 1]], level: 0.5 },
   hum: { loops: [['room_loop', 1], ['fridge_loop', 0.35]], level: 0.45 },
 };
+const MP3 = new Set(['glass_crack', 'bolt_shear', 'arc_1', 'arc_2', 'peg_snap', 'strip_land', 'metal_tear', 'brace_hit', 'rib_hit', 'groan', 'collapse', 'scrape', 'pipe_burst', 'tray_crash']);
 const FILES = [...new Set([
   ...Object.values(SFX).flatMap((s) => s.files),
   ...Object.values(BEDS).flatMap((b) => b.loops.map(([f]) => f)),
@@ -60,7 +76,7 @@ const FILES = [...new Set([
 
 function loadSamples() {
   if (loading || !ctx) return loading;
-  loading = Promise.all(FILES.map((n) => fetch(`/sfx/${n}.ogg`)
+  loading = Promise.all(FILES.map((n) => fetch(`/sfx/${n}.${MP3.has(n) ? 'mp3' : 'ogg'}`)
     .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((b) => ctx.decodeAudioData(b)).then((buf) => { buffers[n] = buf; })
     .catch(() => { /* a missing file: that sound stays silent */ }))).then(() => {
     for (const n of [...wanted]) setBed(n, true);   // a bed asked for while the files loaded starts now
