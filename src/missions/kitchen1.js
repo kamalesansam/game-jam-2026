@@ -7,6 +7,8 @@ import { music } from '../engine/music.js';
 import { initNav, makeNav } from '../engine/nav.js';
 import { makeChainPhysics } from './kitchen1-physics.js';
 import { makeKitchenTalk } from '../story/kitchen-talk.js';
+import { makeKitchenSaves } from './kitchen-saves.js';
+import { makePrompts } from '../ui/prompt.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
 
 // Mission 1, the cafe kitchen. Spec: docs/specs/mission-1-kitchen.md.
@@ -24,6 +26,9 @@ const TEXT = {
   stepWait: 'Stay here. When the ring pulses, press E.', stepNow: 'Press E when the ring pulses.', stepCut: 'Cut. Hold still.',
   saved: 'Grace never looked up.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
   nobody: 'Nobody was at the knots.', again: 'Press R to try again.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
+  fixed: { strip: ['Grace never knew.', 'The drop landed on a dead strip. Nothing sparked.'], jug: ['Grace never knew.', 'The drop landed in a steel jug. Nothing sparked.'] },
+  graceAway: ['The rack came down on an empty mat.', 'Grace was at the front door.'],
+  rootTip: 'The drop has nowhere to go now. Wait for it.',
   next: 'The thread has not stopped. Follow it. Press M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
   // two laptops
   wait: 'Waiting for your partner.', waitSmall: 'They are still loading the kitchen.', gone: 'Your partner dropped out.', goneSmall: 'Waiting for them to come back.',
@@ -64,7 +69,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const grace = await mk('grace', s.mat);
   grace.ghost = true;
   // what people say, and talking to Grace while you plan (teammate t4nu's voices and lines: src/story)
-  const story = makeKitchenTalk({ camera, hud, player, partner, grace });
+  const story = makeKitchenTalk({ camera, hud, player, partner, grace, onGood: () => (leads() ? saves.sendGrace() : coop.room.send('use', { id: 'grace' })) });
 
   // ------------------------------------------------------------ two laptops (src/net/room.js)
   // The host runs the level: its phase, its clock, every cut. The guest walks its own lead, sends each press of E with
@@ -81,6 +86,13 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       room.on('key', (k) => coop.keys.add(k));
       room.on('cut', (m) => { if (coop.host && !coop.solo && st.phase === 'live') { partner.play('reach', { once: true }); tryCut(partner, m.id, Math.min(m.t, st.t)); } });
       room.on('reach', () => partner.play('reach', { once: true }));
+      // a save the guest made (kitchen-saves.js): the host does it, as the guest's lead, and its snapshot carries the result
+      room.on('use', (m) => {
+        if (!coop.host || coop.solo || st.phase !== 'read') return;
+        if (m.id === 'grace') { saves.sendGrace(); return; }
+        const it = saves.saves.find((x) => x.id === m.id);
+        if (it && (!it.when || it.when())) it.use(partner);
+      });
       window.addEventListener('keydown', (e) => { if ((e.key === 'c' || e.key === 'C') && coop && !coop.solo && coop.goneAt && performance.now() - coop.goneAt > 10000) goSolo(); });
     } catch (err) { console.warn('co-op room could not open, playing solo', err); }
   }
@@ -107,6 +119,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     st.cut = { ...h.cut }; st.burned = { ...h.burned }; st.held = h.held; st.slipped = h.slipped; st.late = h.late; st.near = h.near; st.result = h.result;
     st.rewind = h.rw; st.rewindT = h.rwT;
     if (h.ph === st.phase && Math.abs(graceU - h.gU) > 0.3) { graceU = h.gU; graceWant = h.gW; }
+    saves.applyNetState(h.sv); st.graceSaved = !!h.gS;
     if (h.ph === 'live') {
       for (const id of Object.keys(st.cut)) if (before[id] === null && st.cut[id] !== null) sound.play('cut');
       for (const id of Object.keys(st.burned)) if (!burned[id]) sound.play('early');
@@ -117,7 +130,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (!together() || now - coop.sentAt < 120) return;   // about eight a second each: Supabase's free tier allows 100 messages a second for the whole project
     coop.sentAt = now;
     const m = { x: +player.pos.x.toFixed(3), z: +player.pos.z.toFixed(3), f: +player.facing.toFixed(3), ph: st.phase, paused: !!(st.paused || st.menu) };
-    if (coop.host) m.s = { ph: st.phase, t: st.t, cut: st.cut, burned: st.burned, held: st.held, slipped: !!st.slipped, late: st.late, near: st.near, result: st.result, rw: !!st.rewind, rwT: st.rewindT || 0, gU: graceU, gW: graceWant };
+    if (coop.host) m.s = { ph: st.phase, t: st.t, cut: st.cut, burned: st.burned, held: st.held, slipped: !!st.slipped, late: st.late, near: st.near, result: st.result, rw: !!st.rewind, rwT: st.rewindT || 0, gU: graceU, gW: graceWant, sv: saves.netState(), gS: st.graceSaved ? 1 : 0 };
     coop.room.send('p', m);
   }
   // the partner dropped out: both laptops wait. A pause is only the pauser's own (see pause)
@@ -307,6 +320,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   let graceU = 0, graceWant = 0;
   function stepGrace(dt, live) {
     graceWant += dt;
+    if (saves.stepGrace(dt)) return;   // sent to the front door
     gracePos(graceU + 0.25, tmp);
     const blocked = !live && [player, partner].some((a) => Math.hypot(a.pos.x - tmp.x, a.pos.z - tmp.z) < 0.62 && Math.hypot(a.pos.x - grace.pos.x, a.pos.z - grace.pos.z) < 0.9);
     if (!blocked) graceU = Math.min(graceWant, graceU + dt * (graceU < graceWant - 0.05 ? 1.7 : 1));
@@ -323,11 +337,17 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   // ------------------------------------------------------------ state
   const st = { phase: 'off', t: 0, tries: 2, cut: { lever: null, breaker: null }, burned: {}, late: null, near: false, said: null,
-    paused: false, arrows: false, result: null, log: [] };
+    paused: false, arrows: false, result: null, log: [], fix: { off: false }, fixed: {} };
+  // the saves you can make before the drop falls (kitchen-saves.js), each with a prompt over it (src/ui/prompt.js)
+  const saves = makeKitchenSaves({ room, camera, hud, player, partner, grace, st, stripAt, route });
+  const prompts = makePrompts(camera);
+  prompts.set([...saves.saves, { id: 'grace', name: 'Grace', action: 'Talk', reach: 1.6, at: () => tmp2.set(grace.pos.x, grace.height + 0.15, grace.pos.z),
+    when: () => st.phase === 'read' && !story.open && !saves.graceAway, use: () => {} }]);
   const exposure = renderer.toneMappingExposure;
   const say = (e) => { st.log.push([+(st.t.toFixed(3)), st.phase, e]); };
 
   function resetWorld() {
+    saves.reset(); st.fixed = {}; st.graceSaved = false;
     st.cut = { lever: null, breaker: null }; st.burned = {}; st.late = null; st.near = false; st.result = null; st.slipped = false; st.held = null;
     pose(0, st.cut); room.beadBusy = false; P.bead.visible = true; P.bead.position.fromArray(room.data.bead);
     if (play.loose) play.loose.reset();   // the crate and stool you knocked over stand where they were
@@ -346,13 +366,22 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (phase === 'wait') { resetWorld(); place(); graceU = graceWant = 0; hud.card(TEXT.wait, TEXT.waitSmall); hud.clock(''); play.cinema = cameras.hero; }
     if (phase === 'card') { resetWorld(); place(); graceU = graceWant = 0; hud.card(TEXT.card1, TEXT.card2); hud.clock(''); play.cinema = cameras.hero; }
     if (phase === 'read') { resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; play.input.release(); sound.bed('rain', true); sound.bed('hum', true); }
-    if (phase === 'live') { hud.clock(''); graceU = graceWant = 12; }
-    if (phase === 'saved') { sound.play('saved'); const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); hud.result(TEXT.saved, `Cut with ${spare.toFixed(2)} s to spare.`); }
+    if (phase === 'live') {
+      hud.clock(''); graceU = graceWant = 12; prompts.hide();
+      if (saves.S.carrying) saves.reset();   // a jug still in your hand when the drop falls is a jug that caught nothing
+      if (saves.skilletOut) { st.cut.lever = 0; st.fixed.lever = true; }   // nothing can knock the lever now
+    }
+    if (phase === 'saved') {
+      sound.play('saved');
+      if (st.fix.off) hud.result(...TEXT.fixed[st.fix.how] || TEXT.fixed.strip);
+      else if (st.graceSaved) hud.result(...TEXT.graceAway);
+      else { const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); hud.result(TEXT.saved, st.fixed.lever ? 'The skillet was out of the way, and the breaker was cut in time.' : `Cut with ${spare.toFixed(2)} s to spare.`); }
+    }
     if (phase === 'miss') { sound.play('freeze'); hud.result(st.result, TEXT.again);  }
     if (phase === 'lost') sound.play('freeze');
     if (phase === 'lost') hud.result(TEXT.lost, TEXT.lostSmall, true);
     if (phase === 'done') { hud.result(null); hud.tip(TEXT.next, 6); }
-    story.enter(phase);
+    story.enter(phase === 'saved' && st.graceSaved ? 'savedLoud' : phase);
   }
 
   function tryCut(actor, id, t) {
@@ -407,8 +436,18 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (leads() && hit('KeyR')) { enter('read'); return; }
       if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR');
       if (input.hit('KeyQ') && !together()) command();
-      story.step(input, st.phase);
+      st.prompt = story.open ? null : prompts.update(player.pos);
+      if (!story.step(input, st.phase) && input.hit('KeyE') && !player.locked && st.prompt) useSave(st.prompt);
       if (leads() && st.t >= T.read) enter('live');
+      return;
+    }
+    if (st.phase === 'live' && st.fix.off) {   // the strip is off or the jug is under the pipe: the drop falls, and that is all
+      const t = st.t, nothing = { lever: null, breaker: null };
+      stepGrace(dt, true); stepPartner(dt);
+      if (t - dt < 0.02 && t >= 0.02) sound.play('drop');
+      pose(Math.min(t, T.strip - 0.001), nothing); saves.hold();
+      if (t >= T.strip || (st.fix.how === 'jug' && P.bead.position.y < saves.jugTop())) P.bead.visible = false;
+      if (leads() && t >= T.strip + 1.6) enter('saved');
       return;
     }
     if (st.phase === 'live') {
@@ -433,15 +472,21 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       }
       // a cut holds for one second. If the other strand is not cut by then, the knot ties itself again.
       for (const [id, other] of [['lever', 'breaker'], ['breaker', 'lever']]) {
+        if (st.fixed[id] || st.fixed[other]) continue;   // a strand taken out before the night is out for good
         if (st.cut[id] !== null && t - st.cut[id] > T.together && (st.cut[other] === null || st.cut[other] - st.cut[id] > T.together)) { st.cut[id] = null; st.slipped = true; st.held = id; say('slipped ' + id); }
       }
       cues(t - dt, t, st.cut);
-      const { falls } = pose(t, st.cut);
+      const { falls } = pose(t, st.cut); saves.hold();
       if (t >= T.peg && !falls && st.phase === 'live') { enter('saved'); return; }
+      if (t >= T.peg + 0.4 && falls && saves.graceAway && Math.hypot(grace.pos.x - s.mat[0], grace.pos.z - s.mat[2]) > 1.5) { st.graceSaved = true; enter('saved'); return; }
       if (t >= T.freeze) { st.result = outcome() || TEXT.one; enter('miss'); }   // every miss restarts the level: there is no limit on tries
       return;
     }
-    if (st.phase === 'saved') { stepGrace(dt, true); if (!together()) stepPartner(dt); pose(T.peg + st.t, st.cut); if (leads() && st.t >= 3) enter('done'); return; }
+    if (st.phase === 'saved') {
+      stepGrace(dt, true); if (!together()) stepPartner(dt);
+      if (st.fix.off) pose(T.strip - 0.001, { lever: null, breaker: null }); else pose((st.graceSaved ? T.peg + 0.4 : T.peg) + st.t, st.cut);
+      saves.hold(); if (leads() && st.t >= 3) enter('done'); return;
+    }
     if (st.phase === 'miss') {
       player.locked = true;
       if (st.rewind) {   // the room runs backwards
@@ -457,6 +502,12 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (st.phase === 'done') { stepGrace(dt, true); if (!together()) stepPartner(dt); }
   }
   st.partnerAt = null; st.rewind = false;
+
+  // E on a save: done here, or on two laptops asked of the host, which does it as this player's lead
+  function useSave(it) {
+    if (leads()) it.use(player);
+    else { coop.room.send('use', { id: it.id }); player.play('reach', { once: true }); }
+  }
 
   // Q: send the partner to the knot you are looking at, or to the spot on the floor under the crosshair
   function command() {
@@ -496,7 +547,9 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     hud.tick(dt, tmp);
     story.frame(dt, st.phase, st.paused);
     const read = st.phase === 'read', live = st.phase === 'live';
-    const g = read || live ? guide(live) : null;
+    saves.frame(dt);
+    st.prompt = read && !story.open ? prompts.update(player.pos) : (prompts.hide(), null);
+    const g = read || live ? (st.fix.off ? { text: TEXT.rootTip, mine: null } : guide(live)) : null;
     if (g && g.text !== st.said) { st.said = g.text; hud.tip(g.text, 1e9); sound.play('send'); }
     for (const id of Object.keys(knots)) {
       const k = knots[id], open = live && st.t >= k.open && st.t <= k.close && st.cut[id] === null && !st.burned[id];
@@ -509,7 +562,9 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   }
 
   const mission = {
-    st, T, knots, hud, pose, player, partner, grace, send, chain, story, get coop() { return coop; },
+    st, T, knots, hud, pose, player, partner, grace, send, chain, story, prompts, kitchenSaves: saves, get coop() { return coop; },
+    // the saves before the drop, for the tower's round: [{ id, name, action, key, reach, at(), when(), use() }]
+    get saves() { return saves.saves; },
     start() {
       // the lead picked on the home screen plays; the other one is the partner
       let lead = player.id;
@@ -538,6 +593,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   // the chain with nothing cut (what the film shows, and every run until a cut) is worked out now, behind the loading
   // screen: finding the skillet's push and simulating the chain took half a second on the frame the level started
   chain.framesFor({ lever: null, breaker: null });
+  chain.framesFor({ lever: 0, breaker: null });   // the skillet pushed back: the lever never goes
   play.hooks.push(step);
   return mission;
 }

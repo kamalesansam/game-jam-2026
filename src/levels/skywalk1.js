@@ -9,6 +9,8 @@ import { makeShots } from './skywalk1-shots.js';
 import { makeSparks } from './skywalk1-sparks.js';
 import { makeCollapse } from './skywalk1-physics.js';
 import { makeSkywalkTalk } from '../story/skywalk-talk.js';
+import { makePrompts } from '../ui/prompt.js';
+import { makeEscort } from './skywalk-saves.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
 
 // Level 1, the glass skywalk, 24 floors up. Design: docs/superpowers/specs (draft 5), section "Level 1".
@@ -24,8 +26,12 @@ const EMERGENCY = 1.1;           // candela of each amber battery lamp after the
 const LEAD = 0.2;               // chain seconds between a death being certain and the contact
 const SLOW = 0.12, RAMP = 0.25, HOLD = 0.5;   // design doc 5.1: ramp to 0.12 speed over 0.25 s, hold half a second
 const REACH = 0.95, FACING = Math.PI / 3;
+const BEFORE = 45;                // real seconds on the cracked glass before the bolt starts to go
+const HELD = 1.0;                 // the chain clock held there: the pebble is in the joint, the hairline is spreading
 const TEXT = {
-  card1: '11:10:51 PM. The skywalk.', card2: 'It has not happened yet. Get off the glass.',
+  card1: '11:10:52 PM. The skywalk.', card2: 'The glass has cracked. Get everyone off it.',
+  before: 'Walk up to someone and press E: they come with you. E again: they wait. Take them off the glass.',
+  beforeTip: 'Get them off the span: west into the lobby, or east through the door.',
   send: 'Look at the button by the door and press Q. Your partner will hold it.',
   near: 'Stay by the door. It opens when the floor moves.',
   holdWait: 'Stay here. When the floor moves, hold E.', holdNow: 'Hold E.',
@@ -37,7 +43,7 @@ const TEXT = {
   coopWin: 'You both made it off the glass.', coopWinHost: 'Press Enter for the kitchen, together. R plays it again.', coopWinGuest: 'Your partner takes you on to the kitchen. R plays it again.',
   wait: 'Waiting for your partner.', waitSmall: 'They are still on the opening.', gone: 'Your partner dropped out.', goneSmall: 'Waiting for them to come back.',
   goneSolo: 'Waiting for them to come back. Press C to carry on alone.', theyPaused: 'Your partner paused. The night goes on.', coopPausedSmall: 'The night goes on without you. Click to carry on. M for the menu.',
-  dead: { strip: 'The light strip came down.', brace: 'The cross brace came in.', rail: 'The handrail tore loose.', door: 'The door stayed shut.', rib: 'The roof rib came down.', span: 'The span went.' },
+  dead: { strip: 'The light strip came down.', kid: 'He was still on the glass.', brace: 'The cross brace came in.', rail: 'The handrail tore loose.', door: 'The door stayed shut.', rib: 'The roof rib came down.', span: 'The span went.' },
 };
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const span01 = (t, a, b) => clamp01((t - a) / (b - a));
@@ -48,7 +54,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const d = room.data, hud = makeHud(camera), card = makeDeathCard();
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
   const st = { phase: 'off', t: 0, paused: false, calm: false, log: [], dead: {}, doom: null, hold: null, jammed: false,
-    doorK: 0, through: {}, said: null, slow: 1, sent: false, timeScale: 1, shot: null, winT: 0 };
+    doorK: 0, through: {}, said: null, slow: 1, sent: false, timeScale: 1, shot: null, winT: 0, west: {}, before: 0 };
   const reduced = { get matches() { return media.matches || st.calm; } };
   const say = (e) => st.log.push([+st.t.toFixed(3), st.phase, e]);
   const x0 = d.span.x0, x1 = d.span.x1, doorX = d.door.x, btn = V(d.button);
@@ -95,7 +101,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
   // the pebble comes in on the courier's shoe, pops out on the threshold plate and skitters into the glass joint by the
   // bolt cover (CHIP), where the gust's pane edge closes on it and chips the glass. The crack runs from that chip.
-  const POP = -7.0, CHIP = [d.crack[2][0], 0, d.crack[2][2]];
+  const POP = -0.7, CHIP = [d.crack[2][0], 0, d.crack[2][2]];
   const pebbleHalf = parts.sw_pebble ? new THREE.Box3().setFromObject(parts.sw_pebble, true).getSize(new THREE.Vector3()).y / 2 : 0.01;
   const pebblePivot = parts.sw_pebble ? pivotFor(parts.sw_pebble, parts.sw_pebble.getWorldPosition(new THREE.Vector3())) : null;
 
@@ -109,20 +115,31 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const partner = await mk(player.id === 'tanu' ? 'sam' : 'tanu', 3.9, 0.4); partner.ghost = false;
   const start = { player: [4.0, -0.35], partner: [3.85, 0.45] };
   // the four from the lobby step onto the glass at the west end, then run back the way they came. They get out.
+  // (these four are strangers in the lobby; owner 12 Dec: the people you save on the glass are the ones the later levels are about)
   const four = [
-    { a: await mk('grace', -6.2, -0.5), x: -6.2, z: -0.5, delay: 0.0 },
-    { a: await mk('joel', -6.6, 0.4), x: -6.6, z: 0.4, delay: 0.15 },
-    { a: await mk('frank', -7.0, -0.1), x: -7.0, z: -0.1, delay: 0.35 },
-    { a: await mk('claire', -6.0, 0.6), x: -6.0, z: 0.6, delay: 0.25 },
+    { a: await mk('walker_a', -7.4, -0.5, null, 'stranger_cleaner'), x: -7.4, z: -0.5, delay: 0.0 },
+    { a: await mk('walker_b', -7.8, 0.4, null, 'stranger_courier'), x: -7.8, z: 0.4, delay: 0.15 },
+    { a: await mk('walker_c', -8.2, -0.1, null, 'stranger_office'), x: -8.2, z: -0.1, delay: 0.35 },
+    { a: await mk('walker_d', -7.2, 0.6, null, 'stranger_technician'), x: -7.2, z: 0.6, delay: 0.25 },
   ];
-  // the strangers on the span: each is where one link of the chain lands. Each has their own model (characters.json).
+  // the people on the span: each is where one link of the chain lands, and each is someone a later level is about
   const strangers = [
-    { a: await mk('stranger_strip', 0, 0, null, 'stranger_cleaner'), x: -4.0, z: -1.02, v: 0.26, hit: 'strip' },
-    { a: await mk('stranger_brace', 0, 0, null, 'stranger_courier'), x: -2.75, z: 0.62, v: 0.25, hit: 'brace' },
-    { a: await mk('stranger_rail', 0, 0, null, 'stranger_office'), x: 0.3, z: 0.86, v: 0.3, hit: 'rail' },
-    { a: await mk('stranger_rib', 0, 0, null, 'stranger_technician'), x: 1.7, z: -0.7, v: 0.28, hit: 'rib' },
+    { a: await mk('grace', 0, 0), name: 'Grace', x: -4.0, z: -1.02, v: 0.26, hit: 'strip' },
+    { a: await mk('joel', 0, 0), name: 'Joel', x: -2.75, z: 0.62, v: 0.25, hit: 'brace' },
+    { a: await mk('frank', 0, 0), name: 'Frank', x: 0.3, z: 0.86, v: 0.3, hit: 'rail' },
+    { a: await mk('claire', 0, 0), name: 'Claire', x: 1.7, z: -0.7, v: 0.28, hit: 'rib' },
   ];
-  const crowd = [...four.map((f) => f.a), ...strangers.map((s) => s.a)];
+  // the boy: he has been kicking a pebble round the lift lobby, runs out still kicking it, and his last kick puts it into
+  // the glass joint by the floor bolt. That is the crack, and the vision.
+  const kid = await mk('kid', -8.4, 0.2);
+  const crowd = [...four.map((f) => f.a), ...strangers.map((s) => s.a), kid];
+  // E on a person: they come with you (src/levels/skywalk-saves.js); every save has a prompt over it (src/ui/prompt.js)
+  const prompts = makePrompts(camera);
+  const escort = makeEscort({
+    people: [...strangers.map((s) => ({ a: s.a, name: s.name, home: (t, out) => strangerAt(s, t, out) })), { a: kid, name: 'The boy', home: (t, out) => kidAt(t, out) }],
+    player, partner, x0, doorX, prompts, tip: (text) => hud.tip(text, 2.5),
+  });
+  const nameOf = (a) => (a.id === 'tanu' ? 'Tanu' : a.id === 'sam' ? 'Sam' : escort.people.find((q) => q.a === a)?.name || '');
   const portraits = new Map();
   const portrait = (a) => { if (!portraits.has(a)) portraits.set(a, portraitOf(renderer, a.look)); return portraits.get(a); };
 
@@ -136,6 +153,17 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
   // a stranger walks east until the bolt goes, then stands looking back at the noise
   const strangerAt = (s, t, out) => out.set(s.x + s.v * Math.min(t, T.bolt), 0, s.z);
+  // the boy at chain time t: dribbling about the lobby, then a run east with the pebble at his feet, the kick at POP,
+  // then a few steps onto the glass to see where it went, and he stands looking down at the crack
+  const KICK = [-4.98, 0.24], LOOK = [-3.85, 0.6], RUN = -3.3;
+  function kidAt(t, out) {
+    if (t < RUN) return out.set(-6.9 + 0.35 * Math.sin(t * 1.4), 0, 0.2 + 0.3 * Math.sin(t * 0.9));
+    if (t < POP) { const k = (t - RUN) / (POP - RUN), x0k = -6.9 + 0.35 * Math.sin(RUN * 1.4), z0k = 0.2 + 0.3 * Math.sin(RUN * 0.9); return out.set(x0k + (KICK[0] - x0k) * k, 0, z0k + (KICK[1] - z0k) * k); }
+    const k = ease(span01(t, POP + 0.5, POP + 2.4));
+    return out.set(KICK[0] + (LOOK[0] - KICK[0]) * k, 0, KICK[1] + (LOOK[1] - KICK[1]) * k);
+  }
+  // the pebble at his right foot while he runs, hopping a little with each tap
+  const kidFoot = (t) => { const v = kidAt(t, new THREE.Vector3()), u = t < RUN ? 0.35 : 0.3; return v.add(new THREE.Vector3(u, pebbleHalf + 0.03 * Math.max(0, Math.sin(t * Math.PI * 1.8)), 0.06)); };
 
   // a loose prop out of a stranger's model (the office worker's phone, the courier's bag): a plain copy to fall and slide,
   // with the one in their hand hidden once it has gone
@@ -165,8 +193,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       pebble: pebblePivot ? { pivot: pebblePivot, box: restBox(parts.sw_pebble) } : null,
     },
     extra: {
-      // the courier's right sole: the pebble rides in its tread, lifting a few centimetres with each step
-      tread: (t) => strangerAt(strangers[1], t, new THREE.Vector3()).add(new THREE.Vector3(0.05, pebbleHalf + 0.035 * Math.abs(Math.sin(t * Math.PI * 1.9)), -0.09)),
+      // the boy's right foot: the pebble goes where he kicks it, and the last kick puts it in the joint
+      tread: kidFoot,
       pop: POP, chip: CHIP,
       bay: BAY, bayT: T.brace + 0.2, railFrom: BAY[0],
       phone: propOf(strangers[2].a, /^phone$/), phoneAt: [strangerAt(strangers[2], T.bolt, new THREE.Vector3()).x + 0.25, 0.06, strangerAt(strangers[2], T.bolt, new THREE.Vector3()).z - 0.2], phoneT: T.bearing + 0.05,
@@ -212,6 +240,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       room.hello({ lead: player.id, level: 1 });
       room.on('p', (m) => { coop.remote = m; if (!coop.host && m.s) applyHost(m.s); });
       room.on('key', (k) => coop.keys.add(k));
+      // the guest asked someone to come with them, or everyone with them to wait: the host does it, as the guest's lead
+      room.on('lead', (m) => { if (coop.host && !coop.solo && escort.people[m.i]) escort.lead(escort.people[m.i], partner); });
+      room.on('stay', () => { if (coop.host && !coop.solo) escort.stay(partner); });
       room.on('next', () => { if (!coop.host) location.assign(kitchenPage()); });
       window.addEventListener('keydown', (e) => { if ((e.key === 'c' || e.key === 'C') && together() && coop.goneAt && performance.now() - coop.goneAt > 10000) goSolo(); });
     } catch (err) { console.warn('co-op room could not open, playing solo', err); }
@@ -219,7 +250,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const together = () => !!coop && !coop.solo;
   const leads = () => !together() || coop.host;
   const hit = (code) => play.input.hit(code) || (together() && coop.host && coop.keys.delete(code));
-  const actorById = (id) => (id === player.id ? player : partner);
+  const actorById = (id) => (id === player.id ? player : id === partner.id ? partner : crowd.find((a) => a.id === id) || partner);
   function kitchenPage() { return coop ? `/?level=2&room=${coop.code}&as=${coop.role}&lead=${player.id}` : '/?level=2'; }
   function goSolo() { coop.solo = true; coop.goneAt = 0; if (st.menu) { st.menu = false; play.input.enabled = true; st.paused = true; } play.frozen = !!st.paused; hud.card(st.paused ? TEXT.paused : null, st.paused ? TEXT.pausedSmall : ''); say('solo'); }
   function driveRemote(dt) {
@@ -234,11 +265,12 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   function applyHost(h) {
     if (st.phase === 'off' || st.phase === 'premo' || st.phase === 'title' || coop.solo) return;
     // a new phase, or a new night after a rewind or R: start it here too
-    if ((h.ph !== st.phase && ['live', 'won', 'done', 'wait'].includes(h.ph)) || (h.ph === 'live' && h.night !== coop.night)) { coop.night = h.night; enter(h.ph); st.t = h.t; }
+    if ((h.ph !== st.phase && ['before', 'live', 'won', 'done', 'wait'].includes(h.ph)) || (h.ph === 'live' && h.night !== coop.night)) { coop.night = h.night; enter(h.ph); st.t = h.t; }
     if (h.ph !== st.phase) return;
     if (!st.doom && !st.rewind && !h.doom && !h.rw) { if (Math.abs(h.t - st.t) > 0.25) st.t = h.t; else st.t += (h.t - st.t) * 0.3; }
     st.hold = h.hold; st.jammed = h.jammed; st.through = { ...h.through };
-    for (const id of Object.keys(st.through)) actorById(id).locked = true;
+    for (const id of Object.keys(st.through)) if (!st.west[id]) actorById(id).locked = true;
+    st.west = { ...(h.west || {}) }; escort.applyNetState(h.esc, actorById); st.before = h.bf ?? st.before;
     if (h.doom && !st.doom && !st.rewind) doom(actorById(h.doom.id), h.doom.how);
   }
   function coopSend() {
@@ -247,7 +279,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     coop.sentAt = now;
     const holding = st.phase === 'live' && inReach(player) && play.input.down('KeyE') && !player.locked;
     const m = { x: +player.pos.x.toFixed(3), z: +player.pos.z.toFixed(3), f: +player.facing.toFixed(3), ph: st.phase, paused: !!(st.paused || st.menu), hold: holding };
-    if (coop.host) m.s = { ph: st.phase, night: st.night, t: st.t, hold: st.hold, jammed: st.jammed, through: st.through, rw: !!st.rewind, doom: st.doom ? { id: st.doom.a.id, how: st.doom.how } : null };
+    if (coop.host) m.s = { ph: st.phase, night: st.night, t: st.t, hold: st.hold, jammed: st.jammed, through: st.through, rw: !!st.rewind, doom: st.doom ? { id: st.doom.a.id, how: st.doom.how } : null, west: st.west, esc: escort.netState(), bf: +st.before.toFixed(1) };
     coop.room.send('p', m);
   }
   function coopHold() {
@@ -276,6 +308,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     brace: (x, z, t) => braceHits(brace, 'brace', T.brace, x, z, t),
     rib: (x, z, t) => braceHits(rib, 'rib', T.rib, x, z, t),
     rail: (x, z, t) => t >= T.rail && x > BAY[0] - R && x < x1 && z > -0.25 && x < railFront(t) + R,
+    // the west end drops: anyone still on the glass goes with it (only for the people; the leads have 'door')
+    span: (x, z, t, a) => !a && t >= T.bearing && x > x0 + 0.05 && x < x1 - 0.3,
     door: (x, z, t, a) => !!a && !st.through[a.id] && (t >= T.railEnd + LEAD + 0.05 || (t >= T.railEnd && !(st.doorK > 0.7 && x > doorX - 1.0 && Math.abs(z) < 0.7))),
   };
   function braceHits(b, name, t0, x, z, t) {
@@ -421,6 +455,13 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   function stepThrough(dt) {
     for (const a of [player, partner]) {
       if (st.dead[a.id]) continue;
+      // west, into the lift lobby, is off the glass too; there you can still turn back for someone
+      if (leads() && (!st.through[a.id] || st.west[a.id])) {
+        const out = a.pos.x < x0 - 0.45;
+        if (out && !st.through[a.id]) { st.through[a.id] = st.t; st.west[a.id] = true; say('west ' + a.id); }
+        else if (!out && st.west[a.id]) { delete st.through[a.id]; delete st.west[a.id]; }
+      }
+      if (st.west[a.id]) continue;
       if (leads() && !st.through[a.id] && a.pos.x > doorX - 0.42 && Math.abs(a.pos.z) < 0.62 && st.doorK > 0.7) { st.through[a.id] = st.t; say('through ' + a.id); a.locked = true; }
       if (st.through[a.id]) {
         const k = Math.min(1, (st.t - st.through[a.id]) / 1.1), z = a === player ? -0.45 : 0.45;
@@ -433,12 +474,23 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // ------------------------------------------------------------ crowd
   function stepCrowd(dt, t, premo, owned = null) {
     for (const f of four) { fourAt(f, t, tmp); f.a.root.visible = tmp.x > -9.3; f.a.glide(tmp.x, tmp.z, dt); }
+    if (!premo && escort) {   // on the night itself the people go where you take them (skywalk-saves.js)
+      if (together() && !coop.host) escort.follow(dt); else escort.step(dt, t, (q) => !st.dead[q.a.id]);
+      for (const q of escort.people) if (q.mode === 'own' && t > T.bolt + 0.15 && !st.dead[q.a.id]) q.a.face(d.bolt[0], d.bolt[2], dt);
+      return;
+    }
     for (const s of strangers) {
       const a = s.a;
       if (st.dead[a.id]) continue;
       strangerAt(s, t, tmp); a.glide(tmp.x, tmp.z, dt);
       if (t > T.bolt + 0.15) a.face(d.bolt[0], d.bolt[2], dt);
       if (s !== owned && hazards[s.hit](tmp.x, tmp.z, t)) kill(a, s.hit, t, premo);
+    }
+    if (!st.dead.kid) {
+      kidAt(t, tmp); kid.glide(tmp.x, tmp.z, dt);
+      if (t > POP + 2.4) kid.face(CHIP[0], CHIP[2], dt);
+      if (t > POP - 0.3 && t - dt <= POP - 0.3) kid.play('kick', { once: true });
+      if (hazards.span(tmp.x, tmp.z, t)) kill(kid, 'kid', t, premo);
     }
   }
   // the dead lie on the span and go with it. No marks on anyone: the card carries the death.
@@ -552,7 +604,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // the film slows into and cuts away from, card first.
   // the shot list lives in its own file so it can be recut without touching the level (see skywalk1-shots.js)
   const shotKit = { T, d, doorX, strangers, four, player, partner, span01, railFront, crackX: () => crackPlane.constant,
-    strangerX: (s) => strangerAt(s, T.bolt, new THREE.Vector3()).x, P: (x, y, z) => [x, y, z] };
+    strangerX: (s) => strangerAt(s, T.bolt, new THREE.Vector3()).x, P: (x, y, z) => [x, y, z], kidAt: (t) => kidAt(t, new THREE.Vector3()).toArray(), POP };
   let SHOTS = makeShots(shotKit);
   const premoSpots = { player: [doorX - 0.5, -0.7], partner: [doorX - 0.55, 0.5] };
   // a soft cool fill riding just above the camera, the way a film crew lights faces against a bright doorway: it only
@@ -568,7 +620,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
   // ------------------------------------------------------------ phases
   function resetWorld() {
-    st.dead = {}; st.doom = null; st.hold = null; st.jammed = false; st.doorK = 0; st.through = {}; st.said = null; st.sent = false;
+    st.dead = {}; st.doom = null; st.hold = null; st.jammed = false; st.doorK = 0; st.through = {}; st.west = {}; st.said = null; st.sent = false;
     errand.to = null; errand.hold = false; errand.through = false; st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
     for (const k of Object.keys(fallen)) fallen[k] = null;
     pose(-0.6);
@@ -583,16 +635,26 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     player.teleport(mine[0], mine[1], Math.PI / 2); partner.teleport(theirs[0], theirs[1], Math.PI / 2);
     for (const f of four) { fourAt(f, t0, tmp); f.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
     for (const s of strangers) { strangerAt(s, t0, tmp); s.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
+    kidAt(t0, tmp); kid.teleport(tmp.x, tmp.z, Math.PI / 2);
     play.follow.yaw = Math.PI / 2; play.follow.pitch = -0.06;
   }
   function enter(phase) {
+    const prev = st.phase;
     st.phase = phase; say('enter');
     sound.hush('span', phase === 'premo' || phase === 'live' || phase === 'won');   // no rain over the span coming down
     if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
     if (phase === 'title') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; camera.position.set(-6.4, 1.5, 0.6); camera.lookAt(4.6, 1.25, 0); hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
+    if (phase === 'before') {   // back at the crack: the clock holds while you get people off the glass
+      resetWorld(); place(false); escort.reset(); st.t = HELD; pose(HELD); st.before = BEFORE; play.cinema = null; player.locked = false; partner.locked = false;
+      for (const q of escort.people) { q.home(HELD, tmp); q.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
+      for (const f of four) { fourAt(f, HELD, tmp); f.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
+      camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys(TEXT.before, 9); hud.tip(TEXT.beforeTip, 5);
+    }
     if (phase === 'live') {
-      resetWorld(); place(false); st.t = -0.6; play.cinema = null; player.locked = false; partner.locked = false; st.night = (st.night || 0) + 1;
-      camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('W A S D or the arrow keys to move. Mouse to look. Q sends your partner. E uses what is in front of you.', 6);
+      // straight on from the time on the cracked glass: everyone stays where they are, and the chain clock runs on
+      if (prev !== 'before') { resetWorld(); place(false); escort.reset(); }
+      st.t = HELD; play.cinema = null; player.locked = false; partner.locked = false; st.night = (st.night || 0) + 1;
+      camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('Q sends your partner to the door release. E: hold the release, or bring someone with you.', 6);
     }
     if (phase === 'wait') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; camera.position.set(-6.4, 1.5, 0.6); camera.lookAt(4.6, 1.25, 0); hud.card(TEXT.wait, TEXT.waitSmall); }
     if (phase === 'won') { sound.play('saved'); st.winT = 0; st.said = null; hud.tip('', 0.01); hud.unlabel('release'); }
@@ -604,11 +666,21 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     story.enter(phase);
   }
 
-  // a lead's death: slow into it, cut to the card before the contact, then wind back and go again
+  // a death (a lead's, or someone you had to get off the glass): slow into it, cut to the card before the contact,
+  // then wind back to the cracked glass and go again
   function doom(a, how) {
     if (st.doom) return;
     st.doom = { a, how, at: st.t, real: 0 }; say('doom ' + a.id + ' ' + how); player.locked = true;
   }
+  // E: whatever prompt is up (a person to bring, everyone to wait); on two laptops the host does it for the guest
+  function useKey(input) {
+    const it = prompts.update(player.pos);
+    if (!it || !input.hit('KeyE') || player.locked || it.id === 'release') return;
+    if (leads()) { it.use(player); return; }
+    if (it.id === 'wait') coop.room.send('stay');
+    else coop.room.send('lead', { i: escort.people.findIndex((q) => 'p-' + q.a.id === it.id) });
+  }
+  prompts.add({ id: 'release', name: 'Door release', action: 'Hold to open', reach: 1.15, at: btn.toArray(), when: () => st.phase === 'live' && !st.through[player.id], use: () => {} });
   // Slow motion and the cards run on real time (frame), because the chain clock itself is what slows down.
   function realTime(dt) {
     const k = st.doom;
@@ -621,7 +693,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       if (reduced.matches || k.real > RAMP + HOLD) {
         kill(k.a, k.how, st.t, false); sound.play('freeze');
         k.card = true; st.timeScale = 0;
-        card.show({ portrait: portrait(k.a), name: k.a.id === 'tanu' ? 'Tanu' : 'Sam', line: TEXT.dead[k.how] || '', len: 'level', reduced: reduced.matches, seed: k.a.id.length * 13 + 5 });
+        card.show({ portrait: portrait(k.a), name: nameOf(k.a), line: TEXT.dead[k.how] || '', len: 'level', reduced: reduced.matches, seed: k.a.id.length * 13 + 5 });
       } else st.timeScale = 1 + (SLOW - 1) * ease(clamp01(k.real / RAMP));
       return;
     }
@@ -663,29 +735,43 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (st.phase === 'premo') return stepPremo(dt, input);
     if (st.phase === 'title') {
       st.t += dt; pose(-0.6);
-      if (st.t > (reduced.matches ? 1.5 : 3.0) || input.hit('Space') || input.hit('Enter')) { hud.card(null); enter(together() ? 'wait' : 'live'); }
+      if (st.t > (reduced.matches ? 1.5 : 3.0) || input.hit('Space') || input.hit('Enter')) { hud.card(null); enter(together() ? 'wait' : 'before'); }
       return;
     }
     if (st.phase === 'wait') {
       st.t += dt; pose(-0.6);
       // the host starts the night once the guest is through its opening too; the guest waits for the host's word
-      if (together() && coop.host && coop.room.here && coop.remote && ['wait', 'live'].includes(coop.remote.ph)) { hud.card(null); enter('live'); }
+      if (together() && coop.host && coop.room.here && coop.remote && ['wait', 'before', 'live'].includes(coop.remote.ph)) { hud.card(null); enter('before'); }
+      return;
+    }
+    if (st.phase === 'before') {
+      if (!together() || coop.host) st.before -= dt;
+      pose(HELD);
+      if (together()) driveRemote(dt); else stepPartner(dt, HELD);
+      for (const f of four) { fourAt(f, HELD, tmp); f.a.glide(tmp.x, tmp.z, dt); }
+      stepThrough(dt); stepCrowd(dt, HELD, false); useKey(input);
+      if (leads() && hit('KeyR')) { enter('before'); return; }
+      if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR');
+      if (input.hit('KeyQ') && !together()) command();
+      if (leads() && (st.before <= 0 || hit('Enter'))) enter('live');
+      else if (!leads() && input.hit('Enter')) coop.room.send('key', 'Enter');
       return;
     }
     if (st.phase === 'live') {
       if (st.rewind) {   // the chain runs backwards to the start, then the night goes again
         st.t -= dt * (Math.max(st.t, 1) / (reduced.matches ? 0.01 : 0.6));
-        pose(Math.max(-0.6, st.t)); if (st.t <= -0.6) { st.rewind = 0; if (leads()) enter('live'); }
+        pose(Math.max(-0.6, st.t)); if (st.t <= -0.6) { st.rewind = 0; if (leads()) enter('before'); }
         return;
       }
       const t0 = st.t; st.t += dt; const t = st.t;
       if (!st.doom) {
-        if (leads() && hit('KeyR')) { enter('live'); return; }
+        if (leads() && hit('KeyR')) { enter('before'); return; }
         if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR');
         if (input.hit('KeyQ') && !together()) command();
       }
       if (together()) driveRemote(dt);
       stepDoor(dt, t); if (!together()) stepPartner(dt, t); stepThrough(dt); stepCrowd(dt, t, false);
+      if (!st.doom) useKey(input);
       cues(t0, t);
       pose(t);
       // the leads: is anything about to reach them?
@@ -694,7 +780,15 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
         for (const [how, hits] of Object.entries(hazards)) if (hits(a.pos.x, a.pos.z, t + LEAD, a)) { doom(a, how); break; }
         if (st.doom) break;
       }
-      if (leads() && !st.doom && st.through[player.id] && st.through[partner.id]) enter('won');
+      // the people: still on the glass when something reaches them, slow into it and show who it was
+      if (!st.doom && leads()) for (const q of escort.people) {
+        if (st.dead[q.a.id] || escort.safe(q)) continue;
+        const hz = q.a === kid ? { span: hazards.span } : { [strangers.find((x) => x.a === q.a)?.hit]: hazards[strangers.find((x) => x.a === q.a)?.hit], span: hazards.span };
+        for (const [how, hits] of Object.entries(hz)) if (hits && hits(q.a.pos.x, q.a.pos.z, t + LEAD)) { doom(q.a, q.a === kid ? 'kid' : how); break; }
+        if (st.doom) break;
+      }
+      const allOff = escort.people.every((q) => escort.safe(q));
+      if (leads() && !st.doom && st.through[player.id] && st.through[partner.id] && allOff) enter('won');
       return;
     }
     if (st.phase === 'won') {
@@ -702,7 +796,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       if (leads() && st.winT > 1.2 && st.t > T.end + 1.2) enter('done');
       return;
     }
-    if (st.phase === 'done') { stepThrough(dt); if (leads() && hit('KeyR')) enter('live'); else if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR'); }
+    if (st.phase === 'done') { stepThrough(dt); if (leads() && hit('KeyR')) enter('before'); else if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR'); }
   }
 
   function stepPremo(dt, input) {
@@ -781,10 +875,12 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (st.phase === 'live' && !st.doom && !st.rewind) {
       const g = guide();
       if (g !== st.said) { st.said = g; hud.tip(g || '', g ? 1e9 : 0.01); if (g) sound.play('send'); }
-      const clock = 51 + Math.max(0, Math.floor(st.t));
-      hud.clock(`11:${String(10 + Math.floor(clock / 60)).padStart(2, '0')}:${String(clock % 60).padStart(2, '0')} PM`);
-      hud.label('release', 'Door release', btn.toArray(), 'knot');
-    } else hud.unlabel('release');
+    }
+    // the wall clock: 11:10:52 when you are back at the crack, on through the time on the glass and the night itself
+    const wall = (sec) => hud.clock(`11:${String(10 + Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec) % 60).padStart(2, '0')} PM`);
+    if (st.phase === 'before') wall(52 + BEFORE - Math.max(0, st.before));
+    if (st.phase === 'live' && !st.doom && !st.rewind) wall(52 + BEFORE + Math.max(0, st.t - HELD));
+    if (st.phase !== 'before' && st.phase !== 'live') prompts.hide();
     if (st.phase === 'premo' || st.phase === 'live' || st.phase === 'won') {
       const a = reduced.matches ? 0 : shake(st.t);
       if (a > 0) { camera.position.x += Math.sin(time * 71) * a; camera.position.y += Math.cos(time * 83) * a * 0.7; camera.rotation.z += Math.sin(time * 47) * a * 0.15; }
@@ -796,7 +892,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
 
   const level = {
-    st, T, hud, card, pose, fall, player, partner, four, strangers, hazards, send, kill, story, kitchenPage, get coop() { return coop; },
+    st, T, hud, card, pose, fall, player, partner, four, strangers, hazards, send, kill, story, kitchenPage, escort, prompts, kid, HELD, BEFORE, get coop() { return coop; },
     // after the escape, Enter goes on to the kitchen: in co-op the host takes both laptops there
     next() { if (together() && !coop.host) return; if (together()) coop.room.send('next'); setTimeout(() => location.assign(kitchenPage()), together() ? 250 : 0); },
     get timeScale() { return st.timeScale; },
@@ -820,7 +916,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
         return;
       }
       if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; music.duck('pause', on); hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },
-    restart() { st.paused = false; st.menu = false; play.input.enabled = true; play.frozen = false; hud.card(null); enter('live'); },
+    restart() { st.paused = false; st.menu = false; play.input.enabled = true; play.frozen = false; hud.card(null); enter('before'); },
     step, frame, skip,
     skipTo(phase, t = 0) { enter(phase); st.t = t; pose(t); },
     // test hook, like play.push: the crowd where they are at chain time t, animated by one frame (frame-by-frame checks)

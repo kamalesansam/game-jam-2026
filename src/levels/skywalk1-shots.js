@@ -6,7 +6,8 @@
 const fov = (mm) => (2 * Math.atan(Math.tan(Math.atan(18 / mm)) / (16 / 9)) * 180) / Math.PI;
 
 export function makeShots(k) {
-  const { T, d, doorX, strangers, span01, railFront, crackX, strangerX: wsx, P } = k;
+  const { T, d, doorX, strangers, span01, railFront, crackX, strangerX: wsx, P, kidAt, POP } = k;
+  const kv = (t) => (kidAt ? kidAt(t) : [d.bolt[0] - 1, 0, 0]);
   const s = strangers, ease = (t, a, b) => { const u = span01(t, a, b); return u * u * (3 - 2 * u); };
   return [
     // 2. inside, the line walking east: long lens from the east door, everyone stacked. Slow pull back. Calm: nothing can fail yet.
@@ -15,14 +16,14 @@ export function makeShots(k) {
     { to: -3.6, cam: () => ({ pos: P(doorX - 0.35, 1.55, 0.55), look: P(doorX - 4.0, 1.5, -0.1), fov: fov(50) }) },
     // 4. plants: the light strip's clips overhead, a slow drift
     { to: -2.4, cam: (t) => ({ pos: P(wsx(s[0]) + 0.9 - 0.2 * span01(t, -3.6, -2.4), 2.2, 0.6), look: P(wsx(s[0]), 3.3, 1.3), fov: fov(85) }) },
-    // 5. the pebble by the bolt cover; feet pass it
-    { to: -1.2, cam: () => ({ pos: P(d.bolt[0] + 0.7, 0.12, d.bolt[2] + 0.55), look: P(d.bolt[0], 0.05, d.bolt[2]), fov: fov(85) }) },
-    // 6. from outside, through the wet glass: the whole line on the span. A slow track west to east.
-    { to: 0.0, cam: (t) => ({ pos: P(-3.2 + 1.6 * span01(t, -1.2, 0.0), 1.5, 4.2), look: P(0.0, 1.3, 0), fov: fov(35) }) },
-    // 7. macro: the pane edge comes down on the pebble. Ping.
+    // 5. low on the threshold, looking back into the lobby: a boy runs out at us with a pebble at his feet, tapping it on
+    { to: (POP ?? -0.7) + 0.08, cam: (t) => { const v = kv(t); return { pos: P(d.bolt[0] + 1.4, 0.42, d.bolt[2] - 0.95), look: P(v[0] - 0.2, 0.3, v[2]), fov: fov(35) }; } },
+    // 6. macro: his last kick drives it into the glass joint by the floor bolt, hard. Ping.
+    { to: 0.0, cam: () => ({ pos: P(d.bolt[0] + 0.38, 0.1, d.bolt[2] + 0.32), look: P(d.bolt[0] + 0.05, 0.02, d.bolt[2]), fov: fov(85) }), speed: 0.4 },
+    // 7. the pane edge settles onto it. The first hairline.
     { to: T.crack, cam: () => ({ pos: P(d.bolt[0] + 0.32, 0.09, d.bolt[2] + 0.3), look: P(d.bolt[0], 0.02, d.bolt[2]), fov: fov(100) }) },
     // 8. floor level, looking west: the hairline creeps under the four's feet while they walk on. Slow push.
-    { to: T.bolt - 0.25, cam: (t) => { const x = crackX(); return { pos: P(x + 1.6 - 0.4 * span01(t, T.crack, T.bolt), 0.18, 0.75), look: P(x - 0.6, 0.35, 0.1), fov: fov(50) }; } },
+    { to: T.bolt - 0.25, cam: (t) => { const x = crackX(); return { pos: P(x + 1.6 - 0.4 * span01(t, T.crack, T.bolt), 0.18, -0.8), look: P(x - 0.6, 0.35, -0.05), fov: fov(50) }; } },   // from the south side: the boy is on the north side, looking down
     // 9. Claire on the threshold looks down
     { to: T.bolt, cam: () => ({ pos: P(d.bolt[0] + 1.1, 1.6, 0.9), look: P(d.bolt[0] - 0.4, 1.45, 0.2), fov: fov(50) }) },
     // 10-11. the bolt shears; handheld from the west landing as the four scramble back toward camera
