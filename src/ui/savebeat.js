@@ -3,13 +3,15 @@
 //   0.0  the miss: the world drops to a fifth of its speed, the music falls away, one heartbeat
 //   0.0  to 1.6  what would have been: a close, low shot of the thing that did not kill them
 //   1.6  to 2.5  they turn: a whip to the person, a gasp, then a breath out; the world comes back to speed
-//   2.5  the thread card (threadcard.js), then the tally of six faces (tally.js)
+//   2.5  the thread card (threadcard.js): the word SAVED
+//   then the room comes back with the reward over it (praise.js) and the tally of six faces (tally.js)
 // A level makes one with makeSaveBeat({ play, camera }), calls run() when the save lands, and multiplies its own
 // clock by step(dt) on every fixed step while beat.active. Space or Enter skips to the tally.
 import { sound } from '../engine/sound.js';
 import { music } from '../engine/music.js';
 import { makeThreadCard, preloadPortraits } from './threadcard.js';
 import { makeTally, mark } from './tally.js';
+import { makePraise } from './praise.js';
 
 const SLOW = 0.2, MISS = 1.6, TURN = 0.9, WHIP = 0.28;
 const ease = (k) => k * k * (3 - 2 * k), clamp = (x) => Math.min(1, Math.max(0, x));
@@ -17,7 +19,7 @@ const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
 export function makeSaveBeat({ play, camera }) {
   preloadPortraits();
-  const card = makeThreadCard(), tally = makeTally();
+  const card = makeThreadCard(), tally = makeTally(), praise = makePraise();
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   let cur = null;
 
@@ -31,27 +33,35 @@ export function makeSaveBeat({ play, camera }) {
     const c = cur; if (!c) return; cur = null;
     card.hide(); music.duck('save', false);
     play.cinema = c.before.cinema; camera.fov = c.before.fov; camera.updateProjectionMatrix();
-    tally.show(c.id, 5);
+    // the reward (src/ui/praise.js): "YOU SAVED / GRACE" in light, with the faces under it
+    const m = /^you saved\s+(.+)$/i.exec(c.line || '');
+    praise.show({ ...(c.praise || (m ? { kicker: 'You saved', hero: m[1] } : { kicker: '', hero: c.line || c.name })), end: c.after });
+    tally.show(c.id, praise.secs + 0.5);
     if (c.done) c.done();
   }
 
   return {
-    card, tally,
+    card, tally, praise,
     get active() { return !!cur; },
     // id: who (their portrait and their place in the tally); actor: the person in the room (may be null);
     // miss: { pos, look } the shot of what would have killed them (null: straight to the person);
     // turnTo: [x, z] what they turn to look at once it has missed them (the level leaves the actor alone while beat.active);
-    // done(): called when the beat is over, for the level's own result line.
-    run({ id, actor = null, name, time = '', line = '', miss = null, turnTo = null, done = null }) {
+    // praise: { kicker, hero } for the reward that follows the card (default: read from a "You saved X" line);
+    // done(): the card has gone and the reward is up (it stays praise.secs); after(): the reward has gone too.
+    run({ id, actor = null, name, time = '', line = '', miss = null, turnTo = null, praise: words = null, done = null, after = null }) {
       if (cur) finish();
       mark(id, time);
-      cur = { id, actor, name, time, line, miss, turnTo, done, t: 0, stage: 'miss', before: { cinema: play.cinema, fov: camera.fov }, face: null, carded: false };
+      cur = { id, actor, name, time, line, miss, turnTo, praise: words, done, after, t: 0, stage: 'miss', before: { cinema: play.cinema, fov: camera.fov }, face: null, carded: false };
       music.duck('save', true); sound.play('heartbeat');
       if (reduced.matches || !miss) cur.t = MISS;   // no slow shot: straight to the person, then the card
       else { play.cinema = miss; camera.fov = 36; camera.updateProjectionMatrix(); }
     },
     // the level moved on by itself (a restart, the host's word): drop the beat without its result
-    stop() { if (cur) { cur.done = null; finish(); tally.hide(); } },
+    stop() {
+      const c = cur; cur = null;
+      if (c) { card.hide(); music.duck('save', false); play.cinema = c.before.cinema; camera.fov = c.before.fov; camera.updateProjectionMatrix(); }
+      praise.hide(true); tally.hide();
+    },
     // call on every fixed step with the real dt: returns how fast the level's own clock should run (1 when idle)
     step(dt) {
       const c = cur; if (!c) return 1;

@@ -26,7 +26,7 @@ const TEXT = {
   stepSend: 'Look at the breaker box by the door and press Q. Your partner will go to it.',
   stepWalk: (where) => `Now walk to the ${where} and face it.`,
   stepWait: 'Stay here. When the ring pulses, press E.', stepNow: 'Press E when the ring pulses.', stepCut: 'Cut. Hold still.',
-  saved: 'You saved Grace.', dead: 'The drop fell on a dead strip.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
+  dead: 'The drop fell on a dead strip.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
   nobody: 'Nobody was at the knots.', again: 'Press R to try again.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
   rootTip: 'The drop has nowhere to go now. Wait for it.',
   next: 'The thread has not stopped. Press Enter to follow it. M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
@@ -384,7 +384,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     play.follow.yaw = Math.atan2(isl.x - mine[0], isl.z - mine[2]); play.follow.pitch = -0.08;
   }
   function enter(phase) {
-    if (phase !== 'saved' && beat.active) beat.stop();
+    if (phase !== 'saved' && (beat.active || phase !== 'done')) beat.stop();   // (into 'done' the reward lifts away by itself)
     st.phase = phase; st.t = 0; say('enter'); st.said = null; hud.tip('', 0.01);
     music.dread('chain', phase === 'live' || phase === 'miss' || phase === 'lost');   // the chain is running, or it won
     if (phase === 'wait') { resetWorld(); place(); graceU = graceWant = 0; hud.card(TEXT.wait, TEXT.waitSmall); hud.clock(''); play.cinema = cameras.hero; }
@@ -396,16 +396,16 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (saves.skilletOut) { st.cut.lever = 0; st.fixed.lever = true; }   // nothing can knock the lever now
     }
     if (phase === 'saved') {
-      // the save moment: slow on what did not kill her, Grace turns, her thread card, the tally; then the result line
-      // one plain line however she was saved (owner, 13 Dec: no timings, just "You saved Grace")
-      const big = TEXT.saved, small = '';
+      // the save moment: slow on what did not kill her, Grace turns, her thread card (SAVED), then the room is back
+      // with the reward over it: "YOU SAVED / GRACE" in light and the faces (owner, 13 Dec: no timings, no clock,
+      // just "You saved Grace", and make it a moment that thanks the player)
       // what would have been: the strip the drop landed on, or the rack over the mat where she stands every night
       const miss = st.fix.off ? { pos: [s.strip[0] - 0.75, s.strip[1] + 0.32, s.strip[2] + 0.8], look: [s.strip[0], s.strip[1] + 0.02, s.strip[2]] }
         : { pos: [s.mat[0] + 1.5, 0.45, s.mat[2] - 0.9], look: [s.mat[0] - 0.1, st.graceSaved ? 0.5 : 2.3, s.mat[2] + 0.1] };
       st.doneAt = Infinity;
       for (const id of ['sam', 'tanu']) mark(id, '11:11 PM');   // the two of you got off the glass, or you would not be here
       grace.busy = false;   // she stops what she is doing and turns to it
-      beat.run({ id: 'grace', actor: grace, name: 'Grace', time: '11:14 PM', line: 'You saved Grace', miss, turnTo: st.fix.off ? [s.strip[0], s.strip[2]] : st.graceSaved ? [s.mat[0], s.mat[2]] : [s.peg[0], s.peg[2]], done: () => { st.doneAt = st.t + 3; if (st.phase === 'saved') hud.result(big, small); } });
+      beat.run({ id: 'grace', actor: grace, name: 'Grace', time: '11:14 PM', line: 'You saved Grace', miss, turnTo: st.fix.off ? [s.strip[0], s.strip[2]] : st.graceSaved ? [s.mat[0], s.mat[2]] : [s.peg[0], s.peg[2]], done: () => { st.doneAt = st.t + beat.praise.secs; } });   // the reward ("YOU SAVED / GRACE", src/ui/praise.js) is the result line now
     }
     if (phase === 'miss') { sound.play('freeze'); if (!tower) hud.result(st.result, TEXT.again); }   // the tower says nothing here: it shows what happened
     if (phase === 'lost') sound.play('freeze');

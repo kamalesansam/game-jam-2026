@@ -644,7 +644,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   function enter(phase) {
     const prev = st.phase;
     st.phase = phase; say('enter');
-    if (phase !== 'done' && beat.active) beat.stop();
+    if (phase !== 'done') beat.stop();
     sound.hush('span', phase === 'premo' || phase === 'live' || phase === 'won');   // no rain over the span coming down
     if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
     if (phase === 'title') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; camera.position.set(-6.4, 1.5, 0.6); camera.lookAt(4.6, 1.25, 0); hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
@@ -667,7 +667,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       // thread card, and the first two faces of the tally light up
       const big = together() ? TEXT.coopWin : TEXT.win, small = together() ? (coop.host ? TEXT.coopWinHost : TEXT.coopWinGuest) : TEXT.winSmall;
       mark(partner.id, '11:11 PM');
-      beat.run({ id: player.id, name: player.id === 'tanu' ? 'Tanu' : 'Sam', time: '11:11 PM', line: big.replace(/\.$/, ''), done: () => { if (st.phase === 'done') hud.result(big, small); } });
+      beat.run({ id: player.id, name: player.id === 'tanu' ? 'Tanu' : 'Sam', time: '11:11 PM', line: big.replace(/\.$/, ''),
+        praise: { kicker: together() ? 'You both made it' : 'You made it', hero: 'Off the glass' }, after: () => { if (st.phase === 'done') hud.result(big, small); } });
       // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
       try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const done = Array.isArray(v) ? v : []; if (!done.includes(1)) localStorage.setItem('bat.saved', JSON.stringify([...done, 1])); } catch { /* storage off: the menu keeps level 2 shut */ }
     }
