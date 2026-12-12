@@ -10,6 +10,7 @@ import { buildKitchen } from './rooms/kitchen.js';
 import { makePlay } from './play.js';
 import { makeKitchenMission, NEXT_ROOM } from './missions/kitchen1.js';
 import { sound } from './engine/sound.js';
+import { music } from './engine/music.js';
 import { waitUnpaused } from './story/wait.js';
 import { minigameOpen } from './story/minigames.js';
 import { showIntro, showChapter, introOpen, introDue } from './story/intro.js';
@@ -104,6 +105,12 @@ if (filmFiles['./cinema/cinema.js'] && filmFiles['./cinema/premo-kitchen.js']) {
     finally { limit.cancel(); mission.player.root.visible = seen[0]; mission.partner.root.visible = seen[1]; camera.fov = fov; camera.updateProjectionMatrix(); }
   };
 }
+// The music follows the screen (src/engine/music.js): the lobby's piece while the home menu is up, the vision's own
+// piece from its first card to its last shot, and the chapter's piece once the room is the player's. Asked every
+// frame: the music does nothing when the scene has not changed, and crossfades when it has.
+let opening = false;   // from the click that starts the chapter until its vision is over
+const homeUp = () => { const h = document.getElementById('home'); return !!h && !h.hidden; };
+const score = () => (homeUp() ? 'lobby' : opening || (cinema && cinema.active) ? 'vision2' : play.active ? 'chapter2' : null);
 // walk({ film: false }) opens the level without the film, as ?nofilm does: the edge checks use it, because with no film
 // to wait for, the level is running by the time walk() returns.
 async function walk(opts = {}) {
@@ -111,18 +118,21 @@ async function walk(opts = {}) {
   play.input.lock();   // inside the click that started the level, so the mouse is captured for after the film
   hudView.textContent = ''; document.getElementById('hud-title').hidden = true;
   if (cinema && film && opts.film !== false && !new URLSearchParams(location.search).has('nofilm')) {
-    // the first time in a visit: what the game is about, before the vision (not on the hand-off from the skywalk)
-    if (!opts.go && !introSeen && introDue()) { introSeen = true; sound.unlock(); await showIntro(); }
-    // Space on the card skips the vision it leads into: the room is still set up, only the film is not played.
-    // The hand-off from the skywalk (go) plays the vision at once, with no chapter card before it.
-    const chapter = opts.go ? { skip: false } : await showChapter({ n: 2, title: 'The cafe kitchen', vision: false });
-    // the film plays on the live room: Grace at her mat, the leads out of shot
-    mission.grace.root.visible = true; mission.player.root.visible = false; mission.partner.root.visible = false;
-    mission.grace.teleport(kitchen.data.spots.mat[0], kitchen.data.spots.mat[2]);
-    renderer.shadowMap.autoUpdate = true;
-    // the film has sound: start audio inside the key press or click that began the level, with the room's hum
-    sound.unlock(); await sound.ready(); sound.bed('hum', true);
-    if (!chapter.skip) await cinema.play(film(), { pose: (t) => mission.pose(t, { lever: null, breaker: null }) });
+    opening = true;   // the vision's music comes in under its cards
+    try {
+      // the first time in a visit: what the game is about, before the vision (not on the hand-off from the skywalk)
+      if (!opts.go && !introSeen && introDue()) { introSeen = true; sound.unlock(); await showIntro(); }
+      // Space on the card skips the vision it leads into: the room is still set up, only the film is not played.
+      // The hand-off from the skywalk (go) plays the vision at once, with no chapter card before it.
+      const chapter = opts.go ? { skip: false } : await showChapter({ n: 2, title: 'The cafe kitchen', vision: false });
+      // the film plays on the live room: Grace at her mat, the leads out of shot
+      mission.grace.root.visible = true; mission.player.root.visible = false; mission.partner.root.visible = false;
+      mission.grace.teleport(kitchen.data.spots.mat[0], kitchen.data.spots.mat[2]);
+      renderer.shadowMap.autoUpdate = true;
+      // the film has sound: start audio inside the key press or click that began the level, with the room's hum
+      sound.unlock(); await sound.ready(); sound.bed('hum', true);
+      if (!chapter.skip) await cinema.play(film(), { pose: (t) => mission.pose(t, { lever: null, breaker: null }) });
+    } finally { opening = false; }
   }
   play.start();
   // People move, so shadows are drawn every frame. The room's own shadows are already baked into it,
@@ -183,6 +193,7 @@ renderer.info.autoReset = false;
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
   const t = clock.elapsedTime;
+  const piece = score(); if (piece) music.play(piece);
   kitchen.tick(t, camera);
   if (cinema && cinema.active) { if (!(play.active && mission.st.paused)) { cinema.tick(dt); mission.grace.update(dt); } }   // a pause stops the film
   else if (play.active) { play.update(dt); mission.frame(dt, t); } else controls.update();

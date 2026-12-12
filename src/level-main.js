@@ -5,6 +5,7 @@ import { addRoomFx, roomLook } from './rooms/fx.js';
 import { makePlay } from './play.js';
 import { makeCinema } from './cinema/cinema.js';
 import { sound } from './engine/sound.js';
+import { music } from './engine/music.js';
 import { makeChainLevel } from './levels/chainlevel.js';
 import { showChapter } from './story/intro.js';
 import { contactShadows, faceLight, applyLook } from './levels/look.js';
@@ -116,6 +117,12 @@ let leaving = false;
 function leave(url) { if (leaving) return; leaving = true; location.assign(url); }
 level.onDone = () => leave(afterWin);
 
+// The music follows the screen (src/engine/music.js): the vision's own piece from its chapter card to its last shot,
+// then the chapter's piece, which carries on through the night. Asked every frame: the music does nothing when the
+// scene has not changed, and crossfades when it has.
+let opening = false;   // the chapter card that leads into the vision is up
+const score = () => (!begun ? null : `${opening || level.st.phase === 'film' ? 'vision' : 'chapter'}${CHAPTERS[name].n}`);
+
 let begun = false;
 async function begin() {
   if (begun) return; begun = true;
@@ -130,7 +137,9 @@ async function begin() {
   // the chapter card belongs to the vision (it offers to show it); the level's own title card (the time and
   // place) follows it
   const vision = !q.has('novision') && !q.has('nofilm');
-  const card = vision ? await showChapter(CHAPTERS[name]) : null;
+  opening = vision;
+  let card = null;
+  try { if (vision) card = await showChapter(CHAPTERS[name]); } finally { opening = false; }
   level.start({ film: vision && !(card && card.skip) });
 }
 play.input.onLockLost = () => { if (play.active && !level.st.skill) level.pause(true); };
@@ -161,6 +170,7 @@ let frames = 0, acc = 0, slow = 0, quick = 0;
 renderer.info.autoReset = false;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  const piece = score(); if (piece) music.play(piece);
   fx.tick(t, camera);
   if (cinema.active) { cinema.tick(dt); for (const a of play.actors) a.update(dt); }
   else if (play.active) { play.update(dt); if (!play.cinema) keepCameraIn(); }

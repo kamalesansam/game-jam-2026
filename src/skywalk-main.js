@@ -7,6 +7,7 @@ import { makeSkywalkLevel } from './levels/skywalk1.js';
 import { mountControls } from './ui/controls.js';
 import { watchPicture } from './ui/lost-picture.js';
 import { sound } from './engine/sound.js';
+import { music } from './engine/music.js';
 import { showChapter, showIntro, introDue } from './story/intro.js';
 
 // Level 1, the skywalk, on its own page (skywalk.html) until the menu loads levels by name.
@@ -85,6 +86,9 @@ async function begin() {
   if (!q.has('live') && !q.has('weigh') && !q.has('nofilm')) skipFilm = (await showChapter({ n: 1, title: 'The glass skywalk', vision: true })).skip;
   level.start({ skipFilm });
 }
+// The music follows the screen (src/engine/music.js): the vision's own piece from its first card to its last shot,
+// then the chapter's piece. Asked every frame: the music does nothing when the scene has not changed.
+const score = () => (!play.active ? null : level.st.phase === 'off' || level.st.phase === 'premo' ? 'vision1' : 'chapter1');
 // a vision replayed at the end of a round pauses like play does (Esc), and Space skips it
 const replaying = () => level.st.phase === 'premo' && !!level.st.visionFor;
 const playing = () => level.st.phase === 'live' || level.st.phase === 'weigh' || replaying();
@@ -127,6 +131,7 @@ let frames = 0, acc = 0, warm = 0;
 renderer.info.autoReset = false;
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta(), t = clock.elapsedTime;
+  const piece = score(); if (piece) music.play(piece);
   room.tick(t, camera);
   if (play.active) { play.update(dt * level.timeScale); level.frame(dt, t); } else controls.update();
   renderer.info.reset();

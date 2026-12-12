@@ -1,13 +1,16 @@
-// The controls panel: the keys in plain words, zoom, reset, and skip for 10 coins. A chapter passes its hooks:
+// The controls panel: the keys in plain words, zoom, the music, reset, and skip for 10 coins. A chapter passes its hooks:
 // reset() starts the chapter again, canSkip() says whether skipping works right now, and skip() ends the chapter.
 // The panel charges the coins only after canSkip() says yes, then calls skip().
 // started() says whether the chapter is being played: before that (the "Click to begin" card, the first cards) reset
 // and skip are switched off, because a reset there would start the chapter underneath the card.
 // visible() says whether the Controls button may show: a chapter hides it while its vision plays.
+// The Music row is the player's hold on the score (src/engine/music.js): how loud it is, and a switch that stops it.
 import { coins } from '../story/coins.js';
+import { music } from '../engine/music.js';
 import './controls.css';
 
 const SKIP_COST = 10;
+const VOL_STEP = 5;   // an arrow key on the music slider moves it this many points out of 100
 
 export function mountControls(hooks = {}) {
   if (document.getElementById('controls')) return;
@@ -29,6 +32,12 @@ export function mountControls(hooks = {}) {
       <div class="ctl-row">
         <button type="button" data-act="zoom-in">Zoom in</button>
         <button type="button" data-act="zoom-out">Zoom out</button>
+      </div>
+      <div class="ctl-row ctl-music">
+        <label for="ctl-vol">Music</label>
+        <input id="ctl-vol" type="range" min="0" max="100" step="1" aria-label="Music volume">
+        <span class="ctl-vol-n" aria-hidden="true"></span>
+        <button type="button" data-act="music"></button>
       </div>
       <div class="ctl-row">
         <button type="button" data-act="reset">Reset the chapter</button>
@@ -71,6 +80,32 @@ export function mountControls(hooks = {}) {
     window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code === 'Equal' ? '=' : '-' }));
     window.dispatchEvent(new KeyboardEvent('keyup', { code }));
   }
+
+  // the music: the score keeps and saves its own volume and switch; this row shows them and changes them, and follows
+  // a change made anywhere else (the Settings screen)
+  const vol = wrap.querySelector('#ctl-vol'), volN = wrap.querySelector('.ctl-vol-n'), musicBtn = wrap.querySelector('[data-act="music"]');
+  function paintMusic() {
+    const on = music.enabled(), v = Math.round(music.volume() * 100);
+    vol.value = String(v);
+    vol.setAttribute('aria-valuetext', on ? `${v} percent` : 'Music is off');
+    volN.textContent = on ? `${v}%` : 'Off';
+    musicBtn.textContent = on ? 'Stop' : 'Play';
+    musicBtn.setAttribute('aria-label', on ? 'Stop the music' : 'Play the music');
+    wrap.classList.toggle('music-off', !on);
+  }
+  // moving the slider while the music is stopped starts it again: nobody sets a volume for silence
+  function setMusic(v) { music.setVolume(Math.max(0, Math.min(100, v)) / 100); if (!music.enabled()) music.setEnabled(true); }
+  vol.addEventListener('input', () => setMusic(Number(vol.value)));
+  // the arrow keys belong to the slider while it has the focus: they must not reach the game (it walks on them and
+  // stops the browser moving the slider)
+  vol.addEventListener('keydown', (e) => {
+    const now = Math.round(music.volume() * 100);
+    const to = { ArrowLeft: now - VOL_STEP, ArrowDown: now - VOL_STEP, ArrowRight: now + VOL_STEP, ArrowUp: now + VOL_STEP, Home: 0, End: 100 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault(); e.stopPropagation(); setMusic(to);
+  });
+  musicBtn.addEventListener('click', () => music.setEnabled(!music.enabled()));
+  music.onChange(paintMusic); paintMusic();
 
   openBtn.addEventListener('click', () => { setOpen(panel.hidden); openBtn.blur(); });
   wrap.querySelector('.ctl-close').addEventListener('click', () => setOpen(false));
