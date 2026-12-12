@@ -14,7 +14,12 @@ function counted(name) {
     window.dispatchEvent(new CustomEvent('bat:bytes', { detail: { got: g, total: t } }));
   };
 }
-const file = (name) => { if (!files.has(name)) files.set(name, loadGLBCounted(`/characters/${name}`, counted(name))); return files.get(name); };
+// Vercel serves GLBs brotli-compressed with no length, so the expected size comes from characters.json ("bytes")
+const size = (name) => Object.values(list || {}).find((e) => e.file === name)?.bytes || 0;
+const file = (name) => {
+  if (!files.has(name)) { const count = counted(name), want = size(name); files.set(name, loadGLBCounted(`/characters/${name}`, (got, total) => count(got, total || want))); }
+  return files.get(name);
+};
 const cast = async () => (list ||= await (await fetch('/characters/characters.json')).json());
 
 // Start fetching everyone a level needs, all at once, before the level asks for them one by one.

@@ -8,3 +8,5 @@ npx gltf-transform webp "$f" "$tmp" --quality 92 \
   --slots "{baseColorTexture,emissiveTexture,occlusionTexture,metallicRoughnessTexture,specularTexture,specularColorTexture,sheenColorTexture,transmissionTexture,clearcoatTexture}"
 npx gltf-transform webp "$tmp" "$f" --slots "*ormal*" --near-lossless
 rm -f "$tmp"
+# characters.json carries each file's size ("bytes") for the loading screen: refresh it
+node -e 'const fs=require("fs"),p="public/characters/characters.json",d=JSON.parse(fs.readFileSync(p));for(const v of Object.values(d))v.bytes=fs.statSync("public/characters/"+v.file).size;fs.writeFileSync(p,JSON.stringify(d,null,2)+"\n")'
