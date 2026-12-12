@@ -428,7 +428,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (phase === 'held') {   // the pebble lands on a pane with nobody on it: a ping, and nothing else
       weigh.stop(true); st.held = true; st.t = -0.6; player.locked = true; hud.clock(''); hud.tip('', 0.01);
       st.heldCam = heldCamera();
-      play.cinema = { pos: clearOfPeople(st.heldCam.pos), look: st.heldCam.look };
+      play.cinema = { pos: clearOfPeople(st.heldCam.pos), look: st.heldCam.look, ease: 0.4 };
     }
     if (phase === 'live') {
       weigh.stop(); st.held = false;
@@ -530,7 +530,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (st.phase === 'held') {
       const t0 = st.t; st.t += dt; const t = Math.min(st.t, T.crack - 0.05);
       cues(t0, t); pose(t);
-      play.cinema = { pos: clearOfPeople(st.heldCam.pos), look: st.heldCam.look };   // the held shot stays put; anyone who drifts into its lens is kept out
+      play.cinema = { pos: clearOfPeople(st.heldCam.pos), look: st.heldCam.look, ease: 0.4 };   // the held shot stays put; anyone who drifts into its lens is kept out
       if (st.t > 2.6) enter('done');
       return;
     }
@@ -731,11 +731,12 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       hud.clock(`11:${String(10 + Math.floor(clock / 60)).padStart(2, '0')}:${String(clock % 60).padStart(2, '0')} PM`);
       }
     if (st.phase === 'premo' || st.phase === 'live' || st.phase === 'won') {
-      const a = reduced.matches ? 0 : shake(st.t);
+      // in play the camera shakes only once the power has dropped; the vision keeps every jolt
+      const a = reduced.matches || (st.phase !== 'premo' && st.t < T.power) ? 0 : shake(st.t);
       if (a > 0) { camera.position.x += Math.sin(time * 71) * a; camera.position.y += Math.cos(time * 83) * a * 0.7; camera.rotation.z += Math.sin(time * 47) * a * 0.15; }
     }
     if (st.phase === 'won' || (st.phase === 'done' && !st.held)) {   // from the doorway, the span goes
-      play.cinema = { pos: [doorX + 0.9, 1.62, 0.55], look: [-1.5, 0.6 - 0.3 * span01(st.t, T.bearing, T.end), 0] };
+      play.cinema = { pos: [doorX + 0.9, 1.62, 0.55], look: [-1.5, 0.6 - 0.3 * span01(st.t, T.bearing, T.end), 0], ease: 0.35 };   // eased in from the run, then held while they talk
       if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
     }
   }

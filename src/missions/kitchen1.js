@@ -362,7 +362,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     const hand = handAt(tmp), tgt = targetPoint(a.id, new THREE.Vector3());
     const mid = hand.clone().lerp(tgt, 0.5);
     const r = (1.6 + hand.distanceTo(tgt) * 0.6) * a.orbit.zoom, yaw = a.base + Math.PI + a.orbit.yaw, pitch = 0.42 + a.orbit.pitch;
-    return { pos: [mid.x + r * Math.cos(pitch) * Math.sin(yaw), mid.y + r * Math.sin(pitch), mid.z + r * Math.cos(pitch) * Math.cos(yaw)], look: mid.toArray() };
+    return { pos: [mid.x + r * Math.cos(pitch) * Math.sin(yaw), mid.y + r * Math.sin(pitch), mid.z + r * Math.cos(pitch) * Math.cos(yaw)], look: mid.toArray(), ease: 0.18 };
   }
   renderer.domElement.addEventListener('wheel', (e) => { if (st.aim) st.aim.orbit.zoom = Math.max(0.5, Math.min(1.8, st.aim.orbit.zoom * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: true });
   renderer.domElement.addEventListener('mousedown', (e) => { if (st.aim && e.button === 2) { say('aim off'); endAim(); } });

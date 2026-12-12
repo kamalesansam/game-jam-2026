@@ -7,6 +7,8 @@ import { loadPerson } from './engine/people.js';
 import { initOzz } from './engine/ozz.js';
 import { makeLoose } from './engine/loose.js';
 
+const easePos = new THREE.Vector3(), easeLook = new THREE.Vector3(), tmpA = new THREE.Vector3();
+let eased = false;   // the eased camera has a place to come from (a fixed shot was showing last frame)
 const STEP = 1 / 60;   // the world advances in fixed steps, so a chain takes the same time on every machine
 
 // Walking around a room as one of the leads. The mission logic sits on top of this.
@@ -72,8 +74,22 @@ export async function makePlay({ canvas, camera, room, scene }) {
         input.endFrame();
       }
       if (this.cinema) {   // a fixed shot, for the card and the premonition
-        camera.position.fromArray(this.cinema.pos); camera.lookAt(this.cinema.look[0], this.cinema.look[1], this.cinema.look[2]);
-      } else follow.update(dt, player.pos, player.ch);
+        const c = this.cinema;
+        // ease: seconds. A shot that asks for it glides there with smooth damping (frame-rate independent) instead of
+        // jumping; one without it cuts, as a film does
+        if (c.ease && !eased) {   // from the follow camera: start where it is, looking where it looks
+          const far = camera.position.distanceTo(tmpA.fromArray(c.look));
+          easePos.copy(camera.position); camera.getWorldDirection(tmpA);
+          easeLook.copy(camera.position).addScaledVector(tmpA, far);
+          eased = true;
+        }
+        if (c.ease) {
+          const k = 1 - Math.exp(-Math.min(dt, 0.1) / c.ease);
+          easePos.lerp(tmpA.fromArray(c.pos), k); easeLook.lerp(tmpA.fromArray(c.look), k);
+        } else { easePos.fromArray(c.pos); easeLook.fromArray(c.look); }
+        eased = true;
+        camera.position.copy(easePos); camera.lookAt(easeLook);
+      } else { eased = false; follow.update(dt, player.pos, player.ch); }
       return n;
     },
     // test hooks
