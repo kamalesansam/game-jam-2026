@@ -589,6 +589,14 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (theirs) { const mine = theirs === 'lever' ? 'breaker' : 'lever'; return { text: TEXT.coopGo(knots[theirs].where, knots[mine].where), mine }; }
       return { text: TEXT.coopSplit, mine: 'both' };
     }
+    // the skillet is back from the edge, so the lever cannot go: the one knot left is the breaker, and it is yours to cut
+    // (the partner only cuts after you do, and the lever is no longer a cut: sent to the breaker they stood by as it blew)
+    if (saves.skilletOut) {
+      const mine = 'breaker';
+      if (live && st.cut[mine] !== null) return { text: TEXT.stepCut, mine };
+      if (!inReach(player, mine)) return { text: TEXT.stepWalk(knots[mine].where), mine };
+      return { text: live ? TEXT.stepNow : TEXT.stepWait, mine };
+    }
     const sent = errand.knot;
     if (!sent) return { text: TEXT.stepSend, mine: null };
     const mine = sent === 'breaker' ? 'lever' : 'breaker';
