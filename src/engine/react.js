@@ -19,7 +19,15 @@ import { sound } from './sound.js';
 
 const WOMEN = new Set(['tanu', 'grace', 'claire', 'stranger_cleaner', 'stranger_office', 'crowd_woman']);
 const VOICED = { scream: 'scream', gasp: 'gasp' };
-const voiceOf = (id) => (id === 'kid' ? 'k' : WOMEN.has(id) ? 'f' : 'm');
+// how many recordings there are of each (public/sfx/<kind>_<f|m>_<n>.mp3, tools/sfx/voices.py). Each person keeps one
+// voice: the same scream every time, a different one from the person beside them. The boy has none.
+const TAKES = { scream_f: 3, scream_m: 2, gasp_f: 1, gasp_m: 2 };
+function voiceOf(kind, id = '') {
+  if (id === 'kid') return null;
+  const key = `${kind}_${WOMEN.has(id) ? 'f' : 'm'}`;
+  let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `${key}_${1 + (h % TAKES[key])}`;
+}
 
 const live = new Set(), spoke = new WeakMap();
 let stepped = false, raf = 0, last = 0;
@@ -43,7 +51,8 @@ export function react(actor, how = 'scream', { voice = true, seconds, amount = 1
   // one cry at a time from one person
   if (voice && VOICED[how] && actor && actor.root) {
     const now = performance.now();
-    if (now - (spoke.get(actor.root) || -1e9) > 1500) { spoke.set(actor.root, now); sound.play(`${VOICED[how]}_${voiceOf(actor.id)}`); }
+    const take = voiceOf(VOICED[how], actor.id);
+    if (take && now - (spoke.get(actor.root) || -1e9) > 1500) { spoke.set(actor.root, now); sound.play(take); }
   }
   return face;
 }
