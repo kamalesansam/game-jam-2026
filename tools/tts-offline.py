@@ -42,6 +42,9 @@ VOICE = {
     'stranger_brace': 'am_adam',    # Ravi
     'stranger_rail': 'bm_daniel',   # Joseph
     'stranger_rib': 'af_river',     # Ana
+    'stranger_office': 'af_nicole', # Mira, an office worker in her 30s
+    'stranger_cleaner': 'bf_emma',  # Ruth, an older night cleaner
+    'driver': 'am_eric',            # the delivery driver, tired
 }
 RELEASE = 'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/'
 MODEL_FILES = {
