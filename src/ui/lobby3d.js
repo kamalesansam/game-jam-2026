@@ -103,7 +103,21 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
 
   function makePerson(gltf) {
     const model = gltf.scene;
-    model.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = false; m.layers.enable(SHADOW_LAYER); } });
+    model.traverse((m) => {
+      if (!m.isMesh) return;
+      m.frustumCulled = false; m.castShadow = false; m.layers.enable(SHADOW_LAYER);
+      // Tanu's hair shades the head under it through her vertex colours (tools/glb/lobby_tanu_window.py; her material is
+      // the one with a cut-out). A material puts vertex colour on its base colour only, which leaves the highlights lit:
+      // here it dims everything the lights give, so the warm rim no longer glints on skin that sits deep in her hair.
+      if (m.geometry.attributes.color && m.material.alphaTest > 0 && !m.material.userData.hairShade) {
+        m.material.userData.hairShade = true;
+        m.material.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\n\tgl_FragColor.rgb *= vColor.rgb;\n#endif');
+        };
+        m.material.customProgramCacheKey = () => 'lobby-hair-shade';
+        m.material.needsUpdate = true;
+      }
+    });
     const root = new THREE.Group();
     root.add(model);
     root.position.copy(LEAD);
