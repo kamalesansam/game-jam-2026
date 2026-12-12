@@ -229,7 +229,9 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   }
   let graceU = 0, graceWant = 0;
   function stepGrace(dt, live) {
-    graceWant += dt;
+    // in the tower her round keeps the round's time, so she is twelve seconds in when the bead lets go, however long
+    // the leads were on other floors
+    if (tower && !live && st.phase === 'read') graceWant = 12 - tower.left(); else graceWant += dt;
     gracePos(graceU + 0.25, tmp);
     const blocked = !live && [player, partner].some((a) => Math.hypot(a.pos.x - tmp.x, a.pos.z - tmp.z) < 0.62 && Math.hypot(a.pos.x - grace.pos.x, a.pos.z - grace.pos.z) < 0.9);
     if (!blocked) graceU = Math.min(graceWant, graceU + dt * (graceU < graceWant - 0.05 ? 1.7 : 1));
@@ -421,6 +423,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     arrive() {
       player.teleport(s.start_a[0], s.start_a[2], Math.PI); partner.teleport(s.start_b[0], s.start_b[2], Math.PI);
       errand.path = []; errand.knot = null; marker.visible = false; player.locked = false;
+      if (tower && st.phase === 'read') { graceU = graceWant = 12 - tower.left(); gracePos(graceU, tmp); grace.teleport(tmp.x, tmp.z); }   // where her round has taken her meanwhile
       play.follow.yaw = Math.atan2(isl.x - s.start_a[0], isl.z - s.start_a[2]); play.follow.pitch = -0.08;
     },
     start() {

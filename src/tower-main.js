@@ -12,6 +12,7 @@ import { makeCinema } from './cinema/cinema.js';
 import { kitchenPremonition } from './cinema/premo-kitchen.js';
 import { portraitOf } from './ui/deathcard.js';
 import { sound } from './engine/sound.js';
+import { captions } from './story/captions.js';
 import { ROUND, FLOORS, PANEL, rideOf } from './tower/floors.js';
 import { makeTowerUi, makeLiftSound } from './tower/ui.js';
 
@@ -162,6 +163,8 @@ function stage(withGrace) {
   g.root.visible = withGrace;
   if (withGrace) g.teleport(mat[0], mat[2]);
 }
+// the words under a film carry a tag (src/story/captions.js): the level's films are premonitions, these are not
+function tag(text) { captions.show(''); const el = document.querySelector('#premo-cap .tag'); if (el) { el.textContent = text; el.hidden = !text; } }
 async function film(shots, opts = {}) {
   mode = 'film'; ui.film(true);
   await post.film.play(cinema, shots, { ...opts, reduced: () => !!mission.st.calm });
@@ -171,8 +174,8 @@ async function film(shots, opts = {}) {
 function hintShots() {
   const T = mission.T, frag = (id, s) => ({ frag: id, caption: '', lens: 85, fstop: 2, ...s });
   return [
-    frag('copper', { dur: 1.3, chain: [T.breaker + 0.35, T.peg - 0.25], cam: { pos: [1.0, 2.45, 1.25], look: [0.1, 2.72, 0.25] }, to: { pos: [0.92, 2.45, 1.3], look: [0.1, 2.72, 0.25] }, sounds: ['slide'] }),
-    frag('hum', { dur: 1.1, chain: [T.surge + 0.15, T.surge + 0.95], cam: { pos: [1.6, 1.5, 2.95], look: [1.95, 1.45, 3.85] }, sounds: ['surge'] }),
+    frag('copper', { dur: 1.3, chain: [T.breaker + 0.35, T.peg - 0.25], cam: { pos: [1.75, 1.95, 1.55], look: [0.66, 2.2, 0.5] }, to: { pos: [1.68, 1.95, 1.6], look: [0.66, 2.2, 0.5] }, sounds: ['slide'] }),
+    frag('hum', { dur: 1.1, lens: 50, chain: [T.surge + 0.15, T.surge + 0.95], cam: { pos: [2.5, 1.55, 2.8], look: [1.95, 1.47, 3.78] }, sounds: ['surge'] }),
     frag('steam', { dur: 1.1, chain: [T.lever + 0.05, T.lever + 0.7], cam: { pos: [0.75, 1.4, 1.55], look: [1.45, 1.3, 0.65] }, sounds: ['steam'] }),
     frag('bead', { dur: 1.5, chain: [0.1, 0.5], cam: { pos: [-0.2, 2.85, 1.4], look: [-0.85, 3.3, 0.47] }, to: { pos: [-0.25, 2.88, 1.32], look: [-0.85, 3.3, 0.47] } }),
     { caption: '', card: { name: '', line: '11:14 PM', len: 'film', seed: 31, portrait: null } },
@@ -192,7 +195,8 @@ async function playHint() {
 async function failFilm() {
   stage(true);
   const shots = kitchenPremonition({ mission, renderer }).slice(0, -1);
-  shots[0] = { ...shots[0], caption: '11:14 PM. Floor 15, the cafe kitchen.' };
+  tag('11:14 PM');
+  shots[0] = { ...shots[0], caption: 'Floor 15, the cafe kitchen.' };
   shots[1] = { ...shots[1], caption: '' };
   const last = shots[shots.length - 1];
   shots[shots.length - 1] = { ...last, card: { ...last.card, line: 'Floor 15, 11:14 PM' } };
@@ -210,11 +214,12 @@ async function cardFilm() {
 // the strip was dead and the leads were somewhere else: the drop falls, lands, and Grace goes on wiping the counter
 async function savedFilm() {
   stage(true);
+  tag('11:14 PM');
   const T = mission.T, g = mission.grace, bead = cur.room.props.bead, dead = T.strip - 0.001;
   g.facing = Math.atan2(0.2 - g.pos.x, 0.3 - g.pos.z); g.root.rotation.y = g.facing;
   g.busy = true; g.play('reach'); if (g.current) g.current.timeScale = 0.45;
   const shots = [
-    { caption: '11:14 PM. Floor 15, the cafe kitchen.', dur: 1.1, lens: 50, chain: [0.1, 0.45], cam: { pos: [-0.2, 2.85, 1.4], look: [-0.85, 3.3, 0.47] }, to: { pos: [-0.25, 2.88, 1.32], look: [-0.85, 3.3, 0.47] } },
+    { caption: 'Floor 15, the cafe kitchen.', dur: 1.1, lens: 50, chain: [0.1, 0.45], cam: { pos: [-0.2, 2.85, 1.4], look: [-0.85, 3.3, 0.47] }, to: { pos: [-0.25, 2.88, 1.32], look: [-0.85, 3.3, 0.47] } },
     { dur: 1.3, lens: 24, chain: [T.strip - 0.7, dead], cam: { pos: [-0.15, 1.12, 1.4], look: [-0.85, 2.0, 0.45] }, to: { pos: [-0.15, 1.1, 1.4], look: [-0.85, 1.4, 0.45] }, sounds: ['drop'] },
     { dur: 1.5, lens: 35, chain: [dead, dead], cam: { pos: [0.4, 1.6, 1.6], look: [-0.8, 1.0, 0.45] }, sounds: ['drop'] },
     { caption: 'The drop fell on a dead strip.', dur: 2.6, lens: 50, chain: [dead, dead], cam: { pos: [0.95, 1.6, 0.45], look: [0.35, 1.5, -0.87] }, to: { pos: [0.85, 1.6, 0.35], look: [0.35, 1.5, -0.87] } },
@@ -237,7 +242,7 @@ function newRound() {
   mission.hud.show(false);
   renderer.toneMappingExposure = cur.exposure;
   sound.quiet();
-  ui.say(null); ui.floor(null);
+  ui.say(null); ui.floor(null); ui.clock(round.left);
   openPanel(true);
   ui.lift.line(round.n === 1 ? 'W and S choose a floor. E takes you there.' : 'It has not happened yet. It is 11:11 again.');
 }
@@ -245,7 +250,7 @@ function missed() { round.misses += 1; newRound(); }
 function end() {
   mode = 'end'; hold = true;
   mission.hud.show(false);
-  ui.dot(null); ui.tip('');
+  ui.dot(null); ui.tip(''); ui.floor(15);
   ui.say('Grace is alive.', 'She will never know why. Press R to play the round again, or M for the menu.', false);
 }
 // 11:14:00 PM
@@ -327,7 +332,7 @@ function aim() {
   const test = (at, size, reach, what) => {
     if (Math.hypot(at[0] - p.x, at[2] - p.z) > reach) return;
     v.fromArray(at).sub(camera.position); const d = v.length(); v.divideScalar(d);
-    const a = Math.acos(Math.min(1, v.dot(fwd))), lim = Math.min(0.3, Math.max(0.07, Math.atan(size * 0.75 / d)));
+    const a = Math.acos(Math.min(1, v.dot(fwd))), lim = Math.min(0.3, Math.max(0.11, Math.atan(size * 0.75 / d)));
     if (a / lim < bestK) { bestK = a / lim; best = what; }
   };
   for (const th of cur.cfg.things) test(th.at, th.size, 3.2 + th.size, { thing: th });
@@ -499,6 +504,14 @@ beginEl.addEventListener('click', begin);
 window.__game = {
   renderer, camera, post, cinema, floors, round, book, ui, mission, told,
   get mode() { return mode; }, get floor() { return cur ? cur.id : null; }, get target() { return target; }, get paused() { return paused; },
-  begin, go: enterFloor, ride: startRide, inspect: (id) => inspect(cur.cfg.things.find((th) => th.id === id)), endInspect, use, notes, newRound,
+  begin, playHint, go: enterFloor, ride: startRide, inspect: (id) => inspect(cur.cfg.things.find((th) => th.id === id)), endInspect, use, notes, newRound,
   set left(s) { round.left = s; },
+  // turn the view so the dot sits on a point [x, y, z] (the camera looks along the line from the lead's shoulder)
+  face(at) {
+    const fo = cur.play.follow, p = cur.play.player.pos;
+    for (let i = 0; i < 4; i++) {
+      const px = p.x - Math.cos(fo.yaw) * fo.shoulder, pz = p.z + Math.sin(fo.yaw) * fo.shoulder, dx = at[0] - px, dy = at[1] - (p.y + fo.height), dz = at[2] - pz;
+      fo.yaw = Math.atan2(dx, dz); fo.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+    }
+  },
 };
