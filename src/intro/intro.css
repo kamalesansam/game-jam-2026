@@ -20,7 +20,7 @@
 :root {
   --intro-ground: #14151a; /* the sheet: --dark in src/style.css */
   --intro-ink: #ece7dd; /* the outline and the letters: --page in src/style.css */
-  --intro-glow: #d8392b; /* the light round them: --accent in src/style.css, the thread's red */
+  --intro-glow: #ece7dd; /* the light round them: --page again. The name is drawn in the menu's own two colours, page on dark */
   /* If the script never arrives, the cover lifts by itself after this long. */
   --intro-wait: 4s;
 }

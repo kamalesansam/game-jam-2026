@@ -1,10 +1,11 @@
 """Builds the intro's pictures (public/intro) from the cut-outs and the backdrops.
 
 Inputs, none of them in git (assets-src is ignored):
-  CUT   the cut-out stickers as PNGs with alpha (ChatGPT sheets split by tools/intro/split.py,
-        and the HAIRLINE pack's prop studies with the background taken off by rembg)
+  CUT   the cut-out stickers as PNGs with alpha: the Gemini sheets (people.py for the leads and the falling things,
+        fx.py for the effects on black), the ChatGPT sheets (split.py), the HAIRLINE pack's prop studies with the
+        background taken off by rembg (cut_pack.py), and the glass cut from the pane (derive.py)
   MAPS  the HAIRLINE reference pack's Maps folder (environment views)
-Run: python3 tools/intro/build.py <CUT> <MAPS>   (cut_pack.py makes the pack's cut-outs, split.py the ChatGPT ones)
+Run: python3 tools/intro/build.py <CUT> <MAPS>, then python3 tools/intro/stage.py to set the scenes (src/intro/worlds.js)
 """
 import sys, os
 import numpy as np
@@ -18,9 +19,15 @@ def save(im, name, q=86):
     im.save(os.path.join(OUT, name + '.webp'), quality=q, method=6)
     print(name, im.size, os.path.getsize(os.path.join(OUT, name + '.webp')) // 1024, 'kB')
 
-def sticker(name, out=None, max_side=1000, fade_bottom=0.0, dim=1.0, q=86):
+def sticker(name, out=None, max_side=1000, fade_bottom=0.0, dim=1.0, q=86, square=False):
     im = Image.open(os.path.join(CUT, name + '.png')).convert('RGBA')
     im = im.crop(im.getbbox())
+    if square and im.height > im.width:
+        # the engine keeps a picture only as large as its width on screen needs; a tall thin one (a pin) would be kept
+        # far too small, so it stands in the middle of a square, see-through canvas
+        wide = Image.new('RGBA', (im.height, im.height), (0, 0, 0, 0))
+        wide.paste(im, ((im.height - im.width) // 2, 0))
+        im = wide
     if max(im.size) > max_side:
         s = max_side / max(im.size)
         im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
@@ -55,24 +62,29 @@ def near(src, out, feather=0.12, dark=0.9):
     al = (np.outer(fy, fx) ** 1.2) * 255
     save(Image.fromarray(np.dstack([a.clip(0, 255), al]).astype(np.uint8), 'RGBA'), out, q=82)
 
-for n in ('sam-1', 'tanu-1', 'sam-2', 'tanu-2'):
-    sticker(n)
-for n in ('sam-3', 'tanu-3'):
-    sticker(n, fade_bottom=0.16)
+# the two leads, made with Gemini from the reference sheet (tools/intro/people.py cuts them out): thrown back together on
+# the skywalk; Sam diving for Tanu as she recoils in the kitchen; Tanu diving for Sam as he ducks in the gym
+for n in ('sam-fall', 'tanu-fall', 'sam-dive', 'tanu-recoil', 'sam-duck', 'tanu-dive'):
+    sticker(n, q=88)
 sticker('glass'); sticker('lift')
-# props: the ChatGPT sheet, then the HAIRLINE pack's studies for each room
-for n in ('umbrella', 'sign', 'bolts', 'pebble', 'spool', 'tangle', 'cable', 'scissors',
+# what is coming down in each scene (Gemini), and props: the ChatGPT sheet, then the HAIRLINE pack's studies for each room
+for n in ('rack-falling', 'rail-falling', 'lamp-torn',
+          'umbrella', 'sign', 'bolts', 'pebble', 'spool', 'tangle',
           # skywalk
-          'arch', 'glazing-bay', 'facade', 'linear-lamp', 'handrail', 'floor-pane',
-          'threshold-drain', 'west-threshold', 'skywalk-gasket', 'bolt-cover', 'rock',
+          'arch', 'linear-lamp', 'handrail', 'bolt-cover',
           # kitchen
-          'hood', 'bistro-shutter', 'alley-door', 'rack', 'espresso-machine', 'toaster', 'copper-pot', 'skillet',
-          'power-strip', 'iced-glass', 'spice-jar', 'cutting-board', 'steel-tray', 'closed-roll', 'rack-peg',
-          'steam-pipe', 'steam-lever', 'island',
+          'rack', 'espresso-machine', 'toaster', 'copper-pot', 'skillet', 'power-strip', 'iced-glass', 'spice-jar',
+          'steel-tray', 'closed-roll', 'steam-pipe', 'island',
           # gym
-          'exit-light', 'ring-light', 'weight-stack', 'treadmill', 'spot-rail', 'platform', 'barbell', 'dumbbell-rack',
-          'medicine-ball', 'shaker', 'flask', 'collar', 'cotter-pin', 'phone', 'speaker', 'speed-paddle', 'rubber-tile'):
+          'weight-stack', 'treadmill', 'spot-rail', 'platform', 'barbell', 'medicine-ball', 'shaker', 'flask', 'collar', 'phone'):
     sticker(n, max_side=520, q=82)
+for n in ('cotter-pin', 'rack-peg'):
+    sticker(n, max_side=520, q=82, square=True)
+# sparks, steam, breaking glass and water, photographed on black (tools/intro/fx.py), and glass cut from the pane (derive.py)
+for n in ('fx-sparks', 'fx-steam', 'fx-glass', 'fx-water'):
+    sticker(n, max_side=640, q=80)
+for n in ('shard-1', 'shard-2', 'shard-3', 'shard-4', 'shard-6', 'shard-7', 'shard-8'):
+    sticker(n, max_side=320, q=84)
 backdrop('00 Glass Skywalk/07 - Environment view 4.png', 'skywalk')
 backdrop('01 Midnight Kitchen/08 - Environment view 5.png', 'kitchen')
 # far behind gym-near and out of focus, so the room is not seen twice
