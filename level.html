@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>By a Thread</title>
+    <meta name="description" content="Levels 3 to 5 of By a Thread: the gym, the car park and the studio." />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="stage" aria-label="The level" data-level></canvas>
+    <div id="hud">
+      <p id="hud-title">By a Thread</p>
+      <p id="hud-view"></p>
+      <p id="hud-stats"></p>
+    </div>
+    <p id="press" hidden>Press Enter or click to begin.</p>
+    <style>
+      #press { position: fixed; left: 0; right: 0; bottom: calc(var(--s6, 48px) + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-family: var(--font-ui); font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--page); pointer-events: none; z-index: 5; }
+      #press[hidden] { display: none; }
+    </style>
+    <p id="small" hidden>By a Thread needs a window at least 900 pixels wide. Make this one wider, or open it on a laptop.</p>
+    <script type="module" src="/src/level-main.js"></script>
+  </body>
+</html>

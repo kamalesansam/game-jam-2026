@@ -1,0 +1,117 @@
+import * as THREE from 'three';
+import { makePost } from './engine/post.js';
+import { loadRoom } from './engine/room.js';
+import { addRoomFx, roomLook } from './rooms/fx.js';
+import { makePlay } from './play.js';
+import { makeCinema } from './cinema/cinema.js';
+import { sound } from './engine/sound.js';
+import { makeChainLevel } from './levels/chainlevel.js';
+
+// Levels 3 to 5 on one page: /level.html?room=gym | carpark | studio.
+// ?play starts at once (the menu's Begin and the end of the level before use it). ?nofilm skips the vision.
+const LEVELS = { gym: () => import('./levels/gym3.js'), carpark: () => import('./levels/carpark4.js'), studio: () => import('./levels/studio5.js') };
+const q = new URLSearchParams(location.search);
+const name = LEVELS[q.get('room')] ? q.get('room') : 'gym';
+const cfg = (await LEVELS[name]()).default;
+document.title = `By a Thread: level ${cfg.id}, ${cfg.place}`;
+
+const canvas = document.getElementById('stage');
+const hudView = document.getElementById('hud-view'), hudStats = document.getElementById('hud-stats');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x04060a);
+scene.fog = new THREE.FogExp2(0x15110e, 0.06);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 120);
+
+hudView.textContent = `Loading ${cfg.place}.`;
+let loadTotal = 4;
+const loadStep = (done, label) => window.dispatchEvent(new CustomEvent('bat:load', { detail: { done, total: loadTotal, label } }));
+const room = await loadRoom(name, renderer, (n, total) => { hudStats.textContent = `${n} of ${total} models`; loadTotal = total + 3; loadStep(n, `Loading ${cfg.place}`); });
+roomLook(room, { renderer, scene });
+const fx = addRoomFx(room);
+scene.add(room.group);
+renderer.shadowMap.needsUpdate = true;
+// where the leads stand at the start: the level says, so a room without spots still works
+room.data.spots = { ...(room.data.spots || {}), start_a: [cfg.start.a[0], 0, cfg.start.a[1]], start_b: [cfg.start.b[0], 0, cfg.start.b[1]] };
+if (cfg.colliders) room.data.colliders.push(...cfg.colliders);
+
+const post = makePost(renderer, scene, camera, cfg.post || {});
+const cinema = makeCinema({ camera, canvas });
+function resize() {
+  const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio, 1.25);
+  renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); post.setSize(w, h, dpr);
+  camera.aspect = w / h; camera.updateProjectionMatrix(); cinema.resize();
+}
+addEventListener('resize', resize); resize();
+
+loadStep(loadTotal - 3, 'Waking the people');
+const play = await makePlay({ canvas, camera, room, scene });
+loadStep(loadTotal - 2, 'Setting the chain');
+const level = await makeChainLevel({ cfg, room, play, scene, camera, renderer, cinema });
+loadStep(loadTotal - 1, 'Almost there');
+// a soft fill riding with the camera, the way a crew lights faces in a dark room; it reaches only a few metres
+const fill = new THREE.PointLight(0xdfe6ff, 1.4, 4.5, 2); scene.add(fill);
+
+// the waiting view, before Enter
+const wait = room.cameras.hero || Object.values(room.cameras)[0];
+camera.position.fromArray(wait.pos); camera.lookAt(...wait.look); camera.fov = wait.fov; camera.updateProjectionMatrix();
+
+let begun = false;
+function begin() {
+  if (begun) return; begun = true;
+  document.getElementById('press').hidden = true;
+  hudView.textContent = ''; hudStats.hidden = !q.has('stats'); document.getElementById('hud-title').hidden = true;
+  sound.unlock();
+  play.start(); camera.fov = 55; camera.updateProjectionMatrix();
+  room.group.traverse((m) => { if (m.isMesh && !m.userData.keepShadow) m.castShadow = false; });   // the light is baked in: only people and loose things cast live shadows
+  renderer.shadowMap.autoUpdate = true;
+  play.input.lock();
+  level.start({ film: !q.has('nofilm') });
+}
+play.input.onLockLost = () => { if (play.active && !level.st.skill) level.pause(true); };
+addEventListener('blur', () => { if (play.active) level.pause(true); });
+addEventListener('keydown', (e) => {
+  if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); return; }
+  if (!begun) { if (e.key === 'Enter') begin(); return; }
+  if (cinema.active) { if (e.key === 'Escape' || e.code === 'Space') cinema.skip(); return; }
+  const st = level.st;
+  if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { const on = !st.paused; level.pause(on); if (!on) play.input.lock(); return; }
+  if (st.paused && (e.key === 'r' || e.key === 'R')) { level.restart(); play.input.lock(); return; }
+  if ((st.paused || st.phase === 'done' || st.phase === 'miss') && (e.key === 'm' || e.key === 'M')) { location.assign('/'); return; }
+  if (st.phase === 'done' && e.key === 'Enter' && cfg.next) location.assign(cfg.next);
+});
+canvas.addEventListener('click', () => { if (!begun) return begin(); if (!play.active) return; if (level.st.paused) level.pause(false); play.input.lock(); });
+
+function applySettings(v) {
+  v = { master: 80, effects: 80, sensitivity: 50, reducedMotion: false, ...(v || {}) };
+  sound.volume((v.master / 100) * (v.effects / 100) * 0.9);
+  play.follow.sens = 0.0008 + (v.sensitivity / 100) * 0.0032;
+  level.st.calm = !!v.reducedMotion;
+}
+addEventListener('bat:settings', (e) => applySettings(e.detail));
+try { applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null')); } catch { applySettings(null); }
+
+const clock = new THREE.Clock();
+let frames = 0, acc = 0;
+renderer.info.autoReset = false;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  fx.tick(t, camera);
+  if (cinema.active) { cinema.tick(dt); for (const a of play.actors) a.update(dt); }
+  else if (play.active) play.update(dt);
+  level.frame(dt, t);
+  fill.position.copy(camera.position).add(new THREE.Vector3(0, 0.25, 0));
+  renderer.info.reset();
+  post.render(t);
+  frames += 1; acc += dt;
+  if (acc >= 0.5) {
+    const info = renderer.info.render;
+    hudStats.textContent = `${Math.round(frames / acc)} fps. ${info.triangles.toLocaleString('en')} triangles. ${info.calls} draw calls.`;
+    frames = 0; acc = 0;
+  }
+});
+
+window.__game = { scene, renderer, camera, room, post, play, level, mission: level, cinema, begin };
+loadStep(loadTotal, 'Ready');
+if (q.has('play')) begin(); else document.getElementById('press').hidden = false;

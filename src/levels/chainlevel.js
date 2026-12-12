@@ -1,0 +1,396 @@
+import * as THREE from 'three';
+import { Actor } from '../engine/actor.js';
+import { loadPerson } from '../engine/people.js';
+import { makeHud } from '../missions/hud.js';
+import { sound } from '../engine/sound.js';
+import { coins } from '../story/coins.js';
+import { makeTalk } from '../story/talk.js';
+import { captions } from '../story/captions.js';
+import { portraitOf } from '../ui/deathcard.js';
+import { makeBursts } from './bursts.js';
+import '../story/story.css';
+import './levels.css';
+
+// One level of the night after the kitchen: the gym, the car park, the studio. Each is the same shape, and each level
+// file (gym3.js, carpark4.js, studio5.js) fills it in:
+//   1. the vision: the seer sees the whole chain, with captions saying what each link is
+//   2. the card: the time and the place
+//   3. the planning time: walk the room and do the small things that break the chain (+20 coins each).
+//      An object to carry, an action at a switch, a word to the person, and the level's own skill: a small thing
+//      done well that sets off something big (a swing built from small pushes, a lever, a rolling coaster steered).
+//   4. the night plays out in real time, with what you did in it. Saved: +50 coins, on to the next level.
+//      Not saved: the slow motion and the red card, then back to the planning time.
+//
+// A level file exports { id, room, person, name, start, card, tasks, talk, say, text, make(room, kit) }.
+// make() returns { T, pose(t, cut), film, live(cut), events, skills }:
+//   cut      { root, a, b, away, moved: Set of carried props }: what the player broke before the night ran
+//   film     the vision's shots (src/cinema/cinema.js), posed with nothing cut
+//   live     the shots of the night as it really plays, given what was cut
+//   events   [[t, (cut, kit) => {}]]: sparks, dust and sounds fired once when the chain clock passes t
+//   skills   { taskId: { enter(ctx), update(dt, ctx) -> 'won' | 'quit' | null, exit(ctx), reset(), frame?(dt, time, on), walk? } }
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const KEYS = 'W A S D to move. Mouse to look. E uses, carries and talks. 1 2 3 answer. Enter lets the night run.';
+
+// Pacing: every shot stays up long enough to read its caption at an easy pace, plus a beat, and nothing is rushed.
+const readTime = (text) => (text ? 1.6 + text.split(/\s+/).length / 2.6 : 0);
+const pace = (shots) => shots.map((s) => (s.card ? s : { ...s, dur: Math.max(s.dur * 1.5, readTime(s.caption)) }));
+export async function makeChainLevel({ cfg, room, play, scene, camera, renderer, cinema }) {
+  const hud = makeHud(camera);
+  const talk = makeTalk(camera);
+  const bursts = makeBursts(room.group);
+  // the level's own small-thing-big-effect game (a skill), with its box of words and gauges, bottom left
+  const skillBox = document.createElement('div'); skillBox.id = 'skill'; skillBox.hidden = true;
+  skillBox.innerHTML = '<p class="name"></p><p class="say"></p><div class="gauges"></div><p class="keys"></p><p class="big"></p>';
+  document.body.appendChild(skillBox);
+  const ui = {
+    show(name, keys) { skillBox.hidden = false; skillBox.querySelector('.name').textContent = name; skillBox.querySelector('.keys').textContent = keys || ''; },
+    say(text) { skillBox.querySelector('.say').textContent = text; },
+    // gauges: [{ label, value 0..1, mark 0..1, good }]
+    gauges(list) {
+      const box = skillBox.querySelector('.gauges');
+      if (box.children.length !== list.length) box.replaceChildren(...list.map(() => { const d = document.createElement('div'); d.className = 'gauge'; d.innerHTML = '<span></span><i><b></b><em></em></i>'; return d; }));
+      list.forEach((g, i) => { const d = box.children[i]; d.querySelector('span').textContent = g.label; d.querySelector('b').style.transform = `scaleX(${Math.max(0, Math.min(1, g.value)).toFixed(3)})`; d.querySelector('em').style.left = `${(g.mark * 100).toFixed(1)}%`; d.classList.toggle('good', !!g.good); });
+    },
+    big(text) { const b = skillBox.querySelector('.big'); b.textContent = text; b.classList.remove('pop'); void b.offsetWidth; if (text) b.classList.add('pop'); },
+    hide() { skillBox.hidden = true; skillBox.querySelector('.gauges').replaceChildren(); ui.big(''); },
+  };
+  let slowUntil = 0;
+  const slow = (seconds, scale = 0.25) => { if (reduced()) return; play.timeScale = scale; slowUntil = performance.now() + seconds * 1000; };
+  // the skill is a fixed point in the room, so it never takes the camera: the mouse still looks around while you play it
+  const skillCtx = () => ({ input: play.input, player, partner, who, play, ui, slow, bursts, sound, hud, camera, reduced: reduced() });
+  const tmp = new THREE.Vector3();
+  const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const reduced = () => media.matches || !!st.calm;
+
+  // ------------------------------------------------------------ people
+  const player = play.player;
+  const mk = async (name, at) => {
+    const a = new Actor(name, play.physics, at[0], at[1]);
+    const p = await loadPerson(name); a.setModel(p.model, p.clips, p.height); a.id = p.id;
+    scene.add(a.root); play.actors.push(a); return a;
+  };
+  const partner = await mk(player.id === 'tanu' ? 'sam' : 'tanu', cfg.start.b);
+  const who = await mk(cfg.person, cfg.at);
+  who.ghost = true;   // the person is set down on their spot, through the furniture they work at
+  const faceAt = Math.atan2(cfg.face[0] - cfg.at[0], cfg.face[1] - cfg.at[1]);
+
+  // ------------------------------------------------------------ the chain
+  const kit = { room, bursts, sound, reduced, scene, camera };
+  const chain = cfg.make(room, kit);
+  const NONE = { root: false, a: false, b: false, away: false, moved: new Set() };
+  let lastT = -1, lastCut = null;
+  function poseAt(t, cut) {
+    // events fire once as the clock passes them going forward (a cut between shots that jumps back re-arms them)
+    if (cut !== lastCut) { lastCut = cut; lastT = t - 0.001; }
+    if (t < lastT) lastT = t - 0.001;
+    for (const [at, fn] of chain.events || []) if (lastT < at && t >= at && t - lastT < 0.75) fn(cut, kit);
+    lastT = t;
+    chain.pose(t, cut);
+  }
+
+  // ------------------------------------------------------------ the small things
+  const tasks = Object.entries(cfg.tasks).map(([id, t]) => ({ id, ...t }));
+  const rest = new Map();
+  for (const t of tasks) if (t.type === 'carry') { const o = room.props[t.prop]; if (o) rest.set(o, { p: o.position.clone(), q: o.quaternion.clone() }); t.o = o; }
+  const ghostOf = (o, at) => {
+    const g = o.clone(true);
+    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.2, 0.6), transparent: true, opacity: 0.3, depthWrite: false, fog: false });
+    g.traverse((x) => { if (x.isMesh) { x.material = m; x.castShadow = false; } });
+    g.position.fromArray(at); g.visible = false; g.userData.mat = m; o.parent.add(g); return g;
+  };
+  for (const t of tasks) if (t.type === 'carry' && t.o) t.ghost = ghostOf(t.o, t.to);
+  const ring = (r = 0.45) => {
+    const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.035, r, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.5, 1.3), transparent: true, opacity: 0.8, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    m.rotation.x = -Math.PI / 2; m.visible = false; room.group.add(m); return m;
+  };
+  for (const t of tasks) { t.ring = ring(); const s = t.stand || t.at || cfg.at; t.ring.position.set(s[0], 0.02, s[2] ?? s[1]); }
+
+  // the list, top right under the coins
+  const panel = document.createElement('div'); panel.id = 'beginnings'; panel.hidden = true;
+  panel.innerHTML = `<h3>Small beginnings</h3><ul></ul><p>${cfg.text.panel}</p>`;
+  document.body.appendChild(panel);
+  const chatBox = document.createElement('div'); chatBox.id = 'choice'; chatBox.hidden = true; document.body.appendChild(chatBox);
+  function drawPanel() {
+    const row = (kind, name, done, coinsText) => {
+      const li = document.createElement('li'); li.className = done ? 'done' : '';
+      const k = document.createElement('em'); k.textContent = kind; li.append(k, name);
+      const sm = document.createElement('small'); sm.textContent = coinsText; li.append(sm); return li;
+    };
+    panel.querySelector('ul').replaceChildren(...tasks.map((t) => row(t.kind, t.name, st.done[t.id], '+20')), row('The rescue', cfg.text.rescue, st.saved, '+50'));
+  }
+
+  // ------------------------------------------------------------ state
+  const st = { skill: null, phase: 'off', t: 0, read: cfg.read || 75, done: {}, paid: {}, carry: null, chat: null, said: null, paused: false, saved: false, savedPaid: false, intro: false, cut: NONE, talkI: 0, awayPath: null, calm: false, log: [] };
+  const say = (e) => st.log.push([+st.t.toFixed(2), st.phase, e]);
+  const flat = (a, b) => Math.hypot(a.x - b[0], a.z - b[2]);
+  const spotOf = (t) => (t.type === 'talk' ? [who.pos.x, 0, who.pos.z] : t.stand || t.at);
+  const near = (t) => flat(player.pos, spotOf(t)) < (t.reach || (t.type === 'talk' ? 1.7 : 1.25));
+  const nearTask = () => tasks.filter((t) => !st.done[t.id] && t.type !== 'carry' && near(t)).sort((x, y) => flat(player.pos, spotOf(x)) - flat(player.pos, spotOf(y)))[0]
+    || tasks.find((t) => t.type === 'carry' && !st.done[t.id] && st.carry !== t.id && t.o && Math.hypot(t.o.position.x - player.pos.x, t.o.position.z - player.pos.z) < 1.1);
+
+  function cutNow() {
+    const cut = { root: false, a: false, b: false, away: false, moved: new Set() };
+    for (const t of tasks) if (st.done[t.id]) { if (t.kills) cut[t.kills] = true; if (t.type === 'carry') cut.moved.add(t.prop); }
+    return cut;
+  }
+  const isSaved = (cut) => cut.root || (cut.a && cut.b) || cut.away;
+
+  function resetWorld() {
+    st.done = {}; st.carry = null; closeChat(); st.saved = false; st.awayPath = null; st.cut = NONE;
+    for (const [o, r] of rest) { o.position.copy(r.p); o.quaternion.copy(r.q); }
+    endSkill(); for (const s of Object.values(chain.skills || {})) s.reset();
+    bursts.clear(); lastT = -1; chain.pose(-1, NONE);
+    if (play.loose) play.loose.reset();
+    for (const a of [player, partner, who]) { a.busy = false; a.locked = false; }
+    hud.result(null); hud.card(null); drawPanel();
+  }
+  function place() {
+    const look = cfg.start.look;
+    player.teleport(cfg.start.a[0], cfg.start.a[1], Math.atan2(look[0] - cfg.start.a[0], look[1] - cfg.start.a[1]));
+    partner.teleport(cfg.start.b[0], cfg.start.b[1], Math.atan2(look[0] - cfg.start.b[0], look[1] - cfg.start.b[1]));
+    who.teleport(cfg.at[0], cfg.at[1], faceAt); who.busy = true; who.play(cfg.clip || 'reach'); if (who.current) who.current.timeScale = 0.45;
+    play.follow.yaw = Math.atan2(look[0] - cfg.start.a[0], look[1] - cfg.start.a[1]); play.follow.pitch = -0.08;
+  }
+
+  // the vision: the chain with nothing cut, then the person's red card, then back to the start of it
+  const card = () => ({ card: { name: cfg.name, line: cfg.cardLine, len: 'level', seed: cfg.id * 7, portrait: () => portrait() } });
+  function portrait() {
+    const f = who.facing; who.facing = 0; who.root.rotation.y = 0; who.root.updateMatrixWorld(true);
+    const img = portraitOf(renderer, who); who.facing = f; who.root.rotation.y = f; return img;
+  }
+  async function vision() {
+    st.phase = 'film'; panel.hidden = true; hud.show(false); talk.show(false);
+    place(); player.root.visible = partner.root.visible = false; lastT = -1;
+    sound.unlock(); await sound.ready(); if (cfg.beds) for (const b of cfg.beds) sound.bed(b, true);
+    await cinema.play(pace([...chain.film, card(), { ...chain.film[1], sounds: ['rewind'], chain: [0, 0], caption: cfg.text.back }]), { pose: (t) => poseAt(t, NONE) });
+    chain.pose(-1, NONE); bursts.clear();
+    player.root.visible = partner.root.visible = true;
+    enter('card');
+  }
+
+  function enter(phase) {
+    st.phase = phase; st.t = 0; st.said = null; say('enter'); hud.tip('', 0.01);
+    if (phase === 'card') { resetWorld(); place(); hud.show(true); hud.card(cfg.card[0], cfg.card[1]); hud.clock(''); play.cinema = { pos: cfg.cardCam.pos, look: cfg.cardCam.look }; }
+    if (phase === 'read') {
+      play.cinema = null; play.input.release(); panel.hidden = false; talk.show(true); coins.show(true);
+      if (!st.intro) { st.intro = true; hud.keys(KEYS, 12); talk.say(cfg.say.intro(player, partner, who), { interrupt: true }); }
+    }
+    if (phase === 'live') runNight();
+    if (phase === 'saved') {
+      sound.play('saved');
+      const pay = !st.savedPaid, plus = pay ? ' +50 coins.' : '';
+      const how = st.cut.root ? 'root' : st.cut.a && st.cut.b ? 'strands' : 'away';
+      hud.result(cfg.text.saved[how][0], cfg.text.saved[how][1] + plus);
+      if (pay) { st.savedPaid = true; coins.add(50, `${cfg.name} saved`); }
+      st.saved = true; drawPanel();
+      try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const list = Array.isArray(v) ? v : []; if (!list.includes(cfg.id)) localStorage.setItem('bat.saved', JSON.stringify([...list, cfg.id])); } catch { /* no storage */ }
+      talk.say(cfg.say.saved[how](player, partner, who), { interrupt: true });
+    }
+    if (phase === 'miss') { sound.play('freeze'); hud.result(cfg.text.miss, 'Press R to try again. Everything you did is undone.'); talk.say(cfg.say.miss(player, partner, who), { interrupt: true }); }
+    if (phase === 'done') { hud.result(null); hud.tip(cfg.next ? 'Press Enter to follow the thread to the next level. M for the menu.' : 'That was the last of them. Press M for the menu.', 1e9); }
+  }
+
+  async function runNight() {
+    if (st.carry) dropCarry();
+    closeChat(); endSkill();
+    st.cut = cutNow(); const cut = st.cut;
+    panel.hidden = true; hud.clock(''); hud.clearLabels(); for (const t of tasks) { t.ring.visible = false; if (t.ghost) t.ghost.visible = false; }
+    talk.show(false); lastT = -1; bursts.clear();
+    if (cut.away) who.teleport(cfg.away[0], cfg.away[1], Math.atan2(cfg.away[0] - cfg.at[0], cfg.away[1] - cfg.at[1]) + Math.PI);
+    const shots = chain.live(cut);
+    const dies = !isSaved(cut);
+    say('night ' + JSON.stringify({ ...cut, moved: [...cut.moved] }));
+    await cinema.play(pace(dies ? [...shots, card()] : shots), { pose: (t) => poseAt(t, cut) });
+    if (st.phase !== 'live') return;
+    talk.show(true);
+    enter(dies ? 'miss' : 'saved');
+  }
+
+  // ------------------------------------------------------------ doing the small things
+  const holdAt = new THREE.Vector3();
+  function stepCarry() {
+    if (!st.carry) return;
+    const t = tasks.find((x) => x.id === st.carry);
+    holdAt.set(player.pos.x + Math.sin(player.facing) * 0.42, 1.0, player.pos.z + Math.cos(player.facing) * 0.42);
+    t.o.position.lerp(holdAt, 0.35); t.o.rotation.y = player.facing;
+  }
+  function dropCarry() {
+    const t = tasks.find((x) => x.id === st.carry); st.carry = null;
+    const r = rest.get(t.o); if (r) t.o.quaternion.copy(r.q);
+    t.o.position.y = t.dropY ?? 0; sound.play('early'); say('drop');
+  }
+  function done(t) {
+    st.done[t.id] = true; drawPanel(); say('done ' + t.id); st.said = null;
+    if (!st.paid[t.id]) { st.paid[t.id] = true; coins.add(20, t.short); }
+    if (t.onDone) t.onDone(kit);
+    const lines = cfg.say[t.id]; if (lines) talk.say(lines(player, partner, who), { interrupt: false });
+  }
+  function interact() {
+    if (st.phase !== 'read' || st.chat || st.skill) return;
+    if (st.carry) {
+      const t = tasks.find((x) => x.id === st.carry);
+      if (Math.hypot(t.o.position.x - t.to[0], t.o.position.z - t.to[2]) < 0.8) {
+        st.carry = null; t.o.position.fromArray(t.to); const r = rest.get(t.o); if (r) t.o.quaternion.copy(r.q);
+        sound.play(t.sound || 'toaster', 0.7); done(t);
+      } else dropCarry();
+      return;
+    }
+    const t = nearTask();
+    if (!t) return;
+    if (t.type === 'carry') { st.carry = t.id; player.play('reach', { once: true }); sound.play(t.sound || 'toaster', 0.4); say('pick ' + t.id); return; }
+    if (t.type === 'press') {
+      player.face(t.at[0], t.at[2], 1); player.play('reach', { once: true }); player.locked = true; player.lockUntil = st.t + 0.6;
+      for (const s of t.sounds || ['switch']) sound.play(s);
+      done(t); return;
+    }
+    if (t.type === 'talk') { openChat(); return; }
+    if (t.type === 'skill') {
+      const sk = chain.skills[t.id];
+      st.skill = { t, sk }; say('skill ' + t.id);
+      player.face(t.at[0], t.at[2], 1); if (!sk.walk) player.locked = true;
+      play.follow.yaw = Math.atan2(t.at[0] - player.pos.x, t.at[2] - player.pos.z); play.follow.pitch = -0.05;   // turn to it; the mouse is free from here
+      talk.stop(); hud.tip('', 0.01);
+      sk.enter(skillCtx());
+    }
+  }
+  function endSkill(won) {
+    if (!st.skill) return;
+    const { t, sk } = st.skill; st.skill = null;
+    sk.exit(skillCtx()); ui.hide(); player.locked = false; play.timeScale = 1; st.said = null;
+    if (won && st.phase === 'read') done(t);
+  }
+  function openChat() {
+    const T = cfg.talk;
+    if (st.done.away) { talk.say([[who, T.after]], { interrupt: true }); return; }
+    const open = T.open[st.talkI % T.open.length]; st.talkI += 1;
+    const bad = T.bad.slice().sort(() => Math.random() - 0.5).slice(0, 2);
+    const options = [[...T.good, true], ...bad.map((b) => [...b, false])].sort(() => Math.random() - 0.5);
+    st.chat = { options };
+    talk.say([[who, open, { secs: 30 }]], { interrupt: true });
+    chatBox.replaceChildren(...options.map(([line], i) => { const p = document.createElement('p'); const k = document.createElement('kbd'); k.textContent = String(i + 1); p.append(k, line); return p; }));
+    chatBox.hidden = false; player.locked = true; sound.play('send');
+    who.busy = false; who.current = null;
+  }
+  function closeChat() { if (!st.chat) return; st.chat = null; chatBox.hidden = true; player.locked = false; if (!st.done.away) { who.busy = true; who.play(cfg.clip || 'reach'); if (who.current) who.current.timeScale = 0.45; } }
+  function answer(i) {
+    const o = st.chat && st.chat.options[i];
+    if (!o) return;
+    const [line, reply, good] = o;
+    closeChat();
+    talk.say([[player, line], [who, reply]], { interrupt: true });
+    if (good) { st.awayPath = cfg.away.slice(); who.busy = false; who.current = null; done(tasks.find((t) => t.type === 'talk')); }
+  }
+
+  // the partner keeps near you, a step behind
+  function stepPartner(dt) {
+    const bx = player.pos.x - Math.sin(player.facing) * 1.1 + Math.cos(player.facing) * 0.6, bz = player.pos.z - Math.cos(player.facing) * 1.1 - Math.sin(player.facing) * 0.6;
+    const dx = bx - partner.pos.x, dz = bz - partner.pos.z, d = Math.hypot(dx, dz);
+    if (d > 1.0) partner.walk(dx / d, dz / d, dt, { cap: Math.max(0.4, d * 1.6) }); else { partner.walk(0, 0, dt); partner.face(player.pos.x, player.pos.z, dt); }
+  }
+  function stepWho(dt) {
+    if (st.chat) { who.glide(who.pos.x, who.pos.z, dt); who.face(player.pos.x, player.pos.z, dt); return; }
+    if (st.awayPath) {
+      const dx = st.awayPath[0] - who.pos.x, dz = st.awayPath[1] - who.pos.z, d = Math.hypot(dx, dz);
+      if (d < 0.05) { who.glide(who.pos.x, who.pos.z, dt); return; }
+      const k = Math.min(1, (1.1 * dt) / d); who.glide(who.pos.x + dx * k, who.pos.z + dz * k, dt);
+      return;
+    }
+    who.glide(cfg.at[0], cfg.at[1], dt); who.facing = faceAt;
+  }
+
+  // ------------------------------------------------------------ the fixed step
+  function step(dt) {
+    if (st.phase === 'off' || st.phase === 'film' || st.paused) return;
+    const input = play.input;
+    st.t += dt;
+    if (player.locked && player.lockUntil && st.t >= player.lockUntil && !st.chat && !st.skill) { player.locked = false; player.lockUntil = 0; }
+    if (st.phase === 'card') {
+      player.locked = true;
+      if (st.t >= 2.8 || input.hit('Space') || input.hit('Enter')) { player.locked = false; hud.card(null); enter('read'); }
+      return;
+    }
+    if (st.phase === 'read') {
+      stepWho(dt); if (!st.skill || st.skill.sk.walk) stepPartner(dt); else partner.walk(0, 0, dt);
+      if (!st.skill && !st.chat) st.read -= dt;
+      hud.clock(st.skill ? '' : Math.max(0, st.read).toFixed(1));
+      if (st.skill) {
+        const r = st.skill.sk.update(dt, skillCtx());
+        if (r === 'won') endSkill(true);
+        else if (input.hit('KeyQ') || r === 'quit') endSkill(false);
+        return;
+      }
+      if (input.hit('KeyE')) interact();
+      if (st.chat) { for (const [i, code] of ['Digit1', 'Digit2', 'Digit3'].entries()) if (input.hit(code)) answer(i); if (Math.hypot(player.pos.x - who.pos.x, player.pos.z - who.pos.z) > 2.6) closeChat(); }
+      stepCarry();
+      if (st.read <= 0 || input.hit('Enter')) enter('live');
+      return;
+    }
+    if (st.phase === 'live') return;
+    if (st.phase === 'saved') { stepWho(dt); stepPartner(dt); if (st.t >= 3.5) enter('done'); return; }
+    if (st.phase === 'miss') { player.locked = true; if (input.hit('KeyR')) { player.locked = false; level.again(); } return; }
+    if (st.phase === 'done') { stepWho(dt); stepPartner(dt); }
+  }
+
+  // what to tell the player now: one instruction at a time
+  function guide() {
+    if (st.skill) return '';
+    if (st.chat) return `Press 1, 2 or 3 to answer ${cfg.name}.`;
+    if (st.carry) { const t = tasks.find((x) => x.id === st.carry); return `Carry the ${t.what} to its glowing outline and press E.`; }
+    const t = nearTask();
+    if (t) return t.type === 'carry' ? `Press E to pick up the ${t.what}.` : t.type === 'talk' ? `Press E to talk to ${cfg.name}.` : t.type === 'skill' ? `Press E: ${t.what}.` : `Press E: ${t.what}.`;
+    const left = tasks.filter((x) => !st.done[x.id]);
+    if (isSaved(cutNow())) return left.length ? 'That is enough to stop it. Do the rest for coins, or press Enter to let the night run.' : 'Everything is done. Press Enter to let the night run.';
+    return cfg.text.hint;
+  }
+
+  function frame(dt, time) {
+    hud.tick(dt, tmp);
+    bursts.update(dt * (cinema.active ? 1 : play.timeScale));
+    if (slowUntil && performance.now() > slowUntil) { slowUntil = 0; play.timeScale = 1; }
+    for (const sk of Object.values(chain.skills || {})) if (sk.frame) sk.frame(dt, time, st.skill && st.skill.sk === sk);
+    if (!st.paused) talk.tick(dt);
+    if (cinema.active) return;
+    const read = st.phase === 'read';
+    for (const t of tasks) {
+      const on = read && !st.done[t.id] && !st.skill;
+      if (t.ghost) { t.ghost.visible = on && st.carry === t.id; t.ghost.userData.mat.opacity = 0.18 + 0.14 * Math.sin(time * 4); }
+      const at = t.type === 'carry' && t.o ? [t.o.position.x, t.o.position.y + 0.35, t.o.position.z] : t.type === 'talk' ? [who.pos.x, (who.height || 1.75) + 0.15, who.pos.z] : [t.at[0], t.at[1] + 0.3, t.at[2]];
+      if (on && st.carry !== t.id) hud.label('task-' + t.id, `${t.label}  +20`, at, 'knot'); else hud.unlabel('task-' + t.id);
+      t.ring.visible = on && t.type !== 'carry' && t.type !== 'talk' && flat(player.pos, spotOf(t)) < 4;
+      if (t.type === 'talk') t.ring.position.set(who.pos.x, 0.02, who.pos.z);
+      t.ring.scale.setScalar(1 + 0.06 * Math.sin(time * 5));
+    }
+    const g = read ? guide() : null;
+    if (g !== null && g !== st.said) { st.said = g; hud.tip(g, 1e9); }
+  }
+
+  const level = {
+    st, chain, tasks, hud, talk, player, partner, who, cfg, poseAt, interact, answer,
+    get busy() { return cinema.active; },
+    async start({ film = true } = {}) {
+      for (const a of [player, partner, who]) a.root.visible = true;
+      st.paused = false; play.frozen = false; st.intro = false; st.read = cfg.read || 75; coins.show(true);
+      if (cfg.beds) for (const b of cfg.beds) sound.bed(b, true);
+      if (film) await vision(); else enter('card');
+    },
+    // after a miss: the room as it was, the planning time again (the vision is not shown twice)
+    again() { resetWorld(); place(); st.read = cfg.read || 75; st.intro = true; captions.hide(); enter('read'); },
+    skip() { if (cinema.active) cinema.skip(); },
+    stop() { endSkill(); hud.clearLabels(); closeChat(); talk.show(false); coins.show(false); panel.hidden = true; st.phase = 'off'; hud.show(false); sound.quiet(); },
+    pause(on) {
+      if (st.phase === 'off' || st.phase === 'film' || st.phase === 'live' || st.paused === on) return;
+      st.paused = on; play.frozen = on; hud.card(on ? 'Paused' : null, on ? 'Click to carry on. R starts this level again. M goes to the menu.' : '');
+      if (!on && st.phase === 'card') hud.card(cfg.card[0], cfg.card[1]);
+    },
+    restart() { st.paused = false; play.frozen = false; resetWorld(); place(); st.read = cfg.read || 75; enter('read'); },
+    step, frame,
+    skipTo(phase) { if (phase === 'live') { enter('read'); enter('live'); } else enter(phase); },
+    doAll(ids) { for (const id of ids) { const t = tasks.find((x) => x.id === id); if (t && !st.done[id]) { if (t.type === 'carry' && t.o) t.o.position.fromArray(t.to); if (t.type === 'talk') st.awayPath = cfg.away.slice(); done(t); } } },
+  };
+  hud.show(false);
+  for (const a of [player, partner, who]) a.root.visible = false;
+  chain.pose(-1, NONE);
+  play.hooks.push(step);
+  void clamp01;
+  return level;
+}

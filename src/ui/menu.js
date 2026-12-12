@@ -11,9 +11,9 @@ import { makeLiveLobby } from './lobby3d.js';
 const LEVELS = [
   { id: 1, name: 'The skywalk', who: 'Four strangers', time: '11:10 PM', built: true, page: '/skywalk.html?play', img: '/home/lobby/lobby-empty-1680.jpg', text: 'A bolt, a pebble and one hairline crack. The span is about to go with four people on it.' },
   { id: 2, name: 'The cafe kitchen', who: 'Grace', time: '11:20 PM', built: true, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
-  { id: 3, name: 'The gym', who: 'Joel', time: '11:31 PM', built: false, img: '/home/tile-howto.jpg', text: 'Not built yet.' },
-  { id: 4, name: 'The car park', who: 'Frank', time: '11:42 PM', built: false, img: '/home/tile-missions.jpg', text: 'Not built yet.' },
-  { id: 5, name: 'The studio', who: 'Claire', time: '11:53 PM', built: false, img: '/home/tile-missions.jpg', text: 'Not built yet.' },
+  { id: 3, name: 'The gym', who: 'Joel', time: '11:16 PM', built: true, page: '/level.html?room=gym&play', img: '/home/tile-howto.jpg', text: 'A cotter pin smaller than a nail, a medicine ball and a running treadmill. The light rail is over Joel.' },
+  { id: 4, name: 'The car park', who: 'Frank', time: '11:18 PM', built: true, page: '/level.html?room=carpark&play', img: '/home/tile-missions.jpg', text: 'Joel\'s flask rolls down the ramp into the basement. The PARK sign hangs over Frank\'s booth.' },
+  { id: 5, name: 'The studio', who: 'Claire', time: '11:20 PM', built: true, page: '/level.html?room=studio&play', img: '/home/tile-missions.jpg', text: 'A coaster one millimetre over the edge of the bar. The chain hoist hangs over Claire.' },
   { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '12:04 AM', built: false, img: '/home/skywalk.jpg', text: 'Not built yet.' },
 ];
 const doneLevels = () => { try { const v = JSON.parse(localStorage.getItem('bat.saved')); return Array.isArray(v) ? v : []; } catch { return []; } };
@@ -27,6 +27,11 @@ for (const l of LEVELS) if (l.page) {
   fetch(l.page, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => { l.built = /skywalk-main|data-level/.test(t); })
     .catch(() => {}).finally(() => { if (!root.hidden && state.tab === 'home') home(); });
 }
+// The skywalk and the kitchen do not write 'bat.saved' themselves: the skywalk ends by opening '/?level=2', and the
+// kitchen pays 50 coins with the reason 'Grace saved'. Both are recorded here so the levels after them open.
+const markSaved = (id) => { const v = doneLevels(); if (!v.includes(id)) try { localStorage.setItem('bat.saved', JSON.stringify([...v, id])); } catch { /* no storage */ } };
+if (new URLSearchParams(location.search).get('level') === '2') markSaved(1);
+window.addEventListener('bat:coins', (e) => { if (/^Grace saved/.test(e.detail?.why || '')) markSaved(2); });
 const firstLevel = () => openLevels()[0]?.id || 2;
 const MISSIONS = LEVELS;
 const openLevels = () => LEVELS.filter((l) => l.open);

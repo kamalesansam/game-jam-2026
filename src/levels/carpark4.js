@@ -1,0 +1,237 @@
+import * as THREE from 'three';
+
+// Level 4. The car park, basement, 11:18 PM. Frank. Design: docs/superpowers/specs/2026-12-12-levels-deaths-and-chains.md, level 4.
+// The chain: Joel's flask comes off the last stair and rolls down the ramp. At the foot it knocks the trolley's turned
+// wheel straight; the trolley rolls into the aisle and clips the lever of the sprinkler test valve on the first column.
+// Water sheets across the aisle, and the chain splits:
+//   a  the water gets under the van's wheel chock, it skates out, and the van (handbrake on one click) rolls east
+//   b  the trolley runs on into the barrier cabinet on its release side; the counterweighted arm flies up into the main
+// Either one brings the sprinkler main down at the booth end, and the PARK sign it carries swings off its hook over Frank.
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const span = (t, a, b) => clamp01((t - a) / (b - a));
+const ease = (k) => k * k * (3 - 2 * k);
+const fall = (k) => k * k;
+const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
+const V = (a) => new THREE.Vector3().fromArray(a);
+
+
+export default {
+  id: 4, room: 'carpark', place: 'the car park', person: 'frank', name: 'Frank', clip: 'reach',
+  at: [9.2, 0.8], face: [9.0, 4.2], away: [3.0, 3.4],
+  start: { a: [-1.6, 5.3], b: [-0.4, 5.0], look: [0.5, 0] },
+  cardCam: { pos: [6.0, 1.7, -2.4], look: [-6.0, 1.0, 1.0] },
+  card: ['11:18 PM. The car park, basement.', 'Frank is writing up his log in the booth. Water drips somewhere in the dark.'],
+  cardLine: 'Level 4, 11:18 PM',
+  beds: ['hum'],
+  read: 80,
+  // the test valve on the first column is not in the room's build yet: a small red one is added here
+  text: {
+    panel: 'A rolling flask starts it. Each small thing you do is +20 coins. Enter lets the night run.',
+    rescue: 'Frank goes home',
+    hint: 'Look for the glowing labels: the wet-floor sign, the steel pipe by the van, the barrier lock and Frank.',
+    back: 'Snap back. 11:18 PM. It has not happened yet.',
+    miss: 'The sign came down on Frank.',
+    saved: {
+      root: ['Frank wrote it up as a trolley.', 'It bounced off a sign and stopped. The valve never opened.'],
+      strands: ['Frank wrote it up as a leak.', 'The van stayed put and the arm stayed down.'],
+      away: ['Frank was by the lift.', 'The sign came down on an empty booth.'],
+    },
+  },
+  tasks: {
+    lever: { type: 'skill', kind: 'The small push', name: 'Lever the van up so the chock goes in', short: 'the lever', label: 'Steel pipe', what: 'lever the van up', at: [1.0, 0.6, -1.05], stand: [1.45, 0, -1.05], reach: 1.4, kills: 'a' },
+    sign: { type: 'carry', kind: 'An object', name: 'Stand the wet-floor sign by the valve', short: 'the sign', label: 'Wet-floor sign', what: 'wet-floor sign', prop: 'wet_sign', to: [-7.55, 0, 2.15], kills: 'root', sound: 'slide' },
+    lock: { type: 'press', kind: 'An action', name: 'Throw the barrier\'s manual lock', short: 'the lock', label: 'Barrier lock', what: 'throw the barrier\'s lock', at: [7.4, 1.0, 3.35], stand: [8.0, 0, 3.95], kills: 'b', sounds: ['switch', 'locked'] },
+    frank: { type: 'talk', kind: 'A character', name: 'Get Frank out of the booth', short: 'Frank', label: 'Frank', kills: 'away' },
+  },
+  talk: {
+    open: ['Residents only after eleven. Oh, it is you two.', 'That van has been parked on a slope with one click of handbrake all week.', 'Barrier arm sticks. I keep telling them.', 'Somebody left a trolley at the bottom of the ramp again.'],
+    good: ['Frank, your phone is ringing upstairs at the lift. Sounded urgent.', 'At this hour? Right, coming.'],
+    bad: [['Frank, the sign is going to fall on you!', 'That sign has hung there for twenty years.'], ['Nice booth.', 'It is a box with a heater. Thanks.'], ['Can we park here?', 'Residents only. I just said.'], ['We saw the future, Frank.', 'And did you see me finishing this log?']],
+    after: 'Phone stopped. I will wait here by the lift.',
+  },
+  say: {
+    intro: (p, q) => [[p, 'The car park. In the vision a flask rolls down the ramp, and Frank ends up under that sign.'], [q, 'Joel\'s flask. It is coming whatever we do.'],
+      [p, 'So we take away what it hits. That van is on one click of handbrake, and its chock is skewed.'], [q, 'Eighty seconds. Go.']],
+    lever: (p, q) => [[q, 'You lifted a van on your own!'], [p, 'A pipe and a block did. The chock is square now.']],
+    sign: (p, q) => [[q, 'The trolley will hit the sign, not the valve.']],
+    lock: (p, q) => [[q, 'Barrier arm is locked down.']],
+    frank: (p, q) => [[q, 'Frank is out of the booth.']],
+    saved: {
+      root: (p, q, w) => [[w, 'Who left a trolley in my aisle?'], [p, 'Kids, probably.'], [q, 'One sign in the right place.']],
+      strands: (p, q, w) => [[w, 'Is that the sprinkler valve leaking?'], [q, 'Better call it in, Frank.'], [p, 'The thread is going up. All the way up.']],
+      away: (p, q, w) => [[w, 'My booth! The sign!'], [p, 'You were not in it. That is what matters.'], [q, 'Next time we stop it sooner.']],
+    },
+    miss: (p, q) => [[q, 'Too late. The sign came down.'], [p, 'Again. Smaller, sooner.']],
+  },
+  next: '/level.html?room=studio&play',
+
+  make(room, kit) {
+    const P = room.props, rest = {};
+    for (const n of ['trolley', 'van', 'wheel_chock', 'park_sign', 'barrier', 'sprinkler_main_7', 'sprinkler_main_8', 'sprinkler_3']) if (P[n]) rest[n] = { p: P[n].position.clone(), q: P[n].quaternion.clone() };
+    const reset = (n) => { const o = P[n], r = rest[n]; if (o && r) { o.position.copy(r.p); o.quaternion.copy(r.q); } return o; };
+    const tilt = (o, axis, a) => { if (o) o.rotateOnWorldAxis(axis, a); };
+    const T = { flask: 0, trolley: 2.4, valve: 3.6, chock: 5.0, van: 5.2, barrier: 5.6, arm: 5.8, hanger: 7.6, sign: 7.8, freeze: 8.3 };
+    // the flask (Joel's, from the level before), the test valve on the first column, and the sheet of water
+    const flask = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.24, 16), new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 1, roughness: 0.3 }));
+    flask.castShadow = true; room.group.add(flask);
+    const valve = new THREE.Group();
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.9, 12), new THREE.MeshStandardMaterial({ color: 0x8e1d1a, roughness: 0.5, metalness: 0.4 }));
+    pipe.position.y = 1.85; valve.add(pipe);
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.012, 8, 20), new THREE.MeshStandardMaterial({ color: 0xb3261e, roughness: 0.4, metalness: 0.5 }));
+    wheel.position.set(0, 0.95, 0.06); valve.add(wheel);
+    const lever = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.03), new THREE.MeshStandardMaterial({ color: 0xd2a514, roughness: 0.5, metalness: 0.4 }));
+    lever.position.set(0.08, 0.95, 0.07); lever.geometry.translate(0, -0.1, 0); valve.add(lever);
+    valve.position.set(-7.0, 0, 2.62); room.group.add(valve);
+    const water = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshStandardMaterial({ color: 0x0a0d11, roughness: 0.04, metalness: 0.3, transparent: true, opacity: 0.7 }));
+    water.rotation.x = -Math.PI / 2; water.position.set(-5.6, 0.007, 1.0); water.scale.set(0.01, 0.01, 1); water.visible = false; room.group.add(water);
+    const falls = (cut) => !cut.root && !(cut.a && cut.b);
+    function pose(t, cut) {
+      const k = span(t, T.flask, T.trolley);
+      flask.visible = t >= 0;
+      flask.position.set(-16 + 5 * k, 0.04 + 0.95 * (1 - k) * (1 - k), -2.1 + 2.0 * k); flask.rotation.set(0, 0, Math.PI / 2); flask.rotateX(k * 40);
+      const tr = reset('trolley');
+      if (tr && t > T.trolley) {
+        const a = span(t, T.trolley, T.valve), b = span(t, T.valve, T.barrier);
+        if (cut.root) tr.position.lerpVectors(rest.trolley.p, V([-8.05, 0, 1.75]), ease(a));   // it bumps the sign and stops
+        else if (t < T.valve) tr.position.lerpVectors(rest.trolley.p, V([-7.3, 0, 2.3]), ease(a));
+        else tr.position.lerpVectors(V([-7.3, 0, 2.3]), V([6.9, 0, 2.6]), b);
+      }
+      const open = !cut.root && t > T.valve;
+      lever.rotation.z = open ? -1.2 * ease(span(t, T.valve, T.valve + 0.15)) : 0;
+      water.visible = open;
+      if (open) { const r = 0.3 + 4.2 * ease(span(t, T.valve, T.chock + 0.4)); water.scale.set(r * 1.4, r * 0.55, 1); }
+      const ch = reset('wheel_chock'); if (ch && !cut.root && !cut.a && t > T.chock - 0.4) ch.position.x += 0.6 * ease(span(t, T.chock - 0.4, T.chock));
+      const van = reset('van'); if (van && !cut.root && !cut.a && t > T.van) van.position.x += 7.5 * fall(span(t, T.van, T.hanger + 0.6));
+      const bar = reset('barrier');
+      if (bar && !cut.root && t > T.barrier) {
+        if (cut.b) bar.position.y += Math.sin(t * 60) * 0.006 * (1 - span(t, T.barrier, T.barrier + 0.4));
+        else { bar.position.y += Math.sin(t * 60) * 0.01 * (1 - span(t, T.barrier, T.arm + 0.4)); tilt(bar, X, -0.25 * ease(span(t, T.barrier, T.arm))); }
+      }
+      for (const n of ['sprinkler_main_7', 'sprinkler_main_8', 'sprinkler_3']) {
+        const o = reset(n); if (!o || !falls(cut) || t < T.sign - 0.2) continue;
+        const f = fall(span(t, T.sign - 0.2, T.freeze)); o.position.y -= 0.6 * f * (n === 'sprinkler_main_8' ? 1 : 0.5); tilt(o, Z, -0.12 * f);
+      }
+      const sg = reset('park_sign');
+      if (sg && falls(cut) && t > T.sign) { const f = fall(span(t, T.sign, T.freeze)); sg.position.y -= 2.1 * f; tilt(sg, X, 0.9 * f); }
+    }
+    const at = V;
+    const events = [
+      [T.flask + 0.05, () => kit.sound.play('drop')],
+      [T.trolley, () => kit.sound.play('slide')],
+      [T.valve, (cut) => { if (cut.root) { kit.sound.play('pans'); return; } kit.sound.play('valve'); kit.sound.play('bang'); kit.bursts.water(at([-7.0, 0.95, 2.62]), 160, 3.2, [0.4, 0.1, -0.6]); }],
+      [T.valve + 0.6, (cut) => { if (!cut.root) kit.bursts.water(at([-7.0, 0.95, 2.62]), 120, 2.6, [0.6, 0.1, -0.4]); }],
+      [T.chock, (cut) => { if (!cut.root && !cut.a) kit.sound.play('slide'); }],
+      [T.barrier, (cut) => { if (cut.root) return; kit.sound.play('crash'); kit.bursts.sparks(at([7.2, 0.6, 2.7]), 60, 2.2); }],
+      [T.arm, (cut) => { if (!cut.root && !cut.b) { kit.sound.play('bang'); kit.bursts.water(at([7.6, 2.6, 0.2]), 120, 2.4); } }],
+      [T.hanger, (cut) => { if (!cut.root && !cut.a) { kit.sound.play('crash'); kit.bursts.sparks(at([4.3, 2.6, 0]), 80, 2.6); } }],
+      [T.sign, (cut) => { if (falls(cut)) { kit.sound.play('peg'); kit.bursts.water(at([8.6, 2.6, 0.2]), 200, 2.8); } }],
+      [T.freeze - 0.1, (cut) => { if (falls(cut)) { kit.sound.play('crash'); kit.bursts.impact(at([9.2, 0.4, 0.7]), 1.3); } }],
+    ];
+    const film = [
+      { dur: 1.2, lens: 24, chain: [-0.3, 0.0], cam: { pos: [6.0, 1.7, -2.4], look: [-6.0, 1.0, 1.0] }, shake: 0.02, sounds: ['bang'], caption: 'A vision. 11:18 PM, the car park in the basement.' },
+      { dur: 1.8, lens: 50, chain: [0, 0.3], cam: { pos: [8.7, 1.6, 2.3], look: [9.2, 1.55, 0.8] }, to: { pos: [8.75, 1.6, 2.2], look: [9.2, 1.55, 0.8] }, caption: 'Frank, at the booth, writing up his log. Back to the aisle.' },
+      { dur: 2.2, lens: 35, chain: [T.flask, T.trolley], cam: { pos: [-12.0, 0.4, -1.0], look: [-15.0, 0.6, -1.6] }, to: { pos: [-11.5, 0.4, -0.6], look: [-11.5, 0.2, 0.4] }, sounds: ['drop'], caption: 'It starts with Joel\'s flask, rolling down the ramp from the stairs.' },
+      { dur: 1.4, lens: 50, chain: [T.trolley, T.valve + 0.3], cam: { pos: [-5.6, 1.0, 1.4], look: [-7.2, 0.6, 2.4] }, sounds: ['slide'], caption: 'It knocks a trolley loose. The trolley clips the sprinkler test valve open.' },
+      { dur: 1.2, lens: 85, chain: [T.chock - 0.5, T.chock + 0.1], cam: { pos: [-0.6, 0.35, 0.3], look: [-1.52, 0.1, -0.67] }, caption: 'One: the water floats the chock out from under the van\'s wheel.' },
+      { dur: 1.5, lens: 24, chain: [T.van, T.van + 1.4], cam: { pos: [3.0, 1.0, -2.4], look: [-3.0, 1.0, -1.25] }, sounds: ['slide'], caption: 'The van starts to roll.' },
+      { dur: 1.2, lens: 50, chain: [T.barrier - 0.3, T.arm + 0.2], cam: { pos: [5.4, 1.2, 1.2], look: [7.4, 1.0, 3.0] }, sounds: ['bang'], caption: 'Two: the trolley hits the barrier. The arm flies up into the sprinkler main.' },
+      { dur: 1.3, lens: 85, chain: [T.arm + 0.5, T.hanger], cam: { pos: [2.0, 1.5, 1.8], look: [9.0, 1.8, 0.6] }, caption: 'The main shakes loose of its hangers.' },
+      { dur: 1.9, lens: 24, chain: [T.sign - 0.1, T.sign + 0.35], ease: 'ramp', cam: { pos: [8.4, 0.6, -0.6], look: [9.2, 1.9, 0.6] }, sounds: ['peg'], caption: 'The PARK sign swings off its hook, over Frank.' },
+      { dur: 0.6, lens: 50, chain: [T.sign + 0.35, T.sign + 0.45], cam: { pos: [8.8, 1.6, 2.0], look: [9.2, 1.6, 0.8] }, caption: '' },
+    ];
+    function live(cut) {
+      const F = falls(cut), s = [];
+      s.push({ dur: 2.4, lens: 35, chain: [0, T.trolley], cam: { pos: [-12.0, 0.5, -0.6], look: [-13.5, 0.4, -1.4] }, to: { pos: [-11.5, 0.5, -0.2], look: [-10.8, 0.2, 0.6] }, caption: 'The flask comes down the ramp.' });
+      s.push({ dur: 1.4, lens: 35, chain: [T.trolley, T.valve + 0.2], cam: { pos: [-5.4, 1.1, 0.4], look: [-7.4, 0.6, 2.2] }, caption: cut.root ? 'The trolley rolls, and glances off your wet-floor sign.' : 'The trolley rolls and clips the valve open.' });
+      if (cut.root) {
+        s.push({ dur: 2.2, lens: 35, chain: [T.valve + 0.2, T.valve + 1.6], cam: { pos: [-5.4, 1.1, 0.4], look: [-7.8, 0.5, 2.0] }, caption: 'The valve never opens. No water. Nothing else moves.' });
+        s.push({ dur: 2.4, lens: 50, chain: [T.valve + 1.6, T.valve + 1.8], cam: { pos: [8.7, 1.6, 2.3], look: [9.2, 1.55, 0.8] }, caption: 'Frank turns a page.' });
+        return s;
+      }
+      s.push({ dur: 1.5, lens: 50, chain: [T.chock - 0.6, T.van + 0.4], cam: { pos: [-0.2, 0.6, 1.2], look: [-1.8, 0.3, -0.6] }, caption: cut.a ? 'The water reaches the van, but its wheel is held. It stays put.' : 'The chock skates out. The van starts to roll.' });
+      s.push({ dur: 1.3, lens: 35, chain: [T.barrier - 0.4, T.arm + 0.3], cam: { pos: [5.0, 1.2, 1.0], look: [7.4, 1.0, 3.0] }, caption: cut.b ? 'The trolley hits the barrier, but the arm is locked down.' : 'The trolley hits the barrier. The arm flies up into the main.' });
+      if (!F) {
+        s.push({ dur: 2.4, lens: 50, chain: [T.arm + 0.3, T.arm + 0.5], cam: { pos: [8.7, 1.6, 2.3], look: [9.2, 1.55, 0.8] }, caption: 'The main holds. Frank looks up at the noise, then back at his log.' });
+        return s;
+      }
+      if (!cut.a) s.push({ dur: 1.4, lens: 24, chain: [T.arm + 0.4, T.hanger + 0.1], cam: { pos: [3.0, 1.0, -2.4], look: [1.0, 1.4, -0.6] }, shake: 0.015, caption: 'The van\'s high roof catches the main\'s hanger.' });
+      s.push({ dur: cut.away ? 1.4 : 2.0, lens: 24, chain: [T.sign - 0.2, T.freeze], ease: cut.away ? undefined : 'ramp', cam: { pos: [7.6, 0.7, -0.9], look: [9.2, 1.8, 0.6] }, shake: 0.01, caption: cut.away ? 'The sign comes down on an empty booth.' : 'The main drops. The sign swings off its hook.' });
+      if (cut.away) s.push({ dur: 2.2, lens: 35, chain: [T.freeze, T.freeze], cam: { pos: [0.6, 1.6, 0.6], look: [3.0, 1.4, 3.4] }, caption: 'Frank is by the lift, staring.' });
+      return s;
+    }
+    // The car park's own skill: the lever. A steel pipe under the van's front, over a concrete block you slide along it.
+    // Push down on the far end. Too far from the van and you cannot move it; too close and it barely lifts. Find the
+    // spot where one person's weight lifts a van just enough for Tanu to kick the chock in square.
+    const LV = { load: [-1.4, -1.05], len: 2.4, y0: 0.1, top: 0.2, push: 75, van: 650, travel: 0.62, need: 0.045, dL: 0.75 };
+    const steelM = new THREE.MeshStandardMaterial({ color: 0x6d7177, metalness: 0.9, roughness: 0.35 });
+    const lvPivot = new THREE.Group(); room.group.add(lvPivot);
+    const lvPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, LV.len, 14), steelM);
+    lvPipe.rotation.z = Math.PI / 2; lvPipe.castShadow = true; lvPivot.add(lvPipe);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.3, 14), new THREE.MeshStandardMaterial({ color: 0xd2a514, roughness: 0.6 }));
+    grip.rotation.z = Math.PI / 2; lvPivot.add(grip);
+    const block = new THREE.Mesh(new THREE.BoxGeometry(0.22, LV.top, 0.3), new THREE.MeshStandardMaterial({ color: 0x8d8a83, roughness: 0.95 }));
+    block.castShadow = block.receiveShadow = true; room.group.add(block);
+    const blockRing = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.01, 8, 36), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.4, 1.0), transparent: true, opacity: 0, depthWrite: false, fog: false }));
+    blockRing.rotation.x = Math.PI / 2; room.group.add(blockRing);
+    const lv = { dL: LV.dL, p: 0, lift: 0, won: 0, tried: 0, scrape: 0 };
+    const vanPivot = V([-4.6, 0, -1.25]);
+    const lvState = () => {
+      const dP = LV.len - lv.dL;
+      return { dP, moment: (LV.push * dP) / (LV.van * lv.dL), lift: (LV.travel * lv.dL) / dP };
+    };
+    function placeLever() {
+      const fx = LV.load[0] + lv.dL, z = LV.load[1];
+      block.position.set(fx, LV.top / 2, z); blockRing.position.set(fx, 0.02, z);
+      // the pipe rests on the block with its load end under the van; pushing the far end down turns it about the block
+      const r0 = Math.atan2(LV.top - LV.y0, lv.dL);
+      const dP = LV.len - lv.dL, a = r0 - Math.asin(Math.min(0.95, lv.p / dP));
+      lvPivot.position.set(fx, LV.top + 0.028, z);
+      lvPivot.rotation.set(0, 0, -a);
+      lvPipe.position.set(LV.len / 2 - lv.dL, 0, 0);
+      grip.position.set(dP - 0.15, 0, 0);
+      lv.lift = Math.max(0, Math.sin(r0 - a) * lv.dL - 0.0);
+    }
+    function tiltVan(h) {   // the front comes up by h (shown a little larger so you can see it), about the rear wheels
+      const van = P.van, r = rest.van; if (!van || !r) return;
+      const th = (h * 1.6) / 3.2, off = r.p.clone().sub(vanPivot).applyAxisAngle(Z, th);
+      van.position.copy(vanPivot).add(off);
+      van.quaternion.setFromAxisAngle(Z, th).multiply(r.q);
+    }
+    const leverSkill = {
+      reset() { Object.assign(lv, { dL: LV.dL, p: 0, lift: 0, won: 0, tried: 0, scrape: 0 }); placeLever(); },
+      enter(c) { c.ui.show('The lever', 'W/S slides the block. Hold E to push down. Mouse looks around. Q steps away.'); c.ui.say('A van is two tonnes. You weigh 75 kilos. Put the block in the right place and that is enough.'); },
+      exit() { lv.p = 0; placeLever(); tiltVan(0); blockRing.material.opacity = 0; },
+      update(dt, c) {
+        if (lv.won) { lv.won += dt; if (lv.won > 0.5 && lv.won - dt <= 0.5) { const ch = P.wheel_chock; if (ch) { ch.position.x -= 0.22; c.bursts.dust(ch.position.clone(), 60, 1.4); } c.sound.play('locked'); c.sound.play('switch'); c.ui.say('Tanu kicks the chock in square. Ease it down. The van sits on it.'); } if (lv.won > 1.0) { lv.p = Math.max(0, lv.p - dt * 0.5); placeLever(); tiltVan(lv.lift); } return lv.won > 2.6 ? 'won' : null; }
+        const s = lvState();
+        const pushing = c.input.down('KeyE');
+        if (!pushing) {
+          const dir = (c.input.down('KeyW') ? -1 : 0) + (c.input.down('KeyS') ? 1 : 0);   // W: toward the van
+          if (dir && lv.p < 0.01) { lv.dL = THREE.MathUtils.clamp(lv.dL + dir * 0.28 * dt, 0.1, 1.2); lv.scrape -= dt; if (lv.scrape <= 0) { lv.scrape = 0.35; c.sound.play('slide', 0.2); } }
+          lv.p = Math.max(0, lv.p - dt * 1.2);
+        } else {
+          if (!lv.tried) { lv.tried = 1; c.player.play('reach', { once: true }); }
+          if (s.moment < 1) {   // the van wins: the pipe flexes and stops
+            lv.p = Math.min(0.02 + 0.015 * Math.sin(performance.now() / 40), LV.travel);
+            c.ui.say('It will not move. The block is too far from the van: slide it closer (W).');
+          } else {
+            lv.p = Math.min(LV.travel, lv.p + dt * 0.75);
+            if (lv.p >= LV.travel - 1e-3) {
+              if (s.lift >= LV.need) { lv.won = 0.001; c.slow(0.8, 0.3); c.ui.big('LIFTED'); c.sound.play('bang'); c.bursts.dust(V([LV.load[0], 0.15, LV.load[1]]), 80, 1.6); }
+              else c.ui.say(`It lifts ${(s.lift * 100).toFixed(1)} cm. The chock needs 4.5. Slide the block away from the van a little (S).`);
+            }
+          }
+        }
+        placeLever(); tiltVan(lv.lift * (s.moment >= 1 ? 1 : 0));
+        c.ui.gauges([
+          { label: `Your push vs the van: ${s.moment >= 1 ? 'enough' : 'not enough'}`, value: s.moment / 2, mark: 0.5, good: s.moment >= 1 },
+          { label: `Lift at the wheel: ${(s.lift * 100).toFixed(1)} of 4.5 cm`, value: s.lift / (LV.need * 2), mark: 0.5, good: s.lift >= LV.need },
+        ]);
+        return null;
+      },
+      frame(dt, time, on) { blockRing.material.opacity = on && !lv.won ? 0.4 + 0.3 * Math.sin(time * 5) : 0; },
+    };
+    leverSkill.reset();
+    return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), film, live, events, skills: { lever: leverSkill } };
+  },
+};

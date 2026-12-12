@@ -1,0 +1,21 @@
+/* A level's own skill (src/levels/chainlevel.js): its name, one line of what to do, gauges, keys, and a big word when
+   it lands. Bottom left, so the room stays in view and the mouse still looks around. Same face and accent as the game. */
+#skill { position: fixed; left: var(--s4); bottom: 140px; z-index: 22; width: min(380px, 40vw); padding: var(--s2) var(--s3) var(--s3);
+  background: rgba(20, 21, 26, 0.78); border-left: 3px solid var(--accent); font-family: var(--font-ui); color: var(--page); pointer-events: none; }
+#skill[hidden] { display: none; }
+#skill p { margin: 0; }
+#skill .name { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+#skill .say { margin-top: 6px; font-size: 15px; font-weight: 600; line-height: 1.4; }
+#skill .keys { margin-top: 8px; font-size: 12px; line-height: 1.4; color: rgba(236, 231, 221, 0.7); }
+#skill .gauges { display: grid; gap: 8px; margin-top: 10px; }
+#skill .gauges:empty { display: none; }
+#skill .gauge { display: grid; gap: 4px; font-size: 12px; font-weight: 600; }
+#skill .gauge i { position: relative; display: block; height: 10px; background: rgba(236, 231, 221, 0.12); }
+#skill .gauge b { position: absolute; inset: 0; background: #e0a44a; transform-origin: left; transform: scaleX(0); transition: transform 90ms linear; }
+#skill .gauge.good b { background: #8fd18b; }
+#skill .gauge em { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--page); }
+#skill .big { position: fixed; left: 0; right: 0; top: 30%; text-align: center; font-size: clamp(40px, 6vw, 84px); font-weight: 800; color: #ffd27a;
+  text-shadow: 0 0 24px rgba(255, 150, 40, 0.6), 0 4px 14px #000; opacity: 0; pointer-events: none; }
+#skill .big.pop { animation: skill-pop 2.4s cubic-bezier(0.2, 0, 0, 1) forwards; }
+@keyframes skill-pop { 0% { opacity: 0; transform: scale(1.5); } 12% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #skill .big.pop { animation: none; opacity: 1; } }
