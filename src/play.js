@@ -25,6 +25,8 @@ export async function makePlay({ canvas, camera, room, scene }) {
   // the lead chosen on the home screen (Sam or Tanu); the mission brings in the other as the partner
   let lead = 'sam';
   try { lead = JSON.parse(localStorage.getItem('bat.lead') || '"sam"'); } catch { /* default */ }
+  const given = new URLSearchParams(location.search).get('lead');   // a co-op page says which lead this laptop plays
+  if (['sam', 'tanu'].includes(given)) lead = given;
   const person = await loadPerson(lead);
   player.setModel(person.model, person.clips, person.height);
   player.id = person.id;
