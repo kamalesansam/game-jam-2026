@@ -10,7 +10,7 @@ import { makeLiveLobby } from './lobby3d.js';
 // a level page records that by adding its id to localStorage 'bat.saved' (a JSON array). ?all opens every built level.
 const LEVELS = [
   { id: 1, name: 'The skywalk', who: 'Four strangers', time: '11:10 PM', built: true, page: '/skywalk.html?play', img: '/home/lobby/lobby-empty-1680.jpg', text: 'A bolt, a pebble and one hairline crack. The span is about to go with four people on it.' },
-  { id: 2, name: 'The cafe kitchen', who: 'Grace', time: '11:20 PM', built: true, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
+  { id: 2, name: 'The cafe kitchen', who: 'Grace', time: '11:20 PM', built: true, page: '/?level=2', pageCheck: false, img: '/home/tile-story.jpg', text: 'Grace works late in the cafe kitchen. A bead of water is about to start something.' },
   { id: 3, name: 'The gym', who: 'Joel', time: '11:16 PM', built: true, page: '/level.html?room=gym&play', img: '/home/tile-howto.jpg', text: 'A 30-gram clip on the floor, a phone that lights up, and a bar over Joel\'s throat.' },
   { id: 4, name: 'The car park', who: 'Frank', time: '11:18 PM', built: true, page: '/level.html?room=carpark&play', img: '/home/tile-missions.jpg', text: 'Joel\'s flask rolls down the ramp into the basement. The PARK sign hangs over Frank\'s booth.' },
   { id: 5, name: 'The studio', who: 'Claire', time: '11:20 PM', built: true, page: '/level.html?room=studio&play', img: '/home/tile-missions.jpg', text: 'A coaster one millimetre over the edge of the bar. The chain hoist hangs over Claire.' },
@@ -19,9 +19,15 @@ const doneLevels = () => { try { const v = JSON.parse(localStorage.getItem('bat.
 const ALL_OPEN = new URLSearchParams(location.search).has('all');
 // a level opens when every built level before it is done (a level that is not built yet does not hold the next one back)
 for (const l of LEVELS) Object.defineProperty(l, 'open', { get: () => l.built && (ALL_OPEN || LEVELS.every((p) => p.id >= l.id || !p.built || doneLevels().includes(p.id))) });
+// a level whose page is this page starts here: the kitchen's page is /?level=2, which the menu opens too
+const onThisPage = (l) => {
+  if (!l.page) return true;
+  const u = new URL(l.page, location.href), here = new URLSearchParams(location.search);
+  return u.pathname === location.pathname && u.searchParams.get('level') === here.get('level');
+};
 // a level with its own page counts as built only when that page is really there: a missing page falls back to the menu,
 // which looked like Start doing nothing. The page names its own script, so the check is exact.
-for (const l of LEVELS) if (l.page) {
+for (const l of LEVELS) if (l.page && l.pageCheck !== false) {
   l.built = false;
   fetch(l.page, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => { l.built = /skywalk-main|data-level/.test(t); })
     .catch(() => {}).finally(() => { if (!root.hidden && state.tab === 'home') home(); });
@@ -574,7 +580,7 @@ function start(id) {
   }
   store.set('progress', { mission: id });
   const level = LEVELS.find((l) => l.id === id);
-  if (level?.page) { hide(); location.assign(level.page); return; }   // a level with its own page: it starts itself on Enter
+  if (level?.page && !onThisPage(level)) { hide(); location.assign(level.page); return; }   // a level with its own page: it starts itself on Enter
   hide();
   // walk() captures the mouse, so it has to run inside a click or key press
   const card = el('div', { id: 'begin' }, el('button', { type: 'button', text: 'Click to begin' }));
@@ -654,7 +660,7 @@ const goNow = new URLSearchParams(location.search).has('go');
     live?.onChange(() => lobbyEl.classList.toggle('live-on', !!(live.ready() && live.hasLead() && !live.failed)));
     live?.loaded.then(() => { if (state.tab === 'home' && !root.hidden && !root.classList.contains('behind')) { live.wanted = true; live.setLead(state.lead); live.start(); } });
   }
-  const l = LEVELS.find((x) => x.id === goLevel && !x.page);
+  const l = LEVELS.find((x) => x.id === goLevel && onThisPage(x));
   if (l && l.open && goNow && window.__game) { store.set('progress', { mission: l.id }); hide(); window.__game.walk({ go: true }); }   // the hand-off: straight in, the vision first
   else if (l && l.open) start(l.id);
 });
