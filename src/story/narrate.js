@@ -8,13 +8,15 @@ import { voiceKey } from './voice-key.js';
 
 const BEAT = 700;      // milliseconds of quiet after a line, before the film moves on
 const VOLUME = 0.95;
+// Off: the premonitions carry Death's whispers and the captions as text only. Set ON to read the captions aloud again.
+const ON = false;
 let line = null;       // the audio of the line being read
 let quietUntil = 0;    // performance.now() until which the film still waits, after a line has ended
 
 export const narrate = {
   // read a caption aloud; the film waits for it (see busy)
   say(text) {
-    if (!text) return;
+    if (!ON || !text) return;
     narrate.stop();
     const audio = new Audio(`/voices/narrator/${voiceKey(text)}.mp3`);
     audio.volume = VOLUME;
@@ -25,7 +27,7 @@ export const narrate = {
     audio.play().catch(() => { if (line === cur) line = null; });   // no clip, or sound is blocked: the film goes on
   },
   // true while a line is being read, and for a short beat after it
-  get busy() { return !!line || performance.now() < quietUntil; },
+  get busy() { return ON && (!!line || performance.now() < quietUntil); },
   // the film is skipped or over: nothing more is read
   stop() {
     if (line) { try { line.audio.pause(); } catch { /* already stopped */ } }
