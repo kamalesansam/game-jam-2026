@@ -12,6 +12,9 @@ import { HairSway } from './hairsway.js';
 // and by three.js's animation mixer otherwise. Both are fed the same clips, times and weights.
 const ACCEL = 7.5, BRAKE = 11, TURN = 9.5;   // m/s^2, m/s^2, rad/s
 const LEAN = 0.022, BANK = 0.05, LEAN_MAX = 0.12;   // radians of lean per m/s^2 of speeding up, and per rad/s of turning
+// each new person starts their step cycle a golden-ratio share of a cycle on from the last, so people who set off
+// together do not step in time with each other
+let people = 0;
 
 // How far the ground moves under a planted foot in one cycle of a clip, measured from the clip itself, so the step
 // rate in the game can match the speed exactly and the feet do not slide. Also the phase where the left foot lands,
@@ -91,11 +94,11 @@ export class Actor {
       }
     }
     const k = height / 1.8;
-    const prevLook = this.look;
+    const start = (people++ * 0.6180339887) % 1;
     this.look = {
       id: undefined, model, height, rig, mixer, actions, dur, sameGait: have.jog === have.walk, sway: null,
       w: { idle: 1, walk: 0, jog: 0, over: 0 },
-      ph: { idle: 0, loco: 0, over: 0 },
+      ph: { idle: start, loco: start, over: 0 },
       // ground covered by one cycle of each gait, from the person's height (two steps to a cycle)
       stride: { walk: 1.42 * k, jog: 2.05 * k }, land: { walk: 0, jog: 0 }, lean: 0, bank: 0, lastSpeed: 0, lastFacing: this.facing,
     };
@@ -112,7 +115,6 @@ export class Actor {
     // never run faster than the jog clip can carry without its feet skating: at most a third over its own pace
     if (have.jog && have.jog !== have.walk) this.jogSpeed = Math.min(this.jogSpeed, (this.look.stride.jog / dur.jog) * 1.3);
     this.root.position.copy(this.pos); this.root.rotation.y = this.facing;
-    void prevLook;
   }
 
   // Trade looks with another actor (the lead chosen in the menu takes the player's place, the other becomes the partner).
