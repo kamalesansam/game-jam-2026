@@ -22,11 +22,12 @@ export function makeTowerUi() {
   const frags = el('div', { class: 'frags' });
   for (const f of FRAGMENTS) {
     const pic = el('div', { class: 'pic' }), seen = el('p', { class: 'seen' });
-    fragCards.set(f.id, { pic, seen });
-    frags.append(el('div', { class: 'frag' }, pic, el('p', { text: f.label }), seen));
+    const card = el('div', { class: 'frag' }, pic, el('p', { text: f.label }), seen);
+    fragCards.set(f.id, { card, pic, seen });
+    frags.append(card);
   }
   const floorsEl = el('div', { class: 'floors' });
-  const notes = el('div', { id: 't-notes', hidden: '' }, el('h2', { text: 'The hint' }), frags, floorsEl, el('p', { class: 'foot', text: 'Tab closes your notes. The clock does not stop.' }));
+  const notes = el('div', { id: 't-notes', hidden: '' }, el('h2', { text: 'What you saw' }), frags, floorsEl, el('p', { class: 'foot', text: 'Tab closes your notes. The clock does not stop.' }));
 
   root.append(clock, floor, dot, flash, bars, see, tip, notes, say, cut);
   document.body.append(root);
@@ -54,10 +55,12 @@ export function makeTowerUi() {
       get open() { return !notes.hidden; },
       // book: { shots: { fragId: dataUrl }, seen: { '15:pipe': true }, hint: bool }
       show(on, book) {
-        notes.hidden = !on; if (!on) return;
+        notes.hidden = !on; floor.style.visibility = on ? 'hidden' : '';   // the page has the floors on it: the corner label steps aside
+        if (!on) return;
         for (const f of FRAGMENTS) {
           const c = fragCards.get(f.id);
-          c.pic.style.backgroundImage = book.hint && book.shots[f.id] ? `url(${book.shots[f.id]})` : '';
+          c.card.hidden = !(book.hint && book.shots[f.id]);   // a vision not yet seen is not in the notes
+          c.pic.style.backgroundImage = c.card.hidden ? '' : `url(${book.shots[f.id]})`;
           const where = [];
           for (const id of PANEL) for (const th of FLOORS[id].things || []) if (th.frag === f.id && book.seen[`${id}:${th.id}`] && !where.includes(id)) where.push(id);
           c.seen.textContent = where.length ? `Like something on ${where.map(label).join(', ')}` : '';

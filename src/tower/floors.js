@@ -6,7 +6,7 @@
 //   name   how the notes page lists it
 //   at     the point the player looks at; size: how much of the room round it fills the view when inspected (metres)
 //   text   the one line shown while it is inspected: what you see, never what it means
-//   frag   the hint fragment it looks like (FRAGMENTS below): inspecting it flashes that fragment back
+//   frag   the vision it looks like (FRAGMENTS below): inspecting it flashes that vision back, once it has been seen
 //   real   true for a first link of that floor's chain (for the notes and the tests; the player is never told)
 //   use    what E does to it (the tower page knows the names)
 //   gain   how far the eye opens up when looking closely at something in a dark corner (1 if left out)
@@ -19,12 +19,15 @@ export const ROUND = {
   rideShow: [2.4, 4.6],                          // and the car is moving for this long
 };
 
-// the hint: fragments of Grace's chain, each a tight close-up with its own sound. Never a face, never the room.
+// the visions, in the order they come (src/tower-main.js, visionShots): each shows a little more of Grace's chain than
+// the one before. The notes page lists the ones seen so far.
 export const FRAGMENTS = [
-  { id: 'copper', label: 'Copper, swinging. A creak.' },
+  { id: 'bead', label: 'A bead of water, swelling on a pipe.' },
   { id: 'hum', label: 'A low hum. Sparks at a grey box.' },
   { id: 'steam', label: 'A hiss. A white plume against copper.' },
-  { id: 'bead', label: 'A bead of water, swelling on a pipe.' },
+  { id: 'copper', label: 'Copper, swinging. A creak.' },
+  { id: 'strip', label: 'A drop lands on a live power strip.' },
+  { id: 'room', label: 'A kitchen. A woman at the counter.' },
 ];
 
 export const PANEL = [29, 24, 21, 15, 3];   // top to bottom, as the buttons sit on the plate
@@ -77,7 +80,7 @@ export const FLOORS = {
     lift: { door: [3.2, 1.15, 3.98], out: [2.7, 0, 2.9], partner: [3.7, 0, 2.5], x: 3.2, face: 3.84, wall: 4.0 },
     things: [
       { id: 'pipe', name: 'The cold pipe', at: [-0.85, 3.37, 0.47], size: 0.35, real: true, frag: 'bead', text: 'A cold pipe runs over the island. One bead of water hangs under it, growing.' },
-      { id: 'strip', name: 'The power strip', at: [-0.85, 0.96, 0.45], size: 0.4, real: true, use: 'strip', text: 'A power strip on the marble, switched on, its sockets facing up.' },
+      { id: 'strip', name: 'The power strip', at: [-0.85, 0.96, 0.45], size: 0.4, real: true, use: 'strip', frag: 'strip', text: 'A power strip on the marble, switched on, its sockets facing up.' },
       { id: 'lever', name: 'The steam lever', at: [1.43, 1.05, 0.75], size: 0.4, real: true, frag: 'steam', text: 'The steam lever on the copper coffee machine. It moves at a touch.' },
       { id: 'breaker', name: 'The breaker box', at: [1.95, 1.475, 3.8], size: 0.5, real: true, frag: 'hum', text: 'The breaker box by the door hums. Its handle sits halfway.' },
       { id: 'rack', name: 'The pot rack', at: [0.05, 3.05, 0.25], size: 0.9, real: true, frag: 'copper', text: 'The pot rack hangs from a single wooden peg in the beam. It creaks.' },

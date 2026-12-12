@@ -41,7 +41,7 @@
 /* ---- notes: the hint's fragments along the top, then what you have looked at, floor by floor */
 #t-notes { position: absolute; inset: 0; display: grid; grid-template-rows: auto auto 1fr; gap: 26px; padding: 9svh clamp(24px, 6vw, 96px) 6svh; background: rgba(8, 8, 10, 0.9); backdrop-filter: blur(6px); overflow: hidden; }
 #t-notes h2 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.7; }
-#t-notes .frags { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+#t-notes .frags { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
 #t-notes .frag { display: grid; gap: 8px; align-content: start; }
 #t-notes .frag .pic { aspect-ratio: 2.39; background: #000 center / cover no-repeat; border: 1px solid rgba(236, 231, 221, 0.16); }
 #t-notes .frag p { font-size: 14px; line-height: 1.35; }

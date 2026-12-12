@@ -50,9 +50,9 @@ const NONE = { lever: null, breaker: null };
 
 // ------------------------------------------------------------ the round
 const round = { left: ROUND.length, n: 0, over: false, misses: 0 };
-const book = { shots: {}, seen: {}, been: {}, hint: false };   // what you have learned: it outlives every round
+const book = { shots: {}, seen: {}, been: {}, hint: false, vision: 0 };   // what you have learned: it outlives every round
 const told = { look: false, notes: false, lift: false, step: false, button: false };   // the instructions already given, one at a time
-let mode = 'load';   // load, ready, film, say, walk, inspect, notes, hold, end
+let mode = 'load';   // load, ready, film (a vision is one), say, walk, inspect, notes, hold, end
 let cur = null;      // the place on screen: a floor, or the lift car
 let paused = false, hold = false;   // hold: the lead stands still (a panel, the notes or a close look is open)
 
@@ -198,26 +198,65 @@ async function film(shots, opts = {}) {
   await post.film.play(cinema, shots, { ...opts, reduced: () => !!mission.st.calm });
   ui.film(false);
 }
-// The hint: four fragments of Grace's chain, out of order, each a tight close-up. Never a face, never the room.
-function hintShots() {
+// The visions: what the lead is shown of the death to come, a little at a time. The first is the least there is, a bead
+// of water on a pipe and a time. Then the round waits to see what the lead makes of it. While they are no nearer to
+// stopping it, another cuts in at a moment nobody can count on, each showing more than the one before: sparks at a
+// grey box, steam against copper, copper swinging, the drop landing on a live strip, and at last the room itself.
+function visionShots() {
   const T = mission.T, frag = (id, s) => ({ frag: id, caption: '', lens: 85, fstop: 2, ...s });
   return [
-    frag('copper', { dur: 1.3, chain: [T.breaker + 0.35, T.peg - 0.25], cam: { pos: [1.75, 1.95, 1.55], look: [0.66, 2.2, 0.5] }, to: { pos: [1.68, 1.95, 1.6], look: [0.66, 2.2, 0.5] }, sounds: ['slide'] }),
-    frag('hum', { dur: 1.1, lens: 50, chain: [T.surge + 0.15, T.surge + 0.95], cam: { pos: [2.5, 1.55, 2.8], look: [1.95, 1.47, 3.78] }, sounds: ['surge'] }),
-    frag('steam', { dur: 1.1, chain: [T.lever + 0.05, T.lever + 0.7], cam: { pos: [0.75, 1.4, 1.55], look: [1.45, 1.3, 0.65] }, sounds: ['steam'] }),
-    frag('bead', { dur: 1.5, chain: [0.1, 0.5], cam: { pos: [-0.2, 2.85, 1.4], look: [-0.85, 3.3, 0.47] }, to: { pos: [-0.25, 2.88, 1.32], look: [-0.85, 3.3, 0.47] } }),
-    { caption: '', card: { name: '', line: '11:14 PM', len: 'film', seed: 31, portrait: null } },
+    frag('bead', { dur: 1.6, chain: [0.1, 0.5], cam: { pos: [-0.2, 2.85, 1.4], look: [-0.85, 3.3, 0.47] }, to: { pos: [-0.25, 2.88, 1.32], look: [-0.85, 3.3, 0.47] } }),
+    frag('hum', { dur: 1.2, lens: 50, chain: [T.surge + 0.15, T.surge + 0.95], cam: { pos: [2.5, 1.55, 2.8], look: [1.95, 1.47, 3.78] }, sounds: ['surge'] }),
+    frag('steam', { dur: 1.2, chain: [T.lever + 0.05, T.lever + 0.7], cam: { pos: [0.75, 1.4, 1.55], look: [1.45, 1.3, 0.65] }, sounds: ['steam'] }),
+    frag('copper', { dur: 1.4, chain: [T.breaker + 0.35, T.peg - 0.25], cam: { pos: [1.75, 1.95, 1.55], look: [0.66, 2.2, 0.5] }, to: { pos: [1.68, 1.95, 1.6], look: [0.66, 2.2, 0.5] }, sounds: ['slide'] }),
+    frag('strip', { dur: 1.5, lens: 35, fstop: 2.8, chain: [T.strip - 0.6, T.strip + 0.4], cam: { pos: [0.4, 1.6, 1.6], look: [-0.8, 1.0, 0.45] }, to: { pos: [0.32, 1.52, 1.52], look: [-0.8, 1.0, 0.45] }, sounds: ['drop'] }),
+    frag('room', { dur: 2.2, lens: 35, fstop: 5.6, grace: true, chain: [0.1, 0.5], cam: { pos: [1.7, 1.75, 2.1], look: [0.25, 1.3, -0.7] }, to: { pos: [1.6, 1.75, 2.0], look: [0.25, 1.3, -0.7] } }),
   ];
 }
+// takes the still for the notes from a little past the middle of a vision
+const stillOf = () => { let got = false; return (local, s) => { if (!got && s.frag && local > s.dur * 0.55) { got = true; grab = s.frag; } }; };
+// the first vision, before the round begins
 async function playHint() {
   stage(false);
-  let last = null;
-  await film(hintShots(), { pose: (t) => mission.pose(t, NONE), onFrame: (local, s) => {
-    if (s !== last) { if (last) ui.cut(0.085); last = s; }   // two black frames between fragments
-    if (s.frag && !book.shots[s.frag] && local > s.dur * 0.55) grab = s.frag;
-  } });
-  book.hint = true;
+  await film([visionShots()[0], { caption: '', card: { name: '', line: '11:14 PM', len: 'film', seed: 31, portrait: null } }], { pose: (t) => mission.pose(t, NONE), onFrame: stillOf() });
+  book.hint = true; book.vision = Math.max(book.vision, 1);
   say('Someone in this tower dies at 11:14.', 'Find them.', 3.4, newRound);
+}
+// The lead is getting somewhere: the strip is safe, or they are on Grace's floor and have looked closely at the pipe
+// or the strip. Until then the visions keep coming.
+const near = () => mission.st.fix.off || (cur.id === 15 && !!(book.seen['15:strip'] || book.seen['15:pipe']));
+let visionIn = 0;   // seconds of walking until the next vision
+const nextVision = () => { visionIn = 16 + Math.random() * 14; };
+// a vision in the middle of the round: it cuts in wherever the lead is, and the clock holds for it
+async function vision() {
+  const shot = visionShots()[book.vision];
+  if (!shot || mode !== 'walk' || round.over) return;
+  const from = cur, k = floors[15], fov = camera.fov;
+  closeAll();
+  from.play.active = false; from.play.input.enabled = false;
+  draw(15);
+  k.play.cinema = null;
+  const people = [k.play.player.root, k.partner.root, mission.grace.root], was = people.map((o) => o.visible);
+  people[0].visible = false; people[1].visible = false; people[2].visible = !!shot.grace;
+  // the last vision has Grace in it, at her counter: she is stood there for it and put back after
+  const g = mission.grace, stood = [g.pos.x, g.pos.z, g.facing], mat = k.room.data.spots.mat;
+  if (shot.grace) g.teleport(mat[0], mat[2], Math.atan2(0.2 - mat[0], 0.3 - mat[2]));
+  mission.hud.show(false);
+  ui.cut(0.085);
+  await film([shot], { pose: (t) => mission.pose(t, NONE), onFrame: stillOf() });
+  // the kitchen as it was, with its bead still on the pipe
+  mission.pose(0, NONE);
+  k.room.beadBusy = false; k.room.props.bead.visible = true; k.room.props.bead.position.fromArray(k.room.data.bead);
+  people.forEach((o, i) => { o.visible = was[i]; });
+  if (shot.grace) g.teleport(stood[0], stood[1], stood[2]);
+  book.vision += 1; nextVision();
+  // and the lead, back where they stood
+  draw(from.id);
+  from.play.active = true; from.play.input.enabled = true; from.play.input.release();
+  camera.fov = fov; camera.updateProjectionMatrix();
+  mission.hud.show(from.id === 15);
+  ui.cut(0.085);
+  mode = 'walk';
 }
 // the chain, whole, when nobody stopped it: the level's own premonition without its last shot, which takes it back
 async function failFilm() {
@@ -288,6 +327,7 @@ function newRound() {
   ui.say(null); ui.clock(round.left);
   // in the car, where the skywalk was, its doors shut: the lead faces the plate of floor buttons
   car.reset(24);
+  nextVision();
   const at = car.room.data.spots.start_a, plate = car.room.data.plate.pos;
   intoCar(at[0], at[2], Math.atan2(plate[0] - at[0], plate[2] - at[2]), -0.33);
   if (round.n > 1) { ui.tip('It has not happened yet. It is 11:11 again.', 5); tipHold = 5; }
@@ -442,7 +482,7 @@ function aim() {
 }
 const textOf = (th) => (th.use === 'strip' && mission.st.fix.off ? 'The power strip on the marble. Its switch is off now.' : th.text);
 const keysOf = (th) => (th.use === 'strip' && !mission.st.fix.off ? 'E switches it off. F steps back.' : 'F steps back.');
-const FRAG_SOUND = { copper: 'slide', hum: 'surge', steam: 'steam', bead: 'drop' };
+const FRAG_SOUND = { copper: 'slide', hum: 'surge', steam: 'steam', bead: 'drop', strip: 'drop' };
 let insp = null;
 function inspect(th) {
   const f = cur, p = f.play.player.pos, key = `${f.id}:${th.id}`;
@@ -579,6 +619,8 @@ renderer.setAnimationLoop(() => {
         if (target && target.lift && !told.lift && told.look) ui.tip('E calls the lift.', 0.3);
         if (cur === car && !told.button && !car.busy && tipHold <= 0) ui.tip('Look at a floor button and press E.', 0.3);
         if (!round.over) thresholds();
+        // no nearer to stopping it: the next vision is on its way
+        if (mode === 'walk' && !round.over && !car.busy && round.left > 14 && book.vision < 6 && !near()) { visionIn -= dt; if (visionIn <= 0) vision(); }
         if (round.over && cur.id === 15) {   // the chain is running in front of the lead
           const ph = mission.st.phase;
           if (ph === 'miss') { mode = 'hold'; holdT = 1.2; ui.dot(null); }
@@ -601,7 +643,7 @@ function begin() {
   ui.say(null); ui.film(false);
   sound.unlock(); liftSound.unlock();
   floors[15].play.input.lock();
-  if (params.has('nofilm')) { book.hint = true; draw(15); newRound(); } else playHint();
+  if (params.has('nofilm')) { book.hint = true; book.vision = 1; draw(15); newRound(); } else playHint();
 }
 draw(15);
 ui.show(true); ui.film(true); ui.clock(round.left, false); ui.dot(null);
@@ -612,7 +654,7 @@ mode = 'ready';
 window.__game = {
   renderer, camera, post, cinema, floors, round, book, ui, mission, told,
   get mode() { return mode; }, get floor() { return cur ? cur.id : null; }, get target() { return target; }, get paused() { return paused; },
-  car, begin, playHint, go: enterFloor, call: callLift, stepIn, press: (id) => pressButton({ button: label(id) }), inspect: (id) => inspect(cur.cfg.things.find((th) => th.id === id)), endInspect, use, notes, newRound,
+  car, begin, playHint, vision, near, get visionIn() { return visionIn; }, set visionIn(v) { visionIn = v; }, go: enterFloor, call: callLift, stepIn, press: (id) => pressButton({ button: label(id) }), inspect: (id) => inspect(cur.cfg.things.find((th) => th.id === id)), endInspect, use, notes, newRound,
   set left(s) { round.left = s; },
   // turn the view so the dot sits on a point [x, y, z] (the camera looks along the line from the lead's shoulder)
   face(at) {
