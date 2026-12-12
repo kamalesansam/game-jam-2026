@@ -455,3 +455,8 @@
 #home.behind .lobby canvas.live { opacity: 0; }
 #home .lobby.live-on .lead { visibility: hidden; }
 #home.still .lobby canvas.live { transition: none; }
+
+/* your name and your save code (src/ui/menu.js nameScreen, codeScreen): typed as written, not as a room code */
+#home input#player-name { width: 100%; letter-spacing: 0.04em; text-transform: none; }
+#home input#save-code { width: 9.4em; letter-spacing: 0.22em; }
+#home .box .board .kv span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
