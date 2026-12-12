@@ -20,22 +20,23 @@ import { makeMarks, markLoose } from '../engine/interact-mark.js';
 // machine, can be slowed for the cut-aways and wound back for the restart, and a death can be seen coming:
 // a hazard is checked at t + LEAD, so the slow motion starts before contact and the card cuts in just before it.
 export const T = {
-  crack: 0.4, bolt: 2.2, react: 2.5, strip: 2.6, stripLet: 2.78, holdFrom: 2.0, power: 3.0, brace: 3.4,
+  crack: 0.4, bolt: 2.2, react: 2.5, strip: 2.6, stripLet: 2.78, power: 3.0, brace: 3.4,
   rail: 4.8, railEnd: 5.4, rib: 6.2, bearing: 7.4, partner: 8.4, you: 9.0, end: 9.8,
 };
 const LEAD = 0.2;               // chain seconds between a death being certain and the contact
 const SLOW = 0.12, RAMP = 0.25, HOLD = 0.5;   // design doc 5.1: ramp to 0.12 speed over 0.25 s, hold half a second
-const REACH = 0.95, FACING = Math.PI / 3;
 const G = 9.81;
 const TEXT = {
   card1: '11:10:51 PM. The skywalk.', card2: 'It has not happened yet. Get off the glass.',
-  send: 'Look at the button by the door and press Q. Your partner will hold it.',
-  near: 'Stay by the door. It opens when the floor moves.',
-  holdWait: 'Stay here. When the floor moves, hold E.', holdNow: 'Hold E.',
+  wedgeGet: 'When the power cuts, the east door slides shut. Pick up the rubber wedge on the floor by it: press E.',
+  wedgeCarry: 'Carry the wedge into the doorway and press E to jam it in the door track.',
+  wedgeSet: 'Press E here to jam the wedge in the door track.',
+  wedged: 'The wedge is in. The door cannot shut. Get off the glass.',
+  run: 'Run for the east door before the power cuts.', shut: 'The door has slid shut.',
   go: 'Through the door. Now.', wait: 'Wait for your partner.',
   win: 'You made it off the glass.', winSmall: 'Press Enter for the kitchen. R plays it again. M for the menu.',
   paused: 'Paused', pausedSmall: 'Click to carry on. R starts again. M for the menu.',
-  dead: { strip: 'The light strip came down.', brace: 'The cross brace came in.', rail: 'The handrail tore loose.', door: 'The door stayed shut.', rib: 'The roof rib came down.', span: 'The span went.' },
+  dead: { strip: 'The light strip came down.', brace: 'The cross brace came in.', rail: 'The handrail tore loose.', door: 'The door slid shut.', rib: 'The roof rib came down.', span: 'The span went.' },
 };
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const span01 = (t, a, b) => clamp01((t - a) / (b - a));
@@ -57,11 +58,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const d = room.data, hud = makeHud(camera), card = makeDeathCard(), talk = makeTalk(camera);
   talk.show(false);
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const st = { phase: 'off', t: 0, paused: false, calm: false, log: [], dead: {}, doom: null, hold: null, jammed: false,
-    doorK: 0, through: {}, said: null, slow: 1, sent: false, timeScale: 1, shot: null, winT: 0, shotReal: 0, lastShot: -1 };
+  const st = { phase: 'off', t: 0, paused: false, calm: false, log: [], dead: {}, doom: null, wedge: 'floor', wedged: false,
+    doorK: 1, through: {}, said: null, slow: 1, timeScale: 1, shot: null, winT: 0, shotReal: 0, lastShot: -1 };
   const reduced = { get matches() { return media.matches || st.calm; } };
   const say = (e) => st.log.push([+st.t.toFixed(3), st.phase, e]);
-  const x0 = d.span.x0, x1 = d.span.x1, doorX = d.door.x, btn = V(d.button);
+  const x0 = d.span.x0, x1 = d.span.x1, doorX = d.door.x;
   const span = room.span, parts = room.parts;
 
   // ------------------------------------------------------------ the pieces, each on its own pivot
@@ -132,6 +133,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   };
   const partner = await mk(player.id === 'tanu' ? 'sam' : 'tanu', 3.9, 0.4); partner.ghost = false;
   const start = { player: [4.0, -0.35], partner: [3.85, 0.45] };
+  // where the night catches the leads: out by the bolt pane, eleven metres from the east door. Running alone, nobody
+  // reaches the door before it slides shut; with the wedge in, there is time
+  const liveStart = { player: [-4.2, -0.3], partner: [-4.35, 0.4] };
   // the four from the lobby step onto the glass at the west end, then run back the way they came. They get out.
   const four = [
     { a: await mk('grace', -6.2, -0.5), x: -6.2, z: -0.5, delay: 0.0 },
@@ -237,6 +241,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     const lit = 0.3 + 0.7 * p;   // what is left without the lamps: the city through the glass
     for (const [mat, e, c] of room.spanBaked) { if (mat.emissiveIntensity !== undefined) mat.emissiveIntensity = e * lit; if (c && mat.isMeshBasicMaterial) mat.color.copy(c).multiplyScalar(lit); }
     // the door
+    // open until the power cuts, then shut in 0.7 s; with the wedge in, the leaves stop on it
+    const shutK = 1 - span01(t, T.power, T.power + 0.7);
+    st.doorK = st.wedged ? Math.max(0.85, shutK) : shutK;
+    if (st.wedged && shutK < 0.85 && !st.wedgeBang && st.phase !== 'premo') { st.wedgeBang = true; sound.play('bang'); }
+    if (shutK >= 1) st.wedgeBang = false;
     for (const [leaf, rest, side] of doorLeaves) leaf.position.set(rest.x, rest.y, rest.z + side * 0.88 * ease(st.doorK));
     // fallen pieces become things to walk round
     block('strip', t > T.stripLet + landT, [(lowX + stripRest.x) / 2, 0.1, -1.05]);
@@ -269,39 +278,52 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     return a;
   }
 
-  // ------------------------------------------------------------ the door release
-  const holdSpot = [btn.x - 0.45, btn.z + 0.32];
-  const inReach = (a) => {
-    const dx = btn.x - a.pos.x, dz = btn.z - a.pos.z;
-    if (Math.hypot(dx, dz) > REACH) return false;
-    let k = Math.atan2(dx, dz) - a.facing; k = Math.atan2(Math.sin(k), Math.cos(k));
-    return Math.abs(k) <= FACING;
-  };
-  marks.add('button', { at: btn, lift: 0.18, when: () => st.phase === 'live' && !st.jammed && st.t < T.power && !st.doom, near: () => inReach(player) });
-  const errand = { to: null, hold: false };
-  function send(to, hold) { errand.to = to; errand.hold = hold; }
-  function stepPartner(dt, t) {
+  // ------------------------------------------------------------ the door and the wedge
+  // The east door stands open. When the power cuts it slides shut, and with it the only way off the glass. A rubber
+  // door wedge lies on the floor by the door: E picks it up (it rides in your hand), E in the doorway jams it in the
+  // track, and the leaves close only onto the wedge. One object, one action, and you can see why it works.
+  const wedgeHome = new THREE.Vector3(doorX - 0.6, 0.0, -0.82);
+  const wedgeShape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.17, 0), new THREE.Vector2(0.17, 0.055)]);
+  const wedgeGeo = new THREE.ExtrudeGeometry(wedgeShape, { depth: 0.075, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2 });
+  wedgeGeo.translate(-0.085, 0, -0.0375);
+  const wedge = new THREE.Mesh(wedgeGeo, new THREE.MeshStandardMaterial({ color: 0xd2561e, roughness: 0.72, metalness: 0, envMapIntensity: 0.6 }));
+  wedge.name = 'door_wedge'; wedge.castShadow = true; scene.add(wedge);
+  const doorwayAt = new THREE.Vector3(doorX, 0, 0);
+  function wedgeReset() { st.wedge = 'floor'; st.wedged = false; st.wedgeBang = false; wedge.position.copy(wedgeHome); wedge.rotation.set(0, 0.5, 0); }
+  const nearWedge = () => st.wedge === 'floor' && Math.hypot(player.pos.x - wedge.position.x, player.pos.z - wedge.position.z) < 1.1;
+  const inDoorway = () => Math.abs(player.pos.x - (doorX - 0.3)) < 0.9 && Math.abs(player.pos.z) < 0.95;
+  // E on the wedge or in the doorway; true when this press was used here (the weigh step then does not see it)
+  function wedgeKey(input) {
+    if (!input.hit('KeyE') || player.locked) return false;
+    if (st.wedge === 'floor' && nearWedge()) {
+      st.wedge = 'held'; say('wedge up'); sound.play('box'); player.play('reach', { once: true });
+    } else if (st.wedge === 'held' && inDoorway() && st.doorK > 0.5) {
+      st.wedge = 'set'; st.wedged = true; say('wedge in'); sound.play('locked'); player.play('reach', { once: true });
+      const side = player.pos.z < 0 ? -1 : 1;
+      wedge.position.set(doorX - 0.02, 0.0, side * 0.8); wedge.rotation.set(0, side > 0 ? -Math.PI / 2 : Math.PI / 2, 0);
+    } else return false;
+    input.pressed?.delete?.('KeyE');
+    return true;
+  }
+  // carried: it rides in the hand, a little in front
+  function carryWedge(dt) {
+    if (st.wedge !== 'held') return;
+    const fx = Math.sin(player.facing), fz = Math.cos(player.facing);
+    tmp.set(player.pos.x + fx * 0.32 + fz * 0.18, 0.92, player.pos.z + fz * 0.32 - fx * 0.18);
+    wedge.position.lerp(tmp, Math.min(1, dt * 14)); wedge.rotation.set(0.3, player.facing, 0);
+  }
+  marks.add('wedge', { at: wedge, lift: 0.22, when: () => (st.phase === 'weigh' || st.phase === 'live') && st.wedge === 'floor' && !st.doom, near: nearWedge, size: 0.15 });
+  marks.add('doorway', { at: doorwayAt, lift: 1.35, when: () => (st.phase === 'weigh' || st.phase === 'live') && st.wedge === 'held' && st.doorK > 0.5 && !st.doom, near: inDoorway });
+  wedgeReset();
+  const errand = { to: null, through: false };
+  // the partner runs for the door while it is open, and keeps trying it if it has shut
+  function stepPartner(dt) {
     if (st.dead[partner.id] || st.through[partner.id]) return;
-    // when the way is open and nobody needs them at the button, they go
-    const open = st.doorK > 0.6 && (st.jammed || st.hold !== partner.id);
-    if (open && !errand.through) { errand.to = [doorX + 0.2, 0.0]; errand.hold = false; errand.through = true; }
+    if (st.doorK > 0.7 && !errand.through) { errand.to = [doorX + 0.2, 0.0]; errand.through = true; }
     if (!errand.to) { partner.walk(0, 0, dt); return; }
     const dx = errand.to[0] - partner.pos.x, dz = errand.to[1] - partner.pos.z, dd = Math.hypot(dx, dz);
-    if (dd < 0.08) { partner.walk(0, 0, dt); if (errand.hold) partner.face(btn.x, btn.z, dt); return; }
-    partner.walk(dx / dd, dz / dd, dt, { cap: errand.through ? Infinity : Math.max(0.4, dd * 2.6) });
-  }
-  function stepDoor(dt, t) {
-    // a hold counts while someone is at the button with a hand on it
-    if (t >= T.power && !st.jammed && st.hold) { st.jammed = true; say('jammed'); }
-    const pHold = inReach(player) && play.input.down('KeyE') && !player.locked;
-    const qHold = errand.hold && inReach(partner) && !st.through[partner.id];
-    const live = t >= T.holdFrom && !st.jammed && t < T.power;
-    const who = live ? (pHold ? player.id : qHold && t >= T.holdFrom ? partner.id : null) : null;
-    if (who !== st.hold) { if (who) { say('hold ' + who); sound.play('cut'); } else if (st.hold) say('let go ' + st.hold); st.hold = who; }
-    for (const a of [player, partner]) { const on = st.hold === a.id; if (on && !a.busy) { a.busy = true; a.play('reach'); } else if (!on && a.busy && !a.locked) a.busy = false; }
-    if (t >= T.power && st.hold) { st.hold = null; for (const a of [player, partner]) a.busy = false; }
-    const want = st.jammed || st.hold ? 1 : 0;
-    st.doorK += Math.sign(want - st.doorK) * Math.min(Math.abs(want - st.doorK), dt / 0.7);   // the leaves take 0.7 s
+    if (dd < 0.08) { partner.walk(0, 0, dt); return; }
+    partner.walk(dx / dd, dz / dd, dt);
   }
   // through: past the door line while it is open; from there they walk into the lobby and turn to look back
   function stepThrough(dt) {
@@ -370,8 +392,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
   // ------------------------------------------------------------ phases
   function resetWorld() {
-    st.dead = {}; st.doom = null; st.hold = null; st.jammed = false; st.doorK = 0; st.through = {}; st.said = null; st.sent = false;
-    errand.to = null; errand.hold = false; errand.through = false; failure.cancel(); st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
+    st.dead = {}; st.doom = null; st.doorK = 1; st.through = {}; st.said = null;
+    errand.to = null; errand.through = false; failure.cancel(); st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
     for (const k of Object.keys(fallen)) fallen[k] = null;
     pose(-0.6);
     for (const a of [player, partner, ...crowd]) { a.busy = false; a.locked = false; a.root.quaternion.identity(); }
@@ -379,8 +401,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
   // the opening may start before the bolt (a calm walk-on): the first shot's `from`, in chain seconds; nothing fails before 0
   const premoFrom = () => Math.min(-0.6, SHOTS[0]?.from ?? -0.6);
-  function place(premo) {
-    const sp = premo ? premoSpots : start, t0 = premo ? premoFrom() : 0;
+  function place(premo, live = false) {
+    const sp = premo ? premoSpots : live ? liveStart : start, t0 = premo ? premoFrom() : 0;
     player.teleport(sp.player[0], sp.player[1], Math.PI / 2); partner.teleport(sp.partner[0], sp.partner[1], Math.PI / 2);
     for (const f of four) { fourAt(f, t0, tmp); f.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
     for (const s of strangers) { strangerAt(s, t0, tmp); s.a.teleport(tmp.x, tmp.z, Math.PI / 2); }
@@ -390,6 +412,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     st.phase = phase; say('enter');
     marks.show(phase === 'weigh' || phase === 'live');   // the badges fade out when the chapter's play ends
     clearOfPeople([0, 99, 0]);   // everyone is back in the lens; a phase that needs them out of it clears them again
+    if (phase === 'premo' || phase === 'title' || phase === 'weigh') wedgeReset();   // a new night: the wedge lies by the door again
     if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; st.lastShot = -1; st.premoAt = performance.now(); st.shotReal = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
     if (phase === 'title') { clearOfPeople([0, 99, 0]); resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
     if (phase === 'weigh') {
@@ -399,15 +422,15 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       weigh.start();
     }
     if (phase === 'held') {   // the pebble lands on a pane with nobody on it: a ping, and nothing else
-      weigh.stop(true); st.held = true; st.t = -0.6; player.locked = true; hud.clock('');
+      weigh.stop(true); st.held = true; st.t = -0.6; player.locked = true; hud.clock(''); hud.tip('', 0.01);
       st.heldCam = heldCamera();
       play.cinema = { pos: clearOfPeople(st.heldCam.pos), look: st.heldCam.look };
     }
     if (phase === 'live') {
       weigh.stop(); st.held = false;
-      if (!st.talked) { st.talked = true; talk.say([[player, 'One pebble. That is all it took.'], [partner, 'Then we get everyone off the glass. Send me to the door button.'], [player, 'Go!']], { interrupt: true }); }
-      resetWorld(); place(false); st.t = -0.6; play.cinema = null; player.locked = false; partner.locked = false;
-      camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('W A S D or the arrow keys to move. Mouse to look. Q sends your partner. E uses what is in front of you.', 6);
+      if (!st.talked) { st.talked = true; talk.say([[player, 'One pebble. That is all it took.'], [partner, 'Then we get everyone off the glass. Run for the door!'], [player, 'Go!']], { interrupt: true }); }
+      resetWorld(); place(false, true); st.t = -0.6; play.cinema = null; player.locked = false; partner.locked = false;
+      camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('W A S D or the arrow keys to move. Hold to jog. Mouse to look. E uses whatever has an E over it.', 6);
     }
     if (phase === 'won') {
       if (!st.paid) { st.paid = true; coins.add(50, 'off the glass'); }
@@ -434,7 +457,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     const k = st.doom;
     if (k) {
       if (k.card) {
-        if (!card.tick(dt)) { card.hide(); if (!k.failing) { k.failing = true; skywalkFailure(k.how).then(() => { if (st.doom === k) { st.doom = null; st.rewind = 1; st.timeScale = 1; sound.play('rewind'); } }); } }
+        if (!card.tick(dt)) { card.hide(); if (!k.failing) { k.failing = true; skywalkFailure(k.how).then(() => { if (st.doom === k) { st.doom = null; st.rewind = 1; st.rewindTo = st.wedged ? 'live' : 'weigh'; st.timeScale = 1; sound.play('rewind'); } }); } }
         return;
       }
       k.real += dt;
@@ -478,6 +501,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     }
     if (st.phase === 'weigh') {
       if (input.hit('KeyR')) { enter('weigh'); return; }
+      if (!weigh.following) wedgeKey(input);   // the wedge first; a press it used is not seen by the strangers
+      carryWedge(dt);
       const r = weigh.step(dt, input);
       if (r === 'held') enter('held'); else if (r === 'falls') enter('live');
       return;
@@ -492,15 +517,15 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (st.phase === 'live') {
       if (st.rewind) {   // the chain runs backwards to the start, then the night goes again
         st.t -= dt * (Math.max(st.t, 1) / (reduced.matches ? 0.01 : 0.6));
-        pose(Math.max(-0.6, st.t)); if (st.t <= -0.6) { st.rewind = 0; enter('live'); }
+        pose(Math.max(-0.6, st.t)); if (st.t <= -0.6) { st.rewind = 0; enter(st.rewindTo || 'live'); }   // without the wedge there is no way out: back to the planning
         return;
       }
       const t0 = st.t; st.t += dt; const t = st.t;
       if (!st.doom) {
-        if (input.hit('KeyR')) { enter('live'); return; }
-        if (input.hit('KeyQ')) command();
+        if (input.hit('KeyR')) { enter(st.wedged ? 'live' : 'weigh'); return; }
+        wedgeKey(input);
       }
-      stepDoor(dt, t); stepPartner(dt, t); stepThrough(dt); stepCrowd(dt, t, false);
+      carryWedge(dt); stepPartner(dt); stepThrough(dt); stepCrowd(dt, t, false);
       cues(t0, t);
       pose(t);
       // the leads: is anything about to reach them?
@@ -600,21 +625,15 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
   function skip() { if (st.phase !== 'premo' || performance.now() - (st.premoAt || 0) < 1000) return; clearOfPeople([0, 99, 0]); card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.timeScale = 1; white.style.opacity = '0'; enter('title'); }
 
-  // Q: send the partner to the door release when you are looking at it (or at the door)
-  function command() {
-    camera.getWorldDirection(tmp2);
-    const aim = (p) => Math.acos(Math.min(1, tmp.copy(p).sub(camera.position).normalize().dot(tmp2)));
-    if (aim(btn) < 0.32 || aim(tmp.set(doorX, 1.2, 0)) < 0.3) { send(holdSpot, true); st.sent = true; say('send hold'); sound.play('send'); }
-  }
-
   // one instruction at a time
   function guide() {
     const t = st.t;
     if (st.through[player.id]) return st.through[partner.id] ? null : TEXT.wait;
-    if (st.jammed || (st.doorK > 0.6 && st.hold !== player.id)) return TEXT.go;
-    if (st.sent) return TEXT.near;
-    if (inReach(player)) return t >= T.holdFrom ? TEXT.holdNow : TEXT.holdWait;
-    return TEXT.send;
+    if (st.wedge === 'held') return inDoorway() ? TEXT.wedgeSet : TEXT.wedgeCarry;
+    if (st.wedged) return TEXT.wedged;
+    if (st.doorK < 0.7) return TEXT.shut;
+    if (st.wedge === 'floor' && nearWedge() && t < T.power) return TEXT.wedgeGet;
+    return TEXT.run;
   }
 
   function frame(dt, time) {
@@ -637,6 +656,10 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       keySide.set(-keySide.z, 0, keySide.x).normalize().multiplyScalar(0.9);   // off to the camera's left
       key.position.add(keySide).y += 0.5;
     }
+    if (st.phase === 'weigh' && weigh.active && !weigh.ended) {   // the planning time: the wedge, one step at a time
+      const g = st.wedge === 'held' ? (inDoorway() ? TEXT.wedgeSet : TEXT.wedgeCarry) : st.wedged ? 'The door is wedged open. Now take the weight off the bolt pane.' : TEXT.wedgeGet;
+      if (g !== st.said) { st.said = g; hud.tip(g, 1e9); }
+    }
     if (st.phase === 'live' && !st.doom && !st.rewind) {
       const g = guide();
       if (g !== st.said) { st.said = g; hud.tip(g || '', g ? 1e9 : 0.01); if (g) sound.play('send'); }
@@ -654,7 +677,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
 
   const level = {
-    st, T, hud, card, pose, player, partner, four, strangers, hazards, send, kill, weigh,
+    st, T, hud, card, pose, player, partner, four, strangers, hazards, kill, weigh, wedge,
     get timeScale() { return st.timeScale; },
     start(opts = {}) {
       let lead = player.id;
@@ -667,7 +690,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       enter(q.has('live') ? 'live' : q.has('weigh') ? 'weigh' : opts.skipFilm ? 'title' : 'premo');
     },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },
-    restart() { st.paused = false; play.frozen = false; hud.card(null); enter(st.phase === 'live' ? 'live' : 'weigh'); },
+    restart() { st.paused = false; play.frozen = false; hud.card(null); enter(st.phase === 'live' && st.wedged ? 'live' : 'weigh'); },
     step, frame, skip,
     skipTo(phase, t = 0) { enter(phase); st.t = t; pose(t); },
     // swap the opening's camera work: pass a function (kit) => shots, the same shape as skywalk1-shots.js makes
@@ -685,11 +708,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 function skywalkFailure(how) {
   return failure.show({
     title: 'How it ends',
-    cause: 'The pebble started it. The bolt pane was carrying too much weight, and nobody got off it in time.',
+    cause: 'The pebble started it. The bolt pane was carrying too much weight, and nothing held the east door open.',
     steps: [
       { text: 'One pebble lands on the glass by the bolt.' },
       { text: 'The pane takes the crowd, and the bolt shears.' },
-      { text: 'The power cuts, and the east door locks.' },
+      { text: 'The power cuts, and the east door slides shut.' },
       { text: TEXT.dead[how] || 'The span goes.' },
     ],
     sound: 'freeze',
