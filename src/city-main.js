@@ -21,10 +21,10 @@ const canvas = document.getElementById('stage');
 const hudView = document.getElementById('hud-view'), hudStats = document.getElementById('hud-stats');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = false;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.5;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x050608);
-scene.fog = new THREE.FogExp2(0x0d0c0d, 0.028);
+scene.fog = new THREE.FogExp2(0x2a2226, 0.018);   // the city's own glow in the rain haze: the far end fades to warm grey, not to black
 const camera = new THREE.PerspectiveCamera(55, 1, 0.05, 260);
 
 hudView.textContent = 'Loading Loom Street.';
@@ -33,7 +33,7 @@ const loadStep = (done, label) => window.dispatchEvent(new CustomEvent('bat:load
 const street = await buildStreet(renderer, (n, total) => { loadTotal = total + 4; loadStep(n, 'Loading the street'); hudStats.textContent = `${n} of ${total} models`; });
 scene.add(street.group);
 scene.environment = street.env; scene.environmentIntensity = 0.5;
-scene.add(new THREE.HemisphereLight(0x8090b0, 0x2a2018, 0.8));
+scene.add(new THREE.HemisphereLight(0x9aa6c4, 0x3a2c22, 1.25));
 const moon = new THREE.DirectionalLight(0x9fb2d8, 0.6); moon.position.set(-20, 30, 10); scene.add(moon);
 
 const post = makePost(renderer, scene, camera, { bloom: 0.55, bloomRadius: 0.6, bloomThreshold: 0.85, vignette: 0.5, grain: 0.03, cool: 1.0 });
@@ -155,7 +155,7 @@ function stepPeople(dt) {
 const side = new THREE.Vector3();
 function stepPartner(dt) {
   play.follow.heading(side);
-  const bx = player.pos.x + side.z * 1.1 + side.x * 0.9, bz = player.pos.z - side.x * 1.1 + side.z * 0.9;   // to the left and a step ahead
+  const bx = player.pos.x + side.z * 1.5 - side.x * 0.3, bz = player.pos.z - side.x * 1.5 - side.z * 0.3;   // abreast on the left, clear of the camera's line
   const dx = bx - partner.pos.x, dz = bz - partner.pos.z, d = Math.hypot(dx, dz);
   if (d > 6) partner.teleport(bx, bz, player.facing);
   else if (d > 1.0) partner.walk(dx / d, dz / d, dt, { cap: Math.max(0.4, d * 1.6) });
@@ -259,6 +259,7 @@ function doorTalk() {
   }
 }
 
+const LENS_OFF = new THREE.Color(0x111111);
 const clock = new THREE.Clock();
 let frames = 0, acc = 0, slowF = 0, quick = 0;
 renderer.info.autoReset = false;
@@ -280,6 +281,8 @@ renderer.setAnimationLoop(() => {
   bursts.update(dt);
   talk.tick(real); hud.tick(real);
   shade.update(); crew.update(real);
+  // the traffic lights: green 9 s, amber 2 s, red 9 s (the two sides together)
+  { const c = t % 20, on = c < 9 ? 2 : c < 11 ? 1 : 0; for (const lens of street.signals) lens.forEach((m, i) => m.material.color.copy(i === on ? m.userData.on : LENS_OFF)); }
   rain.uniforms.uT.value = t; rain.uniforms.uCam.value.copy(camera.position);
   renderer.info.reset();
   post.render(t);

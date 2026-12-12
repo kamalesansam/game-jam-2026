@@ -103,7 +103,7 @@ function facade(wm, hm, { wall = [40, 36, 34], seed = 0, ground = 4.4, hole = nu
       const x0 = (pad + 0.7 + i * 2.7) * sx, ww = 1.3 * sx, hh = 1.7 * sy;
       g.fillStyle = '#0b0d10'; g.fillRect(x0 - 2, y0 - 2, ww + 4, hh + 4);
       const lit = rnd();
-      if (lit < 0.52) {
+      if (lit < 0.66) {
         const warm = rnd() < 0.75;
         const col = warm ? [255, 178 + rnd() * 30, 110 + rnd() * 30] : [160, 190, 255];
         const k = 0.5 + rnd() * 0.5;
@@ -184,6 +184,15 @@ function shopGlass(kind, w, h, tones = null) {
 }
 
 const box = (w, h, d, mat) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+let pool_ = null;
+function poolTex() {
+  if (pool_) return pool_;
+  const [c, g] = canvas(256, 256);
+  const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  r.addColorStop(0, 'rgba(255,255,255,0.9)'); r.addColorStop(0.3, 'rgba(255,255,255,0.45)'); r.addColorStop(0.65, 'rgba(255,255,255,0.12)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 256, 256);
+  return (pool_ = texOf(c));
+}
 
 export async function buildStreet(renderer, onProgress) {
   const group = new THREE.Group(); group.name = 'loom-street';
@@ -234,7 +243,7 @@ export async function buildStreet(renderer, onProgress) {
   const building = (x0, x1, side, h, opts = {}) => {
     const wm = x1 - x0, depth = 10;
     const f = facade(wm, h, { wall: walls[seed % walls.length], seed: seed++, hole: opts.hole });
-    const front = new THREE.MeshStandardMaterial({ map: f.map, emissive: 0xffffff, emissiveMap: f.glow, emissiveIntensity: 1.5, roughness: 0.85, alphaMap: f.alpha, alphaTest: f.alpha ? 0.5 : 0 });
+    const front = new THREE.MeshStandardMaterial({ map: f.map, emissive: 0xffffff, emissiveMap: f.glow, emissiveIntensity: 2.3, roughness: 0.85, alphaMap: f.alpha, alphaTest: f.alpha ? 0.5 : 0 });
     const sideMat = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...walls[seed % walls.length].map((v) => v / 400)), roughness: 0.9 });
     const zf = side * 13;   // the facade line
     if (opts.hole) {   // a building with a way in: the front is a single plane with the opening cut out
@@ -263,7 +272,13 @@ export async function buildStreet(renderer, onProgress) {
     } else building(x0, x1, 1, h, o || {});
   }
   // far ends: dark blocks across the road, past the barriers, so the street does not end in a void
-  for (const sx of [-1, 1]) { const b = box(6, 30, 40, new THREE.MeshStandardMaterial({ color: 0x0c0d10, roughness: 1 })); b.position.set(sx * 78, 15, 0); group.add(b); }
+  for (const sx of [-1, 1]) {
+    const f = facade(40, 30, { wall: [50, 46, 46], seed: 40 + sx });
+    const face = new THREE.MeshStandardMaterial({ map: f.map, emissive: 0xffffff, emissiveMap: f.glow, emissiveIntensity: 2.3, roughness: 0.85 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 1 });
+    const b = new THREE.Mesh(new THREE.BoxGeometry(6, 30, 40), sx < 0 ? [face, dark, dark, dark, dark, dark] : [dark, face, dark, dark, dark, dark]);
+    b.position.set(sx * 78, 15, 0); group.add(b);
+  }
 
   // ---------------------------------------------------------------- shopfronts and doors
   const doors = [], signs = {};
@@ -349,6 +364,30 @@ export async function buildStreet(renderer, onProgress) {
   beacon.position.set(14.2, -1.2 + 1.25, 15.6); group.add(beacon);
   const beaconLight = new THREE.PointLight(0xff9a30, 0, 9, 2); beaconLight.position.copy(beacon.position).add(new THREE.Vector3(0.4, 0.2, -0.6)); group.add(beaconLight);
 
+  // ---------------------------------------------------------------- city light: billboards up the facades, shop light on the pavement
+  for (const [x, y, side, t, sub, col, w, h] of [
+    [-20, 8.6, -1, 'NIGHT BUS', 'EVERY 12 MINUTES', [0.95, 0.95, 1.0], 5.5, 2.2],
+    [6, 9.5, -1, 'HOTEL ORION', 'ROOMS  ·  ROOFTOP BAR', [1.0, 0.75, 0.45], 6, 2.0],
+    [-33.5, 9, 1, 'KESARI CHAI', 'OPEN ALL NIGHT', [1.0, 0.5, 0.3], 5, 2.0],
+    [2, 10.5, 1, 'METRO', 'LINE 2  ·  200 M', [0.6, 0.8, 1.0], 4, 1.6],
+  ]) {
+    const bb = signPlane(t, sub, { w, h, color: col, box: true }); bb.material.color.multiplyScalar(1.5);
+    bb.position.set(x, y, side * 12.85); if (side > 0) bb.rotation.y = Math.PI; group.add(bb);
+  }
+  for (const [x, side, col] of [[-9, -1, 0xff9a50], [-12, 1, 0xdfe8ff], [18, -1, 0xeeeeff], [-27, -1, 0xa8c4ff], [31.5, -1, 0xe8e0ff], [31, 1, 0xffc0b8], [16.5, 1, 0xffb060]]) {
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), new THREE.MeshBasicMaterial({ map: poolTex(), color: col, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false }));
+    pl.rotation.x = -Math.PI / 2; pl.position.set(x, 0.034, side * 10.8); group.add(pl);
+  }
+  // traffic lights at the crossing, cycling
+  const signals = [];
+  for (const side of [-1, 1]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.2, 10), darkSteel); pole.position.set(-8 - side * 2, 1.6, side * 4.9); group.add(pole);
+    const head = box(0.32, 0.9, 0.28, darkSteel); head.position.set(-8 - side * 2, 3.4, side * 4.9); group.add(head);
+    const lens = ['#ff2a1a', '#ffb020', '#30ff70'].map((c, i) => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.09, 16), new THREE.MeshBasicMaterial({ color: 0x111111 })); m.position.set(-8 - side * 2 + side * 0.17, 3.68 - i * 0.28, side * 4.9); m.rotation.y = side * Math.PI / 2; m.userData.on = new THREE.Color(c).multiplyScalar(3); group.add(m); return m; });
+    signals.push(lens);
+    solid('signal', -8 - side * 2, 1.5, side * 4.9, 0.12, 1.5, 0.12);
+  }
+
   // ---------------------------------------------------------------- the skywalk overhead
   const bridge = new THREE.Group(); group.add(bridge);
   const glass = new THREE.MeshStandardMaterial({ color: 0x9fb6c8, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.22, envMapIntensity: 1.6, depthWrite: false });
@@ -364,7 +403,7 @@ export async function buildStreet(renderer, onProgress) {
 
   // ---------------------------------------------------------------- street furniture
   // street lamps: three a side, staggered. lit: those on at the start; the rest wait for the junction box
-  const lampSpots = [[-18, -1, true], [8, -1, false], [28, -1, true], [-30, 1, true], [-2, 1, false], [24, 1, false]];
+  const lampSpots = [[-18, -1, true], [8, -1, false], [28, -1, true], [-30, 1, true], [-2, 1, true], [24, 1, false]];
   const lamps = [];
   // fluorescent tubes down the car park ramp, one of them failing
   const tubes = [];
@@ -382,7 +421,10 @@ export async function buildStreet(renderer, onProgress) {
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), new THREE.MeshBasicMaterial({ color: lit ? new THREE.Color(3, 2.2, 1.4) : new THREE.Color(0.05, 0.05, 0.05) }));
     head.position.set(x, 5.72, side * 4.95); group.add(head);
     solid('lamp', x, 1.5, side * 4.95, 0.14, 1.5, 0.14);
-    lamps.push({ x, side, lit, light, head, model: m, pos: new THREE.Vector3(x, 5.7, side * 4.95) });
+    // the pool of light it throws on the wet ground: a soft additive disc, far cheaper than a second live light
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(11, 11), new THREE.MeshBasicMaterial({ map: poolTex(), color: 0xffb070, transparent: true, opacity: lit ? 0.55 : 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.035, side * 3.6); group.add(pool);
+    lamps.push({ x, side, lit, light, head, pool, model: m, pos: new THREE.Vector3(x, 5.7, side * 4.95) });
   }
   // the bus shelter on the south side, with a lit advert and a bench
   const shelter = new THREE.Group(); shelter.position.set(-22.5, 0, 10.8); group.add(shelter);
@@ -422,7 +464,7 @@ export async function buildStreet(renderer, onProgress) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(120, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec3 v; void main(){ float h = clamp(v.y, 0.0, 1.0); vec3 low = vec3(0.07, 0.055, 0.05); vec3 high = vec3(0.008, 0.01, 0.016); gl_FragColor = vec4(mix(low, high, pow(h, 0.45)), 1.0); }',
+    fragmentShader: 'varying vec3 v; void main(){ float h = clamp(v.y, 0.0, 1.0); vec3 low = vec3(0.20, 0.13, 0.09); vec3 high = vec3(0.02, 0.025, 0.04); gl_FragColor = vec4(mix(low, high, pow(h, 0.45)), 1.0); }',
   }));
   group.add(sky);
 
@@ -435,7 +477,7 @@ export async function buildStreet(renderer, onProgress) {
   put('stool', 'Barrel_01', { height: 0.9 }, 36.5, -7.5);
 
   return {
-    group, env, colliders, props, doors, signs, lamps, spills, ramp: { pivot, arm, beacon, beaconLight, slope }, bridge,
+    group, env, colliders, props, doors, signs, signals, lamps, spills, ramp: { pivot, arm, beacon, beaconLight, slope }, bridge,
     data: { size: [W, H, D], colliders, spots: { start_a: [-31, 0, 8.5], start_b: [-31.8, 0, 9.6] } },
     lampModel, models: { van: () => prop('delivery_van', { longest: 5.2 }), trolley: () => prop('shopping_trolley', { height: 1.0 }), junction: () => prop('utility_box_01', { height: 1.4 }), power: () => prop('power_box_01', { height: 0.8 }), box: () => prop('cardboard_box_01', { width: 0.55 }) },
   };

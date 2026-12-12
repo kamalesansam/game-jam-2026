@@ -231,7 +231,7 @@ export function junction(ctx, street) {
     if (birds.every((b) => b.state === 'gone')) { rest += dt; if (rest > 25) { rest = 0; for (const b of birds) { b.state = 'back'; b.t = 0; b.from = b.perch.clone().add(v3((Math.random() - 0.5) * 30, 8 + Math.random() * 4, (Math.random() - 0.5) * 10)); } } }
     void all;
   }
-  const setLamp = (l, k) => { l.light.intensity = 55 * k; l.head.material.color.setRGB(0.05 + 2.95 * k, 0.05 + 2.15 * k, 0.05 + 1.35 * k); };
+  const setLamp = (l, k) => { l.light.intensity = 55 * k; l.pool.material.opacity = 0.55 * k; l.head.material.color.setRGB(0.05 + 2.95 * k, 0.05 + 2.15 * k, 0.05 + 1.35 * k); };
   // a dying lamp: the dead ones are not quite dead, one of them buzzes faintly
   let buzz = 0;
   function tick(dt, t) {
