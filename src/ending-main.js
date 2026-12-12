@@ -1,10 +1,11 @@
 // The ending, after the last level (the studio): /ending.html
 // 1. A card tells the player they did well (it also covers the loading).
-// 2. Everyone they saved is together in the studio, laughing: the four strangers from the skywalk, Grace, Joel,
-//    Frank and Claire. Sam and Tanu watch from the side; nobody in the group knows what the two of them did.
+// 2. A short story in the studio. Everyone Sam and Tanu saved tonight has come up: Grace, Joel, Frank, Claire and the
+//    four strangers from the skywalk. One after another they walk over, thank the two of them and smile: a hand on the
+//    heart, a handshake, a touch of the cap, palms together. Sam and Tanu answer, and everyone turns to us and waves.
 // 3. The picture goes slowly to black.
 // 4. "Fin", with two choices: Play again (level 1) or Main lobby (the home screen).
-// Space, Enter or Escape skips straight to "Fin". ?fast shortens every beat (for checking).
+// Space, Enter or Escape skips straight to "Fin". ?fast runs the story four times as fast, without sound (for checking).
 import * as THREE from 'three';
 import { makePost } from './engine/post.js';
 import { loadRoom } from './engine/room.js';
@@ -13,20 +14,56 @@ import { makePlay } from './play.js';
 import { Actor } from './engine/actor.js';
 import { loadPerson } from './engine/people.js';
 import { sound } from './engine/sound.js';
-import { contactShadows, applyLook } from './levels/look.js';
+import { contactShadows, applyLook as roomLookFor } from './levels/look.js';
+import { voiceKey } from './story/voice-key.js';
 
 const q = new URLSearchParams(location.search);
 const FAST = q.has('fast');
+const RATE = FAST ? 4 : 1;
 const CARD = FAST ? 1 : 5;        // seconds the "you did well" card stays, at least
-const SCENE = FAST ? 6 : 21;      // seconds of the reunion before the fade begins
 const FADE = FAST ? 2 : 5.5;      // seconds the picture takes to go black
 const AGAIN = '/skywalk.html?play', LOBBY = '/';
-const SAVED = ['stranger_technician', 'grace', 'stranger_office', 'joel', 'claire', 'stranger_courier', 'frank', 'stranger_cleaner'];
-const CAPTIONS = [
-  [1.2, 6.2, 'The four from the skywalk. Grace. Joel. Frank. Claire.'],
-  [7.4, 13.2, 'A pebble, a drop of water, a clip, a flask, a coaster. That is all it would have taken.'],
-  [14.4, 20.4, 'And small things are all it took to bring them here.'],
+// Where everyone is, on the studio's open floor (x east, z south). Sam and Tanu stand side by side near the bar and
+// face east. The saved wait by the lift at the east end. Each walks over, stops in front of the two of them to say
+// thank you, then goes round to a place behind them, so that by the end everyone stands together, facing us.
+const LEAD = { sam: [-3.0, 2.4], tanu: [-3.0, 1.7] };
+const M = { x: -3.0, z: 2.05 };   // between the two leads
+const VIA = [0.1, 2.8];           // the way across: along the south side, clear of the sofa
+const PACE = 1.3;                 // metres a second, a calm walk
+// from: where they wait. via: their own way across (the four strangers walk over side by side). thanks: where they
+// stop to say it. out: the way round. spot: their place at the end.
+const CAST = [
+  { id: 'stranger_technician', name: 'Technician', from: [1.5, 2.3], via: [-0.1, 2.3], thanks: [-1.2, 1.2], out: [[-2.55, 0.85], [-3.6, 0.8]], spot: [-4.2, 1.4], hands: 'waveL' },
+  { id: 'stranger_office', name: 'Mira', from: [1.9, 2.75], via: [0.1, 2.65], thanks: [-1.25, 1.78], out: [[-2.55, 0.85], [-3.6, 0.8], [-4.25, 1.25]], spot: [-4.2, 2.05], hands: 'heart' },
+  { id: 'stranger_cleaner', name: 'Ruth', from: [1.5, 3.15], via: [0.1, 3.0], thanks: [-1.25, 2.36], out: [[-2.55, 3.3], [-3.6, 3.35]], spot: [-4.2, 2.7], hands: 'heart' },
+  { id: 'stranger_courier', name: 'Courier', from: [2.0, 3.55], via: [0.2, 3.35], thanks: [-1.2, 2.94], out: [[-2.55, 3.3], [-3.6, 3.4]], spot: [-4.2, 3.25], hands: 'wave' },
+  { id: 'grace', name: 'Grace', from: [2.9, 2.4], thanks: [-1.75, 1.95], out: [], spot: [-2.9, 0.6], hands: 'heart' },
+  { id: 'joel', name: 'Joel', from: [3.1, 3.1], thanks: [-2.1, 2.4], out: [[-2.55, 3.3]], spot: [-3.55, 3.3], hands: 'shake' },
+  { id: 'frank', name: 'Frank', from: [3.8, 2.6], thanks: [-1.75, 1.95], out: [[-2.5, 1.15]], spot: [-3.45, 1.1], hands: 'cap' },
+  { id: 'claire', name: 'Claire', from: [4.0, 3.3], thanks: [-1.75, 1.95], out: [], spot: [-2.9, 3.5], hands: 'bow' },
 ];
+// What is said, and when (seconds on the story clock; dur is the length of the voice clip, public/voices/<who>/).
+// Each one arrives a moment before their line and moves on a moment after it; the next comes once the way is clear.
+const LINES = [
+  { who: 'stranger_office', at: 5.3, dur: 4.95, text: 'We are the four from the skywalk. Thank you, both of you.' },
+  { who: 'grace', at: 12.35, dur: 3.2, text: 'I get to go home tonight, because of you two. Thank you.' },
+  { who: 'joel', at: 17.15, dur: 3.35, text: 'That bar had my name on it. You saved my life.' },
+  { who: 'frank', at: 22.1, dur: 4.6, text: 'Thirty years of night shifts, and nobody ever looked out for me. Thank you.' },
+  { who: 'claire', at: 28.3, dur: 3.4, text: 'I never even looked up. You did. Thank you, both of you.' },
+  { who: 'sam', at: 32.7, dur: 2.2, text: 'We only moved a few small things.' },
+  { who: 'tanu', at: 35.3, dur: 1.7, text: 'Small things were all it took.' },
+];
+const TURN_AT = 1.6;     // Sam and Tanu turn to the people coming over
+const CAST_AT = 4;       // from here their smiles grow
+const LEADS_AT = 32.2;   // the two of them answer
+const END_AT = 37.6;     // everyone looks at us
+const SCENE = 43.0;      // the fade begins
+const SHOTS = [[0, 'wide'], [4.5, 'four'], [11.5, 'grace'], [16.6, 'shake'], [21.5, 'frank'], [27.7, 'claire'], [LEADS_AT, 'leads'], [END_AT, 'all']];
+const CAPTIONS = [
+  [0.8, 4.4, 'Midnight. Everyone they pulled back from tonight has come up to the studio.'],
+  [END_AT + 0.8, SCENE - 0.2, 'Eight people went home tonight. It took nothing but small things.'],
+];
+const JAW = 0.07;        // how far the jaw opens on a spoken syllable (radians)
 
 // ------------------------------------------------------------ the words on screen (red, black and silver)
 const css = document.createElement('style');
@@ -41,6 +78,7 @@ css.textContent = `
   #end-card .s { margin: 3vh auto 0; max-width: 34em; font-size: clamp(1rem, 1.7vw, 1.25rem); line-height: 1.5; color: #b8b8b8; }
   #end-card .w { margin: 5vh 0 0; font-size: 0.9rem; color: #858585; min-height: 1.3em; }
   #end-cap { position: fixed; left: 0; right: 0; bottom: 9vh; z-index: 5; margin: 0; padding: 0 10vw; text-align: center; font-family: var(--font-ui, "Segoe UI", Arial, sans-serif); font-size: clamp(1.05rem, 1.9vw, 1.45rem); line-height: 1.45; color: #ececec; text-shadow: 0 2px 14px #000, 0 0 3px #000; opacity: 0; transition: opacity 0.9s ease; pointer-events: none; }
+  #end-cap b { display: block; margin: 0 0 0.35em; color: #d02a32; font-size: 0.62em; font-weight: 700; letter-spacing: 0.28em; text-transform: uppercase; }
   #end-skip { position: fixed; right: 3vw; bottom: 4vh; z-index: 13; margin: 0; font-family: var(--font-ui, "Segoe UI", Arial, sans-serif); font-size: 0.8rem; letter-spacing: 0.08em; color: #858585; pointer-events: none; }
   #end-fin { opacity: 0; }
   #end-fin[hidden], #end-card[hidden], #end-skip[hidden] { display: none; }
@@ -75,7 +113,7 @@ scene.fog = new THREE.FogExp2(0x15110e, 0.06);
 const camera = new THREE.PerspectiveCamera(54, 1, 0.05, 120);
 
 const state = { phase: 'card', t: 0, ready: false, cardT: 0 };   // card -> scene -> fade -> fin
-let total = 1 + SAVED.length + 1, loaded = 0;
+let total = 1 + CAST.length + 1, loaded = 0;
 const step = (label) => { loaded += 1; wait.textContent = state.ready ? '' : `${label} ${Math.min(loaded, total)} of ${total}`; };
 
 const room = await loadRoom('studio', renderer, () => {});
@@ -83,13 +121,7 @@ roomLook(room, { renderer, scene });
 const fx = addRoomFx(room);
 scene.add(room.group);
 
-// where everyone stands: a horseshoe in the open floor in front of the bar, open to the camera in the south-west corner
-const C = new THREE.Vector3(-2.3, 0, 1.95);
-const d = new THREE.Vector3(0.784, 0, -0.62).normalize();          // from the camera towards the group
-const side = new THREE.Vector3(-d.z, 0, d.x);                       // across the picture
-const spot = (back, across) => [C.x + d.x * back + side.x * across, C.z + d.z * back + side.z * across];
-const leadSpots = [spot(-1.95, 0.62), spot(-1.95, -0.62)];
-room.data.spots = { ...(room.data.spots || {}), start_a: [leadSpots[0][0], 0, leadSpots[0][1]], start_b: [leadSpots[1][0], 0, leadSpots[1][1]] };
+room.data.spots = { ...(room.data.spots || {}), start_a: [LEAD.sam[0], 0, LEAD.sam[1]], start_b: [LEAD.tanu[0], 0, LEAD.tanu[1]] };
 
 const post = makePost(renderer, scene, camera, {});
 function resize() {
@@ -100,7 +132,7 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 const play = await makePlay({ canvas, camera, room, scene });
-applyLook({ renderer, scene, post, room }, {});
+roomLookFor({ renderer, scene, post, room }, {});
 step('Bringing everyone together:');
 
 // ------------------------------------------------------------ the people
@@ -123,58 +155,89 @@ async function shrink(model) {
   await Promise.all(jobs);
 }
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const ease = (k) => k * k * (3 - 2 * k);
-const people = [];
+const ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
+const ramp = (t, a, b) => ease((t - a) / (b - a));                       // 0 before a, 1 after b, smooth between
+const hold = (t, a, b, edge = 0.6) => ramp(t, a, a + edge) * (1 - ramp(t, b - edge, b));   // up at a, down by b
+const V = () => new THREE.Vector3();
+const BONES = {
+  s1: 'Bip01_Spine1', s2: 'Bip01_Spine2', neck: 'Bip01_Neck', head: 'Bip01_Head',
+  uar: 'Bip01_R_UpperArm', far: 'Bip01_R_Forearm', har: 'Bip01_R_Hand', mr: 'Bip01_R_Finger2',
+  ual: 'Bip01_L_UpperArm', fal: 'Bip01_L_Forearm', hal: 'Bip01_L_Hand', ml: 'Bip01_L_Finger2',
+  mcl: 'Bip01_LMouthCorner', mcr: 'Bip01_RMouthCorner', ckl: 'Bip01_LCheek', ckr: 'Bip01_RCheek',
+  lul: 'Bip01_LUpperlip', lur: 'Bip01_RUpperlip', ebl: 'Bip01_LEyeBlinkBottom', ebr: 'Bip01_REyeBlinkBottom',
+  etl: 'Bip01_LEyeBlinkTop', etr: 'Bip01_REyeBlinkTop', jaw: 'Bip01_MJaw',
+};
+const people = [], cast = {};
 function person(a, lead) {
-  const b = {};
-  a.root.traverse((o) => {
-    if (!o.isBone) return;
-    if (o.name === 'Bip01_Spine1') b.s1 = o; else if (o.name === 'Bip01_Spine2') b.s2 = o; else if (o.name === 'Bip01_Neck') b.neck = o;
-    else if (o.name === 'Bip01_Head') b.head = o; else if (o.name === 'Bip01_L_Clavicle') b.cl = o; else if (o.name === 'Bip01_R_Clavicle') b.cr = o;
-    else if (o.name === 'Bip01_L_UpperArm') b.ual = o; else if (o.name === 'Bip01_R_UpperArm') b.uar = o;
-    else if (o.name === 'Bip01_L_Forearm') b.fal = o; else if (o.name === 'Bip01_R_Forearm') b.far = o;
-  });
+  const b = {}, byName = {};
+  a.root.traverse((o) => { if (o.isBone) byName[o.name] = o; });
+  for (const [k, n] of Object.entries(BONES)) if (byName[n]) b[k] = byName[n];
+  // where each face bone rests, so a smile is always laid over the same face
+  const rest = {};
+  for (const k of ['mcl', 'mcr', 'ckl', 'ckr', 'lul', 'lur', 'ebl', 'ebr', 'etl', 'etr']) if (b[k]) rest[k] = b[k].position.clone();
   if (a.look) a.look.ph.idle = Math.random();   // nobody breathes in step
-  // how each one laughs: head back or bent over (lean), and what the hands do (0 nothing, 1 a hand to the mouth, 2 both hands to the belly)
-  const n = people.length;
-  const p = { a, b, lead, home: a.facing, yaw: 0, L: 0, g: 0, on: false, next: 0, until: 0, f: 4.1 + Math.random() * 1.2, ph: Math.random() * 6.28,
-    lean: [-1, 0.9, -0.5, 1.3, -0.9, 0.5, -1.1, 1.0][n % 8], hands: lead ? 0 : [2, 1, 0, 2, 1, 0, 1, 2][n % 8], gaze: null, gazeT: 0 };
-  people.push(p); return p;
+  const p = { a, b, rest, lead, id: a.id, yaw: 0, pitch: 0, smile: 0, blink: 2 + Math.random() * 3, ph: Math.random() * 6.28, spot: null, thanks: null, in: null, out: null, line: null, hands: '' };
+  people.push(p); cast[a.id] = p; return p;
 }
-async function bring(id, at, lead = false) {
+async function bring(id, at, facing, lead = false) {
   const a = new Actor(id, play.physics, at[0], at[1]);
   const p = await loadPerson(id);
   await shrink(p.model);
   a.setModel(p.model, p.clips, p.height); a.id = p.id;
-  a.teleport(at[0], at[1], Math.atan2(C.x - at[0], C.z - at[1]));
+  a.teleport(at[0], at[1], facing);
   scene.add(a.root); play.actors.push(a);
   return person(a, lead);
 }
-// the saved, round the horseshoe (the back of it faces the camera)
-for (let i = 0; i < SAVED.length; i++) {
-  const th = (-105 + (210 * i) / (SAVED.length - 1)) * Math.PI / 180;
-  await bring(SAVED[i], spot(1.0 * Math.cos(th) + (i % 2 ? 0.1 : -0.04), 1.45 * Math.sin(th)));
+const EAST = Math.PI / 2, WEST = -Math.PI / 2;
+const lenOf = (path) => { let d = 0; for (let i = 0; i < path.length - 1; i++) d += Math.hypot(path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]); return d; };
+for (const c of CAST) {
+  const p = await bring(c.id, c.from, WEST);
+  p.name = c.name; p.hands = c.hands; p.spot = c.spot; p.thanks = c.thanks;
+  // two walks: over to say thank you, then round to a place behind
+  p.in = { path: [c.from, c.via || VIA, c.thanks] }; p.out = { path: [c.thanks, ...c.out, c.spot] };
+  for (const leg of [p.in, p.out]) { leg.len = lenOf(leg.path); leg.dur = leg.len / PACE + 0.55; }
   step('Bringing everyone together:');
 }
-// the two leads, at the near side with their backs to us: we watch with them
+// the two leads, side by side: Sam nearer the camera, Tanu beyond him
 await shrink(play.player.model);
-play.player.teleport(leadSpots[0][0], leadSpots[0][1], Math.atan2(C.x - leadSpots[0][0], C.z - leadSpots[0][1]));
-person(play.player, true);
-await bring(play.player.id === 'tanu' ? 'sam' : 'tanu', leadSpots[1], true);
+{
+  const first = play.player.id === 'tanu' ? 'tanu' : 'sam', other = first === 'sam' ? 'tanu' : 'sam';
+  play.player.teleport(LEAD[first][0], LEAD[first][1], first === 'sam' ? Math.PI : 0);
+  const a = person(play.player, true); a.name = first === 'sam' ? 'Sam' : 'Tanu';
+  const b = await bring(other, LEAD[other], other === 'sam' ? Math.PI : 0, true); b.name = other === 'sam' ? 'Sam' : 'Tanu';
+}
 step('Bringing everyone together:');
+const sam = cast.sam, tanu = cast.tanu;
 
-// light for faces: the room's own light is baked, so the people get a warm key, a cool rim and a little fill
-const key = new THREE.SpotLight(0xffd9b0, 60, 12, 0.75, 0.6, 1.6);
-key.position.set(...((p) => [p[0], 3.3, p[1]])(spot(-1.3, 1.7))); key.target.position.set(C.x, 1.2, C.z); scene.add(key, key.target);
-const rim = new THREE.SpotLight(0x9cc4ff, 70, 12, 0.8, 0.7, 1.6);
-rim.position.set(...((p) => [p[0], 3.1, p[1]])(spot(2.7, -0.9))); rim.target.position.set(C.x, 1.3, C.z); scene.add(rim, rim.target);
-const fill = new THREE.PointLight(0xffe6cf, 5, 9, 2); scene.add(fill);
-scene.add(new THREE.HemisphereLight(0xc8d4ff, 0x2a2622, 1.0));
+// when each one sets off: to reach the two of them just before their line, and to move on just after it.
+// The four strangers come over together, and Mira speaks for them.
+{
+  const mira = LINES.find((l) => l.who === 'stranger_office');
+  for (const l of LINES) { const p = cast[l.who]; if (p && !p.lead) { p.line = l; p.in.at = l.at - 0.35 - p.in.dur; p.out.at = l.at + l.dur + 0.35; } }
+  ['stranger_technician', 'stranger_cleaner', 'stranger_courier'].forEach((id, i) => {
+    const p = cast[id]; p.line = null;
+    p.in.at = mira.at - 0.35 - p.in.dur + [-0.4, 0.3, 0.7][i]; p.out.at = mira.at + mira.dur + 0.35 + [0.9, 0.1, 0.9][i];
+  });
+}
+const mira = cast.stranger_office;
+
+// light for faces: the room's own light is baked, so the people get their own. The saved face west and the leads face
+// east, so one warm key comes from each side, with a cool rim from behind the saved and a little fill at the camera.
+const keyW = new THREE.SpotLight(0xffdcb8, 24, 14, 0.85, 0.7, 1.5);
+keyW.position.set(-4.7, 3.3, 3.4); keyW.target.position.set(-1.6, 1.3, 2.0); scene.add(keyW, keyW.target);
+const keyE = new THREE.SpotLight(0xffe4c8, 32, 14, 0.9, 0.7, 1.5);
+keyE.position.set(-0.5, 3.3, 3.2); keyE.target.position.set(-3.4, 1.3, 2.05); scene.add(keyE, keyE.target);
+const rim = new THREE.SpotLight(0x9cc4ff, 30, 12, 0.9, 0.7, 1.5);
+rim.position.set(-5.1, 3.3, 0.7); rim.target.position.set(-3.2, 1.4, 2.05); scene.add(rim, rim.target);
+const fill = new THREE.PointLight(0xffe6cf, 1.5, 8, 2); scene.add(fill);
+scene.add(new THREE.HemisphereLight(0xc8d4ff, 0x2a2622, 0.95));
 const shade = contactShadows(play.actors, scene, { floorY: 0.04, strength: 1 });
 
-// ------------------------------------------------------------ laughing (laid over the idle pose, every frame)
-const UP = new THREE.Vector3(0, 1, 0), lx = new THREE.Vector3(), fw = new THREE.Vector3();
-const qp = new THREE.Quaternion(), ql = new THREE.Quaternion(), ax = new THREE.Vector3();
+// ------------------------------------------------------------ moving a body (laid over the idle or walking pose, every frame)
+// Nothing here moves fast: a slow frame rate turns a quick shake into a stutter, and that read as a glitch.
+const UP = new THREE.Vector3(0, 1, 0), fw = V(), rt = V(), lf = V();
+const qp = new THREE.Quaternion(), ql = new THREE.Quaternion(), qw = new THREE.Quaternion(), qI = new THREE.Quaternion(), ax = V();
+const tS = V(), tE = V(), tH = V(), tA = V(), tB = V(), tP = V(), tM = V(), v1 = V(), v2 = V(), tg = V(), pole = V(), want = V(), vs = V();
 // turn a bone about an axis given in the room's own directions
 function turn(bone, axis, angle) {
   if (!bone || !angle) return;
@@ -182,84 +245,271 @@ function turn(bone, axis, angle) {
   ax.copy(axis).applyQuaternion(qp.invert()).normalize();
   bone.quaternion.premultiply(ql.setFromAxisAngle(ax, angle));
 }
-function live(p, dt, t, all) {
-  const a = p.a;
-  // who they are looking at: the middle of the group, or one of the others
-  if (t >= p.gazeT) {
-    p.gazeT = t + 2.2 + Math.random() * 3.2;
-    const others = people.filter((o) => o !== p && !o.lead);
-    p.gaze = Math.random() < 0.3 ? null : others[Math.floor(Math.random() * others.length)];
-  }
-  const tx = p.gaze ? p.gaze.a.pos.x : C.x, tz = p.gaze ? p.gaze.a.pos.z : C.z;
-  const want = Math.atan2(tx - a.pos.x, tz - a.pos.z);
-  // the feet stay where they are: the body turns a little and the head does the rest
-  const body = p.home + THREE.MathUtils.clamp(wrap(want - p.home), -0.3, 0.3) * 0.5;
-  a.facing += wrap(body - a.facing) * Math.min(1, dt * 1.4);
-  a.update(dt);
-  p.yaw += (THREE.MathUtils.clamp(wrap(want - a.facing), -0.6, 0.6) - p.yaw) * Math.min(1, dt * 2.4);
-  // a laugh comes in bursts; near the end everyone is in it together. The leads only smile along: a little of it
-  if (!p.on && t >= p.next) { p.on = true; p.until = t + 1.3 + Math.random() * 1.7; }
-  if (p.on && t >= p.until) { p.on = false; p.next = t + (all ? 0.25 : 0.7 + Math.random() * 2.4); }
-  const aim = (p.on ? 1 : 0.12) * (p.lead ? 0.35 : 1);
-  p.L += (aim - p.L) * Math.min(1, dt * (p.on ? 6 : 3));
-  const L = p.L, s = Math.sin(t * p.f * 6.2832 + p.ph), kick = Math.max(0, s) ** 2;   // short kicks: ha, ha, ha
-  lx.set(Math.cos(a.facing), 0, -Math.sin(a.facing)); fw.set(Math.sin(a.facing), 0, Math.cos(a.facing));
+// turn a bone by a rotation given in the room's own directions (w: how much of it)
+function turnWorld(bone, q, w = 1) {
+  if (w < 1) q = qw.copy(qI).slerp(q, w);
+  bone.parent.getWorldQuaternion(qp);
+  ql.copy(qp).invert().multiply(q).multiply(qp);
+  bone.quaternion.premultiply(ql);
+  bone.updateMatrixWorld(true);
+}
+const qr = new THREE.Quaternion();
+// bring a wrist to a point in the room: shoulder and elbow turn, the elbow leans toward `pole`
+function reach(upper, fore, hand, target, w, pole) {
+  if (!upper || !fore || !hand || w <= 0.002) return;
+  upper.getWorldPosition(tS); fore.getWorldPosition(tE); hand.getWorldPosition(tH);
+  const a = tS.distanceTo(tE), b = tE.distanceTo(tH);
+  const to = tA.copy(target).sub(tS); let d = to.length();
+  d = Math.min(Math.max(d, Math.abs(a - b) + 0.02), a + b - 0.005); to.normalize();
+  const goal = tB.copy(tS).addScaledVector(to, d);
+  tP.copy(pole).addScaledVector(to, -pole.dot(to)).normalize();
+  const cosA = (a * a + d * d - b * b) / (2 * a * d), sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+  const elbow = tM.copy(tS).addScaledVector(to, a * cosA).addScaledVector(tP, a * sinA);
+  turnWorld(upper, qr.setFromUnitVectors(v1.copy(tE).sub(tS).normalize(), v2.copy(elbow).sub(tS).normalize()), w);
+  fore.getWorldPosition(tE); hand.getWorldPosition(tH);
+  turnWorld(fore, qr.setFromUnitVectors(v1.copy(tH).sub(tE).normalize(), v2.copy(goal).sub(tE).normalize()), w);
+}
+// point a hand's fingers along a direction in the room
+function aim(hand, mid, dir, w) {
+  if (!hand || !mid || w <= 0.002) return;
+  hand.getWorldPosition(tH); mid.getWorldPosition(tM);
+  turnWorld(hand, qr.setFromUnitVectors(v1.copy(tM).sub(tH).normalize(), v2.copy(dir).normalize()), w);
+}
+// hands held together low in front, the way someone stands to bow
+function clasp(p, w) {
+  if (w <= 0.002 || !p.b.s1) return; dirs(p);
+  p.b.s1.getWorldPosition(tg).addScaledVector(fw, 0.2).addScaledVector(UP, -0.12).addScaledVector(rt, 0.02);
+  reach(p.b.uar, p.b.far, p.b.har, tg, w, pole.set(0, -0.3, 0).addScaledVector(rt, 1).addScaledVector(fw, -0.5));
+  p.b.s1.getWorldPosition(tg).addScaledVector(fw, 0.22).addScaledVector(UP, -0.13).addScaledVector(lf, 0.02);
+  reach(p.b.ual, p.b.fal, p.b.hal, tg, w, pole.set(0, -0.3, 0).addScaledVector(lf, 1).addScaledVector(fw, -0.5));
+}
+// the person's own directions, from the way the body faces
+function dirs(p) { const f = p.a.facing; fw.set(Math.sin(f), 0, Math.cos(f)); rt.set(-Math.cos(f), 0, Math.sin(f)); lf.copy(rt).negate(); }
+// a face bone moved from where it rests, by an offset in the room's own directions (metres)
+function nudge(p, k, x, y, z) {
+  const bone = p.b[k]; if (!bone) return;
+  bone.parent.getWorldQuaternion(qp); bone.parent.getWorldScale(vs);
+  v1.set(x, y, z).applyQuaternion(qp.invert()).divide(vs);
+  bone.position.copy(p.rest[k]).add(v1);
+}
+// a smile: the corners of the mouth go up and out, the cheeks lift, the lower lids rise a little. `open` parts the lips to speak.
+function face(p, smile, open, dt) {
+  dirs(p);
+  const s = smile * 2.4, u = 0.0048 * s, o = 0.0042 * s;
+  nudge(p, 'mcl', lf.x * o - fw.x * 0.001 * s, u, lf.z * o - fw.z * 0.001 * s);
+  nudge(p, 'mcr', rt.x * o - fw.x * 0.001 * s, u, rt.z * o - fw.z * 0.001 * s);
+  nudge(p, 'ckl', 0, 0.003 * s, 0); nudge(p, 'ckr', 0, 0.003 * s, 0);
+  nudge(p, 'lul', 0, 0.001 * s, 0); nudge(p, 'lur', 0, 0.001 * s, 0);
+  // a blink now and then
+  p.blink -= dt; if (p.blink < -0.13) p.blink = 2.4 + Math.random() * 3.6;
+  const lid = p.blink < 0 ? 1 : 0;
+  nudge(p, 'ebl', 0, 0.0012 * s + 0.002 * lid, 0); nudge(p, 'ebr', 0, 0.0012 * s + 0.002 * lid, 0);
+  nudge(p, 'etl', 0, -0.0075 * lid, 0); nudge(p, 'etr', 0, -0.0075 * lid, 0);
+  if (p.b.jaw && open) turn(p.b.jaw, lf, JAW * open);
+}
+// the head (and a little of the neck) turns to look at a point in the room; the eyes lead, the body stays
+function lookTo(p, x, y, z, dt, rate = 3) {
+  const a = p.a, hy = (p.a.height || 1.75) * 0.93;
+  const wantYaw = THREE.MathUtils.clamp(wrap(Math.atan2(x - a.pos.x, z - a.pos.z) - a.facing), -1.0, 1.0);
+  const dist = Math.hypot(x - a.pos.x, z - a.pos.z) || 1;
+  const wantPitch = THREE.MathUtils.clamp(Math.atan2(hy - y, dist), -0.35, 0.35);
+  const k = Math.min(1, dt * rate);
+  p.yaw += (wantYaw - p.yaw) * k; p.pitch += (wantPitch - p.pitch) * k;
+}
+function applyLook(p, nod = 0) {
+  dirs(p);
   turn(p.b.neck, UP, p.yaw * 0.35); turn(p.b.head, UP, p.yaw * 0.65);
-  turn(p.b.s1, lx, (0.085 * p.lean + 0.045 * kick) * L);
-  turn(p.b.s2, lx, (0.085 * p.lean + 0.04 * kick) * L);
-  turn(p.b.neck, lx, (p.lean > 0 ? 0.04 : -0.07) * L);
-  turn(p.b.head, lx, ((p.lean > 0 ? 0.02 : -0.2) + 0.08 * kick) * L);
-  turn(p.b.head, fw, 0.07 * L * Math.sin(t * 1.1 + p.ph));
-  turn(p.b.cl, fw, 0.14 * L * kick); turn(p.b.cr, fw, -0.14 * L * kick);
-  a.root.position.y += 0.01 * L * kick;
-  // the hands join in when the laugh takes hold, and drop again after it
-  p.g += ((p.on && p.hands ? 1 : 0) - p.g) * Math.min(1, dt * (p.on ? 3 : 1.6));
-  const g = ease(p.g);
-  if (g > 0.001 && p.hands === 1) {   // a hand comes up to the mouth
-    turn(p.b.uar, lx, -0.6 * g); turn(p.b.far, lx, -2.05 * g); turn(p.b.uar, UP, 0.5 * g);
-  } else if (g > 0.001 && p.hands === 2) {   // both hands to the belly
-    turn(p.b.uar, lx, -0.22 * g); turn(p.b.far, lx, (-1.25 + 0.06 * kick) * g); turn(p.b.uar, UP, 0.55 * g);
-    turn(p.b.ual, lx, -0.22 * g); turn(p.b.fal, lx, (-1.25 + 0.06 * kick) * g); turn(p.b.ual, UP, -0.55 * g);
+  turn(p.b.head, lf, p.pitch * 0.7 + nod);
+}
+
+// ---- gestures (w: 0 none, 1 fully there)
+// a hand over the heart
+function heart(p, w) {
+  if (w <= 0.002 || !p.b.s2) return; dirs(p);
+  p.b.s2.getWorldPosition(tg).addScaledVector(fw, 0.17).addScaledVector(UP, 0.05).addScaledVector(lf, 0.045);
+  reach(p.b.uar, p.b.far, p.b.har, tg, w, pole.set(0, -1, 0).addScaledVector(rt, 0.7));
+  aim(p.b.har, p.b.mr, want.copy(lf).addScaledVector(UP, 0.55), w * 0.9);
+}
+// two fingers to the peak of a cap
+function cap2(p, w) {
+  if (w <= 0.002 || !p.b.head) return; dirs(p);
+  p.b.head.getWorldPosition(tg).addScaledVector(UP, 0.13).addScaledVector(fw, 0.11).addScaledVector(rt, 0.13);
+  reach(p.b.uar, p.b.far, p.b.har, tg, w, pole.copy(rt).addScaledVector(UP, -0.25));
+  aim(p.b.har, p.b.mr, want.copy(lf).addScaledVector(UP, 0.35), w * 0.9);
+}
+// a wave: the hand up beside the head, swaying slowly (the left hand for someone whose right is full)
+function wave(p, w, t) {
+  const left = p.hands === 'waveL', up = left ? p.b.ual : p.b.uar;
+  if (w <= 0.002 || !up) return; dirs(p);
+  const out = left ? lf : rt, s = Math.sin(t * 6.2832 * 1.15 + p.ph);
+  up.getWorldPosition(tg).addScaledVector(out, 0.2 + 0.07 * s).addScaledVector(UP, 0.3).addScaledVector(fw, 0.2);
+  reach(up, left ? p.b.fal : p.b.far, left ? p.b.hal : p.b.har, tg, w, pole.set(0, -1, 0).addScaledVector(out, 0.6));
+  aim(left ? p.b.hal : p.b.har, left ? p.b.ml : p.b.mr, want.copy(UP).addScaledVector(out, 0.35 * s), w * 0.9);
+}
+// two people shake right hands at a point between them
+const grip = V();
+function shake(pa, pb, w, t) {
+  if (w <= 0.002 || !pa.b.uar || !pb.b.uar) return;
+  pa.b.uar.getWorldPosition(v1); pb.b.uar.getWorldPosition(v2);
+  grip.copy(v1).add(v2).multiplyScalar(0.5); grip.y = Math.min(v1.y, v2.y) - 0.33 + 0.022 * w * Math.sin(t * 6.2832 * 1.3);
+  for (const p of [pa, pb]) {
+    dirs(p);
+    tg.copy(grip).addScaledVector(fw, -0.035);
+    reach(p.b.uar, p.b.far, p.b.har, tg, w, pole.set(0, -1, 0).addScaledVector(rt, 0.45));
+    aim(p.b.har, p.b.mr, want.copy(fw).addScaledVector(UP, -0.1), w * 0.9);
   }
 }
 
-// ------------------------------------------------------------ the shot: a slow push in, past the two leads
-const P0 = spot(-3.0, 0.03), P1 = spot(-2.3, -0.03), lookAt = new THREE.Vector3();
-function shot(t) {
-  const k = ease(Math.min(1, t / (SCENE + FADE)));
-  camera.position.set(P0[0] + (P1[0] - P0[0]) * k + 0.012 * Math.sin(t * 0.7), 1.62 - 0.1 * k + 0.008 * Math.sin(t * 0.9 + 1), P0[1] + (P1[1] - P0[1]) * k);
-  lookAt.set(C.x + d.x * 0.35, 1.36 - 0.03 * k, C.z + d.z * 0.35);
-  camera.lookAt(lookAt);
-  fill.position.copy(camera.position); fill.position.y += 0.3;
+// ------------------------------------------------------------ the story, by the clock
+// where someone is on the way to their place: a pure function of the story clock, so a slow frame never loses a step
+function prof(u, r) { u = Math.min(1, Math.max(0, u)); if (u < r) return (u * u) / (2 * r * (1 - r)); if (u > 1 - r) return 1 - ((1 - u) * (1 - u)) / (2 * r * (1 - r)); return (u - r / 2) / (1 - r); }
+function along(path, s, out) {
+  let rest = s;
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i], b = path[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (rest <= d || i === path.length - 2) { const k = Math.min(1, rest / d); out[0] = a[0] + (b[0] - a[0]) * k; out[1] = a[1] + (b[1] - a[1]) * k; return out; }
+    rest -= d;
+  }
+  return out;
+}
+const at = [0, 0], camAt = V();
+const lineAt = (t) => LINES.find((l) => t >= l.at && t < l.at + l.dur) || null;
+const said = (id, t) => { const l = LINES.find((x) => x.who === id); return l ? { on: t >= l.at && t < l.at + l.dur, k: hold(t, l.at - 0.3, l.at + l.dur + 0.5, 0.7), l } : { on: false, k: 0, l: null }; };
+// how far the lips part while a line is said: slow, uneven syllables, never a flutter
+const lips = (t, l) => (0.35 + 0.65 * Math.abs(Math.sin((t - l.at) * 7.4) * Math.sin((t - l.at) * 2.9 + 0.6))) * hold(t, l.at, l.at + l.dur, 0.18);
+
+const dbg = (window.__endingDebug ||= {});
+function live(p, dt, t) {
+  const a = p.a, now = lineAt(t), mine = said(p.id, t), end = t >= END_AT;
+  let nod = 0, bow = 0, smile = 0.25, open = 0;
+  if (!p.lead) {
+    // where they are: waiting, walking over, saying thank you, walking round, or in their place
+    const u1 = (t - p.in.at) / p.in.dur, u2 = (t - p.out.at) / p.out.dur;
+    const leg = u2 > 0 ? p.out : p.in, u = u2 > 0 ? u2 : u1;
+    const walking = u > 0 && u < 1, home = u2 >= 1, there = u1 >= 1 && u2 <= 0;
+    if (walking) { along(leg.path, leg.len * prof(u, 0.5 / leg.dur), at); a.glide(at[0], at[1], Math.max(dt, 1e-3)); }
+    else {
+      const stand = home ? p.spot : there ? p.thanks : p.in.path[0];
+      a.glide(stand[0], stand[1], Math.max(dt, 1e-3)); a.moving = 0;
+      // turned to the two of them (Joel to Sam, whose hand he takes); once in their place, to us
+      const to = home ? camAt : (p.id === 'joel' && there ? sam.a.pos : M);
+      a.face(to.x, to.z, dt * 0.9);
+    }
+    a.update(dt);
+    // eyes: the two of them while walking over and while thanking them; whoever is speaking; at the end, us
+    if (end) lookTo(p, camAt.x, camAt.y, camAt.z, dt);
+    else if (walking && leg === p.out) lookTo(p, a.pos.x + Math.sin(a.facing) * 3, 1.5, a.pos.z + Math.cos(a.facing) * 3, dt, 2);
+    else if (now && now.who !== p.id && (home || !there)) { const o = cast[now.who].a; lookTo(p, o.pos.x, 1.55, o.pos.z, dt, 2.2); }
+    else { const o = (Math.floor(t / 2.7 + people.indexOf(p)) % 2 ? sam : tanu).a; lookTo(p, o.pos.x, 1.6, o.pos.z, dt, 2); }
+    const l = p.line || mira.line, k = hold(t, l.at - 0.3, l.at + l.dur + 0.5, 0.7);
+    smile = there ? 0.75 + 0.25 * k : home ? 0.7 : (u1 > 0 ? 0.5 : 0.35);
+    if (end) smile = 1;
+    if (mine.on) open = lips(t, mine.l);
+    // a bow of the head as the thanks are said (Claire bows from the waist)
+    nod = 0.15 * hold(t, l.at + l.dur - 1.3, l.at + l.dur + 0.5, 0.5);
+    if (p.hands === 'bow') bow = 0.2 * hold(t, l.at + l.dur - 1.6, l.at + l.dur + 0.4, 0.6);
+    if (bow) { dirs(p); turn(p.b.s1, lf, bow); turn(p.b.s2, lf, bow * 0.6); }
+    applyLook(p, nod);
+    // what the hands do while the thanks are said, and the wave at the very end
+    const g = hold(t, l.at - 0.2 + (p.line ? 0 : 0.5), l.at + l.dur + 0.3, 0.7);
+    const n = people.indexOf(p), bye = ramp(t, END_AT + 0.7 + (n % 4) * 0.25, END_AT + 1.6 + (n % 4) * 0.25);
+    if (p.hands === 'heart') heart(p, g);
+    else if (p.hands === 'cap') cap2(p, g);
+    else if (p.hands === 'wave' || p.hands === 'waveL') wave(p, g, t);
+    else if (p.hands === 'bow') clasp(p, g);
+    if (bye > 0) { if (p.hands === 'bow' || p.id === 'stranger_cleaner') heart(p, bye); else wave(p, bye, t); }
+  } else {
+    // the two leads: they wait, turn to the people coming, answer, and at the end look at us
+    const other = p === sam ? tanu : sam;
+    const to = t < TURN_AT ? Math.atan2(other.a.pos.x - a.pos.x, other.a.pos.z - a.pos.z) * 0.6 + EAST * 0.4 : EAST + (p === sam ? -0.1 : 0.1);
+    a.facing += wrap(to - a.facing) * Math.min(1, dt * 1.6);
+    a.moving = 0; a.update(dt);
+    // eyes: each other first, then whoever is walking up or speaking, each other again as they answer, then us
+    const walker = people.find((o) => !o.lead && t > o.in.at + 0.6 && t < o.in.at + o.in.dur + 0.2);
+    if (end) lookTo(p, camAt.x, camAt.y, camAt.z, dt);
+    else if (now && now.who === other.id) lookTo(p, other.a.pos.x, 1.6, other.a.pos.z, dt, 2.4);
+    else if (now && now.who === p.id) lookTo(p, t - now.at < now.dur * 0.55 ? -1.2 : other.a.pos.x, 1.6, t - now.at < now.dur * 0.55 ? 2.05 : other.a.pos.z, dt, 2.4);
+    else if (now) { const o = cast[now.who].a; lookTo(p, o.pos.x, 1.6, o.pos.z, dt, 2.4); }
+    else if (t > LEADS_AT - 0.4) lookTo(p, other.a.pos.x, 1.6, other.a.pos.z, dt, 2.4);
+    else if (walker) lookTo(p, walker.a.pos.x, 1.6, walker.a.pos.z, dt, 2);
+    else if (t < TURN_AT) lookTo(p, other.a.pos.x, 1.6, other.a.pos.z, dt, 2);
+    else lookTo(p, 1.5, 1.5, 2.8, dt, 1.5);
+    smile = 0.35 + 0.45 * ramp(t, CAST_AT, CAST_AT + 6) + 0.2 * ramp(t, LEADS_AT, LEADS_AT + 1);
+    if (mine.on) open = lips(t, mine.l);
+    // a nod back to each one who thanks them
+    for (const l of LINES) if (!cast[l.who].lead) nod += 0.12 * hold(t, l.at + l.dur - 0.5, l.at + l.dur + 0.9, 0.45);
+    applyLook(p, nod);
+    if (p === sam) { const j = cast.joel.line; shake(sam, cast.joel, hold(t, j.at - 0.1, j.at + j.dur + 0.15, 0.6), t); }
+    const bye = ramp(t, END_AT + 1.7, END_AT + 2.6);
+    if (bye > 0) wave(p, bye, t);
+  }
+  p.smile += (smile - p.smile) * Math.min(1, dt * 2.5);
+  face(p, dbg.smile ?? p.smile, dbg.open ?? open, dt);
 }
 
-// ------------------------------------------------------------ the laughter
+// ------------------------------------------------------------ the camera: a few held shots, cut on each new speaker
+const eye = V(), aimAt = V(), headAt = V(), tmp = V();
+let cut = null, cutT = 0;
+function headOf(p, out) { if (p.b.head) p.b.head.getWorldPosition(out); else out.set(p.a.pos.x, 1.55, p.a.pos.z); return out; }
+// a close shot of someone, from where Sam and Tanu stand
+function close(p, t, dist, fov, sideways) {
+  headOf(p, tmp); tmp.y += 0.07;
+  if (cutT === 0) headAt.copy(tmp); else headAt.lerp(tmp, 0.18);
+  const dx = M.x - headAt.x, dz = M.z - headAt.z, d = Math.hypot(dx, dz) || 1;
+  const push = Math.min(1, cutT / 5) * 0.1;
+  eye.set(headAt.x + (dx / d) * (dist - push) - (dz / d) * sideways, headAt.y + 0.02, headAt.z + (dz / d) * (dist - push) + (dx / d) * sideways);
+  aimAt.copy(headAt); aimAt.y -= 0.035;
+  camera.fov = fov;
+}
+function shot(t, dt = 0) {
+  const name = dbg.shot || (SHOTS.filter(([s]) => t >= s).pop() || SHOTS[0])[1];
+  if (name !== cut) { cut = name; cutT = 0; } else cutT += dt;
+  const k = cutT;
+  if (name === 'wide') { eye.set(-4.95 + 0.05 * k, 1.75, 3.55 - 0.02 * k); aimAt.set(-0.3, 1.2, 2.5); camera.fov = 50; }
+  else if (name === 'four') { eye.set(-2.92 + 0.012 * k, 1.6, 2.07); aimAt.set(-1.2, 1.43, 2.07); camera.fov = 46; }
+  else if (name === 'shake') { eye.set(-2.55 + 0.015 * k, 1.38, 3.95); aimAt.set(-2.55, 1.17, 2.4); camera.fov = 50; }
+  else if (name === 'leads') { eye.set(-1.85 - 0.015 * k, 1.5, 2.05); aimAt.set(M.x, 1.47, M.z); camera.fov = 44; }
+  else if (name === 'all') { const e = ease(k / 4.5); eye.set(-1.85 + 1.0 * e, 1.5 + 0.38 * e, 2.05); aimAt.set(-3.3, 1.4 - 0.08 * e, 2.05); camera.fov = 44 + 8 * e; }
+  else close(cast[name], t, 1.15, 40, name === 'frank' ? -0.12 : 0.12);
+  camera.position.copy(eye); camera.position.y += 0.006 * Math.sin(t * 0.9);
+  camera.lookAt(aimAt); camera.updateProjectionMatrix();
+  fill.position.copy(camera.position); fill.position.y += 0.25;
+  // Grace is fair and all in white: her close shot takes less light, or she burns out
+  const soft = name === 'grace' ? 0.4 : 1;
+  keyW.intensity = 24 * soft; fill.intensity = 1.5 * soft;
+}
+camAt.set(-0.85, 1.85, 2.05);   // where we stand at the end: everyone looks here
+
+// ------------------------------------------------------------ what is heard: each line in its speaker's own voice, and laughter at the end
+let level = 0.58;
+try {
+  const v = { master: 80, effects: 80, ...(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null') || {}) };
+  level = (v.master / 100) * (v.effects / 100) * 0.9;
+} catch { /* the default level stands */ }
+let voice = null, saidUpTo = -1;
+function speak(l) {
+  if (FAST) return;
+  if (voice) { try { voice.pause(); } catch { /* already over */ } }
+  voice = new Audio(`/voices/${l.who}/${voiceKey(l.text)}.mp3`);
+  voice.volume = Math.min(1, level * 1.5);
+  voice.play().catch(() => { /* no sound allowed yet: the words are still on screen */ });
+}
 // A real recording of a room full of people laughing (public/sfx/group_laugh1.ogg and group_laugh2.ogg, by tim.kahn on
-// Freesound, CC BY 4.0, credited in CREDITS.md). It is played from this page so the shared sound list stays as it is.
-// The two takes overlap so the laughter rolls on, it swells when the whole group laughs together, and it goes down
-// with the picture.
+// Freesound, CC BY 4.0, credited in CREDITS.md), played softly once everyone has turned to us: a warm room, not a joke.
+// It is played from this page so the shared sound list stays as it is, and it goes down with the picture.
 const laughter = (() => {
-  let ctx = null, out = null, next = 0, vol = 0.58;
+  let ctx = null, out = null, next = 0;
   const takes = [], playing = new Set();
-  try {
-    const v = { master: 80, effects: 80, ...(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null') || {}) };
-    vol = (v.master / 100) * (v.effects / 100) * 0.9;
-  } catch { /* the default level stands */ }
-  const K = SCENE / 21;
-  // each cue: seconds into the reunion, which take, how loud, how fast, and where in the take it starts
-  const CUES = [
-    [0.7, 1, 0.5, 1.0, 0], [3.4, 0, 0.62, 1.0, 0], [7.6, 1, 0.55, 0.95, 0.25], [10.2, 0, 0.6, 1.05, 2.3],
-    [12.4, 1, 0.6, 1.03, 0], [15.0, 0, 0.9, 1.0, 0], [17.4, 1, 0.82, 0.96, 0], [19.2, 0, 0.9, 0.95, 0],
-    [22.0, 1, 0.75, 1.0, 0.25], [23.4, 0, 0.8, 1.04, 0],
-  ];
+  // each cue: seconds into the story, which take, how loud, how fast, and where in the take it starts
+  const CUES = [[END_AT + 1.0, 1, 0.34, 0.97, 0], [END_AT + 3.3, 0, 0.4, 1.0, 0], [END_AT + 6.4, 1, 0.34, 1.0, 0.25]];
   function start([, i, lv, rate, from]) {
     const buf = takes[i];
     if (!buf) return;
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = buf; src.playbackRate.value = rate;
     const n = ctx.currentTime, len = (buf.duration - from) / rate;
-    g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(lv, n + 0.2);
-    g.gain.setValueAtTime(lv, n + Math.max(0.25, len - 0.6)); g.gain.linearRampToValueAtTime(0, n + len);
+    g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(lv, n + 0.5);
+    g.gain.setValueAtTime(lv, n + Math.max(0.55, len - 0.9)); g.gain.linearRampToValueAtTime(0, n + len);
     src.connect(g).connect(out); src.start(n, from);
     playing.add(src); src.onended = () => playing.delete(src);
   }
@@ -269,19 +519,19 @@ const laughter = (() => {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       if (!ctx) {
-        ctx = new AC(); out = ctx.createGain(); out.gain.value = vol; out.connect(ctx.destination);
+        ctx = new AC(); out = ctx.createGain(); out.gain.value = level; out.connect(ctx.destination);
         ['group_laugh1', 'group_laugh2'].forEach((name, i) => fetch(`/sfx/${name}.ogg`).then((r) => r.arrayBuffer())
           .then((b) => ctx.decodeAudioData(b)).then((buf) => { takes[i] = buf; }).catch(() => {}));
       }
       if (ctx.state === 'suspended') ctx.resume();
     },
-    // called every frame of the reunion with its clock: starts each cue when its moment comes (a cue missed by more
-    // than a second, because sound was not allowed yet, is dropped: half a laugh would sound cut)
+    // called every frame with the story clock: starts each cue when its moment comes (a cue missed by more than a
+    // second, because sound was not allowed yet, is dropped: half a laugh would sound cut)
     tick(t) {
-      const on = ctx && ctx.state === 'running';
-      while (next < CUES.length && t >= CUES[next][0] * K) { const c = CUES[next++]; if (on && t - c[0] * K < 1) start(c); }
+      const on = ctx && ctx.state === 'running' && !FAST;
+      while (next < CUES.length && t >= CUES[next][0]) { const c = CUES[next++]; if (on && t - c[0] < 1) start(c); }
     },
-    level(k) { if (out) out.gain.setTargetAtTime(vol * Math.max(0, Math.min(1, k)), ctx.currentTime, 0.08); },
+    level(k) { if (out) out.gain.setTargetAtTime(level * Math.max(0, Math.min(1, k)), ctx.currentTime, 0.08); },
     stop() {
       if (!ctx) return;
       next = CUES.length; out.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
@@ -296,7 +546,6 @@ function toScene() {
   card.style.opacity = '0'; black.style.transition = 'opacity 2.6s ease'; black.style.opacity = '0';
   setTimeout(() => { card.hidden = true; }, 1500);
   sound.play('saved', 0.7); sound.bed('hum', true);
-  for (const [i, p] of people.entries()) p.next = 0.5 + i * 0.32 + Math.random() * 0.3;   // the laugh goes round the group
 }
 function toFade() {
   state.phase = 'fade'; state.fadeT = 0; cap.style.opacity = '0';
@@ -307,6 +556,7 @@ function toFin() {
   state.phase = 'fin';
   black.style.transition = 'none'; black.style.opacity = '1'; card.hidden = true; cap.style.opacity = '0'; skipHint.hidden = true;
   renderer.setAnimationLoop(null); sound.quiet(); laughter.stop();
+  if (voice) { try { voice.pause(); } catch { /* already over */ } }
   if (document.pointerLockElement) document.exitPointerLock();
   fin.hidden = false; void fin.offsetWidth; fin.style.opacity = '1';
   document.getElementById('again').focus({ preventScroll: true });
@@ -318,25 +568,37 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('pointerdown', () => { sound.unlock(); laughter.unlock(); });
 
-let capOn = -1;
+// the words under the picture: who is speaking (in red) and what they say, or a line of the story
+let capOn = null;
+function words(t) {
+  const l = lineAt(t), c = l ? null : CAPTIONS.find(([a, b]) => t >= a && t < b);
+  const key = l ? l.text : c ? c[2] : '';
+  if (key === capOn) return;
+  capOn = key;
+  if (!key) { cap.style.opacity = '0'; return; }
+  cap.replaceChildren();
+  if (l) { const b = document.createElement('b'); b.textContent = cast[l.who].name; cap.append(b); }
+  cap.append(document.createTextNode(key)); cap.style.opacity = '1';
+}
 function frame(dtReal) {
-  const dt = Math.min(dtReal, 0.05);
   if (state.phase === 'card') {
     state.cardT += dtReal;
     if (state.ready && state.cardT >= CARD) toScene();
     return;
   }
   if (state.phase === 'fin') return;
-  state.t += dtReal;
-  const t = state.t, all = t > SCENE - 6;
+  const dt = Math.min(dtReal, 0.12) * RATE;   // a slow frame still moves everyone the whole way: the story keeps the clock
+  state.t += dt;
+  const t = state.t;
   fx.tick(t, camera);
-  for (const p of people) live(p, dt, t, all);
+  for (const p of people) live(p, dt, t);
   shade.update();
-  shot(t);
+  shot(t, dt);
+  // each line is said once, as the clock reaches it
+  for (let i = saidUpTo + 1; i < LINES.length && t >= LINES[i].at; i++) { saidUpTo = i; if (t - LINES[i].at < 1) speak(LINES[i]); }
   laughter.tick(t);
   if (state.phase === 'scene') {
-    const i = CAPTIONS.findIndex(([a, b]) => t * (FAST ? 3.4 : 1) >= a && t * (FAST ? 3.4 : 1) < b);
-    if (i !== capOn) { capOn = i; if (i >= 0) { cap.textContent = CAPTIONS[i][2]; cap.style.opacity = '1'; } else cap.style.opacity = '0'; }
+    words(t);
     if (t >= SCENE) toFade();
   } else if (state.phase === 'fade') {
     state.fadeT += dtReal;
@@ -348,7 +610,11 @@ function frame(dtReal) {
 const clock = new THREE.Clock();
 sound.unlock(); laughter.unlock();
 state.ready = true; wait.textContent = '';
-// one frame behind the black, so every shader is built before the picture opens
-shot(0); for (const p of people) p.a.update(0.016); post.render(0);
+// one frame behind the black with nothing left out for being off screen, so every shader is built and every picture
+// is on the graphics card before the story opens (the first look at a new corner of the room must not make it wait)
+const unseen = [];
+scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; unseen.push(o); } });
+for (const p of people) p.a.update(0.016); shot(0); post.render(0);
+for (const o of unseen) o.frustumCulled = true;
 renderer.setAnimationLoop(() => frame(Math.min(clock.getDelta(), 1)));
-window.__ending = { state, people, frame, toScene, toFade, toFin, camera, renderer, scene, post, play, shot, laughter };
+window.__ending = { state, people, cast, frame, toScene, toFade, toFin, camera, renderer, scene, post, play, shot, laughter, LINES, SHOTS, dbg };
