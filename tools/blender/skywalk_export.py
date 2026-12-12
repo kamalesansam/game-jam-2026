@@ -222,6 +222,32 @@ def join(names, name):
     return j
 
 
+def blank(path):
+    """True if a baked map came out black: nothing in it brighter than one step of eight bits."""
+    import numpy as np
+    img = bpy.data.images.load(path, check_existing=False)
+    px = np.empty(len(img.pixels), dtype=np.float32); img.pixels.foreach_get(px)
+    bpy.data.images.remove(img)
+    return float(px.reshape(-1, 4)[:, :3].max()) < 1.0 / 255
+
+
+def bake_checked(o, size, samples):
+    """Bake a group's light and roughness. Cycles on the GPU can run out of memory while other programs hold it; it then
+    writes black maps and carries on, and the game ships unlit steel (it did, on 12 December). So a black map is baked
+    again on the CPU, and a second black map stops the export."""
+    lit, rough, k = bake_group(o, size, WORK, samples=samples)
+    if blank(lit) or blank(rough):
+        log('black bake, again on the CPU', o.name)
+        scene.cycles.device = 'CPU'
+        try:
+            lit, rough, k = bake_group(o, size, WORK, samples=samples)
+        finally:
+            scene.cycles.device = 'GPU'
+        if blank(lit) or blank(rough):
+            raise RuntimeError('baked black twice: ' + o.name)
+    return lit, rough, k
+
+
 if ONLY in ('all', 'bake'):
     # the gravel along the drains is many small stones: thin it before it goes to the browser
     if 'ends_pebbles' in OBJ:
@@ -244,7 +270,7 @@ if ONLY in ('all', 'bake'):
     for g, names in groups.items():
         if g.endswith(('_glass', '_glow', '_metal')): continue
         o = join(names, 'shell_' + g)
-        lit, rough, k = bake_group(o, (size, size), WORK, samples=16 if FAST else 96)
+        lit, rough, k = bake_checked(o, (size, size), samples=16 if FAST else 96)
         set_material(o, baked_material('baked_' + g, lit, rough, k))
         exported_shell.append(o)
         log('baked', g)
