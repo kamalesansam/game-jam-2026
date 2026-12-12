@@ -25,11 +25,12 @@
 import { worlds } from './worlds.js';
 
 const plan = {
-  wordmark: { text: 'By a Thread', family: '"DM Serif Display", Georgia, serif', weight: 400, tracking: -0.01 },
+  // the title's typeface is --title-font in src/ui/menu.css: tall, narrow capitals in a light stroke, a little apart
+  wordmark: { text: 'BY A THREAD', family: '"Big Shoulders Display", "Barlow", sans-serif', weight: 300, tracking: 0.05 },
   label: 'By a Thread',
   worlds,
   // the way out: a fast pull back, the picture drawn out into streaks round its middle, to the name again
-  card: { text: 'By a Thread' },
+  card: { text: 'BY A THREAD' },
   time: { hold: 0.6, world: 2, rest: 1.1, rush: 0.9, card: 0.8 },
 };
 

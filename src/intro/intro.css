@@ -17,6 +17,9 @@
   sheet that is no longer fixed to the screen covers nothing.
 */
 
+/* The title's typeface: the same file and name as --title-font in src/ui/menu.css. */
+@font-face { font-family: "Big Shoulders Display"; src: url("/fonts/big-shoulders-display.woff2") format("woff2"); font-weight: 300; font-display: swap; }
+
 :root {
   --intro-ground: #14151a; /* the sheet: --dark in src/style.css */
   --intro-ink: #ece7dd; /* the outline and the letters: --page in src/style.css */
