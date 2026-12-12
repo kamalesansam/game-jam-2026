@@ -4,6 +4,7 @@ import { HairSway } from './hairsway.js';
 import { makeFeet } from './feet.js';
 import { makeRagdoll } from './ragdoll.js';
 import './react.js';   // faces and voices: listens for 'bat:react' on every page that has people
+import { footfall } from './footsteps.js';
 
 // A person in the room: a physics character for where they can go, a rigged model and clips for how they look.
 // Movement is made to look natural the way games usually do it:
@@ -300,7 +301,15 @@ export class Actor {
       // is not close enough for that: the error would grow with it)
       const share = L.exact ? Math.max(0.25, Math.min(1, w.stroll + w.walk + w.jog)) : 1;
       const rate = THREE.MathUtils.clamp(s / (len * share), 0.35 / cycle, 1.9 / cycle);   // cycles a second
+      const was = ph.loco;
       ph.loco = (ph.loco + dt * (go > 0.05 ? rate : 0.5 / dur.walk)) % 1;
+      // a footstep each time a foot comes down: the left lands at the walk's own landing phase, the right half a
+      // cycle on. Only while really walking (not the idle's slow cycle, a one-off clip, or pushing at a wall).
+      const gaits = (w.stroll + w.walk + w.jog) * (1 - w.over);
+      if (gaits > 0.5 && s > 0.3 && this.pos.y < 0.05) {
+        const a = (was - L.land.walk + 1) % 0.5, b = (ph.loco - L.land.walk + 1) % 0.5;
+        if (b < a && a - b > 0.25) footfall(this, w.jog / (w.stroll + w.walk + w.jog), Math.min(1, 0.45 + s / (this.speed * 1.6)));
+      }
     }
     let overName = null;
     if (this.current && dur[this.current.name]) {

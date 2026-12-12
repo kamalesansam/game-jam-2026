@@ -53,5 +53,6 @@ toRead(); window.dispatchEvent(new Event('blur')); ok(24,'window loses focus: ga
   toLiveKeep(T.breakerOpen+0.05); face(m.player,s.breaker_stand,m.knots.breaker.at); E(); run(3); ok(47,'skillet back + breaker cut alone saves Grace',st.phase==='saved'||st.phase==='done',`${st.phase} ${st.result||''}`);
   toRead(); K.sendGrace(); run(20); const gd=Math.hypot(m.grace.pos.x-s.mat[0],m.grace.pos.z-s.mat[2]); ok(48,'the right words send Grace off the mat to the front door',gd>2,`${gd.toFixed(2)} m`);
   toLiveKeep(0.1); run(6); ok(49,'Grace at the door: the rack falls on an empty mat, saved',st.graceSaved&&(st.phase==='saved'||st.phase==='done'),st.phase);
-  toRead(); ok(50,'a new try puts everything back',!st.fix.off&&!K.S.skillet&&!K.S.grace&&!K.S.jug); }
+  toRead(); ok(50,'a new try puts everything back',!st.fix.off&&!K.S.skillet&&!K.S.grace&&!K.S.jug);
+  go('strip'); run(0.1); E(); go('jug'); run(0.1); E(); toLiveKeep(0.1); ok(51,'strip off, then the jug still in hand at 11:14: the strip save holds',st.fix.off&&st.fix.how==='strip'&&!K.S.carrying,`${st.fix.how} ${K.S.carrying}`); }
 m.start(); window.__edge = R; return R.length + ' cases, ' + R.filter(r => r.includes('|FAIL|')).length + ' failed';})()

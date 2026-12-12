@@ -213,7 +213,9 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (t > 0) P.bead.scale.set(1.4, drip && t > T.strip - fallTime ? 2.2 : 1.4 + (drip ? span(t, 0, T.strip - fallTime) * 0.6 : 0), 1.4);
     // spark at the strip, and the lights dip
     const dip = t > T.strip && t < T.strip + 0.3 ? 0.35 + 0.65 * Math.abs(Math.sin((t - T.strip) * 40)) : 1;
-    flash.position.copy(stripAt); flash.intensity = t > T.strip && t < T.strip + 0.18 ? 14 * (1 - span(t, T.strip, T.strip + 0.18)) : 0;
+    // a spark, not a floodlight: for a moment it catches the side of the toaster and the marble round the strip, and
+    // nothing blooms but the spark itself (it stood at 14 on the strip's surface and washed the whole island out)
+    flash.position.copy(stripAt).y += 0.06; flash.intensity = t > T.strip && t < T.strip + 0.18 ? 0.25 * (1 - span(t, T.strip, T.strip + 0.18)) : 0;
     // tray, skillet, peg, rack and pans: Jolt rigid bodies and sprung hinges
     const ph = chain.pose(t, cut);
     // lever and steam
@@ -388,7 +390,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (phase === 'read') { resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; play.input.release(); sound.bed('rain', true); sound.bed('hum', true); }
     if (phase === 'live') {
       hud.clock(''); graceU = graceWant = 12; prompts.hide();
-      if (saves.S.carrying) saves.reset();   // a jug still in your hand when the drop falls is a jug that caught nothing
+      if (saves.S.carrying) saves.dropJug();   // a jug still in your hand when the drop falls is a jug that caught nothing
       if (saves.skilletOut) { st.cut.lever = 0; st.fixed.lever = true; }   // nothing can knock the lever now
     }
     if (phase === 'saved') {
