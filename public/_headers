@@ -22,3 +22,11 @@
   Cache-Control: public, max-age=0, must-revalidate
 /cursor/*
   Cache-Control: public, max-age=0, must-revalidate
+
+# Cloudflare only compresses the content types on its list, and model/gltf-binary and .hdr are not on it
+# (Vercel brotli-compresses them). The loaders read these as raw bytes and never look at the type, so they are
+# sent under a binary type that is on the list. Room shells come down about half the size this way.
+/*.glb
+  Content-Type: application/x-protobuf
+/*.hdr
+  Content-Type: application/x-protobuf

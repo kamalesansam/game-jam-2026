@@ -1,3 +1,5 @@
+import { access } from './access.js';
+
 // The controls, taught once at the start of level 1: one instruction at a time, bottom left, set like the lobby
 // (Barlow, square keys, a dark strip with the red bar down its left). A step that asks you to do something waits until
 // you have done it (or a while has gone by); the last two are only read. It plays the first time a browser reaches the
@@ -43,8 +45,8 @@ export function makeControlsIntro(input) {
     const s = STEPS[i];
     stepEl.textContent = `${i + 1} / ${STEPS.length}`;
     nameEl.textContent = s.head;
-    keysEl.replaceChildren(...s.keys.map((k) => { const b = document.createElement('kbd'); b.className = 'play-kbd'; b.textContent = k; if (k.length > 1) b.dataset.wide = ''; return b; }));
-    textEl.textContent = s.text;
+    keysEl.replaceChildren(...s.keys.map((k) => { const b = document.createElement('kbd'); b.className = 'play-kbd'; b.textContent = access.show(k); if (b.textContent.length > 1) b.dataset.wide = ''; return b; }));
+    textEl.textContent = access.say(s.text);
     el.dataset.done = 'false';
     el.hidden = false;
     el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';   // each step slides in afresh
