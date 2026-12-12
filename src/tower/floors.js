@@ -111,7 +111,7 @@ export const FLOORS = {
 // that are live. A lift outside the tower hunt (the skywalk's lobby) only lights a button whose level is in BUILT.
 // When a level's page goes live, its number is added here.
 export const PAGES = { 15: 2, 21: 3, 3: 4, 29: 5 };
-export const BUILT = [2, 3, 4, 5];
+export const BUILT = [2, 3, 4, 5, 6];
 // the address a floor's button opens, or null. co: { code, role, lead } on a two-laptop night
 export function pageOf(floor, co = null) {
   const n = PAGES[floor];
