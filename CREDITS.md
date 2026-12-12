@@ -92,6 +92,14 @@ Marble016, Marble023.
 |---|---|---|---|
 | unifraktur-cook-700.woff2 (gothic titles: the title intro and the ending) | UnifrakturCook Bold, via github.com/google/fonts (ofl/unifrakturcook), converted to WOFF2 | j. 'mach' wust, Peter Wiegel | SIL Open Font License 1.1 (public/fonts/unifraktur-cook-OFL.txt) |
 
+## Music (public/sfx)
+
+| File | Piece and source | Composer | Licence |
+|---|---|---|---|
+| intro_music.ogg (the title intro's score: a 23 second cut, faded in and out, level evened) | "Volatile Reaction", from the composer's catalogue at incompetech.com (file taken from github.com/Sayshal/minstrel-packs-music-01, assets/audio/volatile-reaction.ogg) | Kevin MacLeod | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) |
+
+Credit line for the music: "Volatile Reaction" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). Shortened and faded for the game.
+
 ## AI disclosure
 
 Tools used: Claude (Anthropic), through Claude Code.

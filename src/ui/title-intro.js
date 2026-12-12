@@ -32,7 +32,7 @@ import './title-intro.css';
 const RED = 0xd8392b;   // the game's accent (--accent in src/style.css)
 // the timeline, in seconds of intro time
 // the high five and title, in seconds after the trailer ends
-const T = { walkEnd: 2.3, raise: 2.35, hit: 3.1, title: 3.4, reveal: 6.4, end: 7.9 };
+const T = { walkEnd: 2.3, raise: 2.35, hit: 3.1, title: 3.4, reveal: 6.4, end: 8.8 };
 const REEL = '/home/intro/reel.mp4';
 // the trailer's words, in seconds of the reel, and its cuts (each gets a thump)
 const WORDS = [[1.21, 'One drip.'], [2.67, 'One spark.'], [4.58, 'One loose sign.'], [6.21, 'And the night comes down.']];
@@ -68,7 +68,7 @@ function start() {
     <div class="ti-flash" aria-hidden="true"></div>
     <video class="ti-reel" muted playsinline preload="auto" src="${REEL}" aria-hidden="true"></video>
     <p class="ti-word" aria-hidden="true"></p>
-    <svg class="ti-title" viewBox="0 0 ${VB[0]} ${VB[1]}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <svg class="ti-title" viewBox="0 0 ${VB[0]} ${VB[1]}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       <defs>
         <linearGradient id="ti-silver" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#ffffff" /><stop offset="0.38" stop-color="#d9dce2" /><stop offset="0.52" stop-color="#8e939c" />
@@ -88,6 +88,7 @@ function start() {
         <path d="${TITLE_PATH}" fill="url(#ti-silver)" filter="url(#ti-glow)" />
         <path class="ti-thread" d="M330 312 C390 312 410 292 470 292 S560 320 620 320 S720 288 780 288 S870 318 930 318 S1030 296 1090 294 S1220 306 1270 304" />
       </g>
+      <g class="ti-zoom"><path class="ti-edge" d="${TITLE_PATH}" /></g>
       <text class="ti-tag" x="800" y="385">EVERY DISASTER STARTS SMALL</text>
     </svg>
     <p class="ti-skip" aria-hidden="true"><span class="ti-key">Esc</span> Skip</p>`;
@@ -115,6 +116,23 @@ function start() {
     if (!ctx || ctx.state !== 'running' || !bufs[n]) return;
     const s = ctx.createBufferSource(); s.buffer = bufs[n]; s.playbackRate.value = rate;
     const g = ctx.createGain(); g.gain.value = gain * vol; s.connect(g).connect(ctx.destination); s.start();
+  }
+  // the score: a cut of "Volatile Reaction" (Kevin MacLeod, CC BY 4.0) whose full entry lands on the high five.
+  // It follows the intro's own clock: if sound is only unlocked part way, it joins at the right bar.
+  const MUSIC_HIT = 11.1;   // seconds into the cut where the orchestra comes in (= the reel's 8.0 s + T.hit)
+  let music = null, musicGain = null;
+  if (ctx) fetch('/sfx/intro_music.ogg').then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).then((b) => { bufs.music = b; }).catch(() => {});
+  function musicAt(sec) {   // sec: where the intro is now, in seconds from its first frame
+    if (music || !ctx || ctx.state !== 'running' || !bufs.music || sec >= bufs.music.duration - 1) return;
+    music = ctx.createBufferSource(); music.buffer = bufs.music;
+    musicGain = ctx.createGain(); musicGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    musicGain.gain.exponentialRampToValueAtTime(0.7 * vol, ctx.currentTime + (sec < 0.3 ? 0.05 : 0.4));
+    music.connect(musicGain).connect(ctx.destination); music.start(0, Math.max(0, sec));
+  }
+  function musicOut(secs) {
+    if (!music) return;
+    try { musicGain.gain.cancelScheduledValues(ctx.currentTime); musicGain.gain.setValueAtTime(Math.max(0.0001, musicGain.gain.value), ctx.currentTime);
+      musicGain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + secs); music.stop(ctx.currentTime + secs + 0.05); } catch { /* already stopped */ }
   }
   // a low swell under the walk-in: filtered noise, felt more than heard
   function swell() {
@@ -439,7 +457,7 @@ function start() {
 
   // ------------------------------------------------------------------ the trailer (the reel) and the reveal
   const reel = root.querySelector('.ti-reel'), wordEl = root.querySelector('.ti-word');
-  const zooms = [...root.querySelectorAll('.ti-zoom')];
+  const zooms = [...root.querySelectorAll('.ti-zoom')], edge = root.querySelector('.ti-edge');
   let m = 0, reelLen = 7.2, wordAt = -1, threeOn = false, revealed = false, zoom = null;
   reel.addEventListener('loadedmetadata', () => { if (reel.duration > 1) reelLen = reel.duration; });
   const reelReady = new Promise((res) => {
@@ -472,6 +490,7 @@ function start() {
   function stepReveal(k) {   // k: 0..1 across the fall into the letter
     const e = k * k * k * (k * (6 * k - 15) + 10);   // slow start, fast middle, soft landing
     const s = Math.exp(Math.log(zoom.s) * e);
+    edge.style.opacity = String(0.9 * (1 - clamp01((k - 0.55) / 0.3)));   // a silver rim keeps the letters readable while the lobby shows through
     for (const z of zooms) z.setAttribute('transform', `translate(${zoom.p.x} ${zoom.p.y}) scale(${s}) translate(${-zoom.p.x} ${-zoom.p.y})`);
   }
   function tick(dt) {
@@ -479,6 +498,7 @@ function start() {
     if (!threeOn && !reel.error && reel.duration > 0 && !reel.paused) m = reel.ended ? reelLen : Math.max(m, reel.currentTime);
     else m += dt;
     if (!threeOn && reel.ended) m = Math.max(m, reelLen);
+    musicAt(threeOn ? MUSIC_HIT - T.hit + t : m * (MUSIC_HIT - T.hit) / (reelLen || 1));
     if (m < reelLen) { stepReel(); return false; }
     if (!threeOn) {
       threeOn = true; reel.pause(); reel.classList.add('done'); wordEl.classList.remove('on');
@@ -488,7 +508,7 @@ function start() {
     }
     if (t < T.reveal) { step(dt); return true; }
     if (!revealed) reveal();
-    const k = clamp01((t - T.reveal - 0.45) / (T.end - T.reveal - 0.45));
+    const k = clamp01((t - T.reveal - 0.6) / (T.end - T.reveal - 0.6));
     t += dt;
     stepReveal(k);
     if (t >= T.end) finish();
@@ -508,11 +528,11 @@ function start() {
     window.__titleIntroOn = false;
     cancelAnimationFrame(raf);
     removeEventListener('keydown', onKey, true); removeEventListener('pointerdown', onPointer, true);
-    root.classList.add('gone');
+    root.classList.add('gone'); musicOut(t >= T.end ? 1.6 : 0.5);
     setTimeout(() => {
       root.remove(); composer.dispose?.(); renderer.dispose(); mirror.dispose?.(); pmrem.dispose();
       leads.forEach((L) => L.mixer.stopAllAction());
-      if (ctx) ctx.close().catch(() => {});
+      if (ctx) setTimeout(() => ctx.close().catch(() => {}), 1500);   // lets the score fade out over the lobby
       dispatchEvent(new CustomEvent('bat:title-intro-done'));
     }, 650);
   }
@@ -546,6 +566,7 @@ function start() {
     return { side: L.side, speed: L.speed, start: L.start, x: L.x, S: f(L.arm.upper), E: f(L.arm.fore), H: f(L.arm.hand), M: f(L.arm.mid), tgt: L.lastTarget?.toArray().map((x) => +x.toFixed(3)) }; });
   api.time = () => t;
   api.master = () => m;
+  api.music = () => (music ? { at: +(ctx.currentTime).toFixed(2), gain: +musicGain.gain.value.toFixed(2) } : null);
   api.zp = () => zoomPoint();
   api.gl = () => ({ lost: renderer.getContext().isContextLost(), calls: renderer.info.render.calls, frame: renderer.info.render.frame, exp: renderer.toneMappingExposure, cam: camera.position.toArray(), bloom: bloom.strength });
   api.info = () => leads.map((L) => ({ side: L.side, speed: L.speed, start: L.start, x: L.x }));
