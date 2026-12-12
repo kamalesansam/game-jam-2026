@@ -10,6 +10,7 @@ import { makeSparks } from './skywalk1-sparks.js';
 import { makeCollapse } from './skywalk1-physics.js';
 import { makeSkywalkTalk } from '../story/skywalk-talk.js';
 import { makePrompts } from '../ui/prompt.js';
+import { pageOf } from '../tower/floors.js';
 import { makeControlsIntro } from '../ui/controls-intro.js';
 import { makeEscort } from './skywalk-saves.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
@@ -37,11 +38,11 @@ const TEXT = {
   near: 'Stay by the door. It opens when the floor moves.',
   holdWait: 'Stay here. When the floor moves, hold E.', holdNow: 'Hold E.',
   go: 'Through the door. Now.', wait: 'Wait for your partner.',
-  win: 'You made it off the glass.', winSmall: 'Press Enter for the kitchen. R plays it again. M for the menu.',
+  win: 'You made it off the glass.', winSmall: 'Press Enter to go on. R plays it again. M for the menu.',
   paused: 'Paused', pausedSmall: 'Click to carry on. R starts again. M for the menu.',
   // two laptops
   coopSplit: 'One of you holds the door release. The other gets ready to run.', coopTheyHold: 'Your partner has the door. Through it the moment it opens.',
-  coopWin: 'You both made it off the glass.', coopWinHost: 'Press Enter for the kitchen, together. R plays it again.', coopWinGuest: 'Your partner takes you on to the kitchen. R plays it again.',
+  coopWin: 'You both made it off the glass.', coopWinHost: 'Press Enter to go on, together. R plays it again.', coopWinGuest: 'Press Enter to go on. Your partner picks the floor. R plays it again.',
   wait: 'Waiting for your partner.', waitSmall: 'They are still on the opening.', gone: 'Your partner dropped out.', goneSmall: 'Waiting for them to come back.',
   goneSolo: 'Waiting for them to come back. Press C to carry on alone.', theyPaused: 'Your partner paused. The night goes on.', coopPausedSmall: 'The night goes on without you. Click to carry on. M for the menu.',
   dead: { strip: 'The light strip came down.', kid: 'He was still on the glass.', brace: 'The cross brace came in.', rail: 'The handrail tore loose.', door: 'The door stayed shut.', rib: 'The roof rib came down.', span: 'The span went.' },
@@ -246,7 +247,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       // the guest asked someone to come with them, or everyone with them to wait: the host does it, as the guest's lead
       room.on('lead', (m) => { if (coop.host && !coop.solo && escort.people[m.i]) escort.lead(escort.people[m.i], partner); });
       room.on('stay', () => { if (coop.host && !coop.solo) escort.stay(partner); });
-      room.on('next', () => { if (!coop.host) location.assign(kitchenPage()); });
+      // the host went on: by the lift to the floor it picked (src/levels/skywalk-lobby.js), or straight to the kitchen
+      room.on('next', (m) => { if (!coop.host) location.assign((m && pageOf(m.floor, { code: coop.code, role: coop.role, lead: player.id })) || kitchenPage()); });
       window.addEventListener('keydown', (e) => { if ((e.key === 'c' || e.key === 'C') && together() && coop.goneAt && performance.now() - coop.goneAt > 10000) goSolo(); });
     } catch (err) { console.warn('co-op room could not open, playing solo', err); }
   }
@@ -267,6 +269,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
   function applyHost(h) {
     if (st.phase === 'off' || st.phase === 'premo' || st.phase === 'title' || coop.solo) return;
+    if (st.phase === 'lobby' && ['won', 'done', 'lobby'].includes(h.ph)) return;   // walking on to the lift: this laptop's own (skywalk-lobby.js)
     // a new phase, or a new night after a rewind or R: start it here too
     if ((h.ph !== st.phase && ['before', 'live', 'won', 'done', 'wait'].includes(h.ph)) || (h.ph === 'live' && h.night !== coop.night)) { coop.night = h.night; enter(h.ph); st.t = h.t; }
     if (h.ph !== st.phase) return;
