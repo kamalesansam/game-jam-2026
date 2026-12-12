@@ -2,7 +2,8 @@
 #w-ui { position: fixed; inset: 0; pointer-events: none; font-family: var(--font-ui); color: #e9e9ee; z-index: 4; }
 #w-ui p { margin: 0; }
 #w-title { position: absolute; left: 24px; top: 22px; font-size: 22px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; }
-#w-goal { position: absolute; left: 24px; top: 54px; max-width: 30rem; font-size: 15px; line-height: 1.45; color: #b9bcc6; }
+#w-goal { position: absolute; left: 24px; top: 54px; max-width: 30rem; font-size: 15px; line-height: 1.45; color: #c9ccd4; text-shadow: 0 1px 6px #000, 0 0 2px #000; }
+#w-title, #w-keys { text-shadow: 0 1px 6px #000, 0 0 2px #000; }
 #w-keys { position: absolute; left: 24px; bottom: 22px; max-width: 40rem; font-size: 13px; line-height: 1.5; color: #9a9ea8; }
 #w-tip { position: absolute; left: 50%; bottom: 86px; transform: translateX(-50%); max-width: 34rem; text-align: center; font-size: 16px; font-weight: 600; line-height: 1.4;
   opacity: 0; transition: opacity 300ms ease; text-shadow: 0 1px 8px #000; }
