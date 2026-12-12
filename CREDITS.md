@@ -129,6 +129,7 @@ The `reach` clip is keyed by hand in `tools/blender/export_character.py`.
 | File(s) | Source | Author | Licence |
 |---|---|---|---|
 | drip1-4, toaster, tray, slide, crash1, crash2, peg, early | Kenney "Foley Sounds" and "Impact Sounds" (via github.com/series-ai/jam-ready-assets) | Kenney (kenney.nl) | CC0 1.0 |
+| intro_slap, intro_hit (the title intro's high five and title hit) | Kenney "Impact Sounds" impactPunch_medium_000 and impactPunch_heavy_000 (file identical to the Kenney release) | Kenney (kenney.nl) | CC0 1.0 |
 | bang, pans1, pans2, locked, cut, box, steam, creak, freeze, coin, valve, switch_on, rain_loop, room_loop, fridge_loop | Oculus Audio Pack 1 (via github.com/facebookincubator/meta-open-sound) | Oculus VR, LLC | CC BY 4.0 |
 
 Credit line for the Oculus files: "Oculus Audio Pack 01" by Oculus VR, LLC (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under CC BY 4.0. Files renamed for the game.
