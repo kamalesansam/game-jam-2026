@@ -12,6 +12,7 @@ import { captions } from '../story/captions.js';
 import { portraitOf } from '../ui/deathcard.js';
 import { makeBursts } from './bursts.js';
 import { makeMarks } from '../engine/interact-mark.js';
+import { makeGrab } from './grab.js';
 import '../story/story.css';
 import './levels.css';
 
@@ -33,7 +34,9 @@ import './levels.css';
 //   events   [[t, (cut, kit) => {}]]: sparks, dust and sounds fired once when the chain clock passes t
 //   skills   { taskId: { enter(ctx), update(dt, ctx) -> 'won' | 'quit' | null, exit(ctx), reset(), frame?(dt, time, on), walk? } }
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
-const KEYS = 'W A S D to move. Mouse to look. E uses, carries and talks. 1 2 3 answer. Enter lets the night run.';
+const KEYS = 'W A S D to move. Mouse to look. E picks up, sets down, uses and talks. Click throws. T lets the night run.';
+// what stopping the chain at each link is worth: the earlier and smaller the fix, the more it pays
+const PAY = { root: [60, 'You stopped it at the very first link.'], a: [45, 'You stopped it early.'], b: [30, 'You stopped it late.'], away: [20, 'You got them out of the way.'] };
 
 // Pacing: every shot stays up long enough to read its caption at an easy pace, plus a beat, and nothing is rushed.
 const readTime = (text) => (text ? 1.3 + 0.05 * text.length : 0);   // the same rule as the skywalk and the kitchen
@@ -82,6 +85,10 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
   const kit = { room, bursts, sound, reduced, scene, camera };
   const chain = cfg.make(room, kit);
   const NONE = { root: false, a: false, b: false, away: false, moved: new Set() };
+  // the things you can get your hands on (src/levels/grab.js): real bodies, carried, set down, thrown, shoved
+  const hands = chain.hands ? makeGrab({ physics: play.physics, player, follow: play.follow, camera }) : null;
+  if (hands) for (const [id, spec] of Object.entries(chain.hands.items)) if (spec.o) hands.add(id, spec.o, spec);
+  addEventListener('mousedown', (e) => { if (e.button === 0 && hands && hands.held && st.phase === 'read' && !st.paused) { const it = hands.throw(); if (it) say('throw ' + it.id); } });
 
   // ------------------------------------------------------------ the room answers back: things to touch
   // cfg.toys: [{ id, prop | at, verb, kind: nudge | lift | spin | switch | look, say: [(p, q, w) => lines, ...],
@@ -170,6 +177,10 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       marks.add(t.id, { at: new THREE.Vector3().fromArray(t.at), lift: 0.25, reach, range, when: () => reading() && !st.done[t.id] });
     }
   }
+  if (hands) for (const it of hands.items) {
+    const t = tasks.find((x) => x.item === it.id || x.id === it.id);
+    if (t) marks.add('hand-' + it.id, { at: it.o, lift: 0.3, reach: 1.25, range: 2.0, when: () => reading() && !st.done[t.id] && !it.pinned && hands.held !== it });
+  }
   for (const toy of toys) marks.add('toy-' + toy.id, { at: new THREE.Vector3().fromArray(toy.at), lift: 0.2, reach: toy.reach || 1.35, range: (toy.reach || 1.35) + 0.6, size: 0.14, when: () => reading() && toy.n === 0 });
 
   // the list, top right under the coins
@@ -192,7 +203,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
   const flat = (a, b) => Math.hypot(a.x - b[0], a.z - b[2]);
   const spotOf = (t) => (t.type === 'talk' && !t.stand ? [who.pos.x, 0, who.pos.z] : t.stand || t.at);
   const near = (t) => flat(player.pos, spotOf(t)) < (t.reach || (t.type === 'talk' ? 1.7 : 1.25));
-  const nearTask = () => tasks.filter((t) => !st.done[t.id] && t.type !== 'carry' && near(t)).sort((x, y) => flat(player.pos, spotOf(x)) - flat(player.pos, spotOf(y)))[0]
+  const nearTask = () => tasks.filter((t) => (!st.done[t.id] || t.type === 'adjust') && t.type !== 'carry' && t.type !== 'grab' && near(t)).sort((x, y) => flat(player.pos, spotOf(x)) - flat(player.pos, spotOf(y)))[0]
     || tasks.find((t) => t.type === 'carry' && !st.done[t.id] && st.carry !== t.id && t.o && Math.hypot(t.o.position.x - player.pos.x, t.o.position.z - player.pos.z) < 1.1);
 
   function cutNow() {
@@ -208,6 +219,7 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     endSkill(); for (const s of Object.values(chain.skills || {})) s.reset();
     bursts.clear(); lastT = -1; chain.pose(-1, NONE);
     if (play.loose) play.loose.reset();
+    if (hands) hands.reset();
     for (const a of [player, partner, who]) { a.busy = false; a.locked = false; }
     hud.result(null); hud.card(null); drawPanel();
   }
@@ -258,13 +270,14 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     if (phase === 'saved') {
       winShot();
       sound.play('saved');
-      const pay = !st.savedPaid, plus = pay ? ' +50 coins.' : '';
+      const link = ['root', 'a', 'b', 'away'].find((k) => st.cut[k]) || 'away', [worth, linkLine] = (cfg.pay && cfg.pay[link]) || PAY[link];
+      const pay = !st.savedPaid, plus = pay ? ` ${linkLine} +${worth} coins.` : '';
       const how = st.cut.root ? 'root' : (cfg.rule ? st.cut.a || st.cut.b : st.cut.a && st.cut.b) ? 'strands' : 'away';
       // straight to the hand-off: you made it, and which level is next
       // the same full-screen card every level uses (src/story/handoff.js); the last floor keeps its own closing line
       if (cfg.next) st.handOff = handOff({ next: { n: cfg.id + 1, name: cfg.nextName }, saved: `${cfg.savedFrom || cfg.text.saved[how][0]}${plus}`, isPaused: () => st.paused, go: () => { st.handOff = null; if (st.phase === 'saved') enter('done'); } });
       else hud.result('You made it.', `${cfg.text.saved[how][0]} That was the last floor.${plus}`);
-      if (pay) { st.savedPaid = true; coins.add(50, `${cfg.name} saved`); }
+      if (pay) { st.savedPaid = true; coins.add(worth, `${cfg.name} saved`); }
       st.saved = true; drawPanel();
       try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const list = Array.isArray(v) ? v : []; if (!list.includes(cfg.id)) localStorage.setItem('bat.saved', JSON.stringify([...list, cfg.id])); } catch { /* no storage */ }
     }
@@ -378,11 +391,24 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       } else dropCarry();
       return;
     }
+    if (hands && hands.held) { const it = hands.drop(); say('drop ' + it.id); return; }
     let t = nearTask(), toy = nearToy();
     if (t && !facing(t.type === 'carry' && t.o ? [t.o.position.x, 0, t.o.position.z] : spotOf(t))) t = null;
     if (toy && !facing(toy.at)) toy = null;
+    const it = hands && hands.near(facing);
+    if (it) {
+      const c = hands.centreOf(it), d = Math.hypot(c.x - player.pos.x, c.z - player.pos.z);
+      if ((!t || d < flat(player.pos, spotOf(t))) && (!toy || d < flat(player.pos, toy.at))) { hands.grab(it); say('grab ' + it.id); return; }
+    }
     if (toy && (!t || flat(player.pos, toy.at) < flat(player.pos, spotOf(t)) - 0.15)) { touch(toy); return; }
     if (!t) return;
+    if (t.type === 'adjust') {   // a thing with settings (safety arms, a lever): each E moves it one notch
+      player.face(t.at[0], t.at[2], 1); player.play('reach', { once: true }); player.locked = true; player.lockUntil = st.t + 0.35;
+      const good = chain.adjust[t.id](kit); say('adjust ' + t.id + ' ' + good);
+      if (good && !st.done[t.id]) done(t); else if (!good && st.done[t.id]) { st.done[t.id] = false; hints.progress(); }
+      return;
+    }
+    if (t.type === 'grab') return;
     if (t.type === 'carry') { st.carry = t.id; player.play('reach', { once: true }); sound.play(t.sound || 'toaster', 0.4); say('pick ' + t.id); return; }
     if (t.type === 'press') {
       player.face(t.at[0], t.at[2], 1); player.play('reach', { once: true }); player.locked = true; player.lockUntil = st.t + 0.6;
@@ -470,7 +496,17 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
       if (input.hit('KeyE')) interact();
       if (st.chat) { for (const [i, code] of ['Digit1', 'Digit2', 'Digit3'].entries()) if (input.hit(code)) answer(i); if (Math.hypot(player.pos.x - who.pos.x, player.pos.z - who.pos.z) > 2.6) closeChat(); }
       stepCarry(); stepToys(dt);
-      if (st.read <= 0 || input.hit('Enter')) enter('live');
+      if (hands) {
+        hands.step(dt);
+        // where things are now decides what is stopped: the level reads the room, nothing is ticked off by a button
+        const now = chain.hands.judge ? chain.hands.judge(hands, kit) : {};
+        for (const [id, on] of Object.entries(now)) {
+          const t = tasks.find((x) => x.id === id); if (!t) continue;
+          if (on && !st.done[id]) { done(t); for (const s of t.sounds || []) sound.play(s); }
+          else if (!on && st.done[id]) { st.done[id] = false; say('undone ' + id); }
+        }
+      }
+      if (st.read <= 0 || input.hit('KeyT') || input.hit('Enter')) { if (hands && hands.held) hands.drop(); enter('live'); }
       return;
     }
     if (st.phase === 'live') return;
@@ -484,10 +520,14 @@ export async function makeChainLevel({ cfg, room, play, scene, camera, renderer,
     if (st.skill) return '';
     if (st.chat) return `Press 1, 2 or 3 to answer ${cfg.name}.`;
     if (st.carry) { const t = tasks.find((x) => x.id === st.carry); return `Carrying the ${t.what}. Press E to set it down.`; }
+    if (hands && hands.held) { const n = chain.hands.items[hands.held.id].name || 'it'; return `Holding ${n}. E sets it down, click throws it.`; }
     let t = nearTask(), toy = nearToy();
     if (t && !facing(t.type === 'carry' && t.o ? [t.o.position.x, 0, t.o.position.z] : spotOf(t))) t = null;
     if (toy && !facing(toy.at)) toy = null;
+    const it = hands && hands.near(facing);
+    if (it) { const c = hands.centreOf(it), d = Math.hypot(c.x - player.pos.x, c.z - player.pos.z); if ((!t || d < flat(player.pos, spotOf(t))) && (!toy || d < flat(player.pos, toy.at))) return `Press E to pick up ${chain.hands.items[it.id].name || 'it'}.`; }
     if (toy && (!t || flat(player.pos, toy.at) < flat(player.pos, spotOf(t)) - 0.15)) return `Press E: ${toy.verb}.`;
+    if (t && t.type === 'adjust') return `Press E: ${t.what}.`;
     if (t) return t.type === 'carry' ? `Press E to pick up the ${t.what}.` : t.type === 'talk' ? `Press E to talk to ${cfg.name}.` : `Press E: ${t.what}.`;
     return '';
   }

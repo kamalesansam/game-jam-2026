@@ -85,12 +85,11 @@ export default {
   toys: [
     { id: 'floorbar', prop: 'barbell', verb: 'look at the bar on the floor', kind: 'look', say: [(p, q) => [[q, 'No collars on this one either. Nobody here clips their plates.'], [p, 'Without a collar a plate walks off the sleeve, a little every rep.']], (p) => [[p, 'Plates walk off a bar with no collars.']]] },
     { id: 'rack', prop: 'power_rack', verb: 'look at the power rack', kind: 'look', say: [(p, q) => [[p, 'Safety arms on this rack. If the bar drops, it lands on steel.'], [q, 'The bench has the same holes. Nothing in them.']], (p) => [[p, 'Empty holes on the bench uprights.']]] },
-    { id: 'boombox', prop: 'boombox', verb: 'switch the speaker', kind: 'switch', light: { color: 0x7fb8ff, on: 0.6, reach: 1.5 }, say: [(p, q) => [[p, 'Nothing. He has his earbuds in.'], [q, 'So he will not hear us shout. We have to walk over.']], (p) => [[p, 'Off again.']]] },
   ],
   // any one small thing is enough here: each one breaks the only chain there is
   rule: (cut) => cut.root || cut.a || cut.b || cut.away,
   text: {
-    panel: 'A 30-gram clip on the floor starts it. Each small thing you do is +20 coins. Enter lets the night run.',
+    panel: 'A 30-gram clip on the floor starts it. Each small thing you do is +20 coins. T lets the night run.',
     rescue: 'Joel walks out of the gym',
     hint: 'Look for the glowing labels: the collar, his phone, the safety arms and Joel.',
     back: 'Snap back. 11:16 PM. It has not happened yet.',
@@ -103,16 +102,19 @@ export default {
   },
   // the mystery: no list and no labels. If the player is stuck, these come one at a time (vague, clearer, near)
   clues: [
-    { id: 'collar', texts: ['Something small is missing from Joel\'s bar.', 'Look at both ends of the bar. One end has nothing holding its plates on.', 'The spring collar is on the floor by the bench. Clip it back on the bar.'] },
-    { id: 'phone', texts: ['What will take his eyes off the bar?', 'Something on the floor by his head is about to light up.', 'Turn Joel\'s phone face down.'] },
-    { id: 'pins', texts: ['If the bar does come down, what would catch it?', 'The rack has safety arms, and they are set far too low.', 'Set the safety arms just under his chest, then have him test a rep.'] },
+    { id: 'collar', texts: ['Something small is missing from Joel\'s bar.', 'Look at both ends of the bar. One end has nothing holding its plates on.', 'The spring collar is on the floor by the bench. Pick it up and carry it to the bare end of the bar.'] },
+    { id: 'phone', texts: ['What will take his eyes off the bar?', 'Something on the floor by his head is about to light up.', 'Pick up Joel\'s phone and put it out of his sight, or face down.'] },
+    { id: 'pins', texts: ['If the bar does come down, what would catch it?', 'The red safety arms on the bench are set far too low.', 'Lift the safety arms until they sit between the white line and the red line.'] },
     { id: 'joel', texts: ['He trusts you. You could just talk to him.', 'His earbuds are in. Get his attention.', 'Talk Joel off the bench.'] },
   ],
   lost: { title: 'Joel never walked out of the gym.', cause: 'A 30-gram spring collar, left on the floor.' },
   tasks: {
-    collar: { type: 'press', kind: 'An object', name: 'Clip the collar back on the bar', short: 'the collar', label: 'Spring collar', what: 'clip the collar onto the bar', at: [B.x - 0.78, B.hooks, B.z], stand: [-1.9, 0, 1.5], reach: 1.5, kills: 'root', sounds: ['locked'] },
-    phone: { type: 'press', kind: 'An object', name: 'Turn Joel\'s phone face down', short: 'the phone', label: 'Joel\'s phone', what: 'turn the phone face down', at: [B.x + 1.12, 0.02, 1.6], stand: [1.4, 0, 1.6], reach: 1.4, kills: 'a', sounds: ['tray'] },
-    pins: { type: 'skill', kind: 'The small push', name: 'Set the safety arms', short: 'the safety arms', label: 'Safety arms', what: 'set the safety arms at the right height', at: [B.x + B.pinX, 0.5, B.z + 0.2], stand: [1.0, 0, 1.25], reach: 1.5, kills: 'b' },
+    // pick the collar up off the floor and carry it to the bare end of the bar: it clicks on by itself
+    collar: { type: 'grab', item: 'collar', kind: 'An object', name: 'Clip the collar back on the bar', short: 'the collar', label: 'Spring collar', what: 'clip the collar onto the bar', at: [B.x - 0.95, 0.03, B.z - 0.05], kills: 'root', sounds: ['locked', 'bang'] },
+    // move his phone out of his sight, or drop it face down (throwing it works too)
+    phone: { type: 'grab', item: 'phone', kind: 'An object', name: 'Get the phone out of his sight', short: 'the phone', label: 'Joel\'s phone', what: 'move the phone', at: [B.x + 1.12, 0.02, 1.6], kills: 'a', sounds: ['tray'] },
+    // the safety arms: each E lifts them one hole (from the top they drop back to the bottom)
+    pins: { type: 'adjust', kind: 'An object', name: 'Set the safety arms', short: 'the safety arms', label: 'Safety arms', what: 'lift the safety arms one hole', at: [B.x + B.pinX, 0.5, B.z + 0.2], stand: [B.x + B.pinX + 0.55, 0, B.z - 0.15], reach: 1.1, kills: 'b', sounds: ['locked'] },
     joel: { type: 'talk', kind: 'A character', name: 'Talk Joel off the bench', short: 'Joel', label: 'Joel', at: [B.x, 0.95, B.z - 0.45], stand: [B.x + 0.75, 0, B.z + 0.55], kills: 'away' },
   },
   talk: {
@@ -186,6 +188,7 @@ export default {
     const collarR = collarGeo(); collarR.position.x = B.sleeve + 0.18; bar.add(collarR);
     const collar = collarGeo(); room.group.add(collar);
     const COLLAR_FLOOR = V([B.x - 0.95, 0.03, B.z - 0.05]);
+    collar.position.copy(COLLAR_FLOOR); collar.rotation.set(0, 0.6, Math.PI / 2);
 
     // the phone on the floor by his head
     const phone = new THREE.Group(); room.group.add(phone);
@@ -249,9 +252,8 @@ export default {
       tmp.set(lx, 0, 0).applyMatrix4(bar.matrixWorld);
       plates.L.position.copy(tmp); plates.L.quaternion.copy(bar.quaternion);
       if (S.drop > 0) { plates.L.position.y = lerp(tmp.y, 0.23, S.drop); plates.L.position.x -= 0.15 * S.drop; q.setFromAxisAngle(V([0, 0, 1]), -1.2 * S.drop); plates.L.quaternion.premultiply(q); }
+      // off the bar the collar and the phone are real things (chain.hands): wherever the player left them
       if (S.collar) { tmp.set(-(B.sleeve + 0.2), 0, 0).applyMatrix4(bar.matrixWorld); collar.position.copy(tmp); collar.quaternion.copy(bar.quaternion); }
-      else { collar.position.copy(COLLAR_FLOOR); collar.rotation.set(0, 0.6, Math.PI / 2); }
-      phone.rotation.set(S.down ? Math.PI : 0, 0.4, 0);
       screen.material.color.setRGB(...(S.lit && !S.down ? [0.55 * S.lit + 0.1, 0.75 * S.lit + 0.1, 1.0 * S.lit + 0.15] : [0.03, 0.035, 0.04]));
       glow.intensity = S.down ? 0 : S.lit * 1.4;
       setPins(S.pin);
@@ -436,6 +438,7 @@ export default {
 
     // every frame, after the people have moved: the room follows what is done, and Joel stays on his back
     function frame(dt, time, c) {
+      if (lineFade > 0) { lineFade = Math.max(0, lineFade - dt); repLine.material.opacity = throatLine.material.opacity = 0.85 * Math.min(1, lineFade); }
       if (c.phase === 'read' || c.phase === 'card' || c.phase === 'off') {
         S.collar = !!c.done.collar; S.down = !!c.done.phone; S.joel = !(c.done.joel || c.done.away);
         if (!c.skill) S.pin = skillPin.h;
@@ -452,6 +455,33 @@ export default {
       { text: 'The safety arms were in the lowest hole. Nothing could catch the bar.', t: T.phone - 0.1, cam: CAM.arms },
       { text: 'With no collar on the bar, the plates crept out a little with every rep.', t: T.rep0 + T.rep * 1.5, cam: CAM.collar },
     ];
-    return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), film, live, events, skills: { pins }, frame, failure };
+    // ------------------------------------------------------------ hands on: real things to pick up, carry, throw, shove
+    let lineFade = 0;
+    const SNAP = V([B.x - (B.sleeve + 0.2), B.hooks, B.z]);
+    const hands = {
+      items: {
+        collar: { o: collar, mass: 0.15, name: 'the spring collar', hold: 0.2, high: 0.95, knock: 'tray' },
+        phone: { o: phone, mass: 0.2, name: 'Joel\'s phone', hold: 0.2, high: 0.95, knock: 'tray' },
+      },
+      // the room says what is stopped: the collar is on the bar, the phone is face down or out of his sight
+      judge(h) {
+        const c = h.byId.collar, ph = h.byId.phone, out = {};
+        if (!c.pinned && h.centreOf(c).distanceTo(SNAP) < 0.3) { h.pin(c, true); kit.bursts.sparks(SNAP.clone(), 30, 1.2); }
+        out.collar = c.pinned;
+        const up = tmp.set(0, 1, 0).applyQuaternion(ph.o.quaternion).y;
+        out.phone = h.held !== ph && (up < -0.5 || h.centreOf(ph).distanceTo(ph.c0) > 1.3);
+        return out;
+      },
+    };
+    const adjust = {
+      pins() {
+        const i = B.holes.indexOf(skillPin.h), j = (i + 1) % B.holes.length;
+        skillPin.h = B.holes[j]; S.pin = skillPin.h; setPins(S.pin);
+        kit.sound.play(j === 0 ? 'bang' : 'switch', 0.5);
+        lineFade = 2.5;
+        return pinGood(skillPin.h);
+      },
+    };
+    return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), film, live, events, skills: { pins }, frame, failure, hands, adjust };
   },
 };
