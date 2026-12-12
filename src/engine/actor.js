@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { makeRig } from './ozz.js';
 import { HairSway } from './hairsway.js';
 import { Natural } from './natural.js';
+import { sound } from './sound.js';
 
 // A person in the room: a physics character for where they can go, a rigged model and clips for how they look.
 // Movement is made to look natural the way games usually do it:
@@ -13,6 +14,7 @@ import { Natural } from './natural.js';
 // and by three.js's animation mixer otherwise. Both are fed the same clips, times and weights.
 const ACCEL = 7.5, BRAKE = 11, TURN = 9.5;   // m/s^2, m/s^2, rad/s
 const LEAN = 0.022, BANK = 0.05, LEAN_MAX = 0.12;   // radians of lean per m/s^2 of speeding up, and per rad/s of turning
+const JUMP_LAND = 0.65;   // seconds into the jump clip (0.9 s long) when the feet touch down: the landing sound plays then
 
 // How far the ground moves under a planted foot in one cycle of a clip, measured from the clip itself, so the step
 // rate in the game can match the speed exactly and the feet do not slide. Also the phase where the left foot lands,
@@ -61,6 +63,7 @@ export class Actor {
     this.look = null;           // the model, its clips and whichever animation engine drives it
     this.current = null;        // a one-off or held action over the gaits: { name, once, timeScale }
     this.busy = false;
+    this.air = null;            // seconds into a jump, or null while on the ground
     this.ghost = false;
     this.root.position.copy(this.pos);
   }
@@ -125,7 +128,7 @@ export class Actor {
     const t = this.look; this.look = other.look; other.look = t;
     if (this.look) this.root.add(this.look.model);
     if (other.look) other.root.add(other.look.model);
-    this.current = other.current = null; this.busy = other.busy = false;
+    this.current = other.current = null; this.busy = other.busy = false; this.air = other.air = null;
   }
 
   // a one-off action over the walking blend (reaching for a switch), or a held one (wiping a counter)
@@ -134,6 +137,15 @@ export class Actor {
     if (this.current && this.current.name === name && !once) return;
     this.current = { name, once, timeScale: 1 };
     this.look.ph.over = 0;
+  }
+
+  // a jump in place: the jump clip plays over the gaits for its length, and the landing sound plays as the feet touch down
+  jump() {
+    if (!this.look || this.look.dur.jump === undefined || this.busy || this.air !== null) return false;
+    this.play('jump', { once: true });
+    this.busy = true;
+    this.air = 0;
+    return true;
   }
 
   // dir: unit vector on the floor (or zero). Moves through the physics character, turns to face the way it goes.
@@ -190,6 +202,12 @@ export class Actor {
     this.root.rotation.y = this.facing;
     const L = this.look;
     if (!L) return;
+    if (this.air !== null) {
+      const was = this.air;
+      this.air += dt;
+      if (was < JUMP_LAND && this.air >= JUMP_LAND) sound.play('land');   // the feet touch down
+      if (this.air >= L.dur.jump) { this.air = null; this.busy = false; }   // the clip has run: back to the gaits
+    }
     // the body leans into a speed-up and back on a stop, and banks into a turn, pivoting at the feet
     {
       const acc = (this.moving - L.lastSpeed) / Math.max(dt, 1e-4);

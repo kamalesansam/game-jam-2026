@@ -19,6 +19,7 @@ export function mountControls(hooks = {}) {
       <h2>Controls</h2>
       <dl>
         <dt>Walk</dt><dd>W A S D, or the arrow keys</dd>
+        <dt>Jump</dt><dd>Space</dd>
         <dt>Look</dt><dd>Drag with the mouse. Once the mouse is captured, move it.</dd>
         <dt>Zoom</dt><dd>The mouse wheel, or + and &minus;</dd>
         <dt>Interact</dt><dd>E, or click the thing, or hold the mouse on it</dd>

@@ -71,6 +71,8 @@ export async function makePlay({ canvas, camera, room, scene }) {
         if (script && this.time < script.until) a = { x: script.x, z: script.z, any: true };
         follow.heading(fwd);
         const dx = fwd.x * a.z - fwd.z * a.x, dz = fwd.z * a.z + fwd.x * a.x;
+        // Space jumps while the lead can be played: not in a shot, and not while a mission holds the lead still
+        if (input.hit('Space') && !this.cinema && !player.locked) player.jump();
         player.walk(a.any && !player.locked ? dx : 0, a.any && !player.locked ? dz : 0, STEP);
         for (const h of this.hooks) h(STEP);
         physics.step(STEP);
