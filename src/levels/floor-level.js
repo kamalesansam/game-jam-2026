@@ -12,6 +12,8 @@ import { turn } from './lines.js';
 import { prop, part } from '../engine/assets.js';
 import { music } from '../engine/music.js';
 import { access } from '../ui/access.js';
+import { makeSaveBeat } from '../ui/savebeat.js';
+import { mark } from '../ui/tally.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
 import { makeBursts } from './bursts.js';
 import { FLOORS } from '../tower/floors.js';
@@ -70,14 +72,18 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   const who = W ? await mk(W.id, W.at) : null;
   if (who) who.ghost = true;   // set down on their spot, through the furniture they work at
   const faceOf = (at, to) => Math.atan2(to[0] - at[0], to[1] - at[1]);
+  // the save moment, the same on every level (src/ui/savebeat.js): they turn, the word SAVED, then the reward and the faces
+  const beat = makeSaveBeat({ play, camera });
   // faces and screams (src/engine/react.js, the premonition thread's): used only when that file is in the build
   let react = () => {}, afterVision = null;
   for (const load of Object.values(import.meta.glob('../engine/react.js'))) load().then((m) => { react = m.react || react; if (m.readyFace) for (const a of [player, partner, who]) if (a) try { m.readyFace(a); } catch { /* no face */ } }).catch(() => {});
   // what the leads say to each other after a vision (src/story/banter.js, when it is in the build)
   for (const load of Object.values(import.meta.glob('../story/banter.js'))) load().then((m) => { afterVision = m.afterVision || null; }).catch(() => {});
   // what this person remembers of the leads from earlier in the night (src/story/memory.js, when it is in the build)
-  let recall = null, met = false;
-  for (const load of Object.values(import.meta.glob('../story/memory.js'))) load().then((m) => { recall = m.recall || null; }).catch(() => {});
+  let recall = null, againReply = null, met = false;
+  for (const load of Object.values(import.meta.glob('../story/memory.js'))) load().then((m) => { recall = m.recall || null; againReply = m.againReply || null; }).catch(() => {});
+  // a warning from someone who already got them off the glass tonight is answered differently (memory.js againReply)
+  const again = (i, text, reply) => { const kind = i === 0 ? 'warn' : /saw the future|how tonight ends/i.test(text) ? 'future' : null; let r = null; if (kind && againReply) { try { r = againReply(W.id, kind); } catch { r = null; } } return (typeof r === 'string' ? r : r && r.text) || reply; };
 
   // ------------------------------------------------------------ the chain
   const kit = { room, bursts, scene, camera, reduced, prop, part, sound: { play: (n) => sound.play(SND[n] || n) } };
@@ -207,7 +213,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (!met && recall) { try { const r = recall(W.id); line = typeof r === 'string' ? r : (r && r.text) || null; } catch { line = null; } }
     met = true;
     if (!line) line = turn(K.open[st.asked++ % K.open.length]);
-    const wrong = K.bad.slice().sort(() => Math.random() - 0.5).slice(0, 2).map(([text, reply]) => ({ text: turn(text), reply: turn(reply) }));
+    const wrong = K.bad.map(([text, reply], i) => { const said = turn(text); return { text: said, reply: again(i, said, turn(reply)) }; }).sort(() => Math.random() - 0.5).slice(0, 2);
     const options = [...wrong, { text: turn(K.good[0]), reply: turn(K.good[1]), good: true }].sort(() => Math.random() - 0.5);
     talk.say([[who, line, { secs: 30 }]], { interrupt: true });   // the voice; the words are in the answers' panel while it is open
     chat.open({ who: W.name, said: line, options });
@@ -350,7 +356,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     play.follow.yaw = Math.atan2(look[0] - mine[0], look[1] - mine[1]); play.follow.pitch = -0.08;
     player.facing = play.follow.yaw; partner.facing = play.follow.yaw;
     for (const a of [player, partner, who]) if (a) a.root.visible = true;
-    hud.result(null); hud.card(null); hud.tip(''); chat.close(); talk.stop();
+    hud.result(null); hud.card(null); hud.tip(''); chat.close(); talk.stop(); beat.stop();
     st.phase = 'card'; st.cardT = 3.6;
     hud.card(cfg.card[0], cfg.card[1]);
     hud.clock(clock());
@@ -367,15 +373,19 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     st.phase = 'done';
     const how = cut.root ? 'root' : !chain.falls(cut) ? 'strands' : 'away';
     st.result = how;
-    hud.show(true);
-    const [big, small] = cfg.text.saved[how];
-    hud.result(big, small);
-    st.doneT = 6;
+    hud.show(true); hud.result(null); hud.clock('');   // the minute has passed: no clock over the save
+    st.doneT = Infinity;   // the way on is offered once the reward has gone
     sound.play('saved');
     // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
     try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const got = Array.isArray(v) ? v : []; if (!got.includes(cfg.id)) localStorage.setItem('bat.saved', JSON.stringify([...got, cfg.id])); } catch { /* storage off */ }
     play.active = true; play.input.enabled = true; play.input.release();
-    if (who && cfg.text.after) talk.say([[who, turn(cfg.text.after[how] || cfg.text.after.any)]].filter((l) => l[1]), { interrupt: true });
+    // No result line and no clock (owner, 13 Dec): the person turns to what missed them, the word SAVED, "You saved X",
+    // then the reward. What they say about it comes once the card has gone.
+    for (const id of ['sam', 'tanu']) mark(id);   // the two of you got off the glass, or you would not be here
+    const after = () => { if (who && cfg.text.after) talk.say([[who, turn(cfg.text.after[how] || cfg.text.after.any)]].filter((l) => l[1]), { interrupt: true }); };
+    if (!who) { st.doneT = 0.01; return; }
+    if (who.busy) { who.busy = false; who.current = null; }   // they stop what they were doing and turn to it
+    beat.run({ id: W.id, actor: who, name: W.name, line: `You saved ${W.name}`, miss: null, turnTo: W.danger || W.face, done: after, after: () => { if (st.phase === 'done') st.doneT = 0.01; } });
   }
   const clock = () => {
     const end = cfg.clock[0] * 3600 + cfg.clock[1] * 60 + cfg.clock[2], t = Math.max(0, Math.round(end - Math.max(0, st.left)));
@@ -388,10 +398,11 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   function step(dt) {
     if (st.phase === 'off' || st.paused || filming) return;
     if (coop) { if (coop.room.here) driveRemote(dt); else partner.walk(0, 0, dt); } else partner.walk(0, 0, dt);
-    stepWho(dt);
+    if (!beat.active) stepWho(dt);   // while the save moment plays they stand and look at what missed them
     holdCarried();
     if (st.phase === 'card') { st.cardT -= dt; if (st.cardT <= 0) { hud.card(null); st.phase = 'read'; hud.tip(cfg.text.goal, 9); hud.keys(keysOf(cfg.text.keys), 14); } }
     if (st.phase === 'miss') { st.missT -= dt; if (st.missT <= 0 && leads()) newRound(); return; }
+    if (beat.active) { beat.step(dt); return; }   // the save moment has the screen (Space or Enter skips to the reward)
     if (st.phase === 'done' && st.doneT > 0) { st.doneT -= dt; if (st.doneT <= 0) { hud.result(null); hud.tip(`${cfg.last ? (lift ? 'Call the lift, or press Enter, to see how the night ends.' : 'Enter to see how the night ends.') : cfg.next ? (lift ? 'Call the lift for the next floor, or press Enter.' : 'Enter for the next level.') : cfg.text.end || ''} M for the menu.`, 3600); } }
     if (st.phase === 'done') { const it = st.menu ? null : prompts.update(player.pos); if (it && play.input.hit('KeyE')) it.use(); else if (play.input.hit('Enter')) goNext(); return; }
     if (st.phase !== 'read') return;
@@ -437,7 +448,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
       if (st.phase === 'off') return;
       if (leads()) newRound(st.n + 1); else { newRound(Math.max(1, st.n)); }
     },
-    stop() { if (cinema.active) cinema.skip(); talk.stop(); chat.close(); prompts.hide(); for (const a of [player, partner, who]) if (a) a.root.visible = false; sound.quiet(); music.stop(); st.phase = 'off'; hud.show(false); },
+    stop() { if (cinema.active) cinema.skip(); beat.stop(); talk.stop(); chat.close(); prompts.hide(); for (const a of [player, partner, who]) if (a) a.root.visible = false; sound.quiet(); music.stop(); st.phase = 'off'; hud.show(false); },
     // co-op: pausing only takes your hands off; the night and your partner carry on
     pause(on, auto) {
       if (st.phase === 'off' || filming) return;

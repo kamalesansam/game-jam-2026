@@ -33,7 +33,7 @@ function puffTexture() {
 
 const level = {
   id: 5, room: 'studio', floor: 29, place: 'the studio',
-  who: { id: 'claire', name: 'Claire', at: [0.4, -0.15], face: [0.4, -0.75], clip: 'reach', pace: 0.4, away: [2.6, 2.3], path: [[1.5, -0.4], [1.9, 1.2]] },
+  who: { id: 'claire', name: 'Claire', at: [0.4, -0.15], face: [0.4, -0.75], clip: 'reach', pace: 0.4, away: [2.6, 2.3], path: [[1.5, -0.4], [1.9, 1.2]], danger: [0.4, -0.75] },   // danger: the low table under the hoist
   start: { a: [2.2, 1.3], b: [2.9, 1.9], look: [0.4, -0.2] },   // out in the room, so the camera has space behind
   clock: [23, 20, 0], clockText: '11:20 PM', read: 120,
   light: { fill: 2.6, reach: 8, ambient: 1.9, hint: 12 },   // the floor is a wet mirror: a strong fill shows in it as a dot, so most of the lift is the sky's

@@ -23,7 +23,7 @@ const V = (a) => new THREE.Vector3().fromArray(a);
 
 const level = {
   id: 3, room: 'gym', floor: 21, place: 'the gym',
-  who: { id: 'joel', name: 'Joel', at: [1.2, -0.1], face: [1.0, -0.7], clip: 'reach', pace: 0.4, away: [2.6, 3.1], path: [[2.3, 1.2]] },
+  who: { id: 'joel', name: 'Joel', at: [1.2, -0.1], face: [1.0, -0.7], clip: 'reach', pace: 0.4, away: [2.6, 3.1], path: [[2.3, 1.2]], danger: [1.0, -0.6] },   // danger: where the light rail would have landed
   start: { a: [-2.2, 1.8], b: [-2.9, 1.25], look: [0.5, -1.5] },   // out in the room, so the camera has space behind
   clock: [23, 16, 0], clockText: '11:16 PM', read: 120,
   light: { fill: 6.0, reach: 8, ambient: 1.7 },   // the gym is dark: more light rides with the camera (t4nu's settings)

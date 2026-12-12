@@ -132,7 +132,6 @@ async function walk(opts = {}) {
 play.input.onLockLost = () => { if (play.active) mission.pause(true, true); };
 window.addEventListener('blur', () => { if (play.active) mission.pause(true, true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && play.active) mission.pause(true, true); });
-const NEXT = '/ending.html?play';   // where Enter goes once Grace is saved
 const names = Object.keys(kitchen.cameras);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'f' || e.key === 'F') return;   // full screen is the menu's (src/ui/menu.js), on every screen
@@ -141,13 +140,10 @@ window.addEventListener('keydown', (e) => {
   if (play.active) {
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { const on = !(mission.st.paused || mission.st.menu); mission.pause(on); if (!on) play.input.lock(); }
     else if (mission.st.paused && (e.key === 'r' || e.key === 'R')) { mission.restart(); play.input.lock(); }
-    // after Grace: on to what comes next. Until the gym page exists that is the ending, so the game never stops dead
-    // here (NEXT is the one line to change when level 3 has its page).
-    else if (mission.st.phase === 'done' && e.key === 'Enter' && !mission.st.paused) location.assign(NEXT);
     // to the menu: a fresh page, so the kitchen is freed (src/main.js)
     else if ((mission.st.paused || mission.st.menu || mission.st.phase === 'done' || mission.st.phase === 'lost') && (e.key === 'm' || e.key === 'M')) location.assign('/');
     // Grace is saved: Enter goes on to level 3, the gym (src/floor-main.js), with the room code if two are playing
-    else if (mission.st.phase === 'done' && e.key === 'Enter') { const here = new URLSearchParams(location.search), to = new URLSearchParams({ level: '3' }); for (const k of ['room', 'as', 'lead', 'local']) if (here.has(k)) to.set(k, here.get(k)); location.assign('/?' + to); }
+    else if (mission.st.phase === 'done' && e.key === 'Enter' && !mission.st.paused) { const here = new URLSearchParams(location.search), to = new URLSearchParams({ level: '3' }); for (const k of ['room', 'as', 'lead', 'local']) if (here.has(k)) to.set(k, here.get(k)); location.assign('/?' + to); }
     return;
   }
   const i = '123'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);

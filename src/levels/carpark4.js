@@ -28,7 +28,7 @@ const STAIR = [-16.0, 0.9286, -2.1], TROLLEY = [-9.4, 0, 0.9], CLEAR = [-10.55, 
 
 const level = {
   id: 4, room: 'carpark', floor: 3, place: 'the car park',
-  who: { id: 'frank', name: 'Frank', at: [9.2, 1.15], face: [9.2, 4.2], clip: 'idle', pace: 1, away: [0.2, 4.6], path: [[8.6, -0.6], [6.4, -0.9], [3.0, 1.2]] },
+  who: { id: 'frank', name: 'Frank', at: [9.2, 1.15], face: [9.2, 4.2], clip: 'idle', pace: 1, away: [0.2, 4.6], path: [[8.6, -0.6], [6.4, -0.9], [3.0, 1.2]], danger: [9.2, 0.6] },   // danger: under the PARK sign
   start: { a: [-0.8, 3.2], b: [-1.6, 3.5], look: [-0.2, -1.0] },
   clock: [23, 18, 0], clockText: '11:18 PM', read: 120,
   light: { fill: 5.5, reach: 8, ambient: 1.3, hint: 12 },   // enough light riding with the camera that the lead is not a black shape (t4nu's settings)
