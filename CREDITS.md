@@ -102,7 +102,7 @@ Tools used: Claude (Anthropic), through Claude Code.
 | Spoken lines, the talk with Grace and the premonition captions (src/story) | Written by t4nu with Claude (Anthropic) in t4nu's own session, then fitted to the skywalk and kitchen levels by Claude under Sam's direction. |
 
 | Music and sound | Third-party tracks and recordings from Pixabay and Freesound (credited below), chosen, cut, looped and layered by Claude under Sam's direction. No AI audio model was used by us to make sound. |
-| Faces | The expressions (fear, scream, gasp, wince) are shapes computed by code Claude wrote (`src/engine/face.js`) on the existing character models, under Sam's direction. No AI image or face model. |
+| Faces | The expressions (each character's own fear, scream, gasp and wince) are shapes computed by code Claude wrote (`src/engine/face.js`) on the existing character models, under Sam's direction. No AI image or face model. |
 
 This table is updated as the game grows.
 

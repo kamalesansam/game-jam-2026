@@ -9,6 +9,8 @@ import { sound } from './sound.js';
 //   react(actor, 'wince')    braces for it: face only
 //   react(actor, 'calm')     back to rest
 //
+// Nobody does it the same way: each character has their own fear, scream, gasp and wince (LOOKS in face.js, by id).
+// One shouts with the brows down, one wails with the eyes shut, one freezes with tight lips.
 // actor is anyone with { root, id } (src/engine/actor.js). Options: { voice: false } for the face alone,
 // { seconds } for how fast the face gets there, { amount } 0..1 for how far.
 // readyFace(actor) builds the face shapes ahead of time: call it for everyone at level load, behind the loading

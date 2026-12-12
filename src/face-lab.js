@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { loadGLB } from './engine/assets.js';
-import { addFace, EXPRESSIONS } from './engine/face.js';
+import { addFace } from './engine/face.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // A bench for the face shapes (src/engine/face.js): one character's head, lit evenly, front and three quarter views.
-// ?c=grace  ?view=front|three|side  ?grid  ?set=jawOpen:1,browsUp:0.5
+// ?c=grace  ?view=front|three|side  ?grid  ?set=scream  ?set=jaw:1,worry:0.5
 const q = new URLSearchParams(location.search);
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -15,14 +15,19 @@ const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(0.6, 1.2
 const gltf = await loadGLB(`/characters/${q.get('c') || 'grace'}.glb`);
 const root = gltf.scene; scene.add(root);
 root.updateMatrixWorld(true);
-const face = addFace(root, q.get('c') || 'grace');
-if (q.get('set')) { const mix = Object.fromEntries(q.get('set').split(',').map((kv) => { const [k, v] = kv.split(':'); return [k, +v]; })); face.snap(EXPRESSIONS[q.get('set')] ? q.get('set') : mix); }
+// ?set=scream (one of the character's own looks) or ?set=jaw:1,worry:0.5 (a mix of pushes to try)
+const setQ = q.get('set') || '';
+const mix = setQ.includes(':') ? Object.fromEntries(setQ.split(',').map((kv) => { const [k, v] = kv.split(':'); return [k, +v]; })) : null;
+const face = addFace(root, q.get('c') || 'grace', mix ? { looks: { lab: mix } } : {});
+if (setQ) face.snap(mix ? 'lab' : setQ);
+if (q.has('nocav') && face.cavity) face.cavity.visible = false;
 console.log('face meshes', face && face.meshes.map((m) => m.name).join(','));
 const head = root.getObjectByName('Bip01_Head');
 const hp = head.getWorldPosition(new THREE.Vector3());
 const view = q.get('view') || 'front';
 const half = +(q.get('half') || 0.13);
-const cy = q.has('cy') ? +q.get('cy') : hp.y + +(q.get('dy') || 0.05);
+// ?at=eyes or ?at=mouth centres the view there; ?cy= a height in metres; otherwise a little above the head bone
+const cy = q.get('at') === 'eyes' ? face.landmarks.eyeY : q.get('at') === 'mouth' ? face.landmarks.seamY : q.get('at') === 'face' ? (face.landmarks.eyeY + face.landmarks.seamY) / 2 : q.has('cy') ? +q.get('cy') : hp.y + +(q.get('dy') || 0.05);
 let camera;
 if (view === 'front' || view === 'side') {
   const a = innerWidth / innerHeight;
@@ -46,6 +51,18 @@ if (q.has('grid')) {
     x.beginPath(); x.moveTo(0, py); x.lineTo(innerWidth, py); x.stroke();
     if (!(Math.round(m * 100) % 2)) { x.fillText((m).toFixed(2), px + 2, 12); x.fillText((cy + m).toFixed(2), 2, py - 2); }
   }
+}
+if (q.has('marks') && view === 'front') {
+  // where the face code thinks the features are: eyes and lid edges (yellow), lips and seam (red), corners (magenta), brows (green)
+  const g = document.getElementById('g'); if (!q.has('grid')) { g.width = innerWidth; g.height = innerHeight; } const x = g.getContext('2d');
+  const ppm = innerHeight / (2 * half), L = face.landmarks; console.log('landmarks', JSON.stringify({ eyeL: L.eyeL.toArray(), eyeR: L.eyeR.toArray(), bInL: L.bInL.toArray(), bOutL: L.bOutL.toArray(), s: L.s, seamY: L.seamY, cL: L.cL.toArray() }));
+  const P = (v) => [innerWidth / 2 + v.x * ppm, innerHeight / 2 - (v.y - cy) * ppm];
+  const dot = (v, c) => { const [a, b] = P(v); x.fillStyle = c; x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill(); };
+  const line = (x0, x1, y, c) => { x.strokeStyle = c; x.beginPath(); x.moveTo(innerWidth / 2 + x0 * ppm, innerHeight / 2 - (y - cy) * ppm); x.lineTo(innerWidth / 2 + x1 * ppm, innerHeight / 2 - (y - cy) * ppm); x.stroke(); };
+  for (const e of [L.eyeL, L.eyeR]) { dot(e, '#ff0'); line(e.x - L.s * 0.25, e.x + L.s * 0.25, e.y + L.lid, '#ff0'); line(e.x - L.s * 0.25, e.x + L.s * 0.25, e.y - L.lid, '#ff0'); }
+  dot(L.up, '#f00'); if (L.low) dot(L.low, '#f00'); dot(L.cL, '#f0f'); dot(L.cR, '#f0f'); line(L.cR.x, L.cL.x, L.seamY, '#f00');
+  for (const b of [L.bInL, L.bInR, L.bOutL, L.bOutR]) dot(b, '#0f0');
+  line(L.mouth.x - L.s * 0.3, L.mouth.x + L.s * 0.3, L.chinY, '#0ff');
 }
 if (q.has('wire')) root.traverse((o) => { if (o.isMesh && !/hair/i.test(o.name)) { const w = o.clone(); w.material = new THREE.MeshBasicMaterial({ color: 0x00ff66, wireframe: true, transparent: true, opacity: 0.5, depthTest: true }); w.renderOrder = 5; w.morphTargetInfluences = o.morphTargetInfluences; o.parent.add(w); } });
 renderer.render(scene, camera);
