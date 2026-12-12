@@ -428,7 +428,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // the door's maglock lamp above the release: green while the building has power, red once the cut locks it
   const lockLamp = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x2bd46a, emissiveIntensity: 3, roughness: 0.3 }));
   lockLamp.position.copy(btn).add(new THREE.Vector3(0, 0.13, 0));
-  const lockGlow = new THREE.PointLight(0x2bd46a, 0.25, 0.9, 2); lockGlow.castShadow = false; lockGlow.position.copy(lockLamp.position);
+  const lockGlow = new THREE.PointLight(0x2bd46a, 0.04, 0.35, 2); lockGlow.castShadow = false; lockGlow.position.copy(lockLamp.position);
   scene.add(lockLamp, lockGlow);
   function lockLight() {
     const locked = st.t >= T.power && !st.jammed && st.phase !== 'title';
