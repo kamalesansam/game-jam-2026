@@ -8,7 +8,7 @@ import array, math, os, re, subprocess
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 SRC, OUT = os.path.join(ROOT, 'assets-src/music'), os.path.join(ROOT, 'public/music')
 SR, X = 44100, 5
-TRACKS = (('menu', -19), ('kitchen', -18), ('skywalk', -17), ('kitchen_dread', -17), ('studio', -17), ('gym', -17), ('carpark', -17), ('lift', -17))
+TRACKS = (('menu', -19), ('kitchen', -18), ('skywalk', -17), ('kitchen_dread', -17), ('studio', -17), ('gym', -17), ('carpark', -17))   # lift.mp3 is not here: it is written by compose.py
 for name, lufs in TRACKS:
     # drop the silence at both ends first, so the loop point is in the music
     raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f'{SRC}/{name}.mp3', '-af',

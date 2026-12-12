@@ -1,10 +1,10 @@
 // The score (public/music, made from the credited tracks by tools/music/build.py). The menus have one loop. Every
 // place in the tower has its own dark sound, so no two floors feel alike: the skywalk, the studio, the gym, the car
-// park, the lift. The kitchen has two: a suspense underscore while it is quiet, and a darker one for everything that
+// park. The lift plays a slow piano, written for the game (tools/music/compose.py): lift music, between the dark floors. The kitchen has two: a suspense underscore while it is quiet, and a darker one for everything that
 // kills there (the premonition film, the chain while it runs, a death card). No calm chords while anyone is dying.
 // Each file is cut so its end runs into its start, so it loops.
 // The level is Volume x Music from Settings (src/ui/menu.js sends 'bat:settings').
-const CUES = { menu: 121.8766, kitchen: 90.2846, kitchen_dread: 171.9308, skywalk: 175.7461, studio: 106.1741, gym: 129.2073, carpark: 99.9382, lift: 42.6698 };   // seconds in one loop, from build.py
+const CUES = { menu: 121.8766, kitchen: 90.2846, kitchen_dread: 171.9308, skywalk: 175.7461, studio: 106.1741, gym: 129.2073, carpark: 99.9382, lift: 123.871 };   // seconds in one loop, from build.py
 const DARK = { kitchen: 'kitchen_dread', menu: 'skywalk' };   // what a place turns into while something deadly is on screen; the rest are dark already
 const FLOORS = { 29: 'studio', 24: 'skywalk', 21: 'gym', 15: 'kitchen_dread', 3: 'carpark', lift: 'lift' };   // the tower hunt's floors (src/tower/floors.js)
 const DUCK = { pause: 0.35, intro: 0, death: 0.5 };        // how far each reason turns it down

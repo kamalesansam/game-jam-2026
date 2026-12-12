@@ -117,7 +117,8 @@ Licence: https://pixabay.com/service/license-summary/
 | `public/music/studio.mp3` | Tower hunt, floor 29, the studio | Dark Drone Intrigue (Suspence Horror Drone) | Rockot | https://pixabay.com/music/electronic-dark-drone-intrigue-suspence-horror-drone-245048/ |
 | `public/music/gym.mp3` | Tower hunt, floor 21, the gym | Dark Drone | bearstockmusic | https://pixabay.com/music/ambient-dark-drone-588593/ |
 | `public/music/carpark.mp3` | Tower hunt, the car park | Disturbing Low Rumble | Diff_Style | https://pixabay.com/sound-effects/film-special-effects-disturbing-low-rumble-183748/ |
-| `public/music/lift.mp3` | Tower hunt, inside the lift | Horror Drone | SoundReality | https://pixabay.com/music/horror-scene-horror-drone-599271/ |
+
+The lift's music (`public/music/lift.mp3`, "Small Beginnings") is not from Pixabay: it is an original slow piano piece written as code by Claude under Sam's direction (`tools/music/compose.py`), rendered with FluidSynth (LGPL 2.1, tool only) and the Fluid R3 GM SoundFont by Frank Wen and contributors (MIT). No AI audio model.
 
 Each track is trimmed and its end crossfaded into its start by `tools/music/build.py`, so it loops. As with the sound effects below, Pixabay does not say on each page how an upload was made, so we cannot rule out that some were AI-generated.
 
