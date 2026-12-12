@@ -145,7 +145,34 @@ export default {
     const bar = new THREE.Group(); room.group.add(bar);
     bar.add(cyl(0.014, B.sleeve * 2, steel, 12));
     for (const s of [-1, 1]) { const sl = cyl(0.025, B.half - B.sleeve, steel, 16); sl.position.x = s * (B.half + B.sleeve) / 2; bar.add(sl); }
-    const plateSet = (side) => { const g = new THREE.Group(); [[0.225, 0.045, 0], [0.225, 0.045, 0.05], [0.165, 0.035, 0.095]].forEach(([r, t, x]) => { const p = cyl(r, t, rubber, 32); p.position.x = x * side; g.add(p); }); return g; };
+    // real plates: a raised rim, a recessed face with its weight printed round it, a raised hub and a steel insert
+    const plateLabel = (kg) => {
+      const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
+      x.translate(256, 256); x.fillStyle = 'rgba(214,214,206,0.85)'; x.font = 'bold 44px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      for (const [txt, a0] of [[`${kg} KG`, -Math.PI / 2], [`${kg} KG`, Math.PI / 2]]) {
+        const chars = [...txt]; const step = 0.15;
+        chars.forEach((ch, i) => { x.save(); x.rotate(a0 + (i - (chars.length - 1) / 2) * step); x.translate(0, -186); x.fillText(ch, 0, 0); x.restore(); });
+      }
+      x.strokeStyle = 'rgba(214,214,206,0.35)'; x.lineWidth = 3; x.beginPath(); x.arc(0, 0, 232, 0, Math.PI * 2); x.stroke(); x.beginPath(); x.arc(0, 0, 140, 0, Math.PI * 2); x.stroke();
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+    };
+    const labels = { 20: plateLabel(20), 10: plateLabel(10) };
+    const plateRubber = new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.62, metalness: 0.05 });
+    const plateMesh = (r, t, kg) => {
+      const h = t / 2, rim = 0.022, dip = 0.006;
+      const prof = [[0.026, -h], [0.06, -h], [0.066, -h + dip], [r - rim, -h + dip], [r - rim + 0.008, -h], [r - 0.004, -h], [r, -h + 0.004], [r, h - 0.004], [r - 0.004, h],
+        [r - rim + 0.008, h], [r - rim, h - dip], [0.066, h - dip], [0.06, h], [0.026, h], [0.026, -h]].map(([u, v]) => new THREE.Vector2(u, v));
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), plateRubber); body.castShadow = true; body.receiveShadow = true; g.add(body);
+      const insert = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, t + 0.004, 24, 1, true), steel); g.add(insert);
+      const face = new THREE.MeshStandardMaterial({ map: labels[kg], transparent: true, roughness: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+      for (const s of [-1, 1]) {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.066, r - rim, 64, 1), face);
+        ring.rotation.x = -s * Math.PI / 2; ring.position.y = s * (h - dip + 0.0005); g.add(ring);
+      }
+      g.rotation.z = Math.PI / 2; return g;
+    };
+    const plateSet = (side) => { const g = new THREE.Group(); [[0.225, 0.045, 0, 20], [0.225, 0.045, 0.05, 20], [0.165, 0.035, 0.095, 10]].forEach(([r, t, x, kg]) => { const p = plateMesh(r, t, kg); p.position.x = x * side; g.add(p); }); return g; };
     const plates = { L: plateSet(-1), R: plateSet(1) };
     room.group.add(plates.L); bar.add(plates.R); plates.R.position.x = B.sleeve + 0.04;
     const collarGeo = () => { const g = new THREE.Group(); const ring = cyl(0.04, 0.03, steel, 16); g.add(ring); const handle = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.006, 6, 16, Math.PI), steel); handle.rotation.y = Math.PI / 2; g.add(handle); return g; };

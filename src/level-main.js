@@ -7,6 +7,7 @@ import { makeCinema } from './cinema/cinema.js';
 import { sound } from './engine/sound.js';
 import { makeChainLevel } from './levels/chainlevel.js';
 import { showChapter } from './story/intro.js';
+import { contactShadows, faceLight, applyLook } from './levels/look.js';
 // the chapter card before each vision (src/story/intro.js), the same as every other chapter
 const CHAPTERS = {
   gym: { n: 3, title: 'The bench', tasks: 'Clip the collar back on, turn his phone face down, set the safety arms, or talk Joel off the bench.' },
@@ -63,6 +64,11 @@ loadStep(loadTotal - 1, 'Almost there');
 const lit = cfg.light || {};
 const fill = new THREE.PointLight(0xdfe6ff, lit.fill ?? 1.4, lit.reach ?? 4.5, 2); scene.add(fill);
 if (lit.ambient) scene.add(new THREE.HemisphereLight(0xc8d4ff, 0x2a2622, lit.ambient));
+// the level's grade over the room's, a key and rim on whoever the camera looks at, and contact shadows under feet
+const look = cfg.look || {};
+applyLook({ renderer, scene, post, room }, look);
+const shade = contactShadows(play.actors, scene, { floorY: look.floorY ?? 0.04, strength: look.contact ?? 1 });
+const crew = faceLight({ scene, camera, actors: play.actors, ...(look.lights || {}) });
 
 // the waiting view, before Enter
 const wait = room.cameras.hero || Object.values(room.cameras)[0];
@@ -115,6 +121,7 @@ renderer.setAnimationLoop(() => {
   else if (play.active) play.update(dt);
   level.frame(dt, t);
   fill.position.copy(camera.position).add(new THREE.Vector3(0, 0.25, 0));
+  shade.update(); crew.update(dt);
   renderer.info.reset();
   post.render(t);
   frames += 1; acc += dt;
@@ -122,10 +129,10 @@ renderer.setAnimationLoop(() => {
     const info = renderer.info.render;
     const fps = frames / acc;
     hudStats.textContent = `${Math.round(fps)} fps at ${Math.min(devicePixelRatio, dprCap).toFixed(2)}x. ${info.triangles.toLocaleString('en')} triangles. ${info.calls} draw calls.`;
-    // under 45 fps for a second: render a little smaller; over 58 for three seconds: a little sharper again
+    // under 40 fps for a second: render a little smaller; over 58 for three seconds: a little sharper again
     if (begun && !document.hidden) {
-      slow = fps < 45 ? slow + 1 : 0; quick = fps > 58 ? quick + 1 : 0;
-      if (slow >= 2 && dprCap > 0.8) { dprCap = Math.max(0.8, Math.min(devicePixelRatio, dprCap) - 0.15); slow = 0; resize(); }
+      slow = fps < 40 ? slow + 1 : 0; quick = fps > 58 ? quick + 1 : 0;
+      if (slow >= 2 && dprCap > 1) { dprCap = Math.max(1, Math.min(devicePixelRatio, dprCap) - 0.15); slow = 0; resize(); }
       if (quick >= 6 && dprCap < 1.25) { dprCap = Math.min(1.25, dprCap + 0.1); quick = 0; resize(); }
     }
     frames = 0; acc = 0;
