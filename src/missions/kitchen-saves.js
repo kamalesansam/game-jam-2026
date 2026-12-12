@@ -76,6 +76,12 @@ export function makeKitchenSaves({ room, camera, hud, player, partner, grace, st
     get skilletOut() { return S.skillet; },
     get graceAway() { return S.grace; },
     sendGrace: graceAway,
+    // the jug alone goes back to rest (a jug still in a hand when the drop falls caught nothing); other saves stay made
+    dropJug() {
+      const r = P.metal_jug && restOf.get(P.metal_jug);
+      if (r) { P.metal_jug.position.copy(r.p); P.metal_jug.quaternion.copy(r.q); }
+      S.carrying = false;
+    },
     reset() {
       for (const [o, r] of restOf) { o.position.copy(r.p); o.quaternion.copy(r.q); }
       Object.assign(S, { carrying: false, jug: false, strip: false, skillet: false, grace: false, gracePath: [], skilletAnim: null });
