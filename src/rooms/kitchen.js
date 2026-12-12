@@ -14,8 +14,10 @@ export async function buildKitchen(renderer, onProgress) {
   const key = lights.key;
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  key.shadow.bias = -0.0006;
-  key.shadow.normalBias = 0.02;
+  key.shadow.bias = -0.0004;      // small, with a normal bias, so lit faces carry no acne and contact shadows stay attached
+  key.shadow.normalBias = 0.03;
+  key.shadow.radius = 3;          // a soft edge (PCF filtering; main.js uses PCFShadowMap so the radius applies)
+  key.color.multiply(new THREE.Color(1, 0.94, 0.86));   // a touch warmer than the baked lamp
   key.shadow.camera.near = 0.2;
   key.shadow.camera.far = 7;
 
@@ -61,6 +63,16 @@ export async function buildKitchen(renderer, onProgress) {
   group.add(top);
   room.topMirror = top;
   room.look = look;
+  // the wet floor and marble catch the lamp hard: a little less exposure and a higher bloom threshold keep their
+  // highlights from clipping to white
+  if (look.exposure !== undefined) look.exposure = +(look.exposure * 0.94).toFixed(3);
+  if (look.post) look.post.bloomThreshold = Math.max(look.post.bloomThreshold ?? 1, 1.25);
+  // a cool fill from the window, opposite the warm key: no shadows, low enough that the baked light still leads
+  const fill = new THREE.DirectionalLight(new THREE.Color(0.55, 0.68, 1.0), 0.35);
+  fill.position.set(data.window.center[0], data.window.center[1] + 0.4, data.window.center[2] - 0.6);
+  fill.target.position.set(isl.x, isl.top, isl.z);
+  group.add(fill, fill.target);
+  room.fill = fill;
   room.cone = cone;
   room.bulb = room.shell.getObjectByName('bulb');
 

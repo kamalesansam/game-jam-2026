@@ -19,7 +19,7 @@ const hudView = document.getElementById('hud-view');
 const hudStats = document.getElementById('hud-stats');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;   // PCF, not PCF soft: it honours the key light's shadow radius (rooms/kitchen.js)
 renderer.shadowMap.autoUpdate = false; // the room is still until a chain runs, so shadows are drawn once
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.9;
@@ -120,6 +120,8 @@ async function walk(opts = {}) {
   // People move, so shadows are drawn every frame. The room's own shadows are already baked into it,
   // so only the people are drawn into the shadow map: that keeps the extra pass tiny.
   kitchen.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+  // ...and the few small things the story is about, so they sit on the counter instead of floating over it
+  for (const n of ['board', 'skillet', 'metal_jug', 'carton', 'stool']) kitchen.props?.[n]?.traverse((m) => { if (m.isMesh) m.castShadow = true; });
   renderer.shadowMap.autoUpdate = true;
   play.input.lock();
   hudStats.hidden = !new URLSearchParams(location.search).has('stats'); document.getElementById('hud-title').hidden = true;
