@@ -69,3 +69,9 @@ A live 3D avatar with an idle animation, because the chosen looks have no game r
 - 2026-12-11, Sam: "place the avatar in the main lobby". This spec.
 - 2026-12-11, Sam: "i need very very clean but exactly the same UI like how i attached, generate it exactly the same" and "study the layout, thoroughly". The menus follow the structure of Sam's reference screens. Exception to rule 30: tile names, table heads and small labels are set in capitals as in the reference. If withdrawn, they return to sentence case.
 - 2026-12-11, Sam, on the first menu pass: "u need to actually make a logo logo, like a symbol". The mark in `src/ui/emblem.js`.
+
+## Locked (2026-12-12)
+- Sam: "both these avaatars that are there rn look good only, dont touch them, justp ush the tiles layout and lock it".
+- The live lobby and its two avatars (public/characters/sam.glb and tanu.glb, as shown live) are not to be changed by this thread.
+- The home layout is locked: one menu column on the left (the start card, Continue with where you left off or New game, then Levels, Play together, Settings, How to play as plain rows), the lead on the right. Change it only if Sam asks.
+- 2026-12-12, Sam: "lock it only for the lobby screen, keep the updated ones for the game". The lobby loads frozen copies in public/home/lobby/avatars/ (sam.glb and tanu.glb from commit 425a681, the versions Sam approved). The game keeps public/characters/, which other threads go on updating.

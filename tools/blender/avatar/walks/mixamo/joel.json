@@ -1,0 +1,30 @@
+{
+ "character": "public/characters/joel.glb",
+ "clips": {
+  "walk": {
+   "src": "assets-src/mixamo/m_walk_hurried.fbx",
+   "style": {}
+  },
+  "stroll": {
+   "src": "assets-src/mixamo/m_walk_standard.fbx",
+   "style": {
+    "pace": 0.85,
+    "arm_out": 3
+   }
+  },
+  "jog": {
+   "src": "assets-src/mixamo/slow_run.fbx",
+   "style": {
+    "arm_out": 3
+   }
+  },
+  "idle": {
+   "self": "idle",
+   "loop": true
+  },
+  "reach": {
+   "self": "reach",
+   "loop": false
+  }
+ }
+}

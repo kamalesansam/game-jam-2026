@@ -135,9 +135,18 @@
 #home .key { display: flex; align-items: center; gap: calc(var(--u) * 8); font-size: var(--t-sm); line-height: 1; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
 
 /* ------------------------------------------------ home: a banner and four tiles on the left, the lead on the right */
-#home .hub { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.92fr); grid-template-rows: minmax(0, 1.26fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); }
+/* compact: the banner and four short tiles sit at the top of the frame; the rest is the lobby */
+#home .hub { display: grid; grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr) minmax(0, 0.92fr); grid-auto-rows: calc(var(--u) * 54); grid-template-rows: calc(var(--u) * 190); column-gap: var(--gap); row-gap: 1px; align-content: start; }
+#home .hub > .tile { grid-column: 1; }
+#home .hub > .tile.banner { grid-column: 1; margin-bottom: calc(var(--gap) - 1px); }
+#home .hub > .lead-col { grid-column: 2 / span 2; grid-row: 1 / span 6; }   /* the open space right of the menu: the lead stands in its middle */
+/* the list: rows of icon and name, a hairline between them; selected, the row turns light with a red bar */
+#home .hub > .tile.plain { background: color-mix(in srgb, var(--dark) 78%, transparent); }
+#home .hub > .tile.plain::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent); opacity: 0; }
+#home .hub > .tile.plain:focus::after { opacity: 1; }
+#home .wrap[data-screen="home"] { align-self: stretch; }
 #home .tile { appearance: none; position: relative; overflow: hidden; border: 0; margin: 0; padding: 0; min-width: 0; min-height: 0; background: var(--strip); color: var(--page); text-align: left; display: block; }
-#home .tile.banner { grid-column: 1 / span 2; }
+#home .tile.banner { grid-column: 1; }
 #home .tile img { position: absolute; top: 0; right: 0; width: 72%; height: 100%; object-fit: cover; }
 #home .tile.banner img { width: 82%; }
 /* the icon slab: a dark wedge on the left, cut on a slant over the picture */
@@ -158,7 +167,13 @@
 /* plain tiles: a quiet panel, the icon and the name on one line; nothing behind them but the lobby */
 #home .tile.plain { background: color-mix(in srgb, var(--dark) 72%, transparent); }
 #home .tile.plain .slab { width: auto; right: auto; background: none; clip-path: none; padding: 0 0 0 var(--pad); place-items: center start; }
-#home .tile.plain .slab .glyph svg { width: calc(var(--u) * 34); }
+#home .tile.plain .slab .glyph svg { width: calc(var(--u) * 34); height: calc(var(--u) * 34); }
+#home .tile.plain .slab .glyph { display: block; line-height: 0; }
+/* selected, a plain tile turns light like the others, on one line: the help line would not fit its height */
+#home .tile.plain .sel { grid-template-rows: minmax(0, 1fr); }
+#home .tile.plain .sel .help { display: none; }
+#home .tile.plain .sel .big { font-size: max(15px, calc(var(--u) * 19)); padding: 0 var(--pad); gap: calc(var(--u) * 14); }
+#home .tile.plain .sel .big .glyph svg { width: calc(var(--u) * 34); height: calc(var(--u) * 34); }
 #home .tile.plain .name { left: calc(var(--pad) * 2 + var(--u) * 34); top: 0; display: flex; align-items: center; background: none; padding: 0 var(--pad) 0 calc(var(--u) * 6); font-size: max(15px, calc(var(--u) * 19)); }
 /* the third column is where the lead stands in the picture. It holds one short strip at its top left, clear of the lead */
 #home .lead-col { grid-column: 3; grid-row: 1 / span 3; min-width: 0; display: flex; align-items: flex-start; pointer-events: none; }
@@ -380,8 +395,10 @@
   #home .fs { display: none; }
   #home .resume { top: 14px; }
   /* home: the lead shows through the top of the block, head and chest; the tiles stand under */
-  #home .hub { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(120px, 1fr) repeat(3, clamp(84px, 12svh, 132px)); }
-  #home .lead-col { grid-column: 1 / -1; grid-row: 1; justify-content: flex-start; }
+  #home .hub { grid-template-columns: minmax(0, 1fr); grid-template-rows: 290px 120px; grid-auto-rows: 48px; }
+  #home .hub > .lead-col { grid-column: 1; grid-row: 1; justify-content: flex-start; }
+  #home .hub > .tile, #home .hub > .tile.banner { grid-column: 1; }
+  #home .hub > .tile.banner { grid-row: 2; }
   #home .lead-strip { display: none; }   /* the lead stands in the middle here; the lead picker is under New game */
   #home .tile .slab .glyph svg { width: 36px; }
   #home .tile.banner .slab .glyph svg { width: 44px; }
@@ -415,7 +432,7 @@
   #home .wheel { min-height: 360px; }
 }
 /* wider than the picture: it cannot slide far enough, the lead stands left of the column's usual spot, so the strip goes right */
-@media (min-aspect-ratio: 21 / 9) and (min-width: 900px) { #home .lead-col { justify-content: flex-end; } #home .lead-strip { width: 26%; } }
+@media (min-aspect-ratio: 21 / 9) and (min-width: 900px) { #home .lead-strip { width: 22%; } }
 
 /* the live lobby: a canvas over the pictures, shown once it has drawn; it hides on every screen but home */
 #home .lobby canvas.live { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 600ms var(--ease-standard); }
