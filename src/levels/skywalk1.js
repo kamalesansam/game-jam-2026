@@ -292,7 +292,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
 
   // sounds fire once, when the chain clock crosses their moment
-  const CUES = [[POP, 'drop'], [0.0, 'drop'], [T.crack, 'freeze'], [T.bolt, 'bang'], [T.strip, 'spark'], [T.stripLet, 'tray'], [T.power, 'surge'], [T.brace, 'bang'], [T.rail, 'slide'], [T.rail + 0.3, 'peg'], [T.rib, 'bang'], [T.bearing, 'bang'], [T.bearing + 0.6, 'slide']];
+  // what breaks, when: the glass, the bolt, the strip arcing then landing, the brace and the rib letting go and coming down, the rail tearing, the span
+  const CUES = [[POP, 'drop'], [0.0, 'drop'], [T.crack, 'glass_crack'], [T.bolt, 'bolt_shear'], [T.strip, 'arc_1'], [T.stripLet, 'peg_snap'], [T.stripLet + landT, 'strip_land'], [T.power, 'surge'],
+    [T.brace, 'peg_snap'], [T.brace + 0.5, 'brace_hit'], [T.rail, 'metal_tear'], [T.rib, 'peg_snap'], [T.rib + 0.5, 'rib_hit'], [T.bearing, 'groan'], [T.bearing + 0.6, 'collapse']];
   function cues(t0, t1) {
     for (const [at, name] of CUES) if (t0 < at && t1 >= at) sound.play(name);
     if (t0 < T.power && t1 >= T.power && !st.jammed) sound.play('locked');

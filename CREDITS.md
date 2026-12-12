@@ -114,6 +114,10 @@ This table is updated as the game grows.
 
 Instrument sounds: Fluid R3 GM SoundFont by Frank Wen and contributors, MIT licence (licence stated in the SoundFont's README). Renderer: FluidSynth (LGPL 2.1, tool only, not shipped).
 
+## Sound effects
+
+The breaks and crashes in `public/sfx` (glass crack, bolt shear, arcing, steel impacts, the handrail tearing, the span's groan and collapse, tray, skillet scrape, steam pipe, peg) are original: built in `tools/sfx/make.py` from modelled glass, steel and steam and a modelled room echo. No recordings and no AI audio model. Written by Claude under Sam's direction. The smaller sounds (clicks, hum, rain) are made live in the browser by `src/engine/sound.js`.
+
 ## Characters and animation
 
 | Asset | Author | Licence | Source | Used as |
