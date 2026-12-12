@@ -1,0 +1,76 @@
+{
+ "character": "public/characters/stranger_technician.glb",
+ "grip_src": "assets-src/rocketbox/anims/f_run_slow_01.fbx",
+ "props": [
+  {
+   "node": "toolbag",
+   "shape": "toolbag",
+   "hand": "R"
+  }
+ ],
+ "clips": {
+  "walk": {
+   "src": "assets-src/mixamo/m_walk_briefcase.fbx",
+   "style": {
+    "hold_R": 0.85,
+    "hold_frame": "hand",
+    "grip_R": 0.8,
+    "arm_out_R": 10
+   }
+  },
+  "stroll": {
+   "src": "assets-src/mixamo/m_walk_shopping_bag.fbx",
+   "style": {
+    "hold_R": 0.85,
+    "hold_frame": "hand",
+    "grip_R": 0.8,
+    "arm_out_R": 10,
+    "pace": 0.85
+   }
+  },
+  "jog": {
+   "src": "assets-src/mixamo/m_run_weighted.fbx",
+   "style": {
+    "hold_R": 0.85,
+    "hold_frame": "hand",
+    "grip_R": 0.8,
+    "arm_swing_R": 0.25,
+    "elbow_swing_R": 0.3,
+    "elbow_R": -30,
+    "arm_out_R": 20,
+    "arm_fwd_R": 6
+   }
+  },
+  "idle": {
+   "self": "idle",
+   "loop": true,
+   "style": {
+    "hold_R": 0.9,
+    "hold_frame": "hand",
+    "arm_out_R": 8,
+    "grip_R": 0.8
+   }
+  },
+  "reach": {
+   "self": "reach",
+   "loop": false,
+   "style": {
+    "hold_R": 0.9,
+    "hold_frame": "hand",
+    "arm_out_R": 8,
+    "grip_R": 0.8
+   }
+  },
+  "react": {
+   "self": "react",
+   "loop": false,
+   "style": {
+    "still_R": 0.85,
+    "hold_R": 0.9,
+    "hold_frame": "hand",
+    "arm_out_R": 6,
+    "grip_R": 0.8
+   }
+  }
+ }
+}

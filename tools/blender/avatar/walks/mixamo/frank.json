@@ -1,0 +1,35 @@
+{
+ "character": "public/characters/frank.glb",
+ "clips": {
+  "walk": {
+   "src": "assets-src/mixamo/standard_walk.fbx",
+   "style": {
+    "lean": -2,
+    "arm_out": 5,
+    "cadence": 0.95,
+    "bob": 1.1,
+    "arm_swing": 0.85
+   }
+  },
+  "stroll": {
+   "src": "assets-src/mixamo/m_walk_standard.fbx",
+   "style": {
+    "pace": 0.85,
+    "arm_out": 5,
+    "lean": -2
+   }
+  },
+  "jog": {
+   "src": "assets-src/mixamo/m_run_weighted.fbx",
+   "style": {}
+  },
+  "idle": {
+   "self": "idle",
+   "loop": true
+  },
+  "reach": {
+   "self": "reach",
+   "loop": false
+  }
+ }
+}

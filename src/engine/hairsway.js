@@ -1,9 +1,15 @@
 // Hair that swings: spring chains on a character's Hair bones (HairNN_0 ... HairNN_3 under the head bone).
 //
 // The same model as tools/blender/avatar/fab_hair_sim.py, which made the render clip: each chain is a row of
-// points hanging from the head. Every step a point keeps its momentum (damped), falls under gravity, is pulled
-// back toward where the rest pose puts it relative to the head (harder near the root), keeps its distance to
-// the point above, and is pushed out of the head and shoulders. The bones are then turned to follow the points.
+// points hanging from the head. Every step a point keeps its momentum, falls under gravity, is pulled back toward
+// where the rest pose puts it relative to the head (harder near the root), keeps its distance to the point above,
+// and is pushed out of the head and shoulders. The bones are then turned to follow the points.
+// The damping works on motion relative to the head, not to the air: walking or running at a steady pace leaves
+// the hair hanging as it does at rest, and only the head's changes of speed (each step's bob, a start, a stop,
+// a turn) swing it. Damping against the air made the hair stream straight back and bare the scalp at a jog.
+// A head that jumps more than TELEPORT in one frame (a teleport, a cut) resets its hair instead of flinging it.
+// Hair is rooted along the scalp, so each point may leave its rest place only so far: nothing near the root, up to
+// SWING of the strand's length at the tip. A jog's bounce then lifts the ends without flipping the hair off the scalp.
 //
 // Use: const sway = new HairSway(model);  then every frame, after the animation has posed the skeleton:
 //      sway.update(dt);
@@ -15,8 +21,10 @@ const DAMPING = 0.90;
 const STIFF_ROOT = 0.30, STIFF_TIP = 0.035;
 const SUBSTEP = 1 / 48;
 const MAX_STEPS = 4;
+const TELEPORT = 0.5;   // metres in one frame
+const SWING = 0.22;     // how far the tip may leave its rest place, as a share of the strand's length (grows as t squared)
 
-const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 
 export class HairSway {
   constructor(model) {
@@ -50,7 +58,10 @@ export class HairSway {
         return world[i + 1].clone().applyMatrix4(inv).normalize();
       });
       const restQ = bones.map((b) => b.quaternion.clone());
-      this.chains.push({ bones, rest, len, restDir, restQ, x: world.map((p) => p.clone()), xp: world.map((p) => p.clone()) });
+      const total = len.reduce((a, b) => a + b, 0);
+      const reach = world.map((p, i) => SWING * total * (i / (world.length - 1)) ** 2);
+      this.chains.push({ bones, rest, len, reach, restDir, restQ, x: world.map((p) => p.clone()), xp: world.map((p) => p.clone()),
+        r: world.map((p) => p.clone()), va: world.map(() => new THREE.Vector3()) });   // rigid-hair point, its velocity
     }
     this.acc = 0;
   }
@@ -76,7 +87,8 @@ export class HairSway {
         const t = i / (n - 1);
         const k = STIFF_ROOT + (STIFF_TIP - STIFF_ROOT) * t;
         _v.copy(c.rest[i]).applyMatrix4(H);                      // where the rest pose wants it
-        _w.copy(c.x[i]).sub(c.xp[i]).multiplyScalar(DAMPING);   // momentum
+        _u.copy(c.va[i]).multiplyScalar(dt);                     // how far the head carries that point this step
+        _w.copy(c.x[i]).sub(c.xp[i]).sub(_u).multiplyScalar(DAMPING).add(_u);   // momentum, damped against the head
         c.xp[i].copy(c.x[i]);
         c.x[i].add(_w);
         c.x[i].y -= GRAVITY * dt * dt;                           // three.js: Y up
@@ -92,6 +104,9 @@ export class HairSway {
             const e = _w.length();
             if (e < r && e > 1e-9) c.x[i].copy(cc).addScaledVector(_w, r / e);
           }
+          _w.copy(c.x[i]).sub(c.r[i]);                           // rooted: no further from its rest place than reach
+          const off = _w.length();
+          if (off > c.reach[i]) c.x[i].copy(c.r[i]).addScaledVector(_w, c.reach[i] / off);
         }
       }
     }
@@ -118,7 +133,7 @@ export class HairSway {
     for (const c of this.chains) {
       for (let i = 0; i < c.x.length; i++) {
         c.x[i].copy(c.rest[i]).applyMatrix4(this.head.matrixWorld);
-        c.xp[i].copy(c.x[i]);
+        c.xp[i].copy(c.x[i]); c.r[i].copy(c.x[i]); c.va[i].set(0, 0, 0);
       }
     }
   }
@@ -126,6 +141,17 @@ export class HairSway {
   update(dt) {
     if (!this.head || !this.chains.length) return;
     this.head.updateMatrixWorld(true);
+    const H = this.head.matrixWorld;
+    for (const c of this.chains) {   // the head's own motion this frame, carried by every point of rigid hair
+      let jump = false;
+      for (let i = 0; i < c.x.length; i++) {
+        _v.copy(c.rest[i]).applyMatrix4(H);
+        if (_v.distanceTo(c.r[i]) > TELEPORT) jump = true;
+        if (dt > 0) c.va[i].copy(_v).sub(c.r[i]).divideScalar(dt); else c.va[i].set(0, 0, 0);
+        c.r[i].copy(_v);
+      }
+      if (jump) for (let i = 0; i < c.x.length; i++) { c.x[i].copy(c.r[i]); c.xp[i].copy(c.r[i]); c.va[i].set(0, 0, 0); }
+    }
     const cols = this.colliders();
     this.acc = Math.min(this.acc + dt, SUBSTEP * MAX_STEPS);
     while (this.acc >= SUBSTEP) {

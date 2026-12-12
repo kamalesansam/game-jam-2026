@@ -1,0 +1,37 @@
+{
+ "character": "public/characters/crowd_woman.glb",
+ "clips": {
+  "walk": {
+   "src": "assets-src/rocketbox/anims/f_walk_neutral_01.fbx",
+   "style": {
+    "side": 2.0,
+    "arm_swing": 0.95,
+    "cadence": 0.98
+   }
+  },
+  "stroll": {
+   "src": "assets-src/rocketbox/anims/f_walk_neutral_01.fbx",
+   "style": {
+    "side": 2.3,
+    "stride": 0.68,
+    "cadence": 0.74
+   }
+  },
+  "jog": {
+   "src": "assets-src/rocketbox/anims/f_run_slow_01.fbx",
+   "style": {
+    "side": 1.0,
+    "stride": 1.08,
+    "cadence": 1.05
+   }
+  },
+  "idle": {
+   "self": "idle",
+   "loop": true
+  },
+  "reach": {
+   "self": "reach",
+   "loop": false
+  }
+ }
+}
