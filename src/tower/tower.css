@@ -34,6 +34,7 @@
 /* a line on its own: the round's one sentence, the end of a round */
 #t-say { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--s2); padding: var(--s4); text-align: center; background: radial-gradient(ellipse 60% 45% at center, rgba(6, 6, 7, 0.78) 0%, rgba(6, 6, 7, 0.45) 60%, rgba(6, 6, 7, 0) 100%); }
 #t-say.dark { background: #060607; }
+#t-say.low { place-content: end center; padding-bottom: 13svh; background: linear-gradient(to top, rgba(6, 6, 7, 0.88) 0%, rgba(6, 6, 7, 0.6) 28%, rgba(6, 6, 7, 0) 58%); }
 #t-say .big { font-size: clamp(1.75rem, 1.2rem + 2.2vw, 3rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.01em; max-width: 22ch; text-wrap: balance; }
 #t-say .small { font-size: 16px; font-weight: 600; line-height: 1.4; opacity: 0.8; max-width: 34rem; text-wrap: balance; }
 

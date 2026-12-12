@@ -210,7 +210,7 @@ async function failFilm() {
 async function cardFilm() {
   const g = mission.grace;
   cur.play.active = false; cur.play.input.enabled = false;
-  mission.hud.show(false);
+  mission.hud.show(false); mission.story.talk.stop();
   await film([{ caption: '', card: { name: 'Grace', line: 'Floor 15, 11:14 PM', len: 'level', seed: 19, portrait: () => portraitOf(renderer, g) } }]);
   missed();
 }
@@ -225,10 +225,25 @@ async function savedFilm() {
     { caption: 'Floor 15, the cafe kitchen.', dur: 1.1, lens: 50, chain: [0.1, 0.45], cam: { pos: [-0.2, 2.85, 1.4], look: [-0.85, 3.3, 0.47] }, to: { pos: [-0.25, 2.88, 1.32], look: [-0.85, 3.3, 0.47] } },
     { dur: 1.3, lens: 24, chain: [T.strip - 0.7, dead], cam: { pos: [-0.15, 1.12, 1.4], look: [-0.85, 2.0, 0.45] }, to: { pos: [-0.15, 1.1, 1.4], look: [-0.85, 1.4, 0.45] }, sounds: ['drop'] },
     { dur: 1.5, lens: 35, chain: [dead, dead], cam: { pos: [0.4, 1.6, 1.6], look: [-0.8, 1.0, 0.45] }, sounds: ['drop'] },
-    { caption: 'The drop fell on a dead strip.', dur: 2.6, lens: 50, chain: [dead, dead], cam: { pos: [0.95, 1.6, 0.45], look: [0.35, 1.5, -0.87] }, to: { pos: [0.85, 1.6, 0.35], look: [0.35, 1.5, -0.87] } },
+    // the room as it stays: the strip and the skillet on the marble, the copper still on its peg, Grace at her counter
+    { caption: 'The drop fell on a dead strip.', dur: 3, lens: 35, fstop: 5.6, chain: [dead, dead], cam: { pos: [1.7, 1.75, 2.1], look: [0.25, 1.3, -0.7] }, to: { pos: [1.6, 1.75, 2.0], look: [0.25, 1.3, -0.7] } },
   ];
   await film(shots, { pose: (t, s) => { mission.pose(t, NONE); if (s !== shots[0] && s !== shots[1]) bead.visible = false; } });
   end();
+}
+
+// the strip's red light is on while the strip is, and goes out with its switch
+let led = null;
+function stripLight() {
+  if (!led) {
+    const m = floors[15].scene.getObjectByName('strip_switch');
+    if (!m || !m.material) { led = { none: true }; return; }
+    m.material = m.material.clone();   // its own, so nothing else that glows red goes dark with it
+    led = { mat: m.material, full: m.material.emissiveIntensity, on: true };
+  }
+  if (led.none) return;
+  const on = !mission.st.fix.off;
+  if (on !== led.on) { led.on = on; led.mat.emissiveIntensity = on ? led.full : 0; }
 }
 
 // ------------------------------------------------------------ a line on its own
@@ -252,9 +267,9 @@ function newRound() {
 function missed() { round.misses += 1; newRound(); }
 function end() {
   mode = 'end'; hold = true;
-  mission.hud.show(false);
+  mission.hud.show(false); mission.story.talk.stop();
   ui.dot(null); ui.tip(''); ui.floor(15);
-  ui.say('Grace is alive.', 'She will never know why. Press R to play the round again, or M for the menu.', false);
+  ui.say('Grace is alive.', 'She will never know why. Press R to play the round again, or M for the menu.', false, true);
 }
 // 11:14:00 PM
 function zero() {
@@ -482,13 +497,14 @@ renderer.setAnimationLoop(() => {
         if (round.over && cur.id === 15) {   // the chain is running in front of the lead
           const ph = mission.st.phase;
           if (ph === 'miss') { mode = 'hold'; holdT = 1.2; ui.dot(null); }
-          else if (ph === 'done') end();
+          else if (ph === 'done' && !mission.story.talk.busy) end();   // once they have said what they say after a save
         }
       } else if (mode === 'hold') { holdT -= dt; if (holdT <= 0) cardFilm(); }
     }
     else if (mode === 'end') mission.grace.update(dt);   // after the film of a save: she goes on wiping the counter
     ui.clock(round.left, mode !== 'end');
   }
+  if (mode !== 'load') stripLight();
   post.render(t, dt);
   if (grab) { book.shots[grab] = still(); grab = null; }
 });

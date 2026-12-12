@@ -276,6 +276,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (phase === 'lost') hud.result(TEXT.lost, TEXT.lostSmall, true);
     if (phase === 'done') { hud.result(null); if (!tower) hud.tip(TEXT.next, 6); }
     story.enter(phase);
+    if (tower && phase === 'live') story.talk.stop();   // nobody was sent anywhere: the clock ran out, so nobody says "Go!"
   }
 
   function tryCut(actor, id, t) {

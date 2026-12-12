@@ -61,7 +61,8 @@ export function makeTowerUi() {
     flash(url, seconds = 0.5) { if (!url) return; flash.style.backgroundImage = `url(${url})`; flash.hidden = false; flashFor = seconds; },
     // black for a moment
     cut(seconds) { cut.classList.add('on'); cutFor = seconds; },
-    say(big, small = '', dark = false) { say.hidden = !big; say.classList.toggle('dark', dark); say.children[0].textContent = big || ''; say.children[1].textContent = small || ''; },
+    // dark: on black. low: in the lower third, so the picture's subject stays clear of the words
+    say(big, small = '', dark = false, low = false) { say.hidden = !big; say.classList.toggle('dark', dark); say.classList.toggle('low', low); say.children[0].textContent = big || ''; say.children[1].textContent = small || ''; },
     lift: {
       get open() { return !lift.hidden; },
       show(on, inCar = false) { lift.hidden = !on; lift.classList.toggle('car', on && inCar); if (!on) lift.classList.remove('riding'); },
