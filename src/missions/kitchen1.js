@@ -540,7 +540,9 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   // why the night got through: the first link left running
   function outcome() {
+    if (!st.fixed.drip) return 'The drop landed on the power strip. Nobody put the board over it.';
     if (!st.fixed.skillet) return 'The skillet slid into the steam lever.';
+    if (!st.fixed.grace) return 'Grace was still under the rack when it came down.';
     if (st.cut.breaker === null) return 'Nobody cut the power. The spark reached the steam valve.';
     return `The power went off ${(st.cut.breaker - T.breaker).toFixed(1)} s too late.`;
   }
@@ -573,9 +575,11 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (input.hit('KeyE') && !player.locked && st.cut.breaker === null && !st.root && breakerInReach()) cutPower(t);   // E at the breaker cuts the power
       cues(t - dt, t, st.cut);
       const { falls } = pose(t, st.cut);
-      if (st.root && t >= T.strip + 1.4) { enter('saved'); return; }
-      if (t >= T.peg && !falls && st.phase === 'live') { enter('saved'); return; }
-      if (t >= T.freeze && st.fixed.grace) { st.graceSaved = true; enter('saved'); return; }   // it fell, on nobody
+      // the chapter ends only when every task in the panel is done (the board, the skillet and Grace); until then the chain runs on to a miss
+      const every = Object.keys(FIXES).every((id) => st.fixed[id]);
+      if (every && st.root && t >= T.strip + 1.4) { enter('saved'); return; }
+      if (every && t >= T.peg && !falls && st.phase === 'live') { enter('saved'); return; }
+      if (every && t >= T.freeze) { st.graceSaved = true; enter('saved'); return; }   // it fell, on nobody
       if (t >= T.freeze) { st.result = outcome(); enter('miss'); }   // every miss restarts the level: there is no limit on tries
       return;
     }
