@@ -163,13 +163,15 @@ const HAIR = /hair|groom|locks|brow_cards|ponytail/i;
 const EYEBALL = /eye(?!lash|brow)|cornea|iris/i;
 
 // give a loaded character root its face shapes; returns the face controller (or null when it has no face bones)
+// the faces already built, by head bone (not kept on the bone itself: three.js copies userData when a person is cloned)
+const built = new WeakMap();
 export function addFace(root, fix = {}) {
   const hb = bone(root, 'Head');
-  if (hb && hb.userData.face) return hb.userData.face;   // once per head: a second call hands back the same face
+  if (hb && built.has(hb)) return built.get(hb);   // once per head: a second call hands back the same face
   if (typeof fix === 'string') fix = FIX[fix] || {};
   const L = landmarks(root, fix);
   if (!L) return null;
-  const meshes = [];
+  const meshes = [], jaws = [], cavityRest = new THREE.Vector3();
   const out = Object.fromEntries(SHAPES.map((k) => [k, new THREE.Vector3()]));
   const p = new THREE.Vector3(), d = new THREE.Vector3();
   const toRoot = new THREE.Matrix4(), inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), lin = new THREE.Matrix3();
@@ -207,7 +209,7 @@ export function addFace(root, fix = {}) {
     if (anyDark) {
       // inside the mouth: the skin that joined the lips sinks in and goes dark as the jaw opens
       g.setAttribute('aDark', new THREE.BufferAttribute(dark, 1));
-      const jaw = { value: 0 }; o.userData.faceJaw = jaw;
+      const jaw = { value: 0 }; jaws.push(jaw);
       const one = (m0) => {
         const m = m0.clone();
         m.onBeforeCompile = (sh) => {
@@ -238,7 +240,7 @@ export function addFace(root, fix = {}) {
     headBone.add(cavity);
     cavity.position.copy(L.mouth).applyMatrix4(L.rest.headInv);
     L.rest.headInv.decompose(new THREE.Vector3(), cavity.quaternion, new THREE.Vector3());
-    cavity.userData.rest = cavity.position.clone();
+    cavityRest.copy(cavity.position);
   }
   // how far the lower lip drops at full jawOpen (from the sculpt), to size the opening
   const drop = (() => { const p0 = (L.low || L.mouth).clone(); const y = p0.y - L.hinge.y, z = p0.z - L.hinge.z, a = THREE.MathUtils.degToRad(12); return Math.abs((y * Math.cos(a) - z * Math.sin(a)) - y); })();
@@ -268,7 +270,7 @@ export function addFace(root, fix = {}) {
       for (const m of meshes) {
         SHAPES.forEach((s, j) => { m.morphTargetInfluences[j] = Math.max(0, now[s] + (now[s] > 0.05 ? tremble : 0)); });
       }
-      for (const m of meshes) if (m.userData.faceJaw) m.userData.faceJaw.value = Math.min(1, now.jawOpen * 3);
+      for (const j of jaws) j.value = Math.min(1, now.jawOpen * 3);
       if (cavity) {
         const j = Math.max(0, now.jawOpen), st = Math.max(0, now.stretch);
         cavity.visible = j > 0.02;
@@ -276,11 +278,11 @@ export function addFace(root, fix = {}) {
         // the oval sits in the head bone's space, which is in metres scaled by the skeleton: undo that scale
         const k = L.rest.headInv.getMaxScaleOnAxis();
         cavity.scale.set(wRest * k, (hRest * 1.15 + L.s * 0.08) * k, 1);
-        cavity.position.copy(cavity.userData.rest);
+        cavity.position.copy(cavityRest);
         cavity.position.add(downV.set(0, -(hRest / 2) - L.s * 0.02, -L.s * 0.45).applyQuaternion(cavity.quaternion).multiplyScalar(k));
       }
     },
   };
-  if (hb) hb.userData.face = face;
+  if (hb) built.set(hb, face);
   return face;
 }

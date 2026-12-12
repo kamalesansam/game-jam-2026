@@ -70,7 +70,7 @@ room.data.colliders.push(
 loadStep(loadTotal - 3, 'Waking the people');
 const play = await makePlay({ canvas, camera, room, scene });
 loadStep(loadTotal - 2, 'Setting the chain');
-const level = await makeSkywalkLevel({ room, play, scene, camera, renderer });
+const level = await makeSkywalkLevel({ room, play, scene, camera, renderer, post });
 loadStep(loadTotal - 1, 'Almost there');
 
 function begin() {

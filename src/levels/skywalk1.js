@@ -12,6 +12,8 @@ import { makeSkywalkTalk } from '../story/skywalk-talk.js';
 import { makePrompts } from '../ui/prompt.js';
 import { makeEscort } from './skywalk-saves.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
+import { react, readyFace } from '../engine/react.js';
+import { eyePoint } from '../engine/face.js';
 
 // Level 1, the glass skywalk, 24 floors up. Design: docs/superpowers/specs (draft 5), section "Level 1".
 // The collapse is one continuous chain on real physics (skywalk1-physics.js): the span, the strip, the braces, the rails,
@@ -50,7 +52,7 @@ const span01 = (t, a, b) => clamp01((t - a) / (b - a));
 const ease = (k) => k * k * (3 - 2 * k);
 const V = (a) => new THREE.Vector3().fromArray(a);
 
-export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) {
+export async function makeSkywalkLevel({ room, play, scene, camera, renderer, post = null }) {
   const d = room.data, hud = makeHud(camera), card = makeDeathCard();
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
   const st = { phase: 'off', t: 0, paused: false, calm: false, log: [], dead: {}, doom: null, hold: null, jammed: false,
@@ -133,6 +135,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // the glass joint by the floor bolt. That is the crack, and the vision.
   const kid = await mk('kid', -8.4, 0.2);
   const crowd = [...four.map((f) => f.a), ...strangers.map((s) => s.a), kid];
+  for (const a of [player, partner, ...crowd]) readyFace(a);   // everyone can show fear (src/engine/react.js): built now, behind the loading screen
   // E on a person: they come with you (src/levels/skywalk-saves.js); every save has a prompt over it (src/ui/prompt.js)
   const prompts = makePrompts(camera);
   const escort = makeEscort({
@@ -499,6 +502,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     const onSpan = a.pos.x < x1 && a.pos.x > x0;
     st.dead[a.id] = { how, t, onSpan, world: a.pos.clone(), local: span.worldToLocal(a.pos.clone()), facing: a.facing };
     a.locked = true; a.busy = false; say('dead ' + a.id + ' ' + how);
+    // the face and the cry. In the vision a stranger has already cried out as it came for them (the slow-down below).
+    react(a, 'scream', { voice: !premo || a === player || a === partner });
     if (!premo && a !== player && a !== partner) sound.play('freeze');
   }
   // Claire hears the tick under her feet and looks down at about 1.6 s, until she turns to run. Turned on the head and
@@ -624,7 +629,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     errand.to = null; errand.hold = false; errand.through = false; st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
     for (const k of Object.keys(fallen)) fallen[k] = null;
     pose(-0.6);
-    for (const a of [player, partner, ...crowd]) { a.busy = false; a.locked = false; a.root.quaternion.identity(); a.root.visible = true; }
+    for (const a of [player, partner, ...crowd]) { a.busy = false; a.locked = false; a.root.quaternion.identity(); a.root.visible = true; react(a, 'calm', { seconds: 0.02 }); }
     hud.result(null); hud.card(null); white.style.opacity = '0';
   }
   // the opening may start before the bolt (a calm walk-on): the first shot's `from`, in chain seconds; nothing fails before 0
@@ -701,11 +706,13 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (st.cardOn) {
       if (!card.tick(dt)) {
         // the frame the card goes must already be the next picture: the white for the player, else the next shot's camera
+        if (st.cardFor === 'player' && post && post.warp) { card.hide(); st.cardOn = false; wake(); return; }
         if (st.cardFor === 'player') { st.whiteT = 0.08; white.style.opacity = '1'; card.hide(); st.cardOn = false; st.timeScale = 0; return; }
         card.hide(); st.cardOn = false; st.timeScale = 1; nextShot(); aim(); camera.position.fromArray(play.cinema.pos); camera.lookAt(...play.cinema.look);
       }
       return;
     }
+    if (st.wake != null) { stepWake(dt); return; }
     if (st.whiteT !== null && st.whiteT !== undefined) {
       st.whiteT += dt; white.style.opacity = String(clamp01(st.whiteT / 0.08));
       if (st.whiteT > 0.9) { st.whiteT = null; st.timeScale = 1; enter('title'); }
@@ -802,16 +809,18 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   function stepPremo(dt, input) {
     if (input.hit('Space') || input.hit('Enter')) { skip(); return; }
     const shot = SHOTS[st.shot];
+    if (st.wake != null) return;
     if (st.cardOn || st.slowing || st.whiteT != null) { if (st.slowing) { const t0 = st.t; st.t += dt; stepCrowd(dt, st.t, true, st.slowing); cues(t0, st.t); pose(st.t); aim(); } return; }
     if (shot.slow && !st.dead[shot.slow.a.id]) {
       strangerAt(shot.slow, st.t + LEAD, tmp);
-      if (hazards[shot.slow.hit](tmp.x, tmp.z, st.t + LEAD)) { st.slowing = shot.slow; st.slowReal = 0; st.slowFrom = st.timeScale; }
+      if (hazards[shot.slow.hit](tmp.x, tmp.z, st.t + LEAD)) { st.slowing = shot.slow; st.slowReal = 0; st.slowFrom = st.timeScale; react(shot.slow.a, 'scream'); }
     }
     if (shot.cardFor) {
       const a = shot.cardFor === 'player' ? player : partner;
       if (st.t > shot.to - 0.35) st.timeScale = reduced.matches ? 1 : SLOW;
       if (st.t > shot.to - 0.3) {
         st.cardFor = shot.cardFor; st.cardOn = true; st.timeScale = 0; kill(a, 'span', st.t, true);
+        if (shot.cardFor === 'player' && post && post.warp) post.warp.arm();   // keep the vision's last frame for the way out of it
         if (shot.cardFor === 'partner') st.shot += 1;
         card.show({ portrait: portrait(a), name: a.id === 'tanu' ? 'Tanu' : 'Sam', line: '', len: 'film', reduced: reduced.matches, seed: a.id.length * 7 + 1 });
         return;
@@ -832,7 +841,34 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     play.cinema = { pos: c.pos, look: c.look };
     if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
   }
-  function skip() { if (st.phase !== 'premo') return; card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.timeScale = 1; white.style.opacity = '0'; enter('title'); }
+  function skip() { if (st.phase !== 'premo') return; card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.wake = null; if (post && post.warp) post.warp.off(); st.timeScale = 1; white.style.opacity = '0'; enter('title'); }
+  // The way out of the vision: it was the lead's. The last frame of it is pulled straight back into their eyes with a
+  // radial motion blur and a glitch (src/engine/post.js warp; nothing turns), while the camera flies back out of those
+  // eyes to their face: alive, at the crack, everyone still walking. Then the title.
+  const WAKE = 1.1, wakeFrom = new THREE.Vector3(), wakeTo = new THREE.Vector3(), wakeEye = new THREE.Vector3(), wakeV = new THREE.Vector3();
+  function wake() {
+    post.warp.hold();
+    resetWorld(); place(false); st.t = 0; pose(0);
+    player.locked = partner.locked = true;
+    react(player, 'gasp', { voice: false });   // they come out of it with a start
+    st.wake = 0; stepWake(0);
+  }
+  function stepWake(dt) {
+    st.wake += dt;
+    const u = clamp01(st.wake / WAKE), m = 1 - (1 - u) * (1 - u);
+    wakeEye.copy(eyePoint(player.root, player.id));
+    const f = player.facing, fx = Math.sin(f), fz = Math.cos(f);
+    wakeFrom.set(wakeEye.x + fx * 0.1, wakeEye.y, wakeEye.z + fz * 0.1);
+    wakeTo.set(wakeEye.x + fx * 0.85 - fz * 0.12, wakeEye.y + 0.02, wakeEye.z + fz * 0.85 + fx * 0.12);
+    wakeV.lerpVectors(wakeFrom, wakeTo, m);
+    play.cinema = { pos: wakeV.toArray(), look: [wakeEye.x, wakeEye.y - 0.03 * m, wakeEye.z] };
+    camera.position.copy(wakeV); camera.lookAt(wakeEye.x, wakeEye.y - 0.03 * m, wakeEye.z);
+    const fv = (2 * Math.atan(Math.tan(Math.atan(18 / 35)) / (16 / 9)) * 180) / Math.PI;   // a 35 mm lens
+    if (camera.fov !== fv) { camera.fov = fv; camera.updateProjectionMatrix(); }
+    camera.updateMatrixWorld(); wakeV.copy(wakeEye).project(camera);
+    post.warp.set(u, wakeV.x * 0.5 + 0.5, wakeV.y * 0.5 + 0.5, reduced.matches ? 0 : 1, st.wake);
+    if (u >= 1) { st.wake = null; post.warp.off(); react(player, 'calm', { seconds: 1.2 }); enter('title'); }
+  }
 
   // Q: send the partner to the door release when you are looking at it (or at the door)
   function command() {
