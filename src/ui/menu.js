@@ -559,7 +559,7 @@ function credits() {
       el('div', { class: 'hd', text: 'People' }),
       el('div', { class: 'pics' }, fig('/home/lead-sam.jpg', 'Sam'), fig('/home/lead-tanu.jpg', 'Tanu'), fig('/home/tile-together.jpg', 'The thread'))),
     el('div', { class: 'col' }, el('div', { class: 'hd', text: 'Credits' }),
-      st('Made by', 'Sam'), st('Engine', 'three.js, Vite'), st('Physics', 'Jolt Physics, Recast Navigation'), st('Scenes', 'Blender, rendered in Cycles'),
+      st('Made by', 'Sam Kamalesan, Tanushka V'), st('Engine', 'three.js, Vite'), st('Physics', 'Jolt Physics, Recast Navigation'), st('Scenes', 'Blender, rendered in Cycles'),
       st('Models', 'Poly Haven (CC0)'), st('Models', 'Sketchfab artists (CC BY 4.0)'), st('People', 'Microsoft Rocketbox (MIT)'),
       st('Textures', 'Poly Haven, ambientCG (CC0)'), st('Type', 'DM Serif Display, Barlow, Archivo'), st('Type', 'IBM Plex Sans, DSEG7 (OFL)'),
       st('Code help', 'Claude'),

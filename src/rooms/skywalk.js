@@ -36,6 +36,25 @@ export async function buildSkywalk(renderer, onProgress) {
   room.shell.traverse(fix);
   for (const p of Object.values(room.parts)) p.traverse(fix);
 
+  // ---- the landings, lit live. The concrete at each end came out of the bake with no light in it: the fixtures there
+  // are a few watts and the 8-bit bake rounds what they give to nothing, so only bloom haze ever showed the walls.
+  // Inside the two concrete blocks the baked materials get their own colour back, so the live lights reach them; the
+  // four strips of a landing (two in the portal jambs, one in the corner, one over the door) wash the surfaces round
+  // them, worked out in these two materials alone so nothing else pays for it; and the soffit downlights are real
+  // spots, which also light the people standing there.
+  const landing = landingLook();
+  room.shell.traverse((m) => { if (m.isMesh && /^baked_ends_/.test(m.material.name || '')) landing.patch(m.material); });
+  for (const sx of [1, -1]) for (const sz of [1, -1]) {
+    const d = new THREE.SpotLight(LAND.warm, LAND.down, 7, 1.05, 0.9, 2);
+    d.name = `down_${sx > 0 ? 'e' : 'w'}_${sz > 0 ? 's' : 'n'}`;
+    d.position.set(sx * 5.54, 2.78, sz * 0.875); d.target.position.set(sx * 5.6, 0, sz * 0.8);
+    group.add(d, d.target); room.lights[d.name] = d;
+  }
+  if (room.lights.door_warm) {   // the west door has the same light over it as the east one (which casts the shadows)
+    const w = room.lights.door_warm.clone(); w.name = 'door_warm_w'; w.position.x *= -1; w.castShadow = false;
+    group.add(w); room.lights[w.name] = w;
+  }
+
   // ---- the span: everything that belongs to the tube turns about the east bearing
   const span = new THREE.Group();
   span.name = 'span';
@@ -93,6 +112,93 @@ export async function buildSkywalk(renderer, onProgress) {
   };
   room.tick = (t) => { for (const f of ticks) f(t); };
   return room;
+}
+
+// The lamp rows sit just outside the walkable box the room loader keeps lights for, so none of the twelve ever came
+// through and nobody on the span was lit by them. Three lights down the middle of the soffit stand in for the two
+// rows: a person under them gets what the strips either side would give. They ride with the span, and the level dims
+// and kills them with the rest of the lamp row (it takes every light named lamp_). For the level only: the lobby
+// lights its lead its own way.
+export function lampLights(room) {
+  if (Object.keys(room.lights).some((n) => n.startsWith('lamp_'))) return;
+  const row = room.data.lights.find((l) => l.name.startsWith('lamp_'));
+  if (!row) return;
+  for (const [i, x] of [-2.8, 0, 2.8].entries()) {
+    const l = new THREE.PointLight(new THREE.Color().setRGB(row.color[0], row.color[1], row.color[2]), 5.5, 6, 2);
+    l.name = `lamp_mid_${i}`; l.position.set(x, row.pos[1], 0);
+    room.group.add(l); room.group.updateMatrixWorld(true); room.span.attach(l); room.lights[l.name] = l;
+  }
+}
+
+// The live look of the two landings (see buildSkywalk). Everything is given for the east end; the west end is its
+// mirror in x. Strips are [bottom or one end, top or the other end, the way the diffuser faces].
+const LAND = {
+  warm: new THREE.Color().setRGB(1.0, 0.56, 0.27),      // the warm fixtures, as the door light
+  down: 11,                                              // candela of one soffit downlight
+  strip: 1.5,                                            // what one strip gives the surfaces round it
+  wall: [0.2, 0.195, 0.185],                             // cast concrete under cover
+  wet: [0.11, 0.115, 0.125],                             // the same concrete where the rain reaches it
+  floor: [0.05, 0.051, 0.055],                          // dark polished granite: mostly reflection
+  trim: [0.045, 0.046, 0.05],                            // graphite channels, gaskets, drains
+  strips: [
+    [[4.825, 0.15, 1.43], [4.825, 2.45, 1.43], [0, 0, -1]],
+    [[4.825, 0.15, -1.43], [4.825, 2.45, -1.43], [0, 0, 1]],
+    [[6.975, 0.2, 1.6], [6.975, 1.95, 1.6], [-1, 0, 0]],
+    [[7.06, 2.41, -0.93], [7.06, 2.41, 0.93], [0, -1, 0]],
+  ],
+};
+function landingLook() {
+  const v3 = (i) => LAND.strips.map((s) => new THREE.Vector3().fromArray(s[i]));
+  const uniforms = {
+    uLandA: { value: v3(0) }, uLandB: { value: v3(1) }, uLandN: { value: v3(2) },
+    uLandGlow: { value: LAND.warm.clone().multiplyScalar(LAND.strip) },
+    uLandWall: { value: new THREE.Vector3().fromArray(LAND.wall) }, uLandWet: { value: new THREE.Vector3().fromArray(LAND.wet) },
+    uLandFloor: { value: new THREE.Vector3().fromArray(LAND.floor) }, uLandTrim: { value: new THREE.Vector3().fromArray(LAND.trim) },
+  };
+  const patch = (mat) => {
+    const trim = /frame$/.test(mat.name);   // the frame group is the dark trim; the floor group is the concrete and the granite
+    mat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, uniforms);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLandPos;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvLandPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vLandPos;
+        uniform vec3 uLandA[4]; uniform vec3 uLandB[4]; uniform vec3 uLandN[4]; uniform vec3 uLandGlow;
+        uniform vec3 uLandWall; uniform vec3 uLandWet; uniform vec3 uLandFloor; uniform vec3 uLandTrim;`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {
+          vec3 lp = vec3(abs(vLandPos.x), vLandPos.y, vLandPos.z);
+          if (lp.x > 4.55 && lp.x < 7.12) {
+            vec3 ln = inverseTransformDirection(normal, viewMatrix); ln.x *= sign(vLandPos.x);
+            bool under = abs(lp.z) < 1.77 && lp.y > -0.05 && lp.y < 2.84 && !(ln.x < -0.5 && lp.x < 4.66);   // under cover
+            bool ground = ln.y > 0.6 && lp.y < 0.12;
+            vec3 alb = ${trim ? 'uLandTrim' : 'ground ? uLandFloor : under ? uLandWall : uLandWet'};
+            alb *= 0.78 + 0.42 * roughnessFactor;                       // the cast surface is not one even grey
+            // where two surfaces of the room meet, less light gets in
+            float ao = 1.0;
+            if (under && lp.x > 5.04) {
+              if (abs(ln.z) < 0.5) ao *= mix(0.55, 1.0, smoothstep(0.0, 0.45, 1.75 - abs(lp.z)));
+              if (abs(ln.y) < 0.5) ao *= mix(0.55, 1.0, smoothstep(0.0, 0.45, min(lp.y, 2.8 - lp.y)));
+              if (abs(ln.x) < 0.5) ao *= mix(0.55, 1.0, smoothstep(0.0, 0.45, min(7.0 - lp.x, lp.x - 5.05 + step(abs(lp.z), 1.45))));
+            }
+            alb *= ao;
+            // the strips: four points along each, a diffuser that throws most of its light the way it faces
+            vec3 wash = vec3(0.0);
+            for (int i = 0; i < 4; i++) for (int k = 0; k < 4; k++) {
+              vec3 L = mix(uLandA[i], uLandB[i], (float(k) + 0.5) / 4.0) - lp;
+              float d2 = dot(L, L); vec3 l = L * inversesqrt(d2);
+              float out_ = dot(uLandN[i], -l);
+              wash += max(dot(ln, l), 0.0) * (max(out_, 0.0) * 0.8 + 0.2 * step(-0.05, out_)) / (d2 + 0.04);
+            }
+            totalEmissiveRadiance += alb * RECIPROCAL_PI * uLandGlow * wash * 0.25;
+            diffuseColor.rgb = alb;
+          }
+        }`);
+    };
+    mat.customProgramCacheKey = () => 'landing_' + (trim ? 'trim' : 'conc');
+    mat.needsUpdate = true;
+  };
+  return { patch };
 }
 
 // Rain falling past the tube on both sides: streaks 3 cm wide and 24 cm long, lit by the city behind them along the
