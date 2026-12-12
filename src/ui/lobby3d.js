@@ -67,11 +67,14 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
   }
 
   // ---------------------------------------------------------------- the lead
+  // The lobby has its own frozen copies of the two leads (public/home/lobby/avatars/), as Sam approved them on 2026-12-12
+  // (from commit 425a681). The game keeps loading public/characters/, which goes on improving. Do not update these copies
+  // unless Sam asks.
   const loader = new GLTFLoader();
   const cache = {};
   async function setLead(id) {
     leadId = id;
-    if (!cache[id]) cache[id] = loader.loadAsync(`/characters/${id}.glb`).then((g) => makePerson(g)).catch(() => null);
+    if (!cache[id]) cache[id] = loader.loadAsync(`/home/lobby/avatars/${id}.glb`).then((g) => makePerson(g)).catch(() => null);
     const p = await cache[id];
     if (leadId !== id) return;              // chosen again meanwhile
     if (lead) scene.remove(lead.root);

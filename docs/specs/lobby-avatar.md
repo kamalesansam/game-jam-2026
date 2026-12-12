@@ -74,3 +74,4 @@ A live 3D avatar with an idle animation, because the chosen looks have no game r
 - Sam: "both these avaatars that are there rn look good only, dont touch them, justp ush the tiles layout and lock it".
 - The live lobby and its two avatars (public/characters/sam.glb and tanu.glb, as shown live) are not to be changed by this thread.
 - The home layout is locked: one menu column on the left (the start card, Continue with where you left off or New game, then Levels, Play together, Settings, How to play as plain rows), the lead on the right. Change it only if Sam asks.
+- 2026-12-12, Sam: "lock it only for the lobby screen, keep the updated ones for the game". The lobby loads frozen copies in public/home/lobby/avatars/ (sam.glb and tanu.glb from commit 425a681, the versions Sam approved). The game keeps public/characters/, which other threads go on updating.
