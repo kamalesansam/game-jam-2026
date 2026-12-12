@@ -336,7 +336,7 @@ def main():
     for o in bpy.data.objects:
         o.select_set(o == rig or o in meshes)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_yup=True, export_animations=True,
-                              export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_image_format="JPEG", export_jpeg_quality=85)
+                              export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_image_format="AUTO")
     print("STRANGER", ID, "clips", sorted(t.name for t in ad.nla_tracks), "props", [p.name for p in props])
     if os.environ.get("NORENDER"):
         return

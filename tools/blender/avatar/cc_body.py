@@ -48,14 +48,34 @@ def activate(o):
     bpy.context.view_layer.objects.active = o
 
 
+def xform(me, M):
+    """Transform a mesh's vertices and every one of its shape keys by M."""
+    M3 = np.array(M)
+    co = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3) @ M3[:3, :3].T + M3[:3, 3]
+    me.vertices.foreach_set("co", co.reshape(-1))
+    if me.shape_keys:
+        for kb in me.shape_keys.key_blocks:
+            k = np.empty(len(kb.data) * 3)
+            kb.data.foreach_get("co", k)
+            k = k.reshape(-1, 3) @ M3[:3, :3].T + M3[:3, 3]
+            kb.data.foreach_set("co", k.reshape(-1))
+    me.update()
+
+
 # ---------------------------------------------------------------- 1. the body as it stands, in world space
 dg = bpy.context.evaluated_depsgraph_get()
 parts = []
 for name in KEEP:
     o = bpy.data.objects[name]
-    ev = o.evaluated_get(dg)
-    me = bpy.data.meshes.new_from_object(ev, preserve_all_data_layers=True, depsgraph=dg)
-    me.transform(o.matrix_world)
+    # a plain copy of the mesh keeps its face shapes (the evaluated copy would bake them away); the skeleton is
+    # at rest here, so the copy matches what the skinned mesh shows
+    me = o.data.copy()
+    if me.shape_keys:
+        for kb in me.shape_keys.key_blocks:
+            kb.value = 0.0
+    xform(me, o.matrix_world)
     n = bpy.data.objects.new(NAMES[name], me)
     scene.collection.objects.link(n)
     for g in o.vertex_groups:          # new_from_object keeps the weights but not the group names
@@ -69,7 +89,7 @@ zmax = max((v.co.z for v in bpy.data.objects["tanu_body"].data.vertices))
 k = HEIGHT / (zmax - zmin)
 S = Matrix.Translation((0, 0, 0)) @ Matrix.Scale(k, 4) @ Matrix.Translation((0, 0, -zmin))
 for p in parts:
-    p.data.transform(S)
+    xform(p.data, S)
 for d in (joints, tails):
     for n in d:
         d[n] = S @ d[n]
@@ -211,6 +231,7 @@ for p in parts:
     names = [g.name for g in p.vertex_groups]
     W = np.array(p.matrix_world)
     rest = []
+    mats = []
     for v in me.vertices:
         M = np.zeros((4, 4))
         tot = 0.0
@@ -221,10 +242,21 @@ for p in parts:
         if tot < 1e-6:
             M, tot = Mb["Bip01 Head"], 1.0
         co = inv_rig @ W @ np.array(tuple(v.co) + (1.0,))
-        rest.append((np.linalg.inv(M / tot) @ co))
+        Minv = np.linalg.inv(M / tot)
+        mats.append(Minv)
+        rest.append((Minv @ co))
     # back from the rig's space to the mesh's own space
     Pm = np.linalg.inv(np.array(p.matrix_world)) @ np.array(rig.matrix_world)
     me.vertices.foreach_set("co", np.array([(Pm @ r)[:3] for r in rest]).reshape(-1))
+    if me.shape_keys:
+        # every face shape takes the same per-point correction as the base mesh, so it stays a clean offset
+        T = [Pm @ Mi @ inv_rig @ W for Mi in mats]
+        for kb in me.shape_keys.key_blocks:
+            k = np.empty(len(kb.data) * 3)
+            kb.data.foreach_get("co", k)
+            k = k.reshape(-1, 3)
+            out = np.array([(T[i] @ np.append(k[i], 1.0))[:3] for i in range(len(k))])
+            kb.data.foreach_set("co", out.reshape(-1))
     me.update()
 # her joints in the rest frame: each joint rides with its own bone
 rest_joint = {}

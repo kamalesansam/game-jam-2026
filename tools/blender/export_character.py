@@ -4,7 +4,7 @@ Run:
   Blender --background --factory-startup --python tools/blender/export_character.py -- <Avatar_Name> <id> [m|f]
 
 Writes public/characters/<id>.glb (mesh + skeleton + clips) following the contract in src/engine/actor.js:
-Y up, facing +Z, feet at the origin, metres, textures 1024 or smaller, clips in place.
+Y up, facing +Z, feet at the origin, metres, textures at their source size, clips in place.
 Rocketbox avatars and animations: Microsoft Rocketbox, MIT licence.
 """
 import bpy, sys, os, math
@@ -30,7 +30,7 @@ for o in list(bpy.data.objects):
     if o.type == "EMPTY":
         bpy.data.objects.remove(o, do_unlink=True)
 
-# textures: relink, downsize to 1024
+# textures: relink, at their source size (Sam, 2026-12-12)
 texdir = os.path.join(SRC, "Textures")
 for img in list(bpy.data.images):
     fn = os.path.basename(img.filepath.replace("\\", "/"))
@@ -38,8 +38,6 @@ for img in list(bpy.data.images):
     if os.path.exists(cand):
         img.filepath = cand
         img.reload()
-        if img.size[0] > 1024:
-            img.scale(1024, 1024)
         img.pack()
 for m in bpy.data.materials:
     if not m.use_nodes:
@@ -250,8 +248,7 @@ bpy.ops.export_scene.gltf(
     export_animations=True,
     export_animation_mode="NLA_TRACKS",
     export_force_sampling=True,
-    export_image_format="JPEG",
-    export_jpeg_quality=85,
+    export_image_format="AUTO",
     export_apply=False,
 )
 print("EXPORTED", ID, "height", round(height, 3), "tris", tris, "fwd", tuple(round(v, 2) for v in fwd))

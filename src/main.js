@@ -13,7 +13,7 @@ const canvas = document.getElementById('stage');
 if (new URLSearchParams(location.search).has('stats')) document.documentElement.classList.add('stats');
 const hudView = document.getElementById('hud-view');
 const hudStats = document.getElementById('hud-stats');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false; // the room is still until a chain runs, so shadows are drawn once

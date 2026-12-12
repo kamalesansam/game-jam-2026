@@ -11,7 +11,7 @@ import { kitchenPremonition } from './cinema/premo-kitchen.js';
 // Click or Enter plays it again. F toggles full screen. ?once plays it once and stops (for recording).
 const canvas = document.getElementById('stage');
 const note = document.getElementById('premo-note');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
 const scene = new THREE.Scene();

@@ -16,7 +16,7 @@ import { ROOMS } from './cinema/premo-rooms.js';
 const name = new URLSearchParams(location.search).get('room') || 'gym';
 const cfg = ROOMS[name];
 const canvas = document.getElementById('stage'), note = document.getElementById('premo-note');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x04060a); scene.fog = new THREE.FogExp2(0x15110e, 0.085);
 const camera = new THREE.PerspectiveCamera(36, 1, 0.05, 120);

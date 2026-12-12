@@ -13,7 +13,7 @@ const q = new URLSearchParams(location.search);
 const canvas = document.getElementById('stage');
 if (q.has('stats')) document.documentElement.classList.add('stats');
 const hudView = document.getElementById('hud-view'), hudStats = document.getElementById('hud-stats');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;

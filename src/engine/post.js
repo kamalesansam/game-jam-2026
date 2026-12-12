@@ -32,7 +32,7 @@ const GradeShader = {
 
 export function makePost(renderer, scene, camera, look = {}) {
   const size = renderer.getSize(new THREE.Vector2());
-  const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 2 });
+  const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 }); // 4x edge smoothing (Sam, 2026-12-12)
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(size.clone().multiplyScalar(0.5), look.bloom ?? 0.32, look.bloomRadius ?? 0.7, look.bloomThreshold ?? 1.0);
