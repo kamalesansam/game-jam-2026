@@ -5,6 +5,7 @@ import { buildSkywalk, SKY_TURN } from './rooms/skywalk.js';
 import { makePlay } from './play.js';
 import { makeSkywalkLevel } from './levels/skywalk1.js';
 import { mountControls } from './ui/controls.js';
+import { watchPicture } from './ui/lost-picture.js';
 import { sound } from './engine/sound.js';
 import { showChapter, showIntro, introDue } from './story/intro.js';
 
@@ -19,6 +20,8 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+// a lost picture (the graphics card ran out of memory): a notice over the blank canvas, and a reload if it stays lost
+const picture = watchPicture(canvas, renderer.getContext());
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x060a10, 0.02);
@@ -88,6 +91,7 @@ const playing = () => level.st.phase === 'live' || level.st.phase === 'weigh' ||
 play.input.onLockLost = () => { if (play.active && playing()) level.pause(true); };
 window.addEventListener('blur', () => { if (play.active && playing()) level.pause(true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && play.active && playing()) level.pause(true); });
+picture.onLost = () => { if (play.active && playing()) level.pause(true); };   // the chapter waits under the notice
 const names = Object.keys(room.cameras);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !play.active) return begin();
@@ -137,11 +141,14 @@ renderer.setAnimationLoop(() => {
 });
 
 window.__game = { scene, renderer, camera, controls, room, post, show, play, level, begin, mission: level };
-// the controls panel: reset reloads the chapter from its first card; skip ends it (10 coins, once the play has started)
+// the controls panel: reset reloads the chapter from its first card; skip ends it (10 coins, once the play has started).
+// Both wait until the chapter has begun, and the button steps aside while the vision plays (Space skips it).
 mountControls({
+  started: () => play.active,
   reset: () => location.reload(),
   canSkip: () => ['title', 'weigh', 'held', 'live', 'won'].includes(level.st.phase),
   skip: () => level.finish(),
+  visible: () => !(play.active && level.st.phase === 'premo'),
 });
 loadStep(loadTotal, 'Ready');
 if (q.has('view')) show(q.get('view') || 'hero'); else show('hero');

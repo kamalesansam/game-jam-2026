@@ -1,6 +1,9 @@
-// The controls panel: the keys in plain words, zoom, reset, and skip for 10 coins. A chapter passes three hooks:
+// The controls panel: the keys in plain words, zoom, reset, and skip for 10 coins. A chapter passes its hooks:
 // reset() starts the chapter again, canSkip() says whether skipping works right now, and skip() ends the chapter.
 // The panel charges the coins only after canSkip() says yes, then calls skip().
+// started() says whether the chapter is being played: before that (the "Click to begin" card, the first cards) reset
+// and skip are switched off, because a reset there would start the chapter underneath the card.
+// visible() says whether the Controls button may show: a chapter hides it while its vision plays.
 import { coins } from '../story/coins.js';
 import './controls.css';
 
@@ -43,11 +46,15 @@ export function mountControls(hooks = {}) {
   let armed = false;   // the reset asks for a second click
 
   const canSkip = () => (hooks.canSkip ? !!hooks.canSkip() : true);
+  // the chapter is being played: not waiting on the "Click to begin" card, and the chapter's own page says it has begun
+  const started = () => document.getElementById('begin') === null && (hooks.started ? !!hooks.started() : true);
   function refresh() {
-    const have = coins.total;
-    skipBtn.disabled = have < SKIP_COST || !canSkip();
+    const have = coins.total, on = started();
+    resetBtn.disabled = !on;
+    skipBtn.disabled = !on || have < SKIP_COST || !canSkip();
     if (panel.hidden) return;
-    note.textContent = have < SKIP_COST ? `Skipping costs ${SKIP_COST} coins. You have ${have}.`
+    note.textContent = !on ? 'The chapter has not started yet. Reset and skip work once you are playing.'
+      : have < SKIP_COST ? `Skipping costs ${SKIP_COST} coins. You have ${have}.`
       : canSkip() ? '' : 'Skipping is not open at this point in the chapter.';
   }
   function setOpen(on) {
@@ -69,18 +76,26 @@ export function mountControls(hooks = {}) {
   wrap.querySelector('[data-act="zoom-in"]').addEventListener('click', () => zoom('Equal'));
   wrap.querySelector('[data-act="zoom-out"]').addEventListener('click', () => zoom('Minus'));
   resetBtn.addEventListener('click', () => {
+    if (!started()) return refresh();
     if (!armed) { armed = true; resetBtn.textContent = 'Click again to reset'; note.textContent = 'This starts the chapter again. Progress in it is lost.'; return; }
     setOpen(false); hooks.reset?.();
   });
   skipBtn.addEventListener('click', () => {
-    if (skipBtn.disabled || !canSkip()) return refresh();
+    if (skipBtn.disabled || !started() || !canSkip()) return refresh();
     if (!coins.spend(SKIP_COST, 'Skip')) return refresh();
     setOpen(false); hooks.skip?.();
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !panel.hidden) { e.stopPropagation(); setOpen(false); return; }
-    if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && document.getElementById('begin') === null) setOpen(panel.hidden);
+    if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && document.getElementById('begin') === null && !wrap.hidden) setOpen(panel.hidden);
   }, true);
   coins.on(() => refresh());
   refresh();
+  // the button steps aside while the chapter says so (its vision is playing: the skip hint sits in the same corner),
+  // and the buttons follow the chapter starting or ending while the panel is open
+  setInterval(() => {
+    const show = hooks.visible ? !!hooks.visible() : true;
+    if (wrap.hidden === show) { if (!show && !panel.hidden) setOpen(false); wrap.hidden = !show; }
+    if (!panel.hidden && !armed && resetBtn.disabled === started()) refresh();
+  }, 250);
 }

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makePost } from './engine/post.js';
 import { mountControls } from './ui/controls.js';
+import { watchPicture } from './ui/lost-picture.js';
 import { buildKitchen } from './rooms/kitchen.js';
 import { makePlay } from './play.js';
 import { makeKitchenMission, NEXT_ROOM } from './missions/kitchen1.js';
@@ -27,6 +28,8 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false; // the room is still until a chain runs, so shadows are drawn once
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.9;
+// a lost picture (the graphics card ran out of memory): a notice over the blank canvas, and a reload if it stays lost
+const picture = watchPicture(canvas, renderer.getContext());
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x04060a);
@@ -156,10 +159,9 @@ window.addEventListener('keydown', (e) => {
 });
 show(new URLSearchParams(location.search).get('view') || 'hero');
 
-// a lost picture: R reloads the page. One listener, added once, that only acts after a loss
-let contextLost = false;
-canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); contextLost = true; mission.hud.show(true); mission.hud.result('The picture was lost.', 'Press R to reload.'); });
-window.addEventListener('keydown', (k) => { if (contextLost && (k.key === 'r' || k.key === 'R')) location.reload(); });
+// a lost picture: the chapter waits, paused, under the notice (src/ui/lost-picture.js); shadows are drawn again when it is back
+picture.onLost = () => { if (play.active) mission.pause(true); };
+picture.onBack = () => { renderer.shadowMap.needsUpdate = true; };
 const small = () => { const on = window.innerWidth < 900; document.getElementById('small').hidden = !on; if (on && play.active) mission.pause(true); };
 window.addEventListener('resize', small); small();
 // settings from the menu (src/ui/menu.js): volume, mouse speed, quality, reduced motion and the menu typeface
@@ -200,11 +202,15 @@ renderer.setAnimationLoop(() => {
 });
 
 window.__game = { scene, renderer, camera, controls, kitchen, post, show, play, walk, mission, cinema };
-// the controls panel: reset starts the chapter again without the vision; skip ends it (10 coins, while it is live)
+// the controls panel: reset starts the chapter again without the vision; skip ends it (10 coins, while it is live).
+// Both wait until the chapter is being played: a reset on the "Click to begin" card used to start it under that card.
+// The button steps aside while the vision plays.
 mountControls({
-  reset: () => { mission.stop(); walk({ film: false }); },
+  started: () => play.active,
+  reset: () => { if (!play.active) return; mission.stop(); walk({ film: false }); },
   canSkip: () => mission.st.phase === 'live',
   skip: () => mission.finish(),
+  visible: () => !(cinema && cinema.active),
 });
 loadStep(loadTotal, 'Ready');
 canvas.addEventListener('click', () => { if (!play.active) return; if (mission.st.paused) mission.pause(false); play.input.lock(); });
