@@ -6,6 +6,8 @@ import { buildKitchen } from './rooms/kitchen.js';
 import { makePlay } from './play.js';
 import { makeKitchenMission } from './missions/kitchen1.js';
 import { sound } from './engine/sound.js';
+import { makeQuality } from './engine/quality.js';
+import { beaten } from './ui/access.js';
 import { music } from './engine/music.js';
 import { preloadPeople } from './engine/people.js';
 
@@ -49,9 +51,11 @@ renderer.shadowMap.needsUpdate = true;
 
 const post = makePost(renderer, scene, camera, kitchen.look.post || {});
 let cinema = null, film = null;   // the premonition film, set up below once the mission exists
+let quality = null;   // the Picture setting and its automatic step down (src/engine/quality.js)
+let wonSaid = false;   // the kitchen's save has been recorded for the level select
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
-  const dpr = Math.min(window.devicePixelRatio, 1.25);
+  const dpr = quality ? quality.dpr() : Math.min(window.devicePixelRatio, 1.25);
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h, false);
   post.setSize(w, h, dpr);
@@ -150,17 +154,18 @@ window.addEventListener('resize', small); small();
 // settings from the menu (src/ui/menu.js): volume, mouse speed, quality, reduced motion and the menu typeface
 const FONTS = { archivo: '"Archivo"', plex: '"IBM Plex Sans"', barlow: '"Barlow"' };
 function applySettings(v) {
-  v = { master: 80, effects: 80, sensitivity: 50, quality: 'high', reducedMotion: false, font: 'archivo', ...(v || {}) };
+  v = { master: 80, effects: 80, sensitivity: 50, quality: 'auto', reducedMotion: false, font: 'archivo', ...(v || {}) };
   sound.volume((v.master / 100) * (v.effects / 100) * 0.9);
   play.follow.sens = 0.0008 + (v.sensitivity / 100) * 0.0032;
   mission.st.calm = !!v.reducedMotion;
-  if (v.quality === 'low' && !lowQuality) dropQuality();
+  quality.use(v.quality);
   if (FONTS[v.font]) document.documentElement.style.setProperty('--font-ui', `${FONTS[v.font]}, "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif`);
 }
 window.addEventListener('bat:settings', (e) => applySettings(e.detail));
 const clock = new THREE.Clock();
 let frames = 0, acc = 0, warm = 0, slow = 0, lowQuality = false;
 function dropQuality() { lowQuality = true; kitchen.mirror.visible = false; if (kitchen.topMirror) kitchen.topMirror.visible = false; renderer.shadowMap.enabled = false; scene.traverse((m) => { if (m.material) m.material.needsUpdate = true; }); }
+quality = makeQuality({ renderer, resize, onLow: dropQuality });
 applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null'));
 renderer.info.autoReset = false;
 renderer.setAnimationLoop(() => {
@@ -171,13 +176,12 @@ renderer.setAnimationLoop(() => {
   else if (play.active) { play.update(dt); mission.frame(dt, t); } else controls.update();
   renderer.info.reset();
   post.render(t, dt);
+  quality.frame(dt, play.active);   // a slow machine steps the picture down by itself
+  if (mission.st.phase === 'saved' && !wonSaid) { wonSaid = true; beaten(2); }   // the level select opens on it (src/ui/menu.js)
   warm += dt;
   if (warm < 1.5) return;
   frames += 1; acc += dt;
   if (acc >= 0.5) {
-    // a slow machine: after three seconds under 40 frames a second, the mirror puddles and live shadows switch off
-    slow = frames / acc < 40 && !document.hidden && document.hasFocus() && play.active ? slow + acc : 0;
-    if (slow > 3 && !lowQuality) dropQuality();
     const info = renderer.info.render;
     hudStats.textContent = `${Math.round(frames / acc)} fps. ${info.triangles.toLocaleString('en')} of ${BUDGET.triangles.toLocaleString('en')} triangles. ${info.calls} of ${BUDGET.calls} draw calls.`;
     frames = 0; acc = 0;
