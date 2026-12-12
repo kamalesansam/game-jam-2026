@@ -1,0 +1,47 @@
+{
+ "character": "public/characters/frank.glb",
+ "clips": {
+  "walk": {
+   "src": "assets-src/rocketbox/anims/m_walk_neutral_01.fbx",
+   "style": {
+    "head": -6,
+    "side": 2.5,
+    "arm_out": 4,
+    "lean": -2,
+    "cadence": 0.93,
+    "bob": 1.1,
+    "arm_swing": 0.85
+   }
+  },
+  "stroll": {
+   "src": "assets-src/rocketbox/anims/m_walk_neutral_01.fbx",
+   "style": {
+    "head": -5,
+    "side": 2.6,
+    "arm_out": 4,
+    "lean": -2,
+    "stride": 0.75,
+    "cadence": 0.76,
+    "arm_swing": 0.8
+   }
+  },
+  "jog": {
+   "src": "assets-src/rocketbox/anims/m_run_slow_01.fbx",
+   "style": {
+    "side": 1.2,
+    "stride": 1.05,
+    "cadence": 1.0,
+    "arm_out": 3,
+    "lean": -1
+   }
+  },
+  "idle": {
+   "self": "idle",
+   "loop": true
+  },
+  "reach": {
+   "self": "reach",
+   "loop": false
+  }
+ }
+}

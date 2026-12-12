@@ -1,0 +1,36 @@
+{
+ "character": "public/characters/stranger_courier.glb",
+ "clips": {
+  "walk": {
+   "src": "assets-src/mixamo/m_walk_hurried.fbx",
+   "style": {
+    "lean": 2
+   }
+  },
+  "stroll": {
+   "src": "assets-src/mixamo/m_walk_standard.fbx",
+   "style": {
+    "pace": 0.85,
+    "lean": 2
+   }
+  },
+  "jog": {
+   "src": "assets-src/mixamo/slow_run.fbx",
+   "style": {
+    "lean": 2
+   }
+  },
+  "idle": {
+   "self": "idle",
+   "loop": true
+  },
+  "reach": {
+   "self": "reach",
+   "loop": false
+  },
+  "react": {
+   "self": "react",
+   "loop": false
+  }
+ }
+}

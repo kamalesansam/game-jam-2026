@@ -1,0 +1,48 @@
+{
+ "character": "public/characters/stranger_cleaner.glb",
+ "clips": {
+  "walk": {
+   "src": "assets-src/rocketbox/anims/f_walk_neutral_01.fbx",
+   "style": {
+    "side": 2.6,
+    "lean": 4,
+    "head": 6,
+    "arm_swing": 0.7,
+    "cadence": 0.92,
+    "stride": 0.9
+   }
+  },
+  "stroll": {
+   "src": "assets-src/rocketbox/anims/f_walk_neutral_01.fbx",
+   "style": {
+    "side": 2.6,
+    "lean": 4,
+    "head": 6,
+    "arm_swing": 0.65,
+    "stride": 0.65,
+    "cadence": 0.72
+   }
+  },
+  "jog": {
+   "src": "assets-src/rocketbox/anims/f_run_slow_01.fbx",
+   "style": {
+    "side": 1.0,
+    "stride": 1.0,
+    "cadence": 1.0,
+    "lean": 2
+   }
+  },
+  "idle": {
+   "self": "idle",
+   "loop": true
+  },
+  "reach": {
+   "self": "reach",
+   "loop": false
+  },
+  "react": {
+   "self": "react",
+   "loop": false
+  }
+ }
+}
