@@ -231,6 +231,8 @@ export class Physics {
   }
 
   hold(b) { this.bodies.SetMotionType(b.id, J.EMotionType_Kinematic, J.EActivation_Activate); }
+  // asleep: it stays exactly where it is, whatever it overlaps, until something moving touches it
+  sleep(b) { if (!b.out) this.bodies.DeactivateBody(b.id); }
 
   speed(b) { const v = this.bodies.GetLinearVelocity(b.id); return Math.hypot(v.GetX(), v.GetY(), v.GetZ()); }
   velocity(b) { const v = this.bodies.GetLinearVelocity(b.id); return [v.GetX(), v.GetY(), v.GetZ()]; }

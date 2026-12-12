@@ -45,7 +45,8 @@ export async function buildKitchen(renderer, onProgress) {
   // Everything loose in the kitchen is a Jolt rigid body that can be knocked, pushed, taken and thrown
   // (src/engine/loose.js): its mass in kg, how it slides and bounces, what it sounds like when it hits something, and
   // how its model comes apart (the tea set into its pot, bowl, cups and saucers; the pots from their lids; the bottles
-  // and the two bins one by one). The power strip and the skillet stay where the chain needs them.
+  // and the two bins one by one). The power strip and the skillet stay where the chain needs them, and the fire
+  // extinguisher stays put: it is placed through the sink table's undershelf and legs.
   room.loose = {
     board: { mass: 1.4, friction: 0.5, sound: 'wood' },
     spoon: { mass: 0.06, friction: 0.5, sound: 'wood' },
@@ -55,17 +56,16 @@ export async function buildKitchen(renderer, onProgress) {
     wine: { mass: 5.2, split: 'nodes', friction: 0.45, sound: 'glass' },
     stock_pot_n: { mass: 3.2, split: 'parts', friction: 0.4, sound: 'metal' },
     kettle: { mass: 1.2, friction: 0.45, sound: 'metal' },
-    tea_set: { mass: 1.8, split: 'parts', friction: 0.5, sound: 'ceramic' },
-    pots_n: { mass: 6, split: 'parts', attach: 0.55, friction: 0.4, sound: 'metal' },
-    pots_e: { mass: 6, split: 'parts', attach: 0.55, friction: 0.4, sound: 'metal' },
+    tea_set: { mass: 1.8, split: 'parts', attach: 0.45, friction: 0.5, sound: 'ceramic' },   // the pot's lid stays on
+    pots_n: { mass: 6, split: 'parts', attach: 0.15, friction: 0.4, sound: 'metal' },
+    pots_e: { mass: 6, split: 'parts', attach: 0.15, friction: 0.4, sound: 'metal' },
     stock_pot: { mass: 3.2, split: 'parts', friction: 0.4, sound: 'metal' },
     stock_pot_b: { mass: 2.4, friction: 0.4, sound: 'metal' },
     enamel_pot: { mass: 2.2, split: 'parts', attach: 0.2, friction: 0.45, sound: 'metal' },
-    extinguisher: { mass: 6.5, friction: 0.5, sound: 'metal' },
     crate: { mass: 1.5, sound: 'plastic' },
     carton: { mass: 4, sound: 'card' },
     stool: { mass: 4.5, friction: 0.5, sound: 'metal' },
-    trash: { mass: 14, split: 'parts', attach: 0.5, sound: 'metal' },
+    trash: { mass: 14, split: 'parts', attach: 0.5, near: 0.01, sound: 'metal', rest: 'settle' },   // one bin is placed partly in the wall
   };
   // What they land on, where the room's blocks are not the real shape: a range is a cooktop and a back riser (one
   // block as tall as the riser held the pots in the air), and the steel shelves on the walls are real shelves.

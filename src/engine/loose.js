@@ -39,8 +39,9 @@ const box3 = (pts) => {
 // The pieces of o, each { parts: [{ mesh, tris }], pts }: tris are the mesh's triangles in this piece (null: all of
 // them), pts the piece's vertices in o's frame (its place and turn, without its scale), ready to be a body's shape.
 // split: 'whole' (one body), 'nodes' (one per node of the model: the bottles of a row), 'parts' (one per connected
-// lump of mesh, with handles, knobs and rivets kept on what they touch when no more than attach of its size).
-export function piecesOf(o, { split = 'whole', attach = 0.3 } = {}) {
+// lump of mesh, with handles, knobs and rivets kept on what they touch, within near metres, when no more than attach
+// of its size).
+export function piecesOf(o, { split = 'whole', attach = 0.3, near = 0.003 } = {}) {
   o.updateMatrixWorld(true);
   const p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), s0 = new THREE.Vector3();
   o.matrixWorld.decompose(p0, q0, s0);
@@ -63,18 +64,20 @@ export function piecesOf(o, { split = 'whole', attach = 0.3 } = {}) {
     return [...groups.values()].map((list) => ({ parts: list.map((x) => ({ mesh: x.m, tris: null })), pts: list.flatMap((x) => vertsOf(x)) }));
   }
   // connected lumps: vertices at the same place are one, across meshes (a pot is often two materials, two meshes)
+  const OFF = 1e5, W = 2 * OFF + 1;   // a place as one number: half-millimetre steps within 50 m of the origin
   const key = new Map(), where = [];
   const vid = meshes.map((x) => {
     const a = x.m.geometry.attributes.position, ids = new Int32Array(a.count);
     for (let i = 0; i < a.count; i++) {
       v.fromBufferAttribute(a, i).applyMatrix4(x.mat);
-      const k = `${Math.round(v.x * 2000)},${Math.round(v.y * 2000)},${Math.round(v.z * 2000)}`;
+      const k = (Math.round(v.x * 2000) + OFF) + (Math.round(v.y * 2000) + OFF) * W + (Math.round(v.z * 2000) + OFF) * W * W;
       let id = key.get(k); if (id === undefined) { id = where.length / 3; key.set(k, id); where.push(v.x, v.y, v.z); }
       ids[i] = id;
     }
     return ids;
   });
-  const parent = new Int32Array(where.length / 3).map((_, i) => i);
+  const nv = where.length / 3;
+  const parent = new Int32Array(nv).map((_, i) => i);
   const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
   const triList = (g) => { const idx = g.index; return (i) => (idx ? idx.getX(i) : i); };
   meshes.forEach((x, mi) => {
@@ -82,27 +85,77 @@ export function piecesOf(o, { split = 'whole', attach = 0.3 } = {}) {
     for (let i = 0; i < n; i += 3) { const a = find(ids[at(i)]); parent[find(ids[at(i + 1)])] = a; parent[find(ids[at(i + 2)])] = a; }
   });
   // lumps, with their boxes
-  const lumps = new Map();
-  for (let i = 0; i < parent.length; i++) {
-    const r = find(i); let L = lumps.get(r);
-    if (!L) { L = { roots: [r], b: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity] }; lumps.set(r, L); }
-    for (let k = 0; k < 3; k++) { L.b[k] = Math.min(L.b[k], where[i * 3 + k]); L.b[k + 3] = Math.max(L.b[k + 3], where[i * 3 + k]); }
+  const lumpAt = new Map(), list = [], lumpOf = new Int32Array(nv);
+  for (let i = 0; i < nv; i++) {
+    const r = find(i); let n = lumpAt.get(r);
+    if (n === undefined) { n = list.length; lumpAt.set(r, n); list.push({ roots: [r], b: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity] }); }
+    lumpOf[i] = n;
+    const b = list[n].b;
+    for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], where[i * 3 + k]); b[k + 3] = Math.max(b[k + 3], where[i * 3 + k]); }
   }
-  let list = [...lumps.values()];
-  const vol = (b) => Math.max(1e-9, (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]));
-  const gap = (a, b) => { let g = 0; for (let k = 0; k < 3; k++) g = Math.max(g, a[k] - b[k + 3], b[k] - a[k + 3]); return g; };
-  // the smallest lump that touches a bigger one goes onto it, if it is small enough beside it; again until none does
-  for (let merged = true; merged;) {
-    merged = false;
-    list.sort((a, b) => vol(a.b) - vol(b.b));
-    for (let i = 0; i < list.length && !merged; i++) {
-      let best = null, bestGap = 0.006;
-      for (let j = i + 1; j < list.length; j++) { const d = gap(list[i].b, list[j].b); if (d <= bestGap && vol(list[i].b) <= attach * vol(list[j].b)) { best = list[j]; bestGap = d; } }
-      if (best) { best.roots.push(...list[i].roots); for (let k = 0; k < 3; k++) { best.b[k] = Math.min(best.b[k], list[i].b[k]); best.b[k + 3] = Math.max(best.b[k + 3], list[i].b[k + 3]); } list.splice(i, 1); merged = true; }
+  // which lumps touch, and how much: lumps whose surfaces pass through neighbouring cells (near apart, 3 mm unless
+  // the model says) touch, once per pair of cells. The surfaces, not just their corners: a bin's side is one tall face
+  // with no corner where its handle meets it. Boxes are no guide either: a pan's long handle has a box that overlaps
+  // every pot beside it. A lump's size is how many cells its surface covers, so a long thin handle counts as small.
+  const C = near, CO = Math.ceil(6 / C), CW = 2 * CO + 1, cells = new Map(), area = new Float64Array(list.length);
+  const mark = (x, y, z, l) => {
+    const k = (Math.floor(x / C) + CO) + (Math.floor(y / C) + CO) * CW + (Math.floor(z / C) + CO) * CW * CW;
+    const c = cells.get(k);
+    if (!c) { cells.set(k, [l]); area[l]++; } else if (!c.includes(l)) { c.push(l); area[l]++; }
+  };
+  const W3 = where;
+  meshes.forEach((x, mi) => {
+    const g = x.m.geometry, at = triList(g), n = g.index ? g.index.count : g.attributes.position.count, ids = vid[mi];
+    for (let t = 0; t < n; t += 3) {
+      const a = ids[at(t)] * 3, b = ids[at(t + 1)] * 3, c = ids[at(t + 2)] * 3, l = lumpOf[a / 3];
+      const e = Math.max(Math.hypot(W3[a] - W3[b], W3[a + 1] - W3[b + 1], W3[a + 2] - W3[b + 2]), Math.hypot(W3[b] - W3[c], W3[b + 1] - W3[c + 1], W3[b + 2] - W3[c + 2]), Math.hypot(W3[c] - W3[a], W3[c + 1] - W3[a + 1], W3[c + 2] - W3[a + 2]));
+      const steps = Math.max(1, Math.min(64, Math.ceil(e / (2 * C))));   // samples 2 cells apart: neighbouring cells touch
+      for (let i = 0; i <= steps; i++) for (let j = 0; j <= steps - i; j++) {
+        const u = i / steps, w = j / steps, r = 1 - u - w;
+        mark(W3[a] * r + W3[b] * u + W3[c] * w, W3[a + 1] * r + W3[b + 1] * u + W3[c + 1] * w, W3[a + 2] * r + W3[b + 2] * u + W3[c + 2] * w, l);
+      }
+    }
+  });
+  const touch = list.map(() => new Map());
+  const meet = (a, b) => { touch[a].set(b, (touch[a].get(b) || 0) + 1); touch[b].set(a, (touch[b].get(a) || 0) + 1); };
+  const AHEAD = [];   // the 13 neighbouring cells on one side: each pair of cells is seen once
+  for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dz > 0 || (dz === 0 && (dy > 0 || (dy === 0 && dx > 0)))) AHEAD.push(dx + dy * CW + dz * CW * CW);
+  for (const [k, c] of cells) {
+    for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) meet(c[i], c[j]);
+    for (const d of AHEAD) {
+      const t = cells.get(k + d);
+      if (!t || (t.length === 1 && c.length === 1 && t[0] === c[0])) continue;
+      for (const a of c) for (const b of t) if (a !== b) meet(a, b);
     }
   }
-  const pieceOf = new Map(); list.forEach((L, n) => L.roots.forEach((r) => pieceOf.set(r, n)));
-  const pieces = list.map(() => ({ parts: [], pts: [] }));
+  // From the smallest up, each lump goes onto a bigger one: the one it touches most, if it is small enough beside it
+  // (a handle onto its pan, a rivet onto its lid); else one it sits mostly inside (a pot's inner skin, a label); else,
+  // for a bit under 3 cm that touches nothing, the nearest.
+  const boss = list.map((_, i) => i);
+  const top = (i) => { while (boss[i] !== i) i = boss[i]; return i; };
+  const order = list.map((_, i) => i).sort((a, b) => area[a] - area[b]);
+  const vol = (b) => Math.max(1e-12, (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]));
+  const inside = (a, b) => { let v = 1; for (let k = 0; k < 3; k++) v *= Math.max(0, Math.min(a[k + 3], b[k + 3]) - Math.max(a[k], b[k])); return v / vol(a); };
+  const gap = (a, b) => { let g = 0; for (let k = 0; k < 3; k++) g = Math.max(g, a[k] - b[k + 3], b[k] - a[k + 3]); return g; };
+  for (const i of order) {
+    let best = -1, most = 0;
+    for (const [j, n] of touch[i]) { const r = top(j); if (r !== i && area[i] <= attach * area[r] && n > most) { best = r; most = n; } }
+    const b = list[i].b;
+    if (best < 0) {
+      let deep = 0.6;
+      for (let j = 0; j < list.length; j++) { if (top(j) !== j || j === i || area[j] <= area[i]) continue; const f = inside(b, list[j].b); if (f > deep) { deep = f; best = j; } }
+    }
+    if (best < 0 && Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) < 0.03) {
+      let d0 = Infinity;
+      for (let j = 0; j < list.length; j++) { if (top(j) !== j || j === i || area[j] <= area[i]) continue; const d = gap(b, list[j].b); if (d < d0) { d0 = d; best = j; } }
+    }
+    if (best >= 0) boss[i] = best;
+  }
+  const groups = new Map();
+  list.forEach((L, i) => { const r = top(i); if (!groups.has(r)) groups.set(r, { roots: [] }); groups.get(r).roots.push(...L.roots); });
+  const merged = [...groups.values()];
+  const pieceOf = new Map(); merged.forEach((L, n) => L.roots.forEach((r) => pieceOf.set(r, n)));
+  const pieces = merged.map(() => ({ parts: [], pts: [] }));
   meshes.forEach((x, mi) => {
     const g = x.m.geometry, at = triList(g), n = g.index ? g.index.count : g.attributes.position.count, ids = vid[mi];
     const per = new Map();
@@ -114,20 +167,23 @@ export function piecesOf(o, { split = 'whole', attach = 0.3 } = {}) {
   return pieces;
 }
 
-// objects: { name: { o, mass, friction, restitution, split, attach, sound, glass } }. mass is the whole object's, shared
-// among its pieces by their size. sound: what it sounds like when it hits something ('metal', 'wood', 'glass',
+// objects: { name: { o, mass, friction, restitution, split, attach, sound, glass, rest } }. mass is the whole object's,
+// shared among its pieces by their size. sound: what it sounds like when it hits something ('metal', 'wood', 'glass',
 // 'ceramic', 'plastic', 'card'). glass: { breakAt } breaks it when it meets something at breakAt m/s or more.
+// Everything rests where the room placed it, asleep, until something moving touches it: hulls are fuller than the
+// models (a cup's hull fills its saucer's dish), so settling them first would tip cups and lids. rest: 'settle' lets
+// one thing settle first instead, for a model placed partly inside a wall.
 // Returns { items, step(), reset(), settle(), spawn() }: step copies the bodies onto the models after each physics step.
 export function makeLoose(physics, objects) {
   const items = [];
   const p = new THREE.Vector3(), q = new THREE.Quaternion(), tmp = new THREE.Vector3(), qi = new THREE.Quaternion();
   for (const [name, spec] of Object.entries(objects)) {
-    const { o, mass = 3, friction = 0.6, restitution = 0.15, split = 'whole', attach, sound = null, glass = null } = spec;
+    const { o, mass = 3, friction = 0.6, restitution = 0.15, split = 'whole', attach, near, sound = null, glass = null, rest = 'placed' } = spec;
     if (!o) continue;
     o.updateMatrixWorld(true);
     const p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), s0 = new THREE.Vector3();
     o.matrixWorld.decompose(p0, q0, s0);
-    const pieces = piecesOf(o, { split, attach }).filter((pc) => pc.pts.length >= 12);
+    const pieces = piecesOf(o, { split, attach, near }).filter((pc) => pc.pts.length >= 12);
     const area = (b) => 2 * ((b[3] - b[0]) * (b[4] - b[1]) + (b[4] - b[1]) * (b[5] - b[2]) + (b[3] - b[0]) * (b[5] - b[2]));
     const boxes = pieces.map((pc) => box3(pc.pts)), total = boxes.reduce((t, b) => t + area(b), 0);
     pieces.forEach((pc, n) => {
@@ -152,7 +208,7 @@ export function makeLoose(physics, objects) {
       }
       const body = physics.addBody(half, p0.toArray(), [q0.x, q0.y, q0.z, q0.w],
         { mass: mass * area(b) / total, friction, restitution, damping: 0.3, spin: 0.4, points: extremes(pc.pts), name: pieces.length > 1 ? `${name}:${n}` : name });
-      items.push({ name, piece: n, o, view, body, sound, glass, p0: p0.clone(), q0: q0.clone(), s: s0.x, rest: { p: p0.clone(), q: q0.clone() }, broken: false, temp: false });
+      items.push({ name, piece: n, o, view, body, sound, glass, settles: rest === 'settle', p0: p0.clone(), q0: q0.clone(), s: s0.x, rest: { p: p0.clone(), q: q0.clone() }, broken: false, temp: false });
     });
     // what is left of the model once its meshes went to its pieces
     if (pieces.length > 1) for (const pc of pieces) for (const { mesh, tris } of pc.parts) if (tris && mesh.parent) mesh.parent.remove(mesh);
@@ -200,20 +256,26 @@ export function makeLoose(physics, objects) {
       }
       impacts.length = 0;
     },
-    // let everything come to rest on what it stands on, before anyone sees it: that rest is where a restart puts it
+    // before anyone sees it: the things that settle come to rest on what holds them, then everything goes back to
+    // where it rests and to sleep there. A restart puts it all back the same way.
     settle(steps = 90) {
-      for (let i = 0; i < steps; i++) physics.step(1 / 60);
-      for (const it of items) { physics.pose(it.body, p, q); it.rest.p.copy(p); it.rest.q.copy(q); show(it); }
+      if (items.some((it) => it.settles)) for (let i = 0; i < steps; i++) physics.step(1 / 60);
+      for (const it of items) {
+        if (it.settles) { physics.pose(it.body, p, q); it.rest.p.copy(p); it.rest.q.copy(q); }
+        physics.put(it.body, it.rest.p, it.rest.q); physics.sleep(it.body);
+        p.copy(it.rest.p); q.copy(it.rest.q); show(it);
+      }
     },
     reset() {
       for (let i = items.length - 1; i >= 0; i--) {
         const it = items[i];
         if (it.temp) { physics.remove(it.body); it.view.removeFromParent(); items.splice(i, 1); continue; }
         if (it.broken) { it.broken = false; physics.unpark(it.body); it.view.visible = true; }
-        physics.put(it.body, it.rest.p, it.rest.q);
+        physics.put(it.body, it.rest.p, it.rest.q); physics.sleep(it.body);
         p.copy(it.rest.p); q.copy(it.rest.q); show(it);
       }
       for (const f of api.cleanups.splice(0)) f();
+      api.splashes.length = 0;
     },
     cleanups: [],
     // new pieces (a broken glass): each { mesh (in the frame p, q), points, mass, sound } at pose p, q moving at vel, spin
