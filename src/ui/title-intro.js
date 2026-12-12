@@ -13,6 +13,8 @@
 // loads this file. The leads are fetched and their shaders compiled during the loading screen. It plays once per browser session
 // (sessionStorage bat.titleIntro), never on a level page or with ?noboot / ?nointro, and Esc, Enter, Space or a
 // click skips it (the first click only turns the sound on if the browser held it back).
+// As it lets go of the screen it starts the lobby's music (src/engine/music.js); on a visit with no intro the lobby's
+// music starts at once. Its own score and effects follow the game's volume settings and the music switch.
 // The leads are the game's own models (public/characters/sam.glb, tanu.glb) with their walk and idle clips; the
 // high five is posed over the clips here with a two-bone reach, in world terms, so it holds for any Bip01 skeleton.
 // Sounds: public/sfx/intro_slap.ogg and intro_hit.ogg (Kenney Impact Sounds, CC0), see CREDITS.md.
@@ -26,6 +28,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Natural, keepBind } from '../engine/natural.js';
 import { HairSway } from '../engine/hairsway.js';
+import { music as score } from '../engine/music.js';
 import { TITLE_PATH } from './title-intro-path.js';
 import './title-intro.css';
 
@@ -53,7 +56,10 @@ const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const span = (t, a, b) => clamp01((t - a) / (b - a));
 
-if (wanted()) start();
+// the lobby's own music. index.html is also the kitchen's page (?level=2 and the check flags): no lobby there.
+const LOBBY = !debug && !['level', 'noboot', 'nofilm', 'view', 'stats', 'still'].some((k) => q.has(k));
+
+if (wanted()) start(); else if (LOBBY) score.play('lobby');
 
 function start() {
   try { sessionStorage.setItem('bat.titleIntro', '1'); } catch { /* storage off */ }
@@ -91,7 +97,8 @@ function start() {
       <g class="ti-zoom"><path class="ti-edge" d="${TITLE_PATH}" /></g>
       <text class="ti-tag" x="800" y="385">EVERY DISASTER STARTS SMALL</text>
     </svg>
-    <p class="ti-skip" aria-hidden="true"><span class="ti-key">Esc</span> Skip</p>`;
+    <p class="ti-skip" aria-hidden="true"><span class="ti-key">Esc</span> Skip</p>
+    <p class="ti-sound" aria-hidden="true">Click for sound</p>`;
   root.hidden = true;
   document.body.append(root);
   window.__titleIntroOn = true;   // the live lobby (src/ui/lobby3d.js) skips drawing while this is up, so the two don't share the graphics card
@@ -108,29 +115,47 @@ function start() {
   // ------------------------------------------------------------------ sound
   let ctx = null; const bufs = {};
   try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* no audio */ }
-  const vol = (() => { try { const v = (JSON.parse(localStorage.getItem('bat.settings')) || {}).volume; return v == null ? 0.8 : Number(v) > 1 ? Number(v) / 100 : Number(v); } catch { return 0.8; } })();
+  // how loud: mix.fx for the slap and the thumps, mix.score for the music. levels() below sets both from the Settings
+  // screen's Volume and Effects and from the music's own volume and switch (src/engine/music.js).
+  const mix = { fx: 0.8, score: 0.56 };
   if (ctx) for (const n of ['intro_slap', 'intro_hit']) {
     fetch(`/sfx/${n}.ogg`).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).then((b) => { bufs[n] = b; }).catch(() => {});
   }
   function play(n, gain = 1, rate = 1) {
     if (!ctx || ctx.state !== 'running' || !bufs[n]) return;
     const s = ctx.createBufferSource(); s.buffer = bufs[n]; s.playbackRate.value = rate;
-    const g = ctx.createGain(); g.gain.value = gain * vol; s.connect(g).connect(ctx.destination); s.start();
+    const g = ctx.createGain(); g.gain.value = gain * mix.fx; s.connect(g).connect(ctx.destination); s.start();
   }
   // the score: a cut of "Volatile Reaction" (Kevin MacLeod, CC BY 4.0) whose full entry lands on the high five.
   // It follows the intro's own clock: if sound is only unlocked part way, it joins at the right bar.
   const MUSIC_HIT = 11.1;   // seconds into the cut where the orchestra comes in (= the reel's 8.0 s + T.hit)
-  let music = null, musicGain = null;
+  let music = null, musicGain = null, musicFading = false;
+  function levels(s) {
+    if (!s) { try { s = window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null'); } catch { s = null; } }
+    const pct = (v, d) => (Number.isFinite(v) ? clamp01(v / 100) : d);
+    const master = pct(s && s.master, 0.8);
+    mix.fx = master * pct(s && s.effects, 0.8) * 1.25;
+    mix.score = score.enabled() ? 0.7 * master * score.volume() / 0.6 : 0;
+    if (musicGain && !musicFading) {
+      const g = musicGain.gain, now = ctx.currentTime;
+      if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(now); else g.cancelScheduledValues(now);
+      g.setTargetAtTime(Math.max(0.0001, mix.score), now, 0.08);
+    }
+  }
+  const onSettings = (e) => levels(e.detail);
+  levels(); addEventListener('bat:settings', onSettings);
+  const scoreOff = score.onChange(() => levels());
   if (ctx) fetch('/sfx/intro_music.ogg').then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).then((b) => { bufs.music = b; }).catch(() => {});
   function musicAt(sec) {   // sec: where the intro is now, in seconds from its first frame
     if (music || !ctx || ctx.state !== 'running' || !bufs.music || sec >= bufs.music.duration - 1) return;
     music = ctx.createBufferSource(); music.buffer = bufs.music;
     musicGain = ctx.createGain(); musicGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    musicGain.gain.exponentialRampToValueAtTime(0.7 * vol, ctx.currentTime + (sec < 0.3 ? 0.05 : 0.4));
+    musicGain.gain.exponentialRampToValueAtTime(Math.max(0.0001, mix.score), ctx.currentTime + (sec < 0.3 ? 0.05 : 0.4));
     music.connect(musicGain).connect(ctx.destination); music.start(0, Math.max(0, sec));
   }
   function musicOut(secs) {
     if (!music) return;
+    musicFading = true;
     try { musicGain.gain.cancelScheduledValues(ctx.currentTime); musicGain.gain.setValueAtTime(Math.max(0.0001, musicGain.gain.value), ctx.currentTime);
       musicGain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + secs); music.stop(ctx.currentTime + secs + 0.05); } catch { /* already stopped */ }
   }
@@ -141,7 +166,7 @@ function start() {
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     const s = ctx.createBufferSource(); s.buffer = b;
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(90, ctx.currentTime); f.frequency.exponentialRampToValueAtTime(900, ctx.currentTime + 3.0);
-    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.22 * vol, ctx.currentTime + 2.9); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 3.2);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.22 * mix.fx, ctx.currentTime + 2.9); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 3.2);
     s.connect(f).connect(g).connect(ctx.destination); s.start();
   }
 
@@ -528,7 +553,9 @@ function start() {
     window.__titleIntroOn = false;
     cancelAnimationFrame(raf);
     removeEventListener('keydown', onKey, true); removeEventListener('pointerdown', onPointer, true);
+    removeEventListener('bat:settings', onSettings); scoreOff();
     root.classList.add('gone'); musicOut(t >= T.end ? 1.6 : 0.5);
+    if (LOBBY) score.play('lobby');   // the lobby's music comes in under the intro's last bars
     setTimeout(() => {
       root.remove(); composer.dispose?.(); renderer.dispose(); mirror.dispose?.(); pmrem.dispose();
       leads.forEach((L) => L.mixer.stopAllAction());
@@ -551,6 +578,10 @@ function start() {
   }
   addEventListener('keydown', onKey, true); addEventListener('pointerdown', onPointer, true);
   if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+  // Chrome holds sound back until the page has had a click: say so, quietly, for as long as that is the case
+  const soundEl = root.querySelector('.ti-sound');
+  const soundHint = () => soundEl.classList.toggle('on', !!ctx && ctx.state !== 'running' && !ended);
+  if (ctx) { ctx.addEventListener('statechange', soundHint); setTimeout(soundHint, 900); }
 
   const api = {
     // tests: ?introdebug holds the clock; __titleIntro.at(seconds) steps to that time and draws one frame

@@ -82,4 +82,12 @@
   display: flex; align-items: center; gap: 0.6rem; opacity: 0; animation: ti-tag 600ms ease 1.2s forwards;
 }
 #title-intro .ti-key { border: 1px solid #5a5e66; padding: 2px 7px; letter-spacing: 0.06em; color: #c9ccd2; }
+/* shown while the browser is still holding the sound back (no click on the page yet) */
+#title-intro .ti-sound {
+  position: absolute; left: clamp(16px, 4vw, 48px); bottom: calc(7svh + 14px); margin: 0;
+  font-size: 0.8rem; letter-spacing: 0.18em; text-transform: uppercase; color: #8d929b;
+  opacity: 0; transition: opacity 300ms ease; pointer-events: none;
+}
+#title-intro .ti-sound.on { opacity: 1; }
+#title-intro.reveal .ti-sound { opacity: 0; }
 #title-intro[hidden] { display: none; }

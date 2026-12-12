@@ -92,13 +92,23 @@ Marble016, Marble023.
 |---|---|---|---|
 | unifraktur-cook-700.woff2 (gothic titles: the title intro and the ending) | UnifrakturCook Bold, via github.com/google/fonts (ofl/unifrakturcook), converted to WOFF2 | j. 'mach' wust, Peter Wiegel | SIL Open Font License 1.1 (public/fonts/unifraktur-cook-OFL.txt) |
 
-## Music (public/sfx)
+## Music (public/sfx, public/music)
 
-| File | Piece and source | Composer | Licence |
+Every piece is by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). Each was shortened, faded in and out and levelled for the game; nothing else was changed. The files came from two GitHub mirrors of the composer's catalogue: github.com/Sayshal/minstrel-packs-music-01 (assets/audio) and, for "Evening", github.com/xErik444x/dnd-music (audio). The player is src/engine/music.js.
+
+| File | Where it plays | Piece | The composer's page for the piece |
 |---|---|---|---|
-| intro_music.ogg (the title intro's score: a 23 second cut, faded in and out, level evened) | "Volatile Reaction", from the composer's catalogue at incompetech.com (file taken from github.com/Sayshal/minstrel-packs-music-01, assets/audio/volatile-reaction.ogg) | Kevin MacLeod | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) |
+| public/sfx/intro_music.ogg | Title intro (a 23 second cut) | "Volatile Reaction" | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400039 |
+| public/music/ghost-story.ogg | Lobby | "Ghost Story" | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300034 |
+| public/music/the-descent.ogg | Vision before chapter 1 (skywalk) | "The Descent" | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200094 |
+| public/music/lightless-dawn.ogg | Vision before chapter 2 (kitchen) | "Lightless Dawn" | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100655 |
+| public/music/anguish.ogg | Vision before chapter 3 (gym) | "Anguish" | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400047 |
+| public/music/return-of-lazarus.ogg | Vision before chapter 4 (car park) | "Return of Lazarus" | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200090 |
+| public/music/long-note-two.ogg | Vision before chapter 5 (studio) | "Long Note Two" | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100420 |
+| public/music/interloper.ogg | All five chapters, while playing | "Interloper" | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100401 |
+| public/music/evening.ogg | Ending | "Evening" | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2300002 |
 
-Credit line for the music: "Volatile Reaction" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). Shortened and faded for the game.
+Credit line for the music: Music by Kevin MacLeod (incompetech.com): "Volatile Reaction", "Ghost Story", "The Descent", "Lightless Dawn", "Anguish", "Return of Lazarus", "Long Note Two", "Interloper" and "Evening". Licensed under Creative Commons: By Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). Shortened and faded for the game.
 
 ## AI disclosure
 
