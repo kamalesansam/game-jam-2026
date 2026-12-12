@@ -137,7 +137,7 @@ The `reach` and `jump` clips are keyed by hand in `tools/blender/export_characte
 |---|---|---|---|
 | drip1-4, toaster, tray, slide, crash1, crash2, peg, early | Kenney "Foley Sounds" and "Impact Sounds" (via github.com/series-ai/jam-ready-assets) | Kenney (kenney.nl) | CC0 1.0 |
 | intro_slap, intro_hit (the title intro's high five and title hit) | Kenney "Impact Sounds" impactPunch_medium_000 and impactPunch_heavy_000 (file identical to the Kenney release) | Kenney (kenney.nl) | CC0 1.0 |
-| bang, pans1, pans2, locked, cut, box, steam, creak, freeze, coin, valve, switch_on, rain_loop, room_loop, fridge_loop | Oculus Audio Pack 1 (via github.com/facebookincubator/meta-open-sound) | Oculus VR, LLC | CC BY 4.0 |
+| bang, pans1, pans2, locked, cut, box, steam, creak, freeze, coin, valve, switch_on, rain_loop, room_loop, fridge_loop, step_walk1-5, step_run1-5, step_land1-2 (footsteps: a shoe on a wooden floor, walking, running and landing) | Oculus Audio Pack 1 (via github.com/facebookincubator/meta-open-sound) | Oculus VR, LLC | CC BY 4.0 |
 | group_laugh1, group_laugh2 (the laughter in the ending) | "small group laugh 2.flac" and "small group laugh 6.flac" on Freesound (freesound.org/people/Corsica_S/sounds/30039/ and /30043/): about twenty people laughing during a presentation. Taken as the 5-second clips 1-30039-A-26.wav and 1-30043-A-26.wav of the ESC-50 dataset (github.com/karolpiczak/ESC-50) | tim.kahn (Corsica_S on Freesound) | CC BY 4.0 |
 
 Credit line for the Oculus files: "Oculus Audio Pack 01" by Oculus VR, LLC (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under CC BY 4.0. Files renamed for the game.

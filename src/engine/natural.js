@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Footsteps } from './footsteps.js';
 
 // Small corrections laid over the clips so a lead reads as a person and not a mannequin.
 // The leads' clips (rebuilt 12 Dec by tools/blender/export_character.py and tools/avatar/lead_clips.mjs) are the
@@ -9,6 +10,7 @@ import * as THREE from 'three';
 //  - lays the fingers in a relaxed half-curl, each joint a little more than the one before
 //  - and only if asked for (`arms: 1`, for a model whose clips hold the arms stiff): hangs the upper arm under the
 //    shoulder, swings it against the leg on the same side and bends the elbow softly
+// It also listens for the feet coming down and plays a footstep for each (src/engine/footsteps.js).
 // It works in world terms (bone directions), not in one rig's local axes, so it holds for any Bip01 skeleton.
 // The leads' faces are skinned to the head bone only, so there are no lids or eyes to move here.
 
@@ -34,6 +36,7 @@ export class Natural {
     const g = (n) => B[`Bip01_${n}`];
     this.ok = !!(g('L_UpperArm') && g('R_UpperArm'));
     this.opts = { arms, wrists, hands, curl };
+    this.steps = new Footsteps(model);   // a recorded footstep each time a foot comes down (src/engine/footsteps.js)
     this.side = ['L', 'R'].map((s) => ({
       s, upper: g(`${s}_UpperArm`), thigh: g(`${s}_Thigh`), calf: g(`${s}_Calf`), fore: g(`${s}_Forearm`), hand: g(`${s}_Hand`),
       fingers: [0, 1, 2, 3, 4].map((f) => [g(`${s}_Finger${f}`), g(`${s}_Finger${f}1`), g(`${s}_Finger${f}2`)].filter(Boolean)),
@@ -44,6 +47,7 @@ export class Natural {
   // wrists back. The fingers stay relaxed throughout: no clip poses them.
   update(active = 1) {
     this.model.updateMatrixWorld(true);
+    this.steps.update(active);
     if (!this.ok) return;
     const root = this.model.getWorldQuaternion(new THREE.Quaternion());
     const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(root);
