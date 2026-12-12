@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { Actor } from '../engine/actor.js';
 import { loadPerson } from '../engine/people.js';
 import { makeHud } from '../missions/hud.js';
+import { makeSaveBeat } from '../ui/savebeat.js';
+import { mark } from '../ui/tally.js';
 import { sound } from '../engine/sound.js';
 import { music } from '../engine/music.js';
 import { makeDeathCard, portraitOf } from '../ui/deathcard.js';
@@ -54,6 +56,7 @@ const V = (a) => new THREE.Vector3().fromArray(a);
 
 export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) {
   const d = room.data, hud = makeHud(camera), card = makeDeathCard();
+  const beat = makeSaveBeat({ play, camera });   // the save moment (src/ui/savebeat.js): here it follows the span going down
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
   const st = { phase: 'off', t: 0, paused: false, calm: false, log: [], dead: {}, doom: null, hold: null, jammed: false,
     doorK: 0, through: {}, said: null, slow: 1, sent: false, timeScale: 1, shot: null, winT: 0, west: {}, before: 0 };
@@ -142,6 +145,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const escort = makeEscort({
     people: [...strangers.map((s) => ({ a: s.a, name: s.name, home: (t, out) => strangerAt(s, t, out) })), { a: kid, name: 'The boy', home: (t, out) => kidAt(t, out) }],
     player, partner, x0, doorX, prompts, tip: (text) => hud.tip(text, 2.5),
+    // spoken, and on two laptops the host sends the same lines to the guest (room 'say' below)
+    say: (l) => {
+      story.talk.say(l, { interrupt: true });
+      if (together() && coop.host) coop.room.send('say', { l: l.map(([a, t, o]) => [a.id, t, o?.name || null]) });
+    },
   });
   const nameOf = (a) => (a.id === 'tanu' ? 'Tanu' : a.id === 'sam' ? 'Sam' : escort.people.find((q) => q.a === a)?.name || '');
   const portraits = new Map();
@@ -229,7 +237,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // ------------------------------------------------------------ hazards: does this piece reach someone standing at (x, z) at time t?
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   // what the leads say, and the opening's captions (teammate t4nu's voices and lines: src/story)
-  const story = makeSkywalkTalk({ camera, st, T, player, partner });
+  const story = makeSkywalkTalk({ camera, st, T, player, partner, seerIsMe: () => leads() });
 
   // ------------------------------------------------------------ two laptops (src/net/room.js)
   // As in the kitchen: the host runs the level (phase, chain clock, the door, who is through, who is doomed); the guest
@@ -246,6 +254,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       room.on('key', (k) => coop.keys.add(k));
       // the guest asked someone to come with them, or everyone with them to wait: the host does it, as the guest's lead
       room.on('lead', (m) => { if (coop.host && !coop.solo && escort.people[m.i]) escort.lead(escort.people[m.i], partner); });
+      room.on('say', (m) => { if (!coop.host && Array.isArray(m.l)) story.talk.say(m.l.map(([id, t, n]) => [actorById(id), t, n ? { name: n } : {}]), { interrupt: true }); });
       room.on('stay', () => { if (coop.host && !coop.solo) escort.stay(partner); });
       // the host went on: by the lift to the floor it picked (src/levels/skywalk-lobby.js), or straight to the kitchen
       room.on('next', (m) => { if (!coop.host) location.assign((m && pageOf(m.floor, { code: coop.code, role: coop.role, lead: player.id })) || kitchenPage()); });
@@ -647,6 +656,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   function enter(phase) {
     const prev = st.phase;
     st.phase = phase; say('enter');
+    if (phase !== 'done') { beat.stop(); if (prev === 'done') hud.tip('', 0.01); }   // (the reward, the tally and the "Press Enter" line go with it)
     sound.hush('span', phase === 'premo' || phase === 'live' || phase === 'won');   // no rain over the span coming down
     if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
     if (phase === 'title') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; camera.position.set(-6.4, 1.5, 0.6); camera.lookAt(4.6, 1.25, 0); hud.card(TEXT.card1, TEXT.card2); white.style.opacity = '0'; }
@@ -668,7 +678,12 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (phase === 'wait') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; camera.position.set(-6.4, 1.5, 0.6); camera.lookAt(4.6, 1.25, 0); hud.card(TEXT.wait, TEXT.waitSmall); }
     if (phase === 'won') { sound.play('saved'); st.winT = 0; st.said = null; hud.tip('', 0.01); hud.unlabel('release'); }
     if (phase === 'done') {
-      hud.result(together() ? TEXT.coopWin : TEXT.win, together() ? (coop.host ? TEXT.coopWinHost : TEXT.coopWinGuest) : TEXT.winSmall);
+      // the span has gone, seen from the doorway (that is this level's "what would have been"): then your lead's
+      // thread card, and the first two faces of the tally light up
+      const big = together() ? TEXT.coopWin : TEXT.win, small = together() ? (coop.host ? TEXT.coopWinHost : TEXT.coopWinGuest) : TEXT.winSmall;
+      mark(partner.id, '11:11 PM');
+      beat.run({ id: player.id, name: player.id === 'tanu' ? 'Tanu' : 'Sam', time: '11:11 PM', line: big.replace(/\.$/, ''),
+        praise: { kicker: together() ? 'You both made it' : 'You made it', hero: 'Off the glass' }, after: () => { if (st.phase === 'done') hud.tip(small, 3600); } });   // the reward has said it: only the one instruction stays
       // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
       try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const done = Array.isArray(v) ? v : []; if (!done.includes(1)) localStorage.setItem('bat.saved', JSON.stringify([...done, 1])); } catch { /* storage off: the menu keeps level 2 shut */ }
     }
@@ -809,7 +824,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       if (leads() && st.winT > 1.2 && st.t > T.end + 1.2) enter('done');
       return;
     }
-    if (st.phase === 'done') { stepThrough(dt); if (leads() && hit('KeyR')) enter('before'); else if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR'); }
+    if (st.phase === 'done') { beat.step(dt); stepThrough(dt); if (leads() && hit('KeyR')) enter('before'); else if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR'); }
   }
 
   function stepPremo(dt, input) {
@@ -905,7 +920,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
 
   const level = {
-    st, T, hud, card, pose, fall, player, partner, four, strangers, hazards, send, kill, story, kitchenPage, escort, prompts, kid, HELD, BEFORE, get coop() { return coop; },
+    st, T, hud, card, beat, pose, fall, player, partner, four, strangers, hazards, send, kill, story, kitchenPage, escort, prompts, kid, HELD, BEFORE, get coop() { return coop; },
     // after the escape, Enter goes on to the kitchen: in co-op the host takes both laptops there
     next() { if (together() && !coop.host) return; if (together()) coop.room.send('next'); setTimeout(() => location.assign(kitchenPage()), together() ? 250 : 0); },
     get timeScale() { return st.timeScale; },

@@ -106,7 +106,8 @@ window.addEventListener('keydown', (e) => {
     if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && walking()) { const on = !(level.st.paused || level.st.menu); level.pause(on); if (!on) play.input.lock(); }
     else if (level.st.paused && (e.key === 'r' || e.key === 'R')) { level.restart(); play.input.lock(); }
     // after the escape: on foot through the lobby to the lift (the leads who went west go straight on to level 2), or back to the menu
-    else if (level.st.phase === 'done' && e.key === 'Enter') { if (way.begin()) play.input.lock(); else level.next(); }
+    // (while the thread card is up, Enter skips the card instead; walking on clears the reward and the tally: the level's enter() stops the beat)
+    else if (level.st.phase === 'done' && e.key === 'Enter') { if (!level.beat.active) { if (way.begin()) play.input.lock(); else level.next(); } }
     else if ((level.st.paused || level.st.menu || level.st.phase === 'done') && (e.key === 'm' || e.key === 'M')) location.assign('/');
     return;
   }
