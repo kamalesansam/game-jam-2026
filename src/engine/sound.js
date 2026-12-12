@@ -9,6 +9,7 @@ const FILES = { glass_crack: 'freeze', bolt_shear: 'bang', arc_1: 'spark', arc_2
   metal_tear: 'slide', groan: 'slide', collapse: 'bang', tray_crash: 'tray', scrape: 'slide', pipe_burst: 'steam', peg_snap: 'peg' };
 const GAIN = { collapse: 1.0, bolt_shear: 0.9, brace_hit: 0.9, rib_hit: 0.9, pipe_burst: 0.7, tray_crash: 0.7, metal_tear: 0.7, groan: 0.7, glass_crack: 0.6, strip_land: 0.6, arc_1: 0.5, arc_2: 0.5, scrape: 0.45, peg_snap: 0.6 };
 const samples = {};
+const ALIAS = {};   // a sound whose recording has another file name (sound.add)
 // Footsteps: single recorded steps for each kind of floor (public/sfx/step_<kind><n>.mp3, tools/sfx/footsteps.py),
 // how many of each there are, and the level that sets them evenly loud. woodrun is the wood set's own running steps.
 const STEPS = { wood: [5, 1.0], woodrun: [5, 0.9], concrete: [5, 0.8], tile: [5, 0.8], metal: [5, 1.15], rubber: [5, 0.8], stone: [6, 1.0] };
@@ -31,7 +32,7 @@ function loadSamples() {
   for (const name of Object.keys(FILES)) {
     if (name in samples) continue;
     samples[name] = null;
-    fetch(`/sfx/${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)))
+    fetch(`/sfx/${ALIAS[name] || name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)))
       .then((buf) => { samples[name] = buf; }).catch(() => { /* the built sound stands in */ });
   }
 }
@@ -120,6 +121,7 @@ export const sound = {
   // call from a key press or click: browsers only start audio after one
   unlock() { const c = ensure(); if (c && c.state === 'suspended') c.resume(); },
   play(name) {
+    if (sound.onPlay) sound.onPlay(name);   // the game feel hears every cue, heard or not (src/engine/juice.js)
     if (!ctx || ctx.state !== 'running') return;
     if (samples[name]) return sample(name);
     const built = SOUNDS[name] || SOUNDS[FILES[name]];
@@ -138,6 +140,19 @@ export const sound = {
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = bufs[i]; src.playbackRate.value = (run ? 1.04 : 0.96) + Math.random() * 0.08;
     g.gain.value = gain * (STEPS[set] ? STEPS[set][1] : 1); src.connect(g).connect(master); src.start();
+  },
+  // a recording added from outside this file: public/sfx/<file>.mp3 under `name`. With a `built` name, that built sound
+  // stands in until the file has loaded; with none, nothing plays until it has.
+  add(name, { gain = 0.7, file = name, built = null } = {}) {
+    if (name in FILES && !ALIAS[name] && file === name) return;
+    FILES[name] = built; GAIN[name] = gain; if (file !== name) ALIAS[name] = file;
+    delete samples[name]; if (ctx) loadSamples();
+  },
+  // one recording, at a level and a speed of the caller's choosing (a heartbeat that quickens, a whoosh slowed down)
+  shot(name, { gain = 1, rate = 1 } = {}) {
+    if (!ctx || ctx.state !== 'running' || !samples[name]) return;
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = samples[name]; src.playbackRate.value = rate; g.gain.value = (GAIN[name] ?? 0.7) * gain; src.connect(g).connect(master); src.start();
   },
   hit(kind, k) { if (!ctx || ctx.state !== 'running' || !HIT[kind] || k < 0.02) return; HIT[kind](Math.min(1, k), Math.random()); },
   // a steady layer that fades in and out: rain on the glass, the room's hum, the thread

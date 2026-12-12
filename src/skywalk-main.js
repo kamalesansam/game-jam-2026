@@ -7,6 +7,8 @@ import { makeSkywalkLevel } from './levels/skywalk1.js';
 import { sound } from './engine/sound.js';
 import { preloadPeople, lightPeople } from './engine/people.js';
 import { levelBoot } from './ui/level-boot.js';
+import { juice } from './engine/juice.js';
+import { skywalkJuice } from './levels/skywalk-juice.js';
 
 // Only the ten people on the skywalk, fetched side by side from the first moment, behind the loading screen.
 levelBoot('the skywalk');
@@ -45,6 +47,7 @@ if (room.look.fog) { scene.fog.color.setRGB(...room.look.fog.color); scene.fog.d
 scene.add(room.group);
 
 const post = makePost(renderer, scene, camera, room.look.post || {});
+juice.attach({ camera, post, scene });   // the game feel: shake, hit-stop, heartbeat, dust (src/engine/juice.js)
 // the people on the skywalk: a soft fill from the camera's side and a little from overhead, on them alone, so a lead in
 // dark clothes reads against the lit landing and the walls keep their own light. Cool under the span's lamp rows,
 // warm on the landings, where what reaches a person has come off warm-lit concrete.
@@ -78,6 +81,7 @@ loadStep(loadTotal - 3, 'Waking the people');
 const play = await makePlay({ canvas, camera, room, scene });
 loadStep(loadTotal - 2, 'Setting the chain');
 const level = await makeSkywalkLevel({ room, play, scene, camera, renderer });
+const feel = skywalkJuice(level);
 loadStep(loadTotal - 1, 'Almost there');
 
 function begin() {
@@ -113,7 +117,7 @@ function applySettings(v) {
   v = { master: 80, effects: 80, sensitivity: 50, reducedMotion: false, ...(v || {}) };
   sound.volume((v.master / 100) * (v.effects / 100) * 0.9);
   play.follow.sens = 0.0008 + (v.sensitivity / 100) * 0.0032;
-  level.st.calm = !!v.reducedMotion;
+  level.st.calm = !!v.reducedMotion; juice.calm = !!v.reducedMotion;
 }
 window.addEventListener('bat:settings', (e) => applySettings(e.detail));
 try { applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null')); } catch { applySettings(null); }
@@ -124,7 +128,7 @@ renderer.info.autoReset = false;
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta(), t = clock.elapsedTime;
   room.tick(t, camera);
-  if (play.active) { play.update(dt * level.timeScale); level.frame(dt, t); } else controls.update();
+  if (play.active) { play.update(dt * level.timeScale * juice.scale); level.frame(dt, t); feel(); } else controls.update();
   // when the span's lamps dip or die, the fill on the people under them drops with them to what the city alone gives
   // (the same 0.3 the span's own baked light keeps); the landings keep theirs
   if (lamp0) lightPeople({ ...PEOPLE, fill: PEOPLE.fill * (0.3 + 0.7 * Math.min(1, lamp0.intensity / lamp0Full)) });
@@ -139,7 +143,7 @@ renderer.setAnimationLoop(() => {
   }
 });
 
-window.__game = { scene, renderer, camera, controls, room, post, show, play, level, begin, mission: level };
+window.__game = { scene, renderer, camera, controls, room, post, show, play, level, begin, mission: level, feel, juice };
 loadStep(loadTotal, 'Ready');
 if (q.has('view')) show(q.get('view') || 'hero'); else show('hero');
 // the waiting view says how to start; the menu's Begin skips it (?play)

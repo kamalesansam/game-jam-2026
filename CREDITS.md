@@ -168,6 +168,19 @@ The concrete, tile and metal steps were cut into single steps by the C-Dogs SDL 
 
 The smaller sounds (clicks, hum) are made live in the browser by `src/engine/sound.js`.
 
+## Game feel (recordings from Freesound, CC0, public domain)
+
+Licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+The sounds of the game feel (`src/engine/juice.js`): the heartbeat that quickens as danger nears, the held breath when time slows, the low hit of a death, and the clicks of the prompt. Cut and levelled with ffmpeg from these recordings. Nothing is synthesised.
+
+| Sound | Recording | Author | Source | Used for |
+|---|---|---|---|---|
+| `heartbeat.mp3` | Single Heartbeat Clean HQ_BeatSmith.wav | Lunardrive | https://freesound.org/people/Lunardrive/sounds/22440/ | the heartbeat as danger nears |
+| `impact.mp3` | Very low frequency impact.wav (field recording) | AudioPapkin | https://freesound.org/people/AudioPapkin/sounds/541029/ | the low hit under the heaviest breaks and under a death |
+| `whoosh.mp3` | Woosh (stick swung in the air) | Dalesome | https://freesound.org/people/Dalesome/sounds/352719/ | the held breath as time slows (played at half speed) |
+| `ui_tick.mp3`, `ui_press.mp3` | Computer Mouse Clicks - Single, Double and Soft Clicks | ApeinCave | https://freesound.org/people/ApeinCave/sounds/855467/ | a prompt appearing, a key pressed on it |
+
 ## Characters and animation
 
 | Asset | Author | Licence | Source | Used as |

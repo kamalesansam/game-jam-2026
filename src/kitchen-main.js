@@ -8,6 +8,8 @@ import { makeKitchenMission } from './missions/kitchen1.js';
 import { sound } from './engine/sound.js';
 import { music } from './engine/music.js';
 import { preloadPeople } from './engine/people.js';
+import { juice } from './engine/juice.js';
+import { kitchenJuice } from './missions/kitchen-juice.js';
 
 // the kitchen's three people, fetched side by side from the start while the room builds
 preloadPeople(['sam', 'tanu', 'grace']);
@@ -48,6 +50,7 @@ scene.add(kitchen.group);
 renderer.shadowMap.needsUpdate = true;
 
 const post = makePost(renderer, scene, camera, kitchen.look.post || {});
+juice.attach({ camera, post, scene });   // the game feel: shake, hit-stop, heartbeat, dust (src/engine/juice.js)
 let cinema = null, film = null;   // the premonition film, set up below once the mission exists
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -77,6 +80,7 @@ loadStep(loadTotal - 3, 'Waking the people');
 const play = await makePlay({ canvas, camera, room: kitchen, scene });
 loadStep(loadTotal - 2, 'Setting the chain');
 const mission = await makeKitchenMission({ room: kitchen, play, scene, camera, renderer, cameras: kitchen.cameras });
+const feel = kitchenJuice(mission);
 loadStep(loadTotal - 1, 'Almost there');
 let lastDt = 0;
 // The level's premonition film (src/cinema, from the design thread). Loaded only if those files are present, so the
@@ -153,7 +157,7 @@ function applySettings(v) {
   v = { master: 80, effects: 80, sensitivity: 50, quality: 'high', reducedMotion: false, font: 'archivo', ...(v || {}) };
   sound.volume((v.master / 100) * (v.effects / 100) * 0.9);
   play.follow.sens = 0.0008 + (v.sensitivity / 100) * 0.0032;
-  mission.st.calm = !!v.reducedMotion;
+  mission.st.calm = !!v.reducedMotion; juice.calm = !!v.reducedMotion;
   if (v.quality === 'low' && !lowQuality) dropQuality();
   if (FONTS[v.font]) document.documentElement.style.setProperty('--font-ui', `${FONTS[v.font]}, "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif`);
 }
@@ -168,7 +172,7 @@ renderer.setAnimationLoop(() => {
   const t = clock.elapsedTime;
   kitchen.tick(t, camera);
   if (cinema && cinema.active) { cinema.tick(dt); mission.grace.update(dt); }
-  else if (play.active) { play.update(dt); mission.frame(dt, t); } else controls.update();
+  else if (play.active) { play.update(dt * juice.scale); mission.frame(dt, t); feel(); } else controls.update();
   renderer.info.reset();
   post.render(t, dt);
   warm += dt;
@@ -184,6 +188,6 @@ renderer.setAnimationLoop(() => {
   }
 });
 
-window.__game = { scene, renderer, camera, controls, kitchen, post, show, play, walk, mission, cinema };
+window.__game = { scene, renderer, camera, controls, kitchen, post, show, play, walk, mission, cinema, feel, juice };
 loadStep(loadTotal, 'Ready');
 canvas.addEventListener('click', () => { if (!play.active) return; if (mission.st.paused || mission.st.menu) mission.pause(false); play.input.lock(); });

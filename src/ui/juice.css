@@ -1,0 +1,22 @@
+/* Game feel for the words on screen (src/engine/juice.js adds and removes these classes). Small and quick: the prompt
+   wipes in from its accent bar, its key dips when pressed, a tip rises into place, a result settles, the clock ticks. */
+@keyframes j-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes j-rise { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@keyframes j-press { 0% { transform: scale(1); } 35% { transform: scale(0.82); background: color-mix(in srgb, var(--page, #fff) 85%, transparent); color: var(--dark, #000); } 100% { transform: scale(1); } }
+@keyframes j-tip { from { opacity: 0; transform: translateX(-50%) translateY(8px); } to { opacity: 1; transform: translateX(-50%); } }
+@keyframes j-settle { from { opacity: 0; transform: translateY(12px); filter: blur(5px); letter-spacing: 0.08em; } to { opacity: 1; transform: none; filter: none; } }
+@keyframes j-tick { 0% { transform: scale(1); } 18% { transform: scale(1.09); } 100% { transform: scale(1); } }
+
+#m-prompt.j-pop { animation: j-wipe 190ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#m-prompt.j-pop > span { animation: j-rise 230ms cubic-bezier(0.2, 0.8, 0.2, 1) 50ms both; }
+#m-prompt .p-key.j-press { animation: j-press 170ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#m-tip.j-in { animation: j-tip 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#m-result.j-in .m-big, #m-card.j-in .m-big { animation: j-settle 420ms cubic-bezier(0.16, 0.84, 0.3, 1) both; }
+#m-result.j-in .m-small, #m-card.j-in .m-small { animation: j-rise 360ms cubic-bezier(0.2, 0.8, 0.2, 1) 220ms both; }
+#m-clock { transform-origin: 0 0; }
+#m-clock.j-tick { animation: j-tick 300ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  #m-prompt.j-pop, #m-prompt.j-pop > span, #m-prompt .p-key.j-press, #m-tip.j-in, #m-result.j-in .m-big, #m-card.j-in .m-big,
+  #m-result.j-in .m-small, #m-card.j-in .m-small, #m-clock.j-tick { animation: none; }
+}
