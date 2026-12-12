@@ -36,6 +36,12 @@ under the shoulder, the elbow keeps a soft bend toward the front, the wrist carr
 on another skeleton whose arms hang swept back with the wrists bent back).
 Any clip also takes grip (0..1, as grip_R or grip_L: that hand's fingers close round a handle, this share of the closed
 hand in the recipe's jog take, or in "grip_src" when the recipe names one).
+Posture keys, for walks and runs (takes from mixamo.com walk with the knees bent 20 to 30 deg the whole way and the back
+tipped behind standing, a crouch): upright (0..1: that share of each standing knee's bend above knee_floor is taken out
+from mid-stance to heel-off by raising the hips over the standing foot; a walker's knee is near straight there) and
+knee_floor (deg, default 5; a run bends more, about 20), trunk (deg: the clip's mean lean, neck over hips, this far
+forward of the person's own standing lean; the head and upper arms keep their turn in the world, so the gaze and the
+hanging arms stay as captured).
 """
 import bpy, sys, os, json, math
 from mathutils import Vector, Matrix, Quaternion
@@ -46,6 +52,11 @@ from gait_dump import dump, use_action  # noqa: E402
 FPS = 30
 UP = Vector((0, 0, 1))
 PEL = "Bip01 Pelvis"
+# a planted leg reaches at most this share of its length (thigh plus shin), so its knee keeps about 8 deg of bend, as a
+# walker's does at its straightest. It was 0.99, which held every standing knee at 16 deg or more: a crouch
+REACH = float(os.environ.get("GAIT_REACH", "0.9975"))
+# share of the leg's length over which the leg IK eases out to straight instead of snapping (it starts where REACH ends)
+SOFT = float(os.environ.get("GAIT_SOFT", "0.0025"))
 
 
 def log(*a):
@@ -208,6 +219,10 @@ def sample_source(path, sk=None, cycles=1, use=0):
 
 
 MIX = "mixamorig:"
+# the trunk's bones take the take's turns from its own rest, laid on this rig's own rest, instead of pointing as the
+# X Bot's do: the X Bot stands with its upper back 7 deg behind upright (this rig's people about 1), and copying its
+# spine's directions tipped everyone back by as much
+TRUNK_OWN = ("Bip01 Spine", "Bip01 Spine1", "Bip01 Spine2", "Bip01 Neck")
 
 
 def mixamo_joints():
@@ -271,7 +286,9 @@ def from_mixamo(sk, frames, last, rest_pos, rest_rot, name):
     T-pose with straight arms and its bones' axes lie otherwise than Biped's, so turns cannot be copied as they are:
     each bone gets a frame on each skeleton (anat_frames), and turns so its frame points and turns as the Mixamo bone's
     frame does, frame by frame. Elbow and knee hinges: this rig's from its forearm and calf (Biped bends them about
-    their Z axis), the take's from how its elbows and knees bend. The hips travel as the take's hips do."""
+    their Z axis), the take's from how its elbows and knees bend. The trunk's bones (TRUNK_OWN) are the exception: each
+    turns from this rig's own rest as the take's bone turns from the X Bot's rest, so the person keeps their own back's
+    curve. The hips travel as the take's hips do."""
     J = mixamo_joints()
     PS = lambda n: rest_pos[J[n]]
     FS = PS("Bip01 L Toe0") + PS("Bip01 R Toe0") - PS("Bip01 L Foot") - PS("Bip01 R Foot"); FS.z = 0; FS.normalize()
@@ -310,15 +327,18 @@ def from_mixamo(sk, frames, last, rest_pos, rest_rot, name):
     for n in drive:
         A[n] = (frame(*fT[n]) @ frame(*fS[n]).inverted()).to_quaternion()    # the take's frame onto this rig's
         TR[n] = (Y0 @ sk.rrot[n]).normalized()
+    lay = {n: (Quaternion() if n in TRUNK_OWN else A[n].inverted()) for n in drive}
     def conv(fr):
         rot, pos = fr
-        r = {n: (rot[J[n]] @ rest_rot[J[n]].inverted() @ A[n].inverted() @ TR[n]).normalized() for n in drive}
+        r = {n: (rot[J[n]] @ rest_rot[J[n]].inverted() @ lay[n] @ TR[n]).normalized() for n in drive}
         return r, {n: pos[J[n]].copy() for n in J}
     out = [conv(fr) for fr in frames]
     big = sorted(((qangle(A[n]), n) for n in drive), reverse=True)[:4]
     log(name, "mixamo", "%d bones carried over (%d finger tips keep their curl); largest rest differences: %s"
         % (len(drive), sum(1 for n in J if is_tip(n)), ", ".join("%s %.0f deg" % (n.replace("Bip01 ", ""), a) for a, n in big)))
-    return out, conv(last), {n: PS(n) for n in J}, {n: (A[n].inverted() @ TR[n]).normalized() for n in drive}
+    log(name, "mixamo", "the trunk keeps this rig's own curve: the X Bot's spine bones point %s from this rig's at rest"
+        % ", ".join("%s %.1f deg" % (n.replace("Bip01 ", ""), math.degrees(fS[n][0].angle(fT[n][0]))) for n in TRUNK_OWN if n in fS))
+    return out, conv(last), {n: PS(n) for n in J}, {n: (lay[n] @ TR[n]).normalized() for n in drive}
 
 
 def leg_len(rest_pos, side):
@@ -527,6 +547,26 @@ def runs(flags):
     return out
 
 
+def smooth_step(e0, e1, x):
+    if x <= e0: return 0.0
+    if x >= e1: return 1.0
+    t = (x - e0) / (e1 - e0)
+    return t * t * (3 - 2 * t)
+
+
+def stance_weight(flags, M, rise=(0.1, 0.4), fall=(0.72, 0.92)):
+    """per frame, 0..1 for a foot that stands: 0 at heel strike, rising while the knee takes the weight (about half by
+    the deepest bend, so the takes' 25 to 30 deg dip comes out near a walker's 15 to 20), 1 from mid-stance to heel-off,
+    back to 0 by toe-off; 0 while the foot swings"""
+    w = [0.0] * M
+    for s0, n in runs(flags):
+        if n >= M or n < 3: continue
+        for j in range(n):
+            s = j / (n - 1)
+            w[(s0 + j) % M] = smooth_step(*rise, s) * (1 - smooth_step(*fall, s))
+    return w
+
+
 def build_clip(sk, src_path, style, name, cycles=1, use=0):
     st = dict(style or {})
     frames, last, srest, srest_rot = sample_source(src_path, sk, cycles, use)
@@ -610,6 +650,26 @@ def build_clip(sk, src_path, style, name, cycles=1, use=0):
         turn(f"Bip01 {side} Clavicle", fwd, sgn * g("shrug", 0.0))
     turn("Bip01 Spine1", right, -0.5 * st.get("lean", 0.0)); turn("Bip01 Spine2", right, -0.5 * st.get("lean", 0.0))
     turn("Bip01 Head", right, -st.get("head", 0.0))
+    if "trunk" in st:
+        # the back's mean lean (neck over hips), set this far forward of the person's standing lean (a walker leans a
+        # few degrees forward of standing). The whole trunk tilts at the pelvis, about the line through the hip joints,
+        # so the back keeps its curve and the legs their swing; the head and the upper arms turn back by as much, so the
+        # gaze stays level and the arms hang as captured
+        def lean_of(p):
+            v = p["Bip01 Neck"] - (p["Bip01 L Thigh"] + p["Bip01 R Thigh"]) / 2
+            return math.degrees(math.atan2(v.dot(fwd), v.dot(UP)))
+        def mean_lean():
+            return sum(lean_of(sk.fk(to_world(REL[f]), P[f])) for f in range(N)) / N
+        def tilt(d):
+            turn(PEL, right, -d)
+        stand = lean_of(sk.rpos); want = stand + st["trunk"]
+        t0 = mean_lean(); d1 = want - t0; tilt(d1); t1 = mean_lean(); total = d1
+        if abs(t1 - t0) > 1e-3 and abs(want - t1) > 0.05:
+            d2 = (want - t1) * d1 / (t1 - t0); tilt(d2); total += d2
+        turn("Bip01 Head", right, total)
+        for sd in ("L", "R"): turn(f"Bip01 {sd} UpperArm", right, total)
+        log(name, "back leans %.1f deg forward of standing (the take had %.1f): trunk tilted %.1f deg at the hips, head "
+            "and upper arms turned back as much" % (mean_lean() - stand, t0 - stand, total))
     for n in ("Bip01 Spine", "Bip01 Spine1", "Bip01 Spine2"): amp(n, st.get("twist", 1.0))
     amp(PEL, st.get("sway", 1.0) * sig)
     W1 = [to_world(REL[f]) for f in range(N)]
@@ -697,7 +757,38 @@ def build_clip(sk, src_path, style, name, cycles=1, use=0):
         mid = (rl[0] + rl[1] / 2.0) % M
         PP = [PP[m] - right * (side_m * math.cos(2 * math.pi * (m - mid) / M)) for m in range(M)]
         pos = fk_all()
-    # 5. plant the feet. First lower the hips wherever a leg would have to stretch past 99% to reach its foot, so the
+    # 5. stand up over the standing foot. A walker's knee bends about 15 deg as the heel takes the weight, then
+    # straightens to about 5 deg by mid-stance and stays so till the heel lifts: the body vaults over a near-straight
+    # leg. Takes from mixamo.com keep it bent 20 to 30 deg all the way, and the body sits low on it. upright takes that
+    # share of the bend above knee_floor out of each standing knee, by raising the hips over the foot (one to two
+    # centimetres on average for a walk); the knee keeps its bend as the heel lands and again as the heel lifts
+    up = st.get("upright", 0.0)
+    if up:
+        kf = st.get("knee_floor", 5.0)
+        rise = [0.0] * M; before = {}
+        for side in ("L", "R"):
+            th, ca, fo, to = leg(side)
+            cp = [cpts(m, side, pos) for m in range(M)]
+            corr, _ = plant(cp, stance[side], travel, M)
+            l1 = (sk.rpos[ca] - sk.rpos[th]).length; l2 = (sk.rpos[fo] - sk.rpos[ca]).length
+            w = stance_weight(stance[side], M); kn = []
+            for m in range(M):
+                dv = pos[m][th] - (pos[m][fo] + corr[m]); d = dv.length
+                knee = math.degrees(math.acos(max(-1.0, min(1.0, (d * d - l1 * l1 - l2 * l2) / (2 * l1 * l2)))))
+                if stance[side][m]: kn.append(knee)
+                if w[m] <= 0 or knee <= kf: continue
+                tgt = kf + (knee - kf) * (1 - up * w[m])
+                dt = math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * math.cos(math.radians(tgt)))
+                h2 = dv.x * dv.x + dv.y * dv.y
+                if dt * dt > h2: rise[m] = max(rise[m], math.sqrt(dt * dt - h2) - dv.z)
+            before[side] = sum(kn) / max(1, len(kn))
+        rise = [sum(rise[(m + j) % M] * c for j, c in zip(range(-2, 3), (1, 2, 3, 2, 1))) / 9.0 for m in range(M)]
+        PP = [PP[m] + UP * rise[m] for m in range(M)]
+        pos = fk_all()
+        log(name, "stands up over the standing foot (upright %.2f, knee floor %.0f deg): hips raised up to %.1f mm, "
+            "%.1f mm on average; standing knees were %.1f (L) and %.1f (R) deg on average"
+            % (up, kf, max(rise) * 1000, sum(rise) / M * 1000, before["L"], before["R"]))
+    # 6. plant the feet. First lower the hips wherever a leg would have to stretch past REACH to reach its foot, so the
     # knees never lock and the feet never fall short (a smooth drop, a few millimetres where it is needed)
     drop = [0.0] * M
     for side in ("L", "R"):
@@ -707,7 +798,7 @@ def build_clip(sk, src_path, style, name, cycles=1, use=0):
         L = (sk.rpos[ca] - sk.rpos[th]).length + (sk.rpos[fo] - sk.rpos[ca]).length
         for m in range(M):
             g = pos[m][fo] + corr[m]; dvec = pos[m][th] - g; dist = dvec.length
-            if dist > 0.99 * L and dvec.z > 1e-3: drop[m] = max(drop[m], (dist - 0.99 * L) * dist / dvec.z)
+            if dist > REACH * L and dvec.z > 1e-3: drop[m] = max(drop[m], (dist - REACH * L) * dist / dvec.z)
     if max(drop) > 0:
         sm = [max(drop[(m + j) % M] * (1 - abs(j) / 4.0) for j in range(-3, 4)) for m in range(M)]
         drop = [sum(sm[(m + j) % M] for j in (-1, 0, 1)) / 3.0 for m in range(M)]
@@ -748,7 +839,7 @@ def build_clip(sk, src_path, style, name, cycles=1, use=0):
         drag = drag_share([[at(pos[m], RR[m], pt) for pt in sole] for m in range(M)], travel, M, fwd)
         report[side] = (sum(stance[side]) / M, max(c.length for c in corr), slide, under,
                         "".join("#" if x else "." for x in stance[side]), drag, max(lift))
-    # 6. in place
+    # 7. in place
     PP = [PP[m] - travel * (m / M) for m in range(M)]
     log(name, "%d frames, %.3f s, natural speed %.2f m/s, stride %.2f m, leg scale %.3f, body lowered %.1f cm, thighs hang from %s"
         % (M, dur, v, travel.length, k, -dz * 100, sk.parent["Bip01 L Thigh"]))
@@ -824,7 +915,7 @@ def plant(cp, stance, travel, M):
     return corr, keys
 
 
-def ik_leg(rot, pos, side, goal, soft=0.006):
+def ik_leg(rot, pos, side, goal, soft=SOFT):
     """two-bone IK: thigh and calf turn so the ankle reaches goal; the knee keeps its plane and eases out near full
     stretch instead of snapping straight; the foot and toe keep their world turn"""
     th, ca, fo, to = leg(side)
@@ -979,7 +1070,7 @@ def plant_clip(sk, arm, action, name, loop, fixed=None, style=None):
         L = (sk.rpos[ca] - sk.rpos[th]).length + (sk.rpos[fo] - sk.rpos[ca]).length
         for m in range(M):
             g = pos[m][fo] + corr[sd][m]; dvec = pos[m][th] - g; dist = dvec.length
-            if dist > 0.99 * L and dvec.z > 1e-3: drop[m] = max(drop[m], (dist - 0.99 * L) * dist / dvec.z)
+            if dist > REACH * L and dvec.z > 1e-3: drop[m] = max(drop[m], (dist - REACH * L) * dist / dvec.z)
     if max(drop) > 0:
         drop = ease(ease([max(drop[(m + j) % M if loop else min(max(m + j, 0), M - 1)] for j in range(-3, 4))
                           for m in range(M)]))
