@@ -6,7 +6,8 @@ import { addRoomFx, roomLook } from './rooms/fx.js';
 import { buildKitchen } from './rooms/kitchen.js';
 import { makePlay } from './play.js';
 import { Actor } from './engine/actor.js';
-import { loadPerson } from './engine/people.js';
+import { loadPerson, preloadPeople } from './engine/people.js';
+import { levelBoot } from './ui/level-boot.js';
 import { makeKitchenMission } from './missions/kitchen1.js';
 import { makeCinema } from './cinema/cinema.js';
 import { kitchenPremonition } from './cinema/premo-kitchen.js';
@@ -25,9 +26,11 @@ import { makeTowerUi, makeLiftSound } from './tower/ui.js';
 //
 // Every floor is its own scene and its own physics world, loaded once behind the loading screen; only the floor you are
 // on is drawn and stepped. The kitchen is the kitchen of level 2, chain and all (src/missions/kitchen1.js, tower mode).
+// the game's own loading screen (src/ui/level-boot.js), and the six people of the tower fetched side by side from the start
+levelBoot('the tower');
+preloadPeople(['sam', 'tanu', 'grace', 'joel', 'frank', 'claire']);
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('stage');
-const loadEl = document.getElementById('t-load'), pctEl = loadEl.querySelector('.pct'), whatEl = loadEl.querySelector('.what'), beginEl = loadEl.querySelector('button');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -44,14 +47,14 @@ const NONE = { lever: null, breaker: null };
 const round = { left: ROUND.length, n: 0, liftAt: 24, over: false, misses: 0 };
 const book = { shots: {}, seen: {}, been: {}, hint: false };   // what you have learned: it outlives every round
 const told = { look: false, notes: false, lift: false };       // the instructions already given, one at a time
-let mode = 'load';   // load, film, say, panel, ride, walk, inspect, notes, hold, end
+let mode = 'load';   // load, ready, film, say, panel, ride, walk, inspect, notes, hold, end
 let cur = null;      // the floor on screen
 let paused = false, hold = false;   // hold: the lead stands still (a panel, the notes or a close look is open)
 
 // ------------------------------------------------------------ the floors
 const ORDER = [15, 29, 21, 3];
 const floors = {};
-const progress = (k, what) => { pctEl.textContent = `${Math.round(k * 100)}%`; whatEl.textContent = what; };
+const progress = (k, what) => window.dispatchEvent(new CustomEvent('bat:load', { detail: { done: Math.round(k * 1000), total: 1000, label: what } }));
 async function person(f, name, x, z, facing) {
   const a = new Actor(name, f.play.physics, x, z);
   const p = await loadPerson(name); a.setModel(p.model, p.clips, p.height); a.id = p.id;
@@ -60,7 +63,7 @@ async function person(f, name, x, z, facing) {
 }
 for (const [i, id] of ORDER.entries()) {
   const cfg = FLOORS[id], k0 = i / (ORDER.length + 1), k1 = 1 / (ORDER.length + 1);
-  const say = `Floor ${id}, the ${cfg.plate.toLowerCase()}.`;
+  const say = `Floor ${id}, the ${cfg.plate.toLowerCase()}`;
   progress(k0, say);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x04060a);
@@ -127,7 +130,7 @@ window.addEventListener('resize', resize);
 resize();
 post.warm();
 for (const [i, id] of ORDER.entries()) {
-  progress((ORDER.length + i / ORDER.length) / (ORDER.length + 1), 'Switching the lights on.');
+  progress((ORDER.length + i / ORDER.length) / (ORDER.length + 1), 'Switching the lights on');
   const f = floors[id];
   renderer.toneMappingExposure = f.exposure;
   await warmScene(renderer, f.scene, camera);
@@ -418,6 +421,7 @@ const lock = () => { if (cur) cur.play.input.lock(); };
 window.addEventListener('keydown', (e) => {
   if (mode === 'load' || e.repeat) return;
   const c = e.code;
+  if (mode === 'ready') { if (c === 'Enter' || c === 'Space') begin(); return; }
   if (c === 'Tab') e.preventDefault();
   if (cinema.active) { if (c === 'Escape') cinema.skip(); return; }
   if (paused) { if (c === 'Escape' || c === 'KeyP') { pause(false); lock(); } else if (c === 'KeyM') location.assign('/'); return; }
@@ -434,7 +438,7 @@ window.addEventListener('keydown', (e) => {
   else if (c === 'KeyE' && target && target.lift) openPanel(false);
   else if (c === 'KeyE' && target && target.thing) use(target.thing);
 });
-canvas.addEventListener('click', () => { if (mode === 'load') return; if (paused) pause(false); lock(); });
+window.addEventListener('click', () => { if (mode === 'load') return; if (mode === 'ready') return begin(); if (paused) pause(false); lock(); });
 window.addEventListener('blur', () => { if (mode === 'walk' && !round.over) pause(true); });
 const small = () => { document.getElementById('small').hidden = window.innerWidth >= 900; };
 window.addEventListener('resize', small); small();
@@ -460,7 +464,7 @@ renderer.setAnimationLoop(() => {
   cur.tick(t, camera);
   if (cinema.active) { cinema.tick(dt); mission.grace.update(dt); }
   else if (mode === 'say') { sayT -= dt; if (sayT <= 0) sayDone(); }
-  else if (!paused && mode !== 'load' && mode !== 'film') {
+  else if (!paused && mode !== 'load' && mode !== 'ready' && mode !== 'film') {
     if (mode === 'ride') stepRide(dt);
     else if (!round.over && mode !== 'end') round.left -= dt;
     if (!round.over && round.left <= 0) { round.left = 0; round.over = true; zero(); }
@@ -488,17 +492,16 @@ renderer.setAnimationLoop(() => {
 
 // ------------------------------------------------------------ begin
 function begin() {
-  if (mode !== 'load') return;
-  loadEl.hidden = true;
-  ui.show(true); ui.clock(round.left, false); ui.dot(null);
+  if (mode !== 'ready') return;
+  ui.say(null); ui.film(false);
   sound.unlock(); liftSound.unlock();
   floors[15].play.input.lock();
   if (params.has('nofilm')) { book.hint = true; draw(15); newRound(); } else playHint();
 }
 draw(15);
-progress(1, 'The tower is ready.');
-beginEl.hidden = false; beginEl.focus();
-beginEl.addEventListener('click', begin);
+ui.show(true); ui.film(true); ui.clock(round.left, false); ui.dot(null);
+ui.say('The tower', 'Press Enter to begin.', true);
+mode = 'ready';
 
 // for tests and for looking around: window.__game.go(21) steps out on a floor, .left = 5 moves the clock
 window.__game = {
@@ -515,3 +518,5 @@ window.__game = {
     }
   },
 };
+progress(1, 'Ready');
+if (params.has('play')) begin();

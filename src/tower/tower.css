@@ -82,12 +82,4 @@
 #t-notes .floor .none { opacity: 0.4; font-size: 14px; }
 #t-notes .foot { position: absolute; left: 0; right: 0; bottom: 3svh; text-align: center; font-size: 13px; opacity: 0.6; }
 
-/* the page's own loading screen and its first click */
-#t-load { position: fixed; inset: 0; z-index: 40; display: grid; place-content: center; justify-items: center; gap: 18px; background: var(--dark); color: var(--page); font-family: "Barlow", var(--font-ui); text-align: center; }
-#t-load[hidden] { display: none; }
-#t-load .pct { font-size: 40px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
-#t-load .what { font-size: 16px; line-height: 1.4; opacity: 0.8; }
-#t-load button { appearance: none; border: 0; border-radius: 0; min-height: 56px; padding: 0 32px; background: var(--accent); color: var(--page); font: inherit; font-size: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
-#t-load button:focus-visible { outline: 2px solid var(--page); outline-offset: 3px; }
-
 @media (prefers-reduced-motion: reduce) { #t-dot, #t-tip, #t-bars::before, #t-bars::after, #t-say { transition: none; } }
