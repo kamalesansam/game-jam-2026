@@ -11,6 +11,7 @@ import { makeKitchenSaves } from './kitchen-saves.js';
 import { makePrompts } from '../ui/prompt.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
 import { makeSaveBeat } from '../ui/savebeat.js';
+import { mark } from '../ui/tally.js';
 
 // Mission 1, the cafe kitchen. Spec: docs/specs/mission-1-kitchen.md.
 // The chain is real physics (kitchen1-physics.js), simulated from its first frame for each set of cuts, so every pose
@@ -402,6 +403,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       const miss = st.fix.off ? { pos: [s.strip[0] - 0.75, s.strip[1] + 0.32, s.strip[2] + 0.8], look: [s.strip[0], s.strip[1] + 0.02, s.strip[2]] }
         : { pos: [s.mat[0] + 1.5, 0.45, s.mat[2] - 0.9], look: [s.mat[0] - 0.1, st.graceSaved ? 0.5 : 2.3, s.mat[2] + 0.1] };
       st.doneAt = Infinity;
+      for (const id of ['sam', 'tanu']) mark(id, '11:11 PM');   // the two of you got off the glass, or you would not be here
       grace.busy = false;   // she stops what she is doing and turns to it
       beat.run({ id: 'grace', actor: grace, name: 'Grace', time: '11:14 PM', line: 'You saved Grace', miss, turnTo: st.fix.off ? [s.strip[0], s.strip[2]] : st.graceSaved ? [s.mat[0], s.mat[2]] : [s.peg[0], s.peg[2]], done: () => { st.doneAt = st.t + 3; if (st.phase === 'saved') hud.result(big, small); } });
     }
