@@ -13,24 +13,24 @@ You are taking over **By a Thread**, a browser game for Game Jam Hyderabad 2026 
 - Raw assets (3.8 GB, not in git): `assets-src/` in that folder, including my HAIRLINE reference pack (look reference only).
 - Blender (with Blender MCP) is installed; rooms and characters are built by the Python scripts in `tools/blender/`.
 
-**Before anything else, review the in-flight draft PRs** listed in `07-prs-branches-local-state.md`: PR 15 (skywalk fixes), PR 16 (rebuilt walks and hair), PR 17 (kitchen Jolt objects, work in progress) and PR 9 (opening recut). Check each against `main`, tell me what it is and whether it's ready, and don't merge without my yes.
+**Before anything else, review the in-flight draft PRs** listed in `07-prs-branches-local-state.md`: PR 15 (skywalk fixes, sparks, towers), PR 17 (kitchen Jolt objects and ragdolls) and PR 9 (opening recut and death-card fix). Check each against `main`, tell me what it is and whether it's ready, and don't merge without my yes.
 
 **My rules (all in file 05, these matter most):**
 1. Ultra realistic, real-life scenes, never cartoon. Never show me primitive boxes, flat mock-ups, store thumbnails or T-poses. Real free models only (Fab, Sketchfab, Poly Haven, Mixamo, Rocketbox, Renderpeople), through Blender with real textures.
 2. Show me every build the moment it's built: a screenshot or a short video. Run reviews in parallel; don't make me wait.
 3. Every update is its own commit or merged PR. My approvals are only what I type myself.
-4. The kitchen look is locked. Characters ship at their source texture size; don't change anything else on them without asking.
+4. The kitchen look, the home layout and the lobby's two avatars are locked. Characters ship at their source texture size; don't change anything else on them without asking.
 5. Say "level", never "mission". One instruction at a time on screen, the next only after the current one is done. No red guide line.
 6. Heavy Jolt physics everywhere, including ragdolls. Cinematic like the Final Destination films, but original (plagiarism disqualifies). No gore. Disclose AI use in `CREDITS.md`.
 7. Close Chrome tabs when you're done with them. Never type my passwords. If something needs a Mac permission, give me the Terminal command.
 
 **What to do, in order (confirm the plan with me first, in a few lines):**
 1. Review the draft PRs (above).
-2. Fix the leads' crouched walk (both Sam and Tanu walk in a deep squat in the game renderer; see `04-threads.md` D). Tell me exactly what was wrong for each of them.
+2. Push PR 13's lighter hair for the leads (I said push), on top of the upright walks now on main, and show me. Bring the other 11 people's posture fix with a before/after video. Finish level-at-a-time loading.
 3. Finish the kitchen's Jolt objects, ragdolls, and the interaction keys (E use/take, F inspect, G drop/throw, C crouch, Tab notes, H recall hint).
 4. Build Grace's round of the tower hunt (`10-tower-hunt-design.md`): the hint film, the lift, floors 3/15/21/29 with Joel, Frank and Claire as suspects, the three ways to save Grace, the full chain replay on failure.
-5. Merge my teammate t4nu's voices, captions and conversations from branch `tx4nu-voice` into the skywalk, the kitchen and the films. Skip the mini missions.
-6. Ask me about draft PR 9 (the 27-shot opening) and about shrinking character textures for the deployed build.
+5. t4nu's voices and captions are already in (PR 18). Skip t4nu's mini missions and levels 3 to 5.
+6. Ask me about draft PR 9 (the 27-shot opening), 1024 px character textures, and the Electron desktop app.
 7. Deploy a public build for the judges (Vercel), a real README, a Credits screen, and the AI disclosure, well before the deadline.
 
 Track progress in a checklist, keep it short, and ask me only for choices that are mine to make. Save lasting facts about this project and my preferences to your memory (or a `CLAUDE.md` in the repo) so the next session doesn't have to ask again.

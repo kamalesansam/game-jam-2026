@@ -1,6 +1,6 @@
 # 2. Architecture and file map
 
-State of `main` at 8901339 (12 Dec 2026, 11:58 UTC, PR 12 merged). 153 commits.
+State of `main` at 8901339 (12 Dec 2026, 11:58 UTC), plus notes for what landed up to 8ca8163 (13:41 UTC: PRs 18 and 19, home layout lock).
 
 ## How it fits together
 
@@ -76,6 +76,11 @@ State of `main` at 8901339 (12 Dec 2026, 11:58 UTC, PR 12 merged). 153 commits.
 | `kitchen.js` | 70 | Kitchen room setup (look LOCKED) |
 | `skywalk.js` | 146 | Skywalk room setup, city sky picture |
 | `fx.js` | 162 | Rain, wet floor, beams from room.json |
+| **story/** (PR 18, from t4nu) | | |
+| `talk.js`, `story.css` | | Speech bubbles and conversations (E near a person, answers 1-3) |
+| `captions.js` | | Captions, held 1.3 s + 0.05 s per character |
+| `skywalk-talk.js`, `kitchen-talk.js` | | Lines per level; skywalk captions on the chain clock |
+| `voice-lines.json`, `voice-key.js` | | Line list; voice files in `public/voices/{sam,tanu,grace}` (ElevenLabs) |
 | **cinema/** | | |
 | `cinema.js` | 100 | Shot-list player for premonitions |
 | `premo-kitchen.js` | 40 | Grace's premonition shots |
@@ -97,7 +102,7 @@ State of `main` at 8901339 (12 Dec 2026, 11:58 UTC, PR 12 merged). 153 commits.
 | `rooms/kitchen`, `rooms/skywalk` | Live levels |
 | `rooms/gym`, `rooms/carpark`, `rooms/studio` | Built and baked, **parked** (no gameplay) |
 | `models/` | ~100 optimised GLBs (made by `tools/build-models.mjs`) |
-| `home/` | Lobby pictures, tiles, lead pictures |
+| `home/` | Lobby pictures, tiles, lead pictures; `home/lobby/avatars/` = the lobby's **frozen** Sam and Tanu (locked) |
 | `cursor/`, `fonts/` (Barlow etc.), `hdri/`, `textures/`, `props/` | |
 
 ### `tools/`

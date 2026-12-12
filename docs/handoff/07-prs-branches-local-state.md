@@ -4,14 +4,17 @@
 
 | # | State | Branch | Title |
 |---|---|---|---|
-| 17 | **open, draft** | `claude/kitchen-heavy-jolt` | Kitchen: loose things as real Jolt bodies (work in progress): `loose.js`, `physics.js`, `shatter.js`, `sound.js`, `play.js`, `kitchen.js` |
-| 16 | **open, draft** | `claude/walks-from-capture` | Walk tools from motion capture, and steadier hair (6944cbe, 0fe15d8) |
-| 15 | **open, draft** | `claude/project-thread-i29xit` | Skywalk: baked light fixed, warm loading, a real pebble, crack and bolt shear on Jolt (sparks and tower facades still being added) |
-| 13 | closed (Sam declined) | `claude/t4nu-leads-light` | Switch the leads to t4nu's lighter Sam and Sky |
+| 19 | **merged** 12 Dec 13:41 | `claude/walks-posture-179708257315436` | Walk tools from motion capture, steadier hair, Sam and Tanu standing up straight |
+| 18 | **merged** 12 Dec 13:29 | `claude/t4nu-voices` | Voices, speech bubbles, Grace's talk and premonition captions from t4nu |
+| 17 | **open, draft** | `claude/kitchen-heavy-jolt` | Kitchen: loose things as real Jolt bodies, and ragdolls (934a709) |
+| 16 | closed (replaced by 19) | `claude/walks-from-capture` | |
+| 15 | **open, draft** | `claude/project-thread-i29xit` | Skywalk: real sparks, towers outside, baked light fixed, a real pebble, crack and bolt shear on Jolt |
+| 14 | open, draft | `claude/project-handoff-docs` | This handoff pack |
+| 13 | closed; **Sam said "push" at 13:57**, to be redone | `claude/t4nu-leads-light` | Switch the leads to t4nu's lighter Sam and Sky |
 | 12 | **merged** 12 Dec 11:58 | `claude/t4nu-leads` | Leads become t4nu's HAIRLINE Sam and Sky, on our walks |
 | 11 | merged 12 Dec 10:31 | `claude/project-thread-i29xit` | Fainter maglock lamp glow at the skywalk door |
 | 10 | merged 12 Dec 09:39 | `claude/project-thread-i29xit` | Skywalk film fixes: door glass, shake, hidden dead, leads turn to the noise, lock lamp |
-| 9 | **open, draft** | `claude/project-thread-x079bl` | Skywalk opening: cut like a Final Destination premonition, 27 shots on the physics build (6 commits ahead of main, 6 behind) |
+| 9 | **open, draft** | `claude/project-thread-x079bl` | Skywalk opening: 27 FD-style shots, plus the death-card freeze fix (0b9f71f) and t4nu's captions merged in |
 | 8 | merged 12 Dec 08:44 | `claude/project-thread-i29xit` | Skywalk collapse on Jolt physics, with a visible cause for every link |
 | 7 | merged 12 Dec 05:07 | `claude/project-thread-i29xit` | Begin starts the skywalk opening; the waiting view says how to start |
 | 6 | closed | `claude/skywalk-shots-fix-1797037253` | Skywalk opening recut (superseded by PR 9) |
@@ -19,8 +22,7 @@
 | 4 | merged 11 Dec 22:45 | `claude/project-thread-i29xit` | Level 1: the skywalk escape |
 | 3 | merged 12 Dec 00:48 | `claude/project-thread-x079bl` | Design: every level, every death, every link (+ premonition engine) |
 | 2 | open, draft (stale) | `frontend/skywalk-home` | Build the skywalk home scene and six logo variations in Blender |
-| 1 | open, draft (stale) | `claude/project-thread-l5at8a` | Add PROJECT.md: the whole project in one file |
-| this | draft | `claude/project-handoff-docs` | This handoff pack under `docs/handoff/` |
+| 1 | closed | `claude/project-thread-l5at8a` | Add PROJECT.md: the whole project in one file |
 
 Most early work (before PR 3) was committed straight to `main` from Sam's checkout.
 
@@ -28,11 +30,11 @@ Most early work (before PR 3) was committed straight to `main` from Sam's checko
 
 | Branch | vs main | What |
 |---|---|---|
-| `main` | | 8901339, 153 commits |
+| `main` | | 8ca8163 (12 Dec 13:41 UTC) |
 | `claude/project-thread-i29xit` | ahead | Skywalk thread's branch, now pushed as draft PR 15 |
-| `claude/walks-from-capture` | 2 ahead | Draft PR 16 (rebuilt walks, hair) |
+| `claude/walks-from-capture`, `claude/walks-posture-*`, `claude/t4nu-voices` | merged / replaced | PRs 16, 19, 18 |
 | `claude/kitchen-heavy-jolt` | ahead | Draft PR 17 (kitchen Jolt objects) |
-| `claude/project-thread-x079bl` | 6 ahead | PR 9 |
+| `claude/project-thread-x079bl` | 9 ahead | PR 9 |
 | `claude/project-thread-l5at8a` | 1 ahead, 125 behind | PR 1 |
 | `frontend/skywalk-home` | 1 ahead, 133 behind | PR 2 |
 | `claude/skywalk-shots-fix-1797037253` | 2 ahead | PR 6, closed |
@@ -43,7 +45,7 @@ Most early work (before PR 3) was committed straight to `main` from Sam's checko
 
 ## Only on Sam's Mac (`/Users/apple/Downloads/Game Jam`)
 
-**Update 12:36 UTC:** the work that was only on Sam's Mac at 12:30 has been pushed as draft PRs: the 11 skywalk commits (PR 15), the 2 local `main` commits 6944cbe and 0fe15d8 (PR 16, branch `claude/walks-from-capture`), and the uncommitted kitchen Jolt edits incl. `src/engine/shatter.js` (PR 17). The uncommitted `src/levels/skywalk1-shots.js` in Sam's checkout is identical to PR 9. Sam's local `main` may still show those 2 commits as ahead of origin until PR 16 merges; don't push them to `main` directly.
+The work that was only on Sam's Mac at 12:30 UTC was pushed at 12:36 (skywalk to PR 15, walks to PR 16 which became merged PR 19, kitchen Jolt to PR 17). The uncommitted `src/levels/skywalk1-shots.js` in Sam's checkout was identical to PR 9. Threads may leave fresh uncommitted work in the checkout at any time; check `git status` before touching it.
 
 Still only on Sam's Mac (not in git by design):
 

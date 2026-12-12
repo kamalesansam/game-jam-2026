@@ -31,3 +31,8 @@ Times UTC. IST = UTC + 5:30.
 - **11:50** t4nu pushes `tx4nu-voice` (33 commits).
 - **11:58** PR 12: leads become t4nu's full-detail Sam and Sky on our walks. PR 13 (lighter) declined.
 - **12:23** Sam asks about the leads' crouched posture, and for this handoff pack.
+- **12:36** Local-only work pushed as draft PRs 15, 16, 17.
+- **13:27** Home layout and lobby avatars locked (lobby only). Level-at-a-time loading approved. Electron app proposed.
+- **13:29** PR 18 merged: t4nu's voices, captions, Grace's talk.
+- **13:41** PR 19 merged: walks from motion capture, leads walk upright.
+- **13:57** Sam says "push" to PR 13's lighter hair.

@@ -25,6 +25,7 @@ Sam's words are quoted where they were recorded. When anything here conflicts wi
 16. Every model goes through Blender with real textures, following the 8-step workflow from Sam's reel: model, base colour, texture, shading, lighting, fog, rain, post.
 17. Hybrid rendering: live 3D with Blender-baked textures and light, plus Blender renders for backdrops.
 18. The HAIRLINE reference pack is the look source for characters, the kitchen and the skywalk (look only, not its story).
+18b. **Home layout and lobby avatars are LOCKED** (12 Dec 13:27): don't change the home screen layout or the lobby's frozen avatars without Sam.
 19. **Kitchen look is LOCKED** (11 Dec 20:15 and 20:46 UTC): the Blender render of the rebuilt set, window light down a little, plus the cold pipe. No relighting unless Sam asks.
 20. **Characters ship at source texture size; don't touch anything else on them.** Antialias on. Show Sam each character before it goes in.
 21. Rain must be photoreal.
@@ -78,12 +79,14 @@ Sam's words are quoted where they were recorded. When anything here conflicts wi
 - 09:47 Pull main into Sam's checkout after every merge. PRs 8 and 10 merged.
 - 10:57 **Big direction:** level premonitions (levels 2 to 6) become **HINTS only**; the player investigates the tower to deduce who dies first and how; harder; interactive objects and backgrounds; more controls. Heavy Jolt everywhere incl. ragdolls. Simpler lobby (picture only on Continue). Integrate t4nu's voices, captions, conversations and characters (keep our animations); skip mini missions; rename "vission" to premonition/hint.
 - ~11:30 Tower design answers: Grace's round first (option B); floors **3 car park, 15 cafe kitchen, 21 gym, 29 studio, 24 skywalk landing**; order fixed **Grace, Joel, Frank, Claire**.
-- 12:05 Leads = t4nu's **full-detail** Sam and Sky (PR 12 merged). Lighter pair declined (PR 13 closed). Don't re-offer slimming the leads.
-- 12:23 "what is wrong with each of their posture??" (leads crouch-walking). Being fixed.
+- 12:05 Leads = t4nu's **full-detail** Sam and Sky (PR 12 merged). Lighter pair declined (PR 13 closed); **reversed at 13:57** (see below).
+- 12:23 "what is wrong with each of their posture??" (leads crouch-walking). Fixed in PR 19 (merged 13:41).
+- 13:27 **Lobby avatars LOCKED for the lobby only** (game avatars keep improving); **home layout LOCKED** (658aa8e). Sam asked about non-browser play: an Electron desktop app was proposed, **not approved**. **Level-at-a-time loading approved.**
+- 13:29 PR 18 (t4nu voices and captions) merged on Sam's yes.
+- 13:57 Sam: **"push"** to PR 13's lighter lead hair (reverses the 12:05 decline). 1024 px textures not answered.
 - 12:23 Sam asked for this handoff zip, to continue on another Claude account.
 
 ## Things Sam declined (don't re-offer)
-- Lighter lead models (PR 13).
 - The four kitchen prop-gap fixes.
 - Unity and Unreal.
 - Small Hours, Knock-on, the ropeway setting, The Design's train premonition.
