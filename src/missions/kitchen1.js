@@ -20,7 +20,7 @@ const TEXT = {
   stepSend: 'Look at the breaker box by the door and press Q. Your partner will go to it.',
   stepWalk: (where) => `Now walk to the ${where} and face it.`,
   stepWait: 'Stay here. When the ring pulses, press E.', stepNow: 'Press E when the ring pulses.', stepCut: 'Cut. Hold still.',
-  saved: 'Grace never looked up.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
+  saved: 'Grace never looked up.', dead: 'The drop fell on a dead strip.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
   nobody: 'Nobody was at the knots.', again: 'Press R to try again.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
   next: 'The thread has not stopped. Follow it. Press M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
 };
@@ -37,7 +37,10 @@ function softDot() {
   return new THREE.CanvasTexture(c);
 }
 
-export async function makeKitchenMission({ room, play, scene, camera, renderer, cameras }) {
+// tower: the kitchen as floor 15 of the tower hunt (src/tower-main.js). The round's own clock says when the bead lets
+// go (tower.left(): seconds until then), nothing on screen names a knot or tells the player what to do, a miss is the
+// tower's to handle (it plays the chain as a film and starts the round again), and the strip can be made safe first.
+export async function makeKitchenMission({ room, play, scene, camera, renderer, cameras, tower = null }) {
   const s = room.data.spots, isl = room.data.island;
   const hud = makeHud(camera);
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
@@ -226,7 +229,9 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   }
   let graceU = 0, graceWant = 0;
   function stepGrace(dt, live) {
-    graceWant += dt;
+    // in the tower her round keeps the round's time, so she is twelve seconds in when the bead lets go, however long
+    // the leads were on other floors
+    if (tower && !live && st.phase === 'read') graceWant = 12 - tower.left(); else graceWant += dt;
     gracePos(graceU + 0.25, tmp);
     const blocked = !live && [player, partner].some((a) => Math.hypot(a.pos.x - tmp.x, a.pos.z - tmp.z) < 0.62 && Math.hypot(a.pos.x - grace.pos.x, a.pos.z - grace.pos.z) < 0.9);
     if (!blocked) graceU = Math.min(graceWant, graceU + dt * (graceU < graceWant - 0.05 ? 1.7 : 1));
@@ -243,12 +248,13 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   // ------------------------------------------------------------ state
   const st = { phase: 'off', t: 0, tries: 2, cut: { lever: null, breaker: null }, burned: {}, late: null, near: false, said: null,
-    paused: false, arrows: false, result: null, log: [] };
+    paused: false, arrows: false, result: null, log: [], fix: { off: false, how: '' } };
   const exposure = renderer.toneMappingExposure;
   const say = (e) => { st.log.push([+(st.t.toFixed(3)), st.phase, e]); };
 
   function resetWorld() {
     st.cut = { lever: null, breaker: null }; st.burned = {}; st.late = null; st.near = false; st.result = null; st.slipped = false; st.held = null;
+    st.fix = { off: false, how: '' };
     pose(0, st.cut); room.beadBusy = false; P.bead.visible = true; P.bead.position.fromArray(room.data.bead);
     if (play.loose) play.loose.reset();   // the crate and stool you knocked over stand where they were
     for (const a of [player, partner, grace]) { a.busy = false; a.locked = false; }
@@ -264,12 +270,13 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (phase === 'card') { resetWorld(); place(); graceU = graceWant = 0; hud.card(TEXT.card1, TEXT.card2); hud.clock(''); play.cinema = cameras.hero; }
     if (phase === 'read') { resetWorld(); place(); graceU = graceWant = 0; play.cinema = null; play.input.release(); sound.bed('rain', true); sound.bed('hum', true); }
     if (phase === 'live') { hud.clock(''); graceU = graceWant = 12; }
-    if (phase === 'saved') { sound.play('saved'); const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); hud.result(TEXT.saved, `Cut with ${spare.toFixed(2)} s to spare.`); }
-    if (phase === 'miss') { sound.play('freeze'); hud.result(st.result, TEXT.again);  }
+    if (phase === 'saved') { sound.play('saved'); const spare = Math.min(T.lever - st.cut.lever, T.breaker - st.cut.breaker); hud.result(TEXT.saved, st.fix.off ? TEXT.dead : `Cut with ${spare.toFixed(2)} s to spare.`); }
+    if (phase === 'miss') { sound.play('freeze'); if (!tower) hud.result(st.result, TEXT.again); }   // the tower says nothing here: it shows what happened
     if (phase === 'lost') sound.play('freeze');
     if (phase === 'lost') hud.result(TEXT.lost, TEXT.lostSmall, true);
-    if (phase === 'done') { hud.result(null); hud.tip(TEXT.next, 6); }
+    if (phase === 'done') { hud.result(null); if (!tower) hud.tip(TEXT.next, 6); }
     story.enter(phase);
+    if (tower && phase === 'live') story.talk.stop();   // nobody was sent anywhere: the clock ran out, so nobody says "Go!"
   }
 
   function tryCut(actor, id, t) {
@@ -312,8 +319,9 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     }
     if (st.phase === 'read') {
       stepGrace(dt, false); stepPartner(dt);
-      hud.clock((T.read - st.t).toFixed(1));
-      if (input.hit('KeyR')) { enter('read'); return; }
+      if (tower) st.t = T.read - tower.left();   // the round's clock, not the level's forty seconds
+      else hud.clock((T.read - st.t).toFixed(1));
+      if (!tower && input.hit('KeyR')) { enter('read'); return; }
       if (input.hit('KeyQ')) command();
       story.step(input, st.phase);
       if (st.t >= T.read) enter('live');
@@ -322,6 +330,13 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (st.phase === 'live') {
       const t = st.t;
       stepGrace(dt, true); stepPartner(dt);
+      if (st.fix.off) {   // the strip is dead: the bead falls, lands, and nothing follows it
+        if (t - dt < 0.02 && t >= 0.02) sound.play('drop');
+        if (t - dt < T.strip && t >= T.strip) sound.play('drop');
+        pose(Math.min(t, T.strip - 0.001), st.cut); if (t >= T.strip) P.bead.visible = false;
+        if (t >= T.strip + 1.2) enter('saved');
+        return;
+      }
       for (const a of [player, partner]) if (a.locked && t >= a.lockUntil) { a.locked = false; a.busy = false; }
       for (const id of Object.keys(knots)) if (t >= knots[id].open && t <= knots[id].close && (inReach(player, id) || inReach(partner, id))) st.near = true;
       if (input.hit('KeyQ')) command();
@@ -344,9 +359,10 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (t >= T.freeze) { st.result = outcome() || TEXT.one; enter('miss'); }   // every miss restarts the level: there is no limit on tries
       return;
     }
-    if (st.phase === 'saved') { stepGrace(dt, true); stepPartner(dt); pose(T.peg + st.t, st.cut); if (st.t >= 3) enter('done'); return; }
+    if (st.phase === 'saved') { stepGrace(dt, true); stepPartner(dt); if (st.fix.off) { pose(T.strip - 0.001, st.cut); P.bead.visible = false; } else pose(T.peg + st.t, st.cut); if (st.t >= 3) enter('done'); return; }
     if (st.phase === 'miss') {
       player.locked = true;
+      if (tower) return;   // the tower shows what happened and starts the round again
       if (st.rewind) {   // the room runs backwards
         st.rewindT -= dt * (T.freeze / (reduced.matches ? 0.001 : 0.5));
         pose(Math.max(0, st.rewindT), { lever: null, breaker: null });
@@ -387,11 +403,11 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     hud.tick(dt, tmp);
     story.frame(dt, st.phase, st.paused);
     const read = st.phase === 'read', live = st.phase === 'live';
-    const g = read || live ? guide(live) : null;
+    const g = !tower && (read || live) ? guide(live) : null;
     if (g && g.text !== st.said) { st.said = g.text; hud.tip(g.text, 1e9); sound.play('send'); }
     for (const id of Object.keys(knots)) {
       const k = knots[id], open = live && st.t >= k.open && st.t <= k.close && st.cut[id] === null && !st.burned[id];
-      if (read || live) hud.label(id, k.name, k.at.toArray(), 'knot'); else hud.unlabel(id);
+      if (!tower && (read || live)) hud.label(id, k.name, k.at.toArray(), 'knot'); else hud.unlabel(id);
       k.ring.visible = !!g && (g.mine === id || open);
       k.ring.scale.setScalar(open ? 0.75 + 0.1 * Math.sin(time * 30) : 1);
     }
@@ -401,6 +417,16 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   const mission = {
     st, T, knots, hud, pose, player, partner, grace, send, chain, story,
+    // make the strip safe before the bead falls (the tower's first way to save Grace): how says what was done
+    fix(how) { if (st.phase !== 'read' || st.fix.off) return false; st.fix = { off: true, how }; say('fix ' + how); return true; },
+    unfix() { st.fix = { off: false, how: '' }; },
+    // the leads step out of the lift again (the tower: they left this floor and came back). Grace and the room stay as they are.
+    arrive() {
+      player.teleport(s.start_a[0], s.start_a[2], Math.PI); partner.teleport(s.start_b[0], s.start_b[2], Math.PI);
+      errand.path = []; errand.knot = null; marker.visible = false; player.locked = false;
+      if (tower && st.phase === 'read') { graceU = graceWant = 12 - tower.left(); gracePos(graceU, tmp); grace.teleport(tmp.x, tmp.z); }   // where her round has taken her meanwhile
+      play.follow.yaw = Math.atan2(isl.x - s.start_a[0], isl.z - s.start_a[2]); play.follow.pitch = -0.08;
+    },
     start() {
       // the lead picked on the home screen plays; the other one is the partner
       let lead = player.id;

@@ -6,6 +6,8 @@ import { Actor } from './engine/actor.js';
 import { loadPerson } from './engine/people.js';
 import { initOzz } from './engine/ozz.js';
 import { makeLoose } from './engine/loose.js';
+import { tumblerShards, splash } from './engine/shatter.js';
+import { sound } from './engine/sound.js';
 
 const STEP = 1 / 60;   // the world advances in fixed steps, so a chain takes the same time on every machine
 
@@ -13,10 +15,33 @@ const STEP = 1 / 60;   // the world advances in fixed steps, so a chain takes th
 export async function makePlay({ canvas, camera, room, scene }) {
   await initPhysics();
   await initOzz();   // ozz-animation blends the clips when its build is present
-  // light things on the floor are rigid bodies a person shoves aside, not walls
-  const PUSH = { crate: { mass: 1.5 }, carton: { mass: 4 }, stool: { mass: 4.5, friction: 0.5 }, trash: { mass: 7 } };
-  const physics = new Physics(room.data, { skip: Object.keys(PUSH) });
+  // loose things are rigid bodies a person shoves aside, not walls: the room says which (src/rooms/kitchen.js), or
+  // else the light things on the floor
+  const PUSH = room.loose || { crate: { mass: 1.5 }, carton: { mass: 4 }, stool: { mass: 4.5, friction: 0.5 }, trash: { mass: 7 } };
+  const solids = room.solids || {};
+  const physics = new Physics(room.data, { skip: Object.keys(PUSH), swap: solids.swap, extra: solids.extra });
   const loose = makeLoose(physics, Object.fromEntries(Object.entries(PUSH).map(([k, v]) => [k, { ...v, o: room.props && room.props[k] }])));
+  loose.settle();   // everything comes to rest on what holds it before anyone sees it
+  const impacts = physics.listen();
+  const ear = new THREE.Vector3();
+  // a glass that meets something hard enough breaks: its pieces are bodies of their own, its water flies
+  loose.onBreak = (it, k, p, q, v) => {
+    const local = new THREE.Vector3().fromArray(k.at).sub(p).applyQuaternion(q.clone().invert());
+    const shards = tumblerShards({ hitY: local.y, hitA: Math.atan2(local.x, local.z), seed: 7 + Math.floor(play.time * 60) });
+    const parent = it.view.parent;
+    loose.spawn(parent, shards.map((sh) => {
+      const c = new THREE.Vector3(); for (let i = 0; i < sh.points.length; i += 3) c.add(new THREE.Vector3(sh.points[i], 0, sh.points[i + 2]));
+      c.normalize().applyQuaternion(q);
+      const out = 0.5 + Math.random() * 1.1;
+      return { mesh: new THREE.Mesh(sh.geometry, it.glass.material), points: sh.points, mass: 0.3 / shards.length, sound: 'glass',
+        vel: [v[0] * 0.5 + c.x * out, Math.abs(v[1]) * 0.25 + 0.3 + Math.random() * 0.9, v[2] * 0.5 + c.z * out], spin: [(Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30] };
+    }), { p, q, name: `${it.name}:shard` });
+    const water = splash({ at: [p.x, p.y + 0.05, p.z], vel: v, seed: 11 + Math.floor(play.time * 60) });
+    parent.add(water.mesh);
+    loose.splashes.push(water.tick);
+    loose.cleanups.push(() => { water.mesh.removeFromParent(); water.mesh.geometry.dispose(); water.mesh.material.dispose(); });
+    sound.play('shatter');
+  };
   const input = new Input(canvas);
   const follow = new FollowCamera(camera, physics);
   const s = room.data.spots;
@@ -67,7 +92,8 @@ export async function makePlay({ canvas, camera, room, scene }) {
         player.walk(a.any && !player.locked ? dx : 0, a.any && !player.locked ? dz : 0, STEP);
         for (const h of this.hooks) h(STEP);
         physics.step(STEP);
-        loose.step();
+        loose.step(STEP);
+        loose.hear(impacts, camera.getWorldPosition(ear), (kind, k) => sound.hit(kind, k));
         for (const actor of actors) actor.update(STEP);
         input.endFrame();
       }
@@ -78,6 +104,10 @@ export async function makePlay({ canvas, camera, room, scene }) {
     },
     // test hooks
     push(x, z, seconds) { script = { x, z, until: this.time + seconds }; },
+    // throw a loose thing (every piece of it) at vel [x, y, z] m/s, turning at spin [x, y, z] rad/s
+    toss(name, vel, spin = [0, 0, 0]) { for (const it of loose.items) if (it.name === name && !it.broken) physics.release(it.body, vel, spin); },
+    // knock a person down as a ragdoll ('player', 'grace', 'sam', 'tanu'): how is { push, kick, tone } (see ragdoll.js)
+    fell(name, how = {}) { const a = actors.find((x) => x.name === name); return a ? a.fall(how) : false; },
     turn(yaw, pitch = follow.pitch) { follow.yaw = yaw; follow.pitch = pitch; },
   };
   return play;

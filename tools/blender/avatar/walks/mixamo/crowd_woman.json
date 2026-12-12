@@ -5,19 +5,30 @@
    "src": "assets-src/mixamo/f_walk.fbx",
    "style": {
     "arm_swing": 0.85,
-    "cadence": 0.95
+    "cadence": 0.95,
+    "upright": 0.8,
+    "trunk": 3,
+    "bob": 0.6,
+    "stride": 0.92
    }
   },
   "stroll": {
    "src": "assets-src/mixamo/f_walk_normal.fbx",
    "style": {
-    "stride": 0.82,
-    "pace": 0.85
+    "stride": 0.74,
+    "pace": 0.85,
+    "upright": 0.8,
+    "trunk": 2,
+    "bob": 0.6
    }
   },
   "jog": {
    "src": "assets-src/mixamo/slow_run.fbx",
-   "style": {}
+   "style": {
+    "upright": 0.3,
+    "knee_floor": 20,
+    "trunk": 10
+   }
   },
   "idle": {
    "self": "idle",

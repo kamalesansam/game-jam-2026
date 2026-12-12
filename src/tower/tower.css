@@ -1,0 +1,86 @@
+/* The tower hunt's words and the lift (src/tower/ui.js). Tokens are the game's own: src/style.css. */
+#tower { position: fixed; inset: 0; z-index: 12; pointer-events: none; font-family: "Barlow", var(--font-ui); color: var(--page); }
+#tower[hidden], #tower [hidden] { display: none !important; }
+#tower p { margin: 0; }
+
+/* the time, and the floor under it */
+#t-clock { z-index: 1; position: absolute; left: var(--s4); top: var(--s4); font-size: 28px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.7); }
+#t-clock.late { color: var(--accent); }
+#t-floor { z-index: 1; position: absolute; left: var(--s4); top: calc(var(--s4) + 36px); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.72; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); }
+
+/* where you are looking: a dot, a ring when the thing can be looked at or used */
+#t-dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: rgba(236, 231, 221, 0.55); transition: all 140ms cubic-bezier(0.2, 0, 0, 1); }
+#t-dot.on { width: 18px; height: 18px; margin: -9px 0 0 -9px; background: transparent; box-shadow: inset 0 0 0 1.5px rgba(236, 231, 221, 0.9), 0 0 10px rgba(0, 0, 0, 0.6); }
+
+/* one instruction at a time */
+#t-tip { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); max-width: 32rem; font-size: 16px; font-weight: 600; line-height: 1.4; text-align: center; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9); opacity: 0; transition: opacity 300ms cubic-bezier(0.2, 0, 0, 1); }
+#t-tip.on { opacity: 1; }
+
+/* looking closely: bars top and bottom, the line under the picture */
+#t-bars::before, #t-bars::after { content: ""; position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height 260ms cubic-bezier(0.2, 0, 0, 1); }
+#t-bars::before { top: 0; } #t-bars::after { bottom: 0; }
+#t-bars.on::before, #t-bars.on::after { height: 11svh; }
+#t-see { position: absolute; left: 50%; bottom: calc(11svh + 20px); transform: translateX(-50%); width: min(40rem, 86vw); font-size: 18px; font-weight: 600; line-height: 1.4; text-align: center; text-wrap: balance; text-shadow: 0 1px 12px #000, 0 0 2px #000; }
+#t-see small { display: block; margin-top: 6px; font-size: 13px; font-weight: 400; opacity: 0.7; }
+
+/* a cut: black for two frames between the fragments of a hint, and when one flashes back */
+#t-cut { position: absolute; inset: 0; background: #000; opacity: 0; }
+#t-cut.on { opacity: 1; }
+/* a fragment of the hint, back for a moment when something looks like it */
+#t-flash { position: absolute; inset: 0; background: #000 center / cover no-repeat; filter: saturate(0.78) contrast(1.06); }
+/* while a film plays, only the picture */
+#tower.film #t-clock, #tower.film #t-floor, #tower.film #t-dot, #tower.film #t-tip { display: none; }
+
+/* a line on its own: the round's one sentence, the end of a round */
+#t-say { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--s2); padding: var(--s4); text-align: center; background: radial-gradient(ellipse 60% 45% at center, rgba(6, 6, 7, 0.78) 0%, rgba(6, 6, 7, 0.45) 60%, rgba(6, 6, 7, 0) 100%); }
+#t-say.dark { background: #060607; }
+#t-say.low { place-content: end center; padding-bottom: 13svh; background: linear-gradient(to top, rgba(6, 6, 7, 0.88) 0%, rgba(6, 6, 7, 0.6) 28%, rgba(6, 6, 7, 0) 58%); }
+#t-say .big { font-size: clamp(1.75rem, 1.2rem + 2.2vw, 3rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.01em; max-width: 22ch; text-wrap: balance; }
+#t-say .small { font-size: 16px; font-weight: 600; line-height: 1.4; opacity: 0.8; max-width: 34rem; text-wrap: balance; }
+
+/* ---- the lift: the car is dark between floors; the indicator over the doors and the brass plate beside them */
+#t-lift { position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr; justify-items: center; align-items: center; background: rgba(5, 5, 6, 0.5); transition: background 300ms; }
+/* inside the car, and between floors, there is nothing to see but the plate */
+#t-lift.car, #t-lift.riding { background: #050506; }
+#t-lift .ind { margin-top: 7svh; display: grid; grid-template-columns: auto auto; align-items: center; gap: 28px; padding: 14px 28px; background: #0b0b0c; border: 1px solid #1d1c1a; border-radius: 4px; box-shadow: inset 0 0 0 3px #050505, 0 0 40px rgba(255, 150, 60, 0.05); font-variant-numeric: tabular-nums; color: #ffb357; text-shadow: 0 0 14px rgba(255, 140, 40, 0.75), 0 0 2px rgba(255, 190, 120, 0.9); }
+#t-lift .ind .num { font-size: 64px; font-weight: 600; line-height: 1; min-width: 2ch; text-align: right; }
+#t-lift .ind .side { display: grid; gap: 6px; }
+#t-lift .ind .arrow { font-size: 18px; line-height: 1; height: 18px; }
+#t-lift .ind .time { font-size: 20px; font-weight: 600; letter-spacing: 0.04em; }
+#t-lift .plate { align-self: center; display: grid; gap: 14px; margin: 0; padding: 30px 34px; list-style: none; border-radius: 6px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, rgba(0, 0, 0, 0.04) 1px 3px),
+    linear-gradient(160deg, #8d7440 0%, #b99a58 28%, #6f5a30 58%, #a48648 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.35), inset 0 -2px 6px rgba(0, 0, 0, 0.45), 0 30px 80px rgba(0, 0, 0, 0.8), 0 0 0 1px #2c2414; }
+#t-lift .plate li { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 22px; min-width: 300px; }
+#t-lift .plate .btn { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; color: #1c1a16;
+  background: radial-gradient(circle at 35% 30%, #f3f1ec 0%, #b9b6ae 45%, #77746d 100%);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6), inset 0 0 0 2px rgba(0, 0, 0, 0.25), inset 0 0 0 5px rgba(255, 255, 255, 0.08); transition: box-shadow 160ms, transform 120ms; }
+#t-lift .plate .what { font-size: 19px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #2a2112; text-shadow: 0 1px 0 rgba(255, 236, 190, 0.45); }
+#t-lift .plate li.sel .btn { box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6), 0 0 0 3px #ffb357, 0 0 22px rgba(255, 160, 60, 0.75), inset 0 0 0 2px rgba(0, 0, 0, 0.25); }
+#t-lift .plate li.lit .btn { transform: scale(0.95); background: radial-gradient(circle at 50% 50%, #ffe2b0 0%, #ffb357 55%, #a8641c 100%); box-shadow: 0 0 0 3px #ffb357, 0 0 30px rgba(255, 160, 60, 0.95); }
+#t-lift .plate li.here .what::after { content: "  ·  here"; letter-spacing: 0.1em; opacity: 0.6; }
+#t-lift .plate li.no { opacity: 0.45; }
+#t-lift .plate li.no .what::after { content: "  ·  locked"; letter-spacing: 0.1em; }
+#t-lift.riding .plate { opacity: 0.35; transition: opacity 500ms; }
+#t-lift .line { position: absolute; left: 50%; bottom: 7svh; transform: translateX(-50%); width: min(38rem, 86vw); text-align: center; font-size: 16px; font-weight: 600; line-height: 1.4; text-wrap: balance; }
+
+/* ---- notes: the hint's fragments along the top, then what you have looked at, floor by floor */
+#t-notes { position: absolute; inset: 0; display: grid; grid-template-rows: auto auto 1fr; gap: 26px; padding: 9svh clamp(24px, 6vw, 96px) 6svh; background: rgba(8, 8, 10, 0.9); backdrop-filter: blur(6px); overflow: hidden; }
+#t-notes h2 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.7; }
+#t-notes .frags { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+#t-notes .frag { display: grid; gap: 8px; align-content: start; }
+#t-notes .frag .pic { aspect-ratio: 2.39; background: #000 center / cover no-repeat; border: 1px solid rgba(236, 231, 221, 0.16); }
+#t-notes .frag p { font-size: 14px; line-height: 1.35; }
+#t-notes .frag .seen { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; color: #ffb357; min-height: 1.2em; }
+#t-notes .floors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; align-content: start; overflow: hidden; }
+#t-notes .floor h3 { margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid rgba(236, 231, 221, 0.2); font-size: 15px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
+#t-notes .floor h3 b { display: inline-block; min-width: 2.2ch; color: #ffb357; font-variant-numeric: tabular-nums; }
+#t-notes .floor ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+#t-notes .floor li { font-size: 14px; line-height: 1.35; }
+#t-notes .floor li b { display: block; font-weight: 600; }
+#t-notes .floor li span { opacity: 0.72; }
+#t-notes .floor .none { opacity: 0.4; font-size: 14px; }
+#t-notes .foot { position: absolute; left: 0; right: 0; bottom: 3svh; text-align: center; font-size: 13px; opacity: 0.6; }
+
+@media (prefers-reduced-motion: reduce) { #t-dot, #t-tip, #t-bars::before, #t-bars::after, #t-say { transition: none; } }
