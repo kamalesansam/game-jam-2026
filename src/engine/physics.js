@@ -17,6 +17,7 @@ export class Physics {
   // swap: { name: [boxes] } stands boxes of { half, pos, rotY } in for a collider (a range is a cooktop and a back
   // riser, not one tall block). extra: more boxes (shelves on a wall).
   constructor(data, { walls = true, floor = true, apart = false, skip = [], swap = {}, extra = [] } = {}) {
+    this.data = data;   // the room this world was built from: the footsteps read its floor from it (src/engine/footsteps.js)
     const settings = new J.JoltSettings();
     const pairs = new J.ObjectLayerPairFilterTable(LAYERS);
     pairs.EnableCollision(STATIC, MOVING); pairs.EnableCollision(MOVING, MOVING); pairs.EnableCollision(PROBE, STATIC);

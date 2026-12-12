@@ -152,6 +152,20 @@ The breaks and crashes in `public/sfx` are cut and layered from these recordings
 | Cinematic Rumble | freesound_community | https://pixabay.com/sound-effects/film-special-effects-cinematic-rumble-106063/ | rumble under the rib, groan and collapse |
 | Gentle Rain on Window | Eryliaa | https://pixabay.com/sound-effects/nature-gentle-rain-on-window-350529/ | the rain (`public/sfx/rain.mp3`, 45 s looped) |
 
+## Footsteps (recordings of real shoes on real floors)
+
+One small set of single steps for each kind of floor (`public/sfx/step_<floor><n>.mp3`), cut and levelled by `tools/sfx/footsteps.py`. The footsteps feature and the wood set are Tanu's. Nothing is synthesised; the gym's rubber floor is the concrete recording with its top rolled off.
+
+| Floor | Recording | Author | Source | Licence |
+|---|---|---|---|---|
+| wood (any floor not listed) | Oculus Audio Pack 01, footsteps on wood, walking and running | Oculus VR, LLC | https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/ (via github.com/facebookincubator/meta-open-sound) | CC BY 4.0 |
+| concrete (car park, skywalk landings), rubber (gym) | footstep-concrete.wav | swuing | https://freesound.org/people/swuing/sounds/38873/ | CC BY 3.0 |
+| tile (kitchen, lift) | footstep-concrete.wav and Squeaky footstep.wav | swuing, ceberation | https://freesound.org/people/swuing/sounds/38873/ , https://freesound.org/people/ceberation/sounds/235524/ | CC BY 3.0 |
+| metal (skywalk span) | boots on aluminum ladder 01 | Eelke | https://freesound.org/people/Eelke/sounds/462598/ | CC BY 3.0 |
+| stone (studio's marble) | Fantozzi's Footsteps (Stone) | Fantozzi | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | CC0 |
+
+The concrete, tile and metal steps were cut into single steps by the C-Dogs SDL project ("Footsteps on different surfaces", https://opengameart.org/content/footsteps-on-different-surfaces, CC BY 3.0). Files converted to mp3, levelled and renamed for the game.
+
 The smaller sounds (clicks, hum) are made live in the browser by `src/engine/sound.js`.
 
 ## Characters and animation
