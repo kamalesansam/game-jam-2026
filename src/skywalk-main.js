@@ -93,11 +93,11 @@ window.addEventListener('keydown', (e) => {
     if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && (playing() || level.st.paused)) { const on = !level.st.paused; level.pause(on); if (!on) play.input.lock(); }
     // Esc everywhere else: it skips the opening, and on the title, held, won and done screens it goes back to the home menu
     else if (e.key === 'Escape' && level.st.phase === 'premo') level.skip();
-    else if (e.key === 'Escape' && ['title', 'held', 'won', 'done'].includes(level.st.phase)) location.assign('/');
+    else if (e.key === 'Escape' && ['title', 'held', 'won', 'done'].includes(level.st.phase)) level.leave('/');
     else if (level.st.paused && (e.key === 'r' || e.key === 'R')) { level.restart(); play.input.lock(); }
     // after the escape: on to level 2 (the menu opens the kitchen straight away), or back to the menu
-    else if (level.st.phase === 'done' && e.key === 'Enter') location.assign('/?level=2');
-    else if ((level.st.paused || level.st.phase === 'done') && (e.key === 'm' || e.key === 'M')) location.assign('/');
+    else if (level.st.phase === 'done' && e.key === 'Enter') level.leave('/?level=2');
+    else if ((level.st.paused || level.st.phase === 'done') && (e.key === 'm' || e.key === 'M')) level.leave('/');
     return;
   }
   const i = '1234'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);

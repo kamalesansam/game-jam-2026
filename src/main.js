@@ -122,7 +122,8 @@ window.addEventListener('keydown', (e) => {
   if (play.active) {
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { const on = !mission.st.paused; mission.pause(on); if (!on) play.input.lock(); }
     else if (mission.st.paused && (e.key === 'r' || e.key === 'R')) { mission.restart(); play.input.lock(); }
-    else if ((mission.st.paused || mission.st.phase === 'done' || mission.st.phase === 'lost') && (e.key === 'm' || e.key === 'M')) { if (window.__home) window.__home.show(); }
+    else if ((mission.st.phase === 'saved' || mission.st.phase === 'done') && !mission.st.paused && (e.key === 'Enter' || e.key === 'm' || e.key === 'M')) mission.leave();   // a win: on now, not after the wait
+    else if (mission.st.paused && (e.key === 'm' || e.key === 'M')) { if (window.__home) window.__home.show(); }
     return;
   }
   const i = '123'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);

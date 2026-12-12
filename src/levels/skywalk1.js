@@ -34,7 +34,7 @@ const TEXT = {
   wedged: 'The wedge is in. The door cannot shut. Get off the glass.',
   run: 'Run for the east door before the power cuts.', shut: 'The door has slid shut.',
   go: 'Through the door. Now.', wait: 'Wait for your partner.',
-  win: 'You made it off the glass.', winSmall: 'Press Enter for the kitchen. R plays it again. M for the menu.',
+  win: 'You made it off the glass.', winSmall: 'The kitchen opens in a moment. Enter goes now. R plays it again. M for the menu.',
   paused: 'Paused', pausedSmall: 'Click to carry on. R starts again. M for the menu.',
   dead: { strip: 'The light strip came down.', brace: 'The cross brace came in.', rail: 'The handrail tore loose.', door: 'The door slid shut.', rib: 'The roof rib came down.', span: 'The span went.' },
 };
@@ -436,6 +436,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       talk.say([[partner, 'We made it. All of us.'], [player, 'Because we saw the pebble first.']], { interrupt: true });
       sound.play('saved'); st.winT = 0; st.said = null; hud.tip('', 0.01); hud.unlabel('release'); }
     if (phase === 'done') {
+      st.doneT = 0; st.leaving = false;   // the win card stays five seconds, then the kitchen opens by itself
       if (st.held) {
         hud.result('The glass held.', 'One small step, and the pebble only pinged. ' + TEXT.winSmall);
         if (!st.paid) { st.paid = true; coins.add(50, 'the glass held'); }
@@ -541,7 +542,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       if (st.winT > 1.2 && st.t > T.end + 1.2) enter('done');
       return;
     }
-    if (st.phase === 'done') { if (!st.held) stepThrough(dt); if (input.hit('KeyR')) enter('weigh'); }
+    if (st.phase === 'done') {
+      if (!st.held) stepThrough(dt);
+      if (input.hit('KeyR')) { enter('weigh'); return; }
+      if (!st.leaving) { st.doneT += dt; if (st.doneT >= 5) level.leave('/?level=2'); }   // on to the kitchen, as Enter does; a pause stops the count
+    }
   }
 
   function stepPremo(dt, input) {
@@ -691,6 +696,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); },
     restart() { st.paused = false; play.frozen = false; hud.card(null); enter(st.phase === 'live' && st.wedged ? 'live' : 'weigh'); },
     step, frame, skip,
+    // leave the page, once: the countdown and the Enter, M and Esc keys all come through here
+    leave(url) { if (st.leaving) return; st.leaving = true; say('leave ' + url); location.assign(url); },
     skipTo(phase, t = 0) { enter(phase); st.t = t; pose(t); },
     // swap the opening's camera work: pass a function (kit) => shots, the same shape as skywalk1-shots.js makes
     setShots(make) { SHOTS = make(shotKit); st.shot = Math.min(st.shot, SHOTS.length - 1); },

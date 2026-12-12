@@ -21,7 +21,7 @@ export const T = {
 const TEXT = {
   card1: '11:14 PM. The cafe kitchen.', card2: 'Grace is closing up. She has done this round a thousand times.',
   saved: 'Grace never looked up.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
-  next: 'The thread has not stopped. Follow it. Press M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
+  next: 'The thread has not stopped. The menu opens in a moment. Enter or M goes now.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
   // the planning time: one instruction at a time, the next when the last is done
   planDrip: 'A drop from the cold pipe will land on the power strip. Look at the cutting board beside it and press E.',
   planSkillet: 'The skillet sits in line with the steam lever. Look at the skillet and press E.',
@@ -461,6 +461,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       for (const [id, f] of Object.entries(FIXES)) if (f.stops && st.fixed[id]) st.cut[f.stops] = 0;
     }
     if (phase === 'saved') {
+      st.winT = 0; st.leaving = false;   // the win card stays five seconds, then the menu opens by itself
       sound.play('saved');
       const pay = !st.savedPaid, plus = pay ? ' +50 coins.' : '';
       if (st.powerFirst) hud.result(TEXT.powerSaved, TEXT.powerSmall + plus);
@@ -477,7 +478,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       const f = st.failing = {};
       kitchenFailure(st).then(() => { if (st.failing !== f) return; st.failing = null; if (st.phase === 'miss') { play.frozen = st.paused; hud.result(st.result || TEXT.lost, TEXT.lostSmall); } });
     }
-    if (phase === 'done') { hud.result(null); hud.tip(TEXT.next, 6); }
+    if (phase === 'done') hud.tip(TEXT.next, 1e9);
   }
 
   // why the night got through: the first link left running
@@ -532,6 +533,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       return;
     }
     if (st.phase === 'done') { stepGrace(dt, true); stepPartner(dt); }
+    // the last chapter: after five seconds of the win card, back to the home menu (as M does); a pause stops the count
+    if ((st.phase === 'saved' || st.phase === 'done') && !st.leaving) { st.winT += dt; if (st.winT >= 5) mission.leave(); }
   }
   st.rewind = false;
 
@@ -617,6 +620,8 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on || !!st.failing; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
     restart() { st.paused = false; if (st.failing) { st.failing = null; failure.cancel(); } play.frozen = false; this.start(); },
     step, frame,
+    // off to the home menu, once: the countdown and the Enter and M keys all come through here
+    leave() { if (st.leaving) return; st.leaving = true; say('leave'); if (window.__home) window.__home.show(); else location.assign('/'); },
     // for tests: jump the clock
     skipTo(phase, t = 0) { enter(phase); st.t = t; },
   };
