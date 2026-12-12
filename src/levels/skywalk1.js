@@ -70,33 +70,22 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     const at = new THREE.Vector3(d.posts[i + 1], d.rail.y, d.rail.z);
     rails.push({ piv: pivotFor(parts['rail_' + i], at), xa: d.posts[i], xb: d.posts[i + 1] });
   }
-  const railFront = (t) => x0 + (x1 - x0) * span01(t, T.rail, T.railEnd);
+  const braceMid = (brace.x[0] + brace.x[1]) / 2, bayI = Math.max(0, d.posts.findIndex((x, i) => x <= braceMid && d.posts[i + 1] > braceMid));
+  const BAY = [d.posts[bayI], d.posts[bayI + 1]];
+  // the rail tears east from the bay the brace burst
+  const railFront = (t) => BAY[0] + (x1 - BAY[0]) * span01(t, T.rail, T.railEnd);
   // the crack runs from the bolt along the floor glass: shown up to a moving plane
   const crackEnd = d.crack[d.crack.length - 1][0];
-  const crackPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), x0);
+  const crackPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), x0), crackBack = new THREE.Plane(new THREE.Vector3(1, 0, 0), -x0);
   renderer.localClippingEnabled = true;
   // the pack's red glow in the crack, held under the lamps' brightness so it reads as light in the glass, not a mark on screen
-  for (const n of ['sw_crack', 'sw_crack_edge']) parts[n]?.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.clippingPlanes = [crackPlane]; m.material.emissiveIntensity = Math.min(m.material.emissiveIntensity ?? 1, 1) * 0.35; } });
+  for (const n of ['sw_crack', 'sw_crack_edge']) parts[n]?.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.clippingPlanes = [crackPlane, crackBack]; m.material.emissiveIntensity = Math.min(m.material.emissiveIntensity ?? 1, 1) * 0.35; } });
 
-  // the pebble waits in the roof seam until it drops, just before the opening's first frame (lift, below)
+  // the pebble comes in on the courier's shoe, pops out on the threshold plate and skitters into the glass joint by the
+  // bolt cover (CHIP), where the gust's pane edge closes on it and chips the glass. The crack runs from that chip.
+  const POP = -7.0, CHIP = [d.crack[2][0], 0, d.crack[2][2]];
+  const pebbleHalf = parts.sw_pebble ? new THREE.Box3().setFromObject(parts.sw_pebble, true).getSize(new THREE.Vector3()).y / 2 : 0.01;
   const pebblePivot = parts.sw_pebble ? pivotFor(parts.sw_pebble, parts.sw_pebble.getWorldPosition(new THREE.Vector3())) : null;
-  // the collapse, simulated once: every piece hands over its pivot and the box of its mesh at rest
-  span.updateMatrixWorld(true);
-  const restBox = (o) => new THREE.Box3().setFromObject(o, true);
-  let glassMaterial = null;
-  span.traverse((m) => { if (!glassMaterial && m.isMesh && /^sw_rail_glass/.test(m.name)) glassMaterial = m.material; });
-  const fall = makeCollapse({
-    d, T, span, debrisParent: span.parent, glassMaterial,
-    pieces: {
-      strip: { pivot: stripPivot, box: restBox(parts.strip_w) },
-      brace: { pivot: brace.piv, box: restBox(parts.brace_s) },
-      rib: { pivot: rib.piv, box: restBox(parts.brace_n) },
-      rails: rails.map((r, i) => ({ pivot: r.piv, box: restBox(parts['rail_' + i]), xa: r.xa, xb: r.xb })),
-      pebble: pebblePivot ? { pivot: pebblePivot, box: restBox(parts.sw_pebble), lift: 0.9 } : null,
-    },
-  });
-  const landT = fall.landT;
-  const stripRest = fall.centreOf('strip', T.stripLet + landT + 1);
 
   // ------------------------------------------------------------ people
   const player = play.player;
@@ -137,6 +126,45 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // a stranger walks east until the bolt goes, then stands looking back at the noise
   const strangerAt = (s, t, out) => out.set(s.x + s.v * Math.min(t, T.bolt), 0, s.z);
 
+  // a loose prop out of a stranger's model (the office worker's phone, the courier's bag): a plain copy to fall and slide,
+  // with the one in their hand hidden once it has gone
+  const props = [];
+  function propOf(a, re) {
+    let src = null; a.look?.model.traverse((m) => { if (!src && m.isMesh && re.test(m.name)) src = m; });
+    if (!src) return null;
+    src.updateWorldMatrix(true, false);
+    const g = src.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().makeScale(...src.getWorldScale(new THREE.Vector3()).toArray()));
+    g.center();
+    const m = new THREE.Mesh(g, src.material); m.userData.mass = re.source.includes('phone') ? 0.18 : 1.6;
+    props.push([src, m]);
+    return m;
+  }
+  // the collapse, simulated once: every piece hands over its pivot and the box of its mesh at rest
+  span.updateMatrixWorld(true);
+  const restBox = (o) => new THREE.Box3().setFromObject(o, true);
+  let glassMaterial = null;
+  span.traverse((m) => { if (!glassMaterial && m.isMesh && /^sw_rail_glass/.test(m.name)) glassMaterial = m.material; });
+  const fall = makeCollapse({
+    d, T, span, debrisParent: span.parent, glassMaterial,
+    pieces: {
+      strip: { pivot: stripPivot, box: restBox(parts.strip_w) },
+      brace: { pivot: brace.piv, box: restBox(parts.brace_s) },
+      rib: { pivot: rib.piv, box: restBox(parts.brace_n) },
+      rails: rails.map((r, i) => ({ pivot: r.piv, box: restBox(parts['rail_' + i]), xa: r.xa, xb: r.xb })),
+      pebble: pebblePivot ? { pivot: pebblePivot, box: restBox(parts.sw_pebble) } : null,
+    },
+    extra: {
+      // the courier's right sole: the pebble rides in its tread, lifting a few centimetres with each step
+      tread: (t) => strangerAt(strangers[1], t, new THREE.Vector3()).add(new THREE.Vector3(0.05, pebbleHalf + 0.035 * Math.abs(Math.sin(t * Math.PI * 1.9)), -0.09)),
+      pop: POP, chip: CHIP,
+      bay: BAY, bayT: T.brace + 0.2, railFrom: BAY[0],
+      phone: propOf(strangers[2].a, /^phone$/), phoneAt: [strangerAt(strangers[2], T.bolt, new THREE.Vector3()).x + 0.25, 0.06, strangerAt(strangers[2], T.bolt, new THREE.Vector3()).z - 0.2], phoneT: T.bearing + 0.05,
+      bag: propOf(strangers[1].a, /^courier_bag$/), bagAt: [strangerAt(strangers[1], T.bolt, new THREE.Vector3()).x + 0.3, 0.16, strangerAt(strangers[1], T.bolt, new THREE.Vector3()).z - 0.25], bagT: T.bearing + 0.1,
+    },
+  });
+  const landT = fall.landT;
+  const stripRest = fall.centreOf('strip', T.stripLet + landT + 1);
+
   // ------------------------------------------------------------ hazards: does this piece reach someone standing at (x, z) at time t?
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   const HEAD = 1.7, R = 0.28;
@@ -148,7 +176,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     },
     brace: (x, z, t) => braceHits(brace, 'brace', T.brace, x, z, t),
     rib: (x, z, t) => braceHits(rib, 'rib', T.rib, x, z, t),
-    rail: (x, z, t) => t >= T.rail && x > x0 && x < x1 && z > -0.25 && x < railFront(t) + R,
+    rail: (x, z, t) => t >= T.rail && x > BAY[0] - R && x < x1 && z > -0.25 && x < railFront(t) + R,
     door: (x, z, t, a) => !!a && !st.through[a.id] && (t >= T.railEnd + LEAD + 0.05 || (t >= T.railEnd && !(st.doorK > 0.7 && x > doorX - 1.0 && Math.abs(z) < 0.7))),
   };
   function braceHits(b, name, t0, x, z, t) {
@@ -160,6 +188,20 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
   // ------------------------------------------------------------ pose: every moving thing at chain time t
   const lamps = Object.entries(room.lights).filter(([n]) => n.startsWith('lamp_')).map(([, l]) => [l, l.intensity]);
+  const lampSway = lamps.map(([l, i0], i) => [l, i0, l.position.clone(), i * 1.3]);
+  // the star chip the pane edge leaves in the floor glass: fine radial cracks round a pale bruise
+  const chip = (() => {
+    const g = new THREE.BufferGeometry(), v = [], rnd = ((s) => () => (s = (s * 16807) % 2147483647) / 2147483647)(11);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + rnd() * 0.5, len = 0.012 + rnd() * 0.028, w = 0.0007 + rnd() * 0.0006;
+      const c = Math.cos(a), sn = Math.sin(a);
+      v.push(-sn * w, 0, c * w, c * len, 0, sn * len, sn * w, 0, -c * w);
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xdfe8ea, roughness: 0.2, metalness: 0, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
+    m.position.copy(span.worldToLocal(new THREE.Vector3(CHIP[0], 0.003, CHIP[2]))); m.visible = false; span.add(m);
+    return m;
+  })();
   // emergency light: when the mains go, the battery lights the floor-level strips amber, low, so faces still read in
   // the dark. Three lamps at ankle height along the walkway, on the span, and the rail light lines warmed to match.
   const AMBER = new THREE.Color(0xff9a3c);
@@ -173,9 +215,16 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const doorLeaves = [[parts.door_n, -1], [parts.door_s, 1]].filter(([p]) => p).map(([p, s]) => [p, p.position.clone(), s]);
   const fallen = { strip: null, brace: null, rib: null };
   function pose(t) {
-    // crack: a hairline from the bolt, then running
-    const kc = ease(span01(t, T.crack, T.bolt));
-    crackPlane.constant = d.bolt[0] + (crackEnd - d.bolt[0]) * kc + (kc > 0 ? 0.02 : -0.05);
+    // crack: from the chip, a hairline back to the bolt fitting and out along the glass, both there as the bolt goes
+    const kc = ease(span01(t, 0.05, T.bolt)), on = t >= 0.05;
+    crackPlane.constant = on ? CHIP[0] + 0.01 + (crackEnd - CHIP[0]) * kc : x0 - 1;
+    crackBack.constant = on ? -(CHIP[0] - 0.01 - (CHIP[0] - d.bolt[0] + 0.02) * kc) : x0 - 1;
+    chip.visible = t >= 0;
+    // the gust before it: the lamps sway on their hangers from -1.5, and settle after
+    const gust = ease(span01(t, -1.5, -0.3)) * (1 - ease(span01(t, 0.4, 2.0)));
+    for (const [l, i0, home, ph] of lampSway) l.position.set(home.x + 0.035 * gust * Math.sin(t * 5.1 + ph), home.y, home.z + 0.02 * gust * Math.sin(t * 3.7 + ph));
+    // a stranger's phone and bag leave their hands as they fall
+    for (const [src, copy] of props) src.visible = !copy.visible;
     // the span and every loose piece, from the simulation
     fall.pose(t);
     // power: a dip at the bolt, a stutter as the strip goes, then dark at three seconds
@@ -213,7 +262,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   }
 
   // sounds fire once, when the chain clock crosses their moment
-  const CUES = [[0.0, 'drop'], [T.crack, 'freeze'], [T.bolt, 'bang'], [T.strip, 'spark'], [T.stripLet, 'tray'], [T.power, 'surge'], [T.brace, 'bang'], [T.rail, 'slide'], [T.rail + 0.3, 'peg'], [T.rib, 'bang'], [T.bearing, 'bang'], [T.bearing + 0.6, 'slide']];
+  const CUES = [[POP, 'drop'], [0.0, 'drop'], [T.crack, 'freeze'], [T.bolt, 'bang'], [T.strip, 'spark'], [T.stripLet, 'tray'], [T.power, 'surge'], [T.brace, 'bang'], [T.rail, 'slide'], [T.rail + 0.3, 'peg'], [T.rib, 'bang'], [T.bearing, 'bang'], [T.bearing + 0.6, 'slide']];
   function cues(t0, t1) {
     for (const [at, name] of CUES) if (t0 < at && t1 >= at) sound.play(name);
     if (t0 < T.power && t1 >= T.power && !st.jammed) sound.play('locked');
@@ -292,6 +341,19 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     st.dead[a.id] = { how, t, onSpan, world: a.pos.clone(), local: span.worldToLocal(a.pos.clone()), facing: a.facing };
     a.locked = true; a.busy = false; say('dead ' + a.id + ' ' + how);
     if (!premo && a !== player && a !== partner) sound.play('freeze');
+  }
+  // Claire hears the tick under her feet and looks down at about 1.6 s, until she turns to run. Turned on the head and
+  // neck bones after the clips have posed them, so it rides on whatever she is doing.
+  let claireHead = null;
+  four[3].a.look?.model.traverse((o) => { if (o.isBone && !claireHead && /(^|[^a-z])head$/i.test(o.name)) claireHead = o; });
+  const claireNeck = claireHead?.parent?.isBone ? claireHead.parent : null, nod = new THREE.Quaternion(), XL = new THREE.Vector3(1, 0, 0);
+  function lookDown() {
+    if (!claireHead || !four[3].a.root.visible) return;
+    const t = st.t, turn = T.bolt + 0.3 + four[3].delay;
+    const k = ease(span01(t, 1.45, 1.85)) * (1 - ease(span01(t, turn - 0.1, turn + 0.25)));
+    if (k <= 0) return;
+    claireHead.quaternion.multiply(nod.setFromAxisAngle(XL, 0.42 * k));
+    claireNeck?.quaternion.multiply(nod.setFromAxisAngle(XL, 0.22 * k));
   }
   // once a frame, after the people have moved: the dead lie down and ride the span
   const q = new THREE.Quaternion(), qy = new THREE.Quaternion(), qx = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
@@ -400,6 +462,12 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
         card.show({ portrait: portrait(s.a), name: '', len: 'film', reduced: reduced.matches, seed: st.shot * 17 + 3 });
       }
     }
+    // a shot may ask the chain clock to run slow (speed: 0.4) so a small cause reads; ramped in and out over RAMP
+    if (st.slowing || st.cardOn) return;
+    const shot = SHOTS[st.shot];
+    if (!shot || (shot.cardFor && st.t > shot.to - 0.35)) return;
+    const want = reduced.matches ? 1 : shot.speed ?? 1;
+    st.timeScale += Math.sign(want - st.timeScale) * Math.min(Math.abs(want - st.timeScale), (dt / RAMP) * Math.abs(1 - SLOW));
   }
 
   function step(dt) {
@@ -494,6 +562,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     realTime(dt);
     hud.tick(dt, tmp);
     layDead();
+    lookDown();
     for (const [a, sw] of sways) if (a.root.visible) sw.update(dt * st.timeScale);
     fill.intensity = st.phase === 'off' ? 0 : st.phase === 'premo' ? 2.2 : 1.2;
     fill.position.copy(camera.position).y += 0.35;
@@ -538,7 +607,15 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     restart() { st.paused = false; play.frozen = false; hud.card(null); enter('live'); },
     step, frame, skip,
     skipTo(phase, t = 0) { enter(phase); st.t = t; pose(t); },
+    // for frame-by-frame recordings: the crowd where they are at chain time t, animated by one frame
+    debugPeople(t, dt = 1 / 30) {
+      st.t = t;
+      for (const a of crowd) a.root.visible = true;
+      stepCrowd(dt, t, true); for (const a of crowd) a.update(dt); layDead(); lookDown();
+    },
     // swap the opening's camera work: pass a function (kit) => shots, the same shape as skywalk1-shots.js makes
+    // a shot is { from?, to, cam(t), slow?, cardFor?, speed? }: speed (say 0.4) runs the chain clock that much slower
+    // for the shot, ramped in and out, so a small cause can be seen. The film may start as early as t = -9.
     setShots(make) { SHOTS = make(shotKit); st.shot = Math.min(st.shot, SHOTS.length - 1); },
     shots: () => SHOTS,
   };

@@ -10,10 +10,31 @@ import { Physics, joltApi } from '../engine/physics.js';
 // pose(t) reads it back for any chain time, forwards or backwards, at any speed.
 const STEP = 1 / 60;
 
+// The pebble's launch from the tread: tried on a bare deck of the same glass until it comes to rest at the chip.
+function calibratePebble(J, from, to, half) {
+  const tryIt = (v) => {
+    // the same glass as the deck (friction 0.45), and the same pebble
+    const w = new Physics({ size: [30, 4, 8], colliders: [] }, { walls: false, floor: false });
+    w.fixed(15, 0.25, 4, 0, -0.25, 0, 0, 0.45);
+    const b = w.addBody([Math.max(half.x, 0.012), Math.max(half.y, 0.012), Math.max(half.z, 0.012)], [from.x, Math.max(from.y, 0.03), from.z], [0, 0, 0, 1], { mass: 0.05, friction: 0.35, restitution: 0.5, damping: 0.05, spin: 0.3 });
+    w.release(b, v, [4, 1, 6]);
+    for (let i = 0; i < 150; i++) w.step(STEP);
+    const p = new THREE.Vector3(), q = new THREE.Quaternion(); w.pose(b, p, q); w.free();
+    return p;
+  };
+  let v = [(to.x - from.x) * 2.2, 0.55, (to.z - from.z) * 2.2];
+  for (let n = 0; n < 8; n++) {
+    const p = tryIt(v), ex = to.x - p.x, ez = to.z - p.z;
+    if (Math.hypot(ex, ez) < 0.01) break;
+    v = [v[0] + ex * 2.2, v[1], v[2] + ez * 2.2];
+  }
+  return v;
+}
+
 // a small repeatable random, so the grit and the glass fall the same way every time
 function seeded(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
-export function makeCollapse({ d, T, span, pieces, debrisParent, glassMaterial, tStart = -0.6, tEnd = T.end + 4 }) {
+export function makeCollapse({ d, T, span, pieces, extra = {}, debrisParent, glassMaterial, tStart = -9.5, tEnd = T.end + 4 }) {
   const J = joltApi();
   const world = new Physics({ size: [1, 1, 1], colliders: [] }, { walls: false, floor: false, apart: true });
   const { STATIC, DYNAMIC } = world.layers;
@@ -107,10 +128,17 @@ export function makeCollapse({ d, T, span, pieces, debrisParent, glassMaterial, 
   // each run, torn from its west post, swings in about the east one like a gate thrown open, hits its stop and bounces
   const railJ = rails.map((r) => ({ hold: hold(r.body), joint: hinge(r.body, new THREE.Vector3(r.xb, d.rail.y, d.rail.z), [0, 1, 0], [1, 0, 0], [-1.55, 0.05]) }));
   for (const j of [stripHinge, braceJ.hinge, ribJ.hinge, ...railJ.map((r) => r.joint)]) j.SetEnabled(false);
-  const pebbleHome = pebble ? pebble.centre.clone() : null;
+  // the pebble rides in the courier's tread (extra.tread(t): where it is while he walks), pops out at extra.pop and
+  // skitters into the glass joint at extra.chip. Its launch is found by trying it on a bare deck, so it comes to rest
+  // there by itself: nothing places it.
   if (pebble) BI.SetMotionType(pebble.id, J.EMotionType_Kinematic, J.EActivation_Activate);
+  if (pebble && extra.tread) { const p0 = extra.tread(tStart); BI.SetPosition(pebble.id, r3(p0.x, p0.y, p0.z), J.EActivation_Activate); }
+  const popAt = extra.pop ?? -3, chipAt = extra.chip ? new THREE.Vector3(...extra.chip) : null;
+  const tread = (t) => (extra.tread ? extra.tread(t) : pebble.centre.clone());
+  const launch = pebble && chipAt ? calibratePebble(J, tread(popAt), chipAt, pebble.half) : [0.2, 0.5, 0];
 
-  // ---- grit and glass: made here, hidden until they fall
+  // ---- grit, glass and hardware: made here. Loose things are hidden until they fall; fittings are on show from the
+  // start, held to the span (mode 'held') or moved along a path (mode 'kin') until their moment.
   const rnd = seeded(7);
   const debris = [];
   const gritMat = new THREE.MeshStandardMaterial({ color: 0x4f4b46, roughness: 0.95, metalness: 0 });
@@ -131,16 +159,86 @@ export function makeCollapse({ d, T, span, pieces, debrisParent, glassMaterial, 
   const glass = glassMaterial ? glassMaterial.clone() : new THREE.MeshPhysicalMaterial({ color: 0xcfd8dc, roughness: 0.05, transmission: 0.9, thickness: 0.006 });
   glass.side = THREE.DoubleSide;
   const loose = (geo, mat, at, opts, release) => {
-    const mesh = new THREE.Mesh(geo, mat); mesh.visible = false; mesh.castShadow = false; debrisParent.add(mesh);
-    const h = geo.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+    const mesh = geo.isObject3D ? geo : new THREE.Mesh(geo, mat); mesh.visible = false; mesh.castShadow = false; debrisParent.add(mesh);
+    const bb = new THREE.Box3().setFromObject(mesh, true), h = bb.getSize(new THREE.Vector3()).multiplyScalar(0.5);
     const body = make(box([Math.max(h.x, 0.006), Math.max(h.y, 0.004), Math.max(h.z, 0.004)]), at, DYNAMIC, J.EMotionType_Kinematic, opts);
-    debris.push({ mesh, body, id: body.GetID(), at: at.clone(), ...release });
+    const x = { mesh, body, id: body.GetID(), at: at.clone(), show: release.t, ...release };
+    if (x.mode === 'held') { BI.SetMotionType(x.id, J.EMotionType_Dynamic, J.EActivation_Activate); x.hold = hold(body); }
+    debris.push(x);
+    return x;
   };
+  // ---- fittings: steel and rubber, each a real part of how the tube is held up
+  const steel = new THREE.MeshStandardMaterial({ color: 0x7d8186, roughness: 0.42, metalness: 0.85 });
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.85, metalness: 0 });
+  const bolt = (r, len) => {   // a hex bolt along z: shank, head and nut
+    const g = new THREE.Group();
+    const shank = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), steel); shank.rotation.x = Math.PI / 2;
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.8, r * 1.8, r * 1.1, 6), steel); head.rotation.x = Math.PI / 2; head.position.z = len / 2;
+    const nut = head.clone(); nut.position.z = -len / 2 + r * 0.9;
+    g.add(shank, head, nut);
+    return g;
+  };
+  const clip = () => {   // a pressed steel saddle clip, as a U over the strip's channel
+    const w = 0.05, hgt = 0.045, th = 0.004, sh = new THREE.Shape();
+    sh.moveTo(-w / 2 - 0.012, 0); sh.lineTo(-w / 2, 0); sh.lineTo(-w / 2, -hgt); sh.lineTo(w / 2, -hgt); sh.lineTo(w / 2, 0); sh.lineTo(w / 2 + 0.012, 0);
+    sh.lineTo(w / 2 + 0.012, th); sh.lineTo(w / 2 - th, th); sh.lineTo(w / 2 - th, -hgt + th); sh.lineTo(-w / 2 + th, -hgt + th); sh.lineTo(-w / 2 + th, th); sh.lineTo(-w / 2 - 0.012, th);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.025, bevelEnabled: false }); g.center();
+    const m = new THREE.Mesh(g, steel); m.rotation.y = Math.PI / 2;   // the U crosses the strip
+    const o = new THREE.Group(); o.add(m); return o;
+  };
+  const pad = () => {   // an elastomeric bearing: rubber layers between steel plates
+    const o = new THREE.Group(), rr = (wx, wz, r) => { const sh = new THREE.Shape(); sh.moveTo(-wx + r, -wz); sh.lineTo(wx - r, -wz); sh.quadraticCurveTo(wx, -wz, wx, -wz + r); sh.lineTo(wx, wz - r); sh.quadraticCurveTo(wx, wz, wx - r, wz); sh.lineTo(-wx + r, wz); sh.quadraticCurveTo(-wx, wz, -wx, wz - r); sh.lineTo(-wx, -wz + r); sh.quadraticCurveTo(-wx, -wz, -wx + r, -wz); return sh; };
+    let y = 0;
+    for (let i = 0; i < 5; i++) {
+      const isSteel = i % 2 === 0, hgt = isSteel ? 0.008 : 0.014;
+      const g = new THREE.ExtrudeGeometry(rr(0.11, 0.16, 0.012), { depth: hgt, bevelEnabled: false }); g.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(g, isSteel ? steel : rubber); m.position.y = y; y += hgt; o.add(m);
+    }
+    o.children.forEach((m) => { m.position.y -= y / 2; });
+    return o;
+  };
+
   // grit from the roof seam over the bolt, shaken loose as it shears
   for (let i = 0; i < 9; i++) {
     loose(chip(0.008 + rnd() * 0.014), gritMat, new THREE.Vector3(d.bolt[0] + 0.1 + rnd() * 0.5, 3.3, -0.5 + rnd() * 1.0),
       { mass: 0.02, friction: 0.6, restitution: 0.35, spin: 0.2 },
       { t: T.bolt + 0.02 + rnd() * 0.25, v: [(rnd() - 0.5) * 0.4, -0.3, (rnd() - 0.5) * 0.4], w: [rnd() * 8 - 4, rnd() * 8 - 4, rnd() * 8 - 4] });
+  }
+  // the strip's three clips: the west two pop one at a time as the racking pulls the strip down, the east one goes with it
+  const sx0 = d.strip.p0[0], sx1 = d.strip.p1[0], sy = d.strip.p1[1] + 0.07, sz = d.strip.p1[2];
+  const clips = [[sx0 + 0.12, T.strip - 0.1], [(sx0 + sx1) / 2, T.strip + 0.02], [sx1 - 0.06, T.stripLet]].map(([x, t]) =>
+    loose(clip(), null, new THREE.Vector3(x, sy, sz), { mass: 0.06, friction: 0.5, restitution: 0.4, spin: 0.1 },
+      { mode: 'held', show: -Infinity, t, v: [(rnd() - 0.5) * 0.8, 0.6 + rnd() * 0.5, 0.4 + rnd() * 0.4], w: [rnd() * 20 - 10, rnd() * 20 - 10, rnd() * 20 - 10] }));
+  // the brace's top pin: the racking works it out of the joint from 3.2 s, and it shivers free as the brace springs
+  const bc = brace.centre, bTop = new THREE.Vector3(bc.x, bc.y + brace.half.y - 0.12, bc.z);
+  const pinOut = 0.11, pinFrom = T.brace - 0.2;
+  const pin = loose(bolt(0.012, 0.2), null, bTop.clone(), { mass: 0.25, friction: 0.5, restitution: 0.3, spin: 0.1 },
+    { mode: 'kin', show: -Infinity, t: T.brace, v: [0, 0.2, -0.9], w: [6, 3, 0],
+      path: (t) => { const k = Math.min(1, Math.max(0, (t - pinFrom) / (T.brace - pinFrom))); return bTop.clone().setZ(bTop.z - pinOut * k * k + (k > 0 && k < 1 ? 0.002 * Math.sin(t * 140) : 0)); } });
+  // the rib's splice bolts shear one by one before it swings down
+  const rc = rib.centre, rTop = new THREE.Vector3(rc.x, rc.y + rib.half.y - 0.1, rc.z);
+  const splice = [-0.09, 0, 0.09].map((dx, i) => loose(bolt(0.009, 0.16), null, rTop.clone().setX(rTop.x + dx), { mass: 0.12, friction: 0.5, restitution: 0.3, spin: 0.1 },
+    { mode: 'held', show: -Infinity, t: T.rib - 0.4 + i * 0.17, v: [(rnd() - 0.5) * 0.6, -0.2, 1.0 + rnd() * 0.6], w: [rnd() * 16 - 8, rnd() * 16 - 8, 0] }));
+  // the east bearing's pads squeal and slide out from under the span as the floor tilts
+  const pads = [-0.75, 0.75].map((z) => {
+    // on the bearing shelf just east of the hinge, where the deck lifts rather than drops as the span swings down
+    const home = new THREE.Vector3(x1 + 0.12, -0.306 - 0.03, z);
+    return loose(pad(), null, home.clone(), { mass: 6, friction: 0.3, restitution: 0.1, spin: 0.2 },
+      { mode: 'kin', show: -Infinity, t: T.bearing + 0.9, v: [0.4, -0.2, 0], w: [0, 0, -1.5],
+        path: (t) => home.clone().setX(home.x + 0.22 * Math.min(1, Math.max(0, (t - T.bearing) / 0.9)) ** 2) });
+  });
+  // a phone and a bag: dropped by the office worker and the courier when they fall, they slide west as the floor tilts
+  for (const [o, at, t] of [[extra.phone, extra.phoneAt, extra.phoneT], [extra.bag, extra.bagAt, extra.bagT]]) {
+    if (!o || !at) continue;
+    loose(o, null, new THREE.Vector3(...at), { mass: o.userData.mass || 0.2, friction: 0.18, restitution: 0.15, spin: 0.3 },
+      { t, v: [0.3, 0.6, 0.1], w: [2, 4, 1] });
+  }
+  // the side bay the brace bursts: its glass comes in with the wind
+  const bay = extra.bay;
+  if (bay) for (let i = 0; i < 12; i++) {
+    loose(shard(0.05 + rnd() * 0.1), glass, new THREE.Vector3(bay[0] + 0.15 + rnd() * (bay[1] - bay[0] - 0.3), 0.5 + rnd() * 2.4, 1.6),
+      { mass: 0.15, friction: 0.25, restitution: 0.2, spin: 0.05 },
+      { t: extra.bayT + rnd() * 0.12, v: [(rnd() - 0.5) * 0.8, 0.3 + rnd() * 0.8, -(1.4 + rnd() * 2.2)], w: [rnd() * 14 - 7, rnd() * 14 - 7, rnd() * 14 - 7] });
   }
   // the side panes at the west end burst inwards as the bearing goes and the frame racks
   for (let i = 0; i < 14; i++) {
@@ -167,18 +265,26 @@ export function makeCollapse({ d, T, span, pieces, debrisParent, glassMaterial, 
   const stripEndsNow = (out) => { world.pose(strip, tp, tq); const e = new THREE.Vector3(strip.half.x, 0, 0).applyQuaternion(tq); out[0] = tp.x + e.x; out[1] = tp.y + e.y; out[2] = tp.x - e.x; out[3] = tp.y - e.y; return out; };
   const ends = [0, 0, 0, 0];
   for (let i = 0; i < N; i++) {
-    const t = tStart + i * STEP, t1 = t + STEP, at = (x) => t <= x && x < t1;
-    if (pebble && at(-Math.sqrt(1.8 / 9.81))) { BI.SetMotionType(pebble.id, J.EMotionType_Dynamic, J.EActivation_Activate); shove(pebble.id, [0.18, 0, 0.02], [3, 0, 5]); }
+    const t = tStart + i * STEP, t1 = tStart + (i + 1) * STEP, at = (x) => t <= x && x < t1;   // t1 is the next step's t, so no moment falls between steps
+    if (pebble && t < popAt) { const p = tread(t1); rv.Set(p.x, p.y, p.z); BI.MoveKinematic(pebble.id, rv, qI, STEP); }
+    if (pebble && at(popAt)) { BI.SetMotionType(pebble.id, J.EMotionType_Dynamic, J.EActivation_Activate); shove(pebble.id, launch, [4, 1, 6]); }
+    // the gust: the span rocks a centimetre down on its seat and back; the pane edge closes on the pebble
+    if (t >= 0 && t < 0.42) { rv.Set(x0 + 0.18, seatY - 0.01 * Math.sin(Math.PI * Math.min(1, t1 / 0.4)), 0); BI.MoveKinematic(seatId, rv, qI, STEP); }
+    for (const x of debris) if (x.mode === 'kin' && x.path && t < x.t) { const p = x.path(t1); rv.Set(p.x, p.y, p.z); BI.MoveKinematic(x.id, rv, qI, STEP); }
     if (at(T.bolt)) { rv.Set(x0 + 0.18, seatY - 0.05, 0); BI.SetPosition(seatId, rv, J.EActivation_Activate); BI.ActivateBody(spanId); }
     if (at(T.strip)) { let_(stripHold); join(stripHinge); kick(strip, new THREE.Vector3(S[0], S[1], S[2]), [0, 0, 0.6]); }
     if (at(T.stripLet)) { let_(stripHinge); BI.ActivateBody(strip.id); }
     if (at(T.brace)) { let_(braceJ.hold); join(braceJ.hinge); kick(brace, braceJ.at, [braceJ.in * 1.1, 0, 0]); }
     if (at(T.rib)) { let_(ribJ.hold); join(ribJ.hinge); kick(rib, ribJ.at, [ribJ.in * 1.1, 0, 0]); }
     rails.forEach((r, k) => {   // torn from its west post one run after another, whipped in about the east one
-      if (at(T.rail + (T.railEnd - T.rail) * ((r.xa - x0) / (x1 - x0)))) { let_(railJ[k].hold); join(railJ[k].joint); kick(r, new THREE.Vector3(r.xb, d.rail.y, d.rail.z), [0, -6.5, 0]); }
+      const from = extra.railFrom ?? x0;
+      if (r.xb > from && at(T.rail + (T.railEnd - T.rail) * Math.max(0, (r.xa - from) / (x1 - from)))) { let_(railJ[k].hold); join(railJ[k].joint); kick(r, new THREE.Vector3(r.xb, d.rail.y, d.rail.z), [0, -6.5, 0]); }
     });
     if (at(T.bearing)) { rv.Set(x0, -40, 0); BI.SetPosition(seatId, rv, J.EActivation_DontActivate); shove(spanId, [0, 0, 0], [0, 0, 0.3]); }
-    for (const x of debris) if (at(x.t)) { BI.SetMotionType(x.id, J.EMotionType_Dynamic, J.EActivation_Activate); shove(x.id, x.v, x.w); }
+    for (const x of debris) if (at(x.t)) {
+      if (x.hold) let_(x.hold); else BI.SetMotionType(x.id, J.EMotionType_Dynamic, J.EActivation_Activate);
+      shove(x.id, x.v, x.w);
+    }
     world.step(STEP);
     const o = i * SL;
     bodies.forEach((id, k) => {
@@ -211,7 +317,7 @@ export function makeCollapse({ d, T, span, pieces, debrisParent, glassMaterial, 
       M.premultiply(inv).decompose(it.pivot.position, it.pivot.quaternion, tmp);
     });
     debris.forEach((x, n) => {
-      x.mesh.visible = t >= x.t;
+      x.mesh.visible = t >= x.show;
       read(1 + items.length + n, t, x.mesh.position, x.mesh.quaternion);
     });
   }
@@ -224,5 +330,6 @@ export function makeCollapse({ d, T, span, pieces, debrisParent, glassMaterial, 
   const angle = (name, t) => { const [A, B, s] = fi(t), k = name === 'brace' ? SL - 2 : SL - 1; return frames[A + k] + (frames[B + k] - frames[A + k]) * s; };
   const centreOf = (name, t) => { read(1 + items.findIndex((i) => i.name === name), t, pa, qa); return pa.clone(); };
   const spanAngle = (t) => { read(0, t, pa, qa); return 2 * Math.atan2(qa.z, qa.w); };
-  return { pose, stripEnds, angle, centreOf, spanAngle, landT: landT ?? 1, frames: N };
+  const pebbleAt = (t, out) => { read(1 + items.indexOf(pebble), t, out, qb); return out; };
+  return { pose, stripEnds, angle, centreOf, spanAngle, pebbleAt, popAt, landT: landT ?? 1, frames: N };
 }
