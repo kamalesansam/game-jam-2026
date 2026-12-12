@@ -6,6 +6,8 @@ import { makePlay } from './play.js';
 import { makeKitchenMission } from './missions/kitchen1.js';
 import { sound } from './engine/sound.js';
 import { minigameOpen } from './story/minigames.js';
+import { showIntro, introOpen } from './story/intro.js';
+let introSeen = false;
 
 // Budget for one room: 350k triangles and 300 draw calls on screen, two shadow lights, 60 fps on a laptop GPU.
 const BUDGET = { triangles: 350000, calls: 300 };
@@ -87,6 +89,8 @@ async function walk(opts = {}) {
   play.input.lock();   // inside the click that started the level, so the mouse is captured for after the film
   hudView.textContent = ''; document.getElementById('hud-title').hidden = true;
   if (cinema && film && opts.film !== false && !new URLSearchParams(location.search).has('nofilm')) {
+    // the first time in a visit: what the game is about, before the vision
+    if (!introSeen) { introSeen = true; sound.unlock(); await showIntro(); }
     // the film plays on the live room: Grace at her mat, the leads out of shot
     mission.grace.root.visible = true; mission.player.root.visible = false; mission.partner.root.visible = false;
     mission.grace.teleport(kitchen.data.spots.mat[0], kitchen.data.spots.mat[2]);
@@ -110,6 +114,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && pla
 const names = Object.keys(kitchen.cameras);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'f' || e.key === 'F') return;   // full screen is the menu's (src/ui/menu.js), on every screen
+  if (introOpen()) return;   // the concept card takes its own keys
   if (cinema && cinema.active) { if (e.key === 'Escape') cinema.skip(); return; }
   if (e.key === 'Enter' && !play.active) return walk();
   if (play.active) {

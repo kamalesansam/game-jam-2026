@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>By a Thread: make the voices</title>
+<style>
+  body { margin: 0; min-height: 100vh; background: #0f1114; color: #e9e6df; font: 16px/1.5 system-ui, sans-serif; display: grid; place-items: center; }
+  main { width: min(640px, 92vw); padding: 32px 0; }
+  h1 { font-size: 24px; margin: 0 0 8px; }
+  p { color: #b9b4aa; margin: 0 0 16px; }
+  ol { color: #b9b4aa; padding-left: 20px; margin: 0 0 20px; }
+  label { display: block; font-weight: 600; margin: 16px 0 6px; }
+  input { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 8px; border: 1px solid #3a3d43; background: #17191d; color: inherit; font: inherit; }
+  button { margin-top: 16px; padding: 10px 18px; border-radius: 8px; border: 0; background: #e8b04a; color: #111; font: inherit; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  #folder { font-size: 14px; color: #8fd18f; margin-left: 10px; }
+  #bar { height: 8px; background: #23262b; border-radius: 4px; margin-top: 20px; overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 0; background: #e8b04a; transition: width .2s; }
+  #log { margin-top: 12px; font: 13px/1.5 ui-monospace, monospace; color: #9a958c; max-height: 240px; overflow: auto; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Make the character voices</h1>
+  <p>This page asks ElevenLabs to read every line Sam, Tanu and Grace say, and saves the recordings into the game. Your key goes only to ElevenLabs and is never saved.</p>
+  <ol>
+    <li>In ElevenLabs, open <b>Developers → API Keys</b>, create a key with Text to Speech access, and copy it.</li>
+    <li>Paste it below.</li>
+    <li>Click <b>Choose the game's public folder</b> and pick <code>game-jam-2026\public</code>. Chrome asks to let the page save files there: allow it.</li>
+    <li>Click <b>Make the voices</b>. It takes about two minutes.</li>
+  </ol>
+  <label for="key">ElevenLabs API key</label>
+  <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk_..." />
+  <div><button id="pick" type="button">Choose the game's public folder</button><span id="folder"></span></div>
+  <div><button id="go" type="button" disabled>Make the voices</button></div>
+  <div id="bar"><i></i></div>
+  <div id="log"></div>
+</main>
+<script type="module" src="/tools/voices-page.js"></script>
+</body>
+</html>

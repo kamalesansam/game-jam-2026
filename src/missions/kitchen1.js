@@ -7,6 +7,7 @@ import { initNav, makeNav } from '../engine/nav.js';
 import { makeChainPhysics } from './kitchen1-physics.js';
 import { coins } from '../story/coins.js';
 import { makeTalk } from '../story/talk.js';
+import { makeFlick } from '../story/flick.js';
 import '../story/story.css';
 
 // Mission 1, the cafe kitchen. Spec: docs/specs/mission-1-kitchen.md.
@@ -25,34 +26,35 @@ const TEXT = {
   saved: 'Grace never looked up.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
   nobody: 'Nobody was at the knots.', again: 'Press R to try again.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
   next: 'The thread has not stopped. Follow it. Press M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
-  stepSmall: 'Small things start disasters, and small things stop them. Look for the jug, the skillet and Grace.',
+  stepSmall: 'Small things start disasters, and small things stop them. Find the two sugar cubes on the island, and Grace.',
   oneLeft: (where) => `Only one strand is left. Walk to the ${where} and face it.`,
   noneLeft: 'Both strands are dead. Hold your nerve, or catch the first drop too.', noneLive: 'Hold still. Nothing can fall now.',
-  rootDone: 'The jug is under the drip. When the drop falls, nothing will happen.',
-  rootSaved: 'Grace never knew.', rootSmall: 'The drop fell into a jug. That was all.',
+  rootDone: 'The board is over the power strip. When the drop falls, it lands on wood.',
+  rootSaved: 'Grace never knew.', rootSmall: 'The drop landed on a board. One sugar cube put it there.',
   graceSaved: 'Grace was at the door.', graceSmall: 'The rack came down on an empty mat.',
-  keys: 'W A S D to move. Mouse to look. E picks things up, sets them down and talks. 1 2 3 answer. Q sends your partner.',
-  carry: (what) => `Carry the ${what} to its glowing outline and press E. Press E anywhere else to put it down.`,
-  pick: (what) => `Press E to pick up the ${what}.`, talk: 'Press E to talk to Grace.',
+  keys: 'W A S D to move. Mouse to look. E flicks a sugar cube or talks. Drag the mouse back and let go to flick. 1 2 3 answer. Q sends your partner.',
+  pick: (what) => `Press E to flick a sugar cube at the ${what}.`, talk: 'Press E to talk to Grace.',
+  flickLost: 'Out of sugar cubes. Press E to try again.',
 };
 // The small beginnings, in the theme's own words: an object, an action, a character, an idea. Each is one small
 // thing the player does in the room, and each changes what the chain can do.
-//   drip     an object: the jug set under the cold pipe catches the drop, so the chain never starts
-//   skillet  an action: the skillet moved off the edge cannot knock the steam lever open (that strand is dead)
+//   drip     an object: one flicked sugar cube topples a line of ever bigger things, and the last, a cutting board,
+//            falls flat over the power strip, so the drop lands on wood and the chain never starts
+//   skillet  an action: a second line of falling things smashes the skillet off its line to the steam lever (that strand is dead)
 //   grace    a character: the right word sends Grace to the door, so even if the rack falls it falls on an empty mat
 //   idea     the old plan: send your partner (Q) and cut both strands together (E)
 const FIXES = {
-  drip: { kind: 'An object', name: 'Set the jug under the drip', short: 'the jug', knot: null },
-  skillet: { kind: 'An action', name: 'Move the skillet off the edge', short: 'the skillet', knot: 'lever' },
+  drip: { kind: 'An object', name: 'One sugar cube: cover the power strip', short: 'the board', knot: null },
+  skillet: { kind: 'An action', name: 'One sugar cube: knock the skillet away', short: 'the skillet', knot: 'lever' },
   grace: { kind: 'A character', name: 'Talk Grace away from the mat', short: 'Grace', knot: null },
 };
 const SAY = {
   intro: (p, q) => [[p, 'That vision again. One drop of water, and Grace is under the rack.'], [q, 'One drop. Something that small started all of it.'],
-    [p, 'Then something small can stop it. A jug. The skillet. A word to Grace.'], [q, 'Sixty seconds. Go!']],
-  drip: (p, q) => [[p, 'Jug is under the pipe. That drop has nowhere to go.'], [q, 'No drop on the strip, no spark, no chain.']],
-  skillet: (p, q) => [[q, 'Skillet is off the edge. Nothing can knock that lever now.']],
+    [p, 'Then something small can stop it. A sugar cube. The skillet. A word to Grace.'], [q, 'Sixty seconds. Go!']],
+  drip: (p, q) => [[p, 'One sugar cube, and the board is over the strip.'], [q, 'No drop on the strip, no spark, no chain.']],
+  skillet: (p, q) => [[q, 'The skillet is out of line. Nothing can knock that lever now.']],
   grace: (p, q) => [[q, 'Nice. She is out of the way.']],
-  savedRoot: (p, q, g) => [[g, 'Huh. Quiet night for once.'], [q, 'One jug. That is all it took.']],
+  savedRoot: (p, q, g) => [[g, 'Huh. Quiet night for once.'], [q, 'One sugar cube. That is all it took.']],
   savedGrace: (p, q, g) => [[g, 'What was that crash?!'], [p, 'Just the pans, Grace. You are okay.'], [q, 'Next time, let us stop it before it starts.']],
   saved: (p, q, g) => [[g, 'Did that rack just... no. I must be tired.'], [p, 'Close one.'], [q, 'Next time, we catch it sooner.']],
   miss: (p, q) => [[q, 'Too late. The thread got through.'], [p, 'Again. This time we stop it small.']],
@@ -153,7 +155,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (cut.root) {   // the jug is under the pipe: the drop falls into it and nothing else moves
       pose(0, { lever: null, breaker: null, skilletAt: cut.skilletAt });
       P.bead.position.copy(beadPath.getPoint(Math.min(1, beadAt(t))));
-      P.bead.visible = t < T.strip && P.bead.position.y > jugTo.y + 0.2;
+      P.bead.visible = t < T.strip && P.bead.position.y > isl.top + 0.06;   // it lands on the board over the strip
       return { falls: false, shake: 0 };
     }
     const leverCut = cut.lever !== null && cut.lever <= T.lever, breakerCut = cut.breaker !== null && cut.breaker <= T.breaker;
@@ -227,22 +229,41 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     breaker: { name: 'Breaker switch', where: 'breaker box by the door', at: breakerAt, stand: s.breaker_stand, open: T.breakerOpen, close: T.breaker, ring: ring(s.breaker_stand) },
   };
   const marker = ring([0, 0, 0], 0.32);
-  // things to carry, each with a glowing outline where it should go
+  // the two flick chains: one sugar cube topples a line of things, each a third bigger than the last (flick.js)
   keep(P.metal_jug);
-  const jugTo = new THREE.Vector3(drip ? drip.start[0] : stripAt.x, isl.top + 0.03, drip ? drip.start[2] : stripAt.z);
-  const skilletSafe = new THREE.Vector3(isl.x - isl.w / 2 + 0.25, isl.top, isl.z + isl.d / 2 - 0.2);   // the far end, away from the toaster's push
-  const ghostOf = (o, at) => {
-    if (!o) return null;
-    const g = o.clone(true);
-    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.2, 0.6), transparent: true, opacity: 0.3, depthWrite: false, fog: false });
-    g.traverse((m) => { if (m.isMesh) { m.material = mat; m.castShadow = false; } });
-    g.position.copy(at); g.visible = false; g.userData.mat = mat; o.parent.add(g); return g;
+  const flick = makeFlick({ play, scene, camera });
+  const GROW = 1.3, chainOf = (end, dir, hs, looks, extra = {}) => {
+    const S = [0]; for (let i = 1; i < hs.length; i++) S[i] = S[i - 1] + 0.6 * hs[i - 1];
+    const L = S[S.length - 1];
+    return hs.map((h, i) => ({ at: [end[0] - dir[0] * (L - S[i]), end[1] - dir[1] * (L - S[i])], h, look: looks[i], ...(extra[i] || {}) }));
+  };
+  const sizes = (n, h0 = 0.08) => Array.from({ length: n }, (_, i) => +(h0 * GROW ** i).toFixed(3));
+  // drip: along +x on the strip's line; the last piece is a cutting board that falls flat over the strip
+  const dripHs = sizes(6).concat([0.45]);
+  const dripEnd = [stripAt.x - 0.23, stripAt.z];
+  const dripSetup = {
+    pieces: chainOf(dripEnd, [1, 0], dripHs, ['spice', 'tea', 'tin', 'cocoa', 'oats', 'cereal', 'board'], { 6: { thick: 0.08 } }),
+    dir: [1, 0], top: isl.top, shots: 3,
+    launch: [dripEnd[0] - 0.6 * dripHs.slice(0, 6).reduce((a, b) => a + b, 0) - 0.15, isl.top + 0.06, stripAt.z], pitch: 0.06,
+    cam: { pos: [-1.35, 1.5, 1.95], look: [-1.35, 1.0, stripAt.z] },
+    goal: (g) => { const e = g[g.length - 1]; return e.tip > 0.8 && Math.abs(e.pos.x - stripAt.x) < 0.3 && Math.abs(e.pos.z - stripAt.z) < 0.25; },
+  };
+  // skillet: along -x into the skillet, which the last piece smashes out of its line to the lever
+  const skHs = sizes(6);
+  const skEnd = [skilletFrom.x + 0.15, skilletFrom.z];
+  const skilletOff = skilletFrom.clone().add(new THREE.Vector3(-0.45, 0, 0.15));
+  const skilletSetup = {
+    pieces: chainOf(skEnd, [-1, 0], skHs, ['spice', 'tea', 'tin', 'cocoa', 'oats', 'book']),
+    dir: [-1, 0], top: isl.top, shots: 3,
+    launch: [skEnd[0] + 0.6 * skHs.slice(0, 5).reduce((a, b) => a + b, 0) + 0.15, isl.top + 0.06, skilletFrom.z], pitch: 0.06,
+    cam: { pos: [0.75, 1.5, 2.1], look: [0.75, 1.0, skilletFrom.z] },
+    goal: (g) => { const e = g[g.length - 1]; return e.tip > 0.7 && Math.abs(e.pos.x - skilletFrom.x) < 0.3; },
+    impact: () => { st.skilletAnim = 0; sound.play('pans', 0.9); },
   };
   const carry = {
-    drip: { o: P.metal_jug, to: jugTo, what: 'metal jug', label: 'Metal jug' },
-    skillet: { o: P.skillet, to: skilletSafe, what: 'skillet', label: 'Skillet' },
+    drip: { setup: dripSetup, at: new THREE.Vector3(dripSetup.launch[0], isl.top, dripSetup.launch[2]), what: 'line of tins', label: 'Sugar cube' },
+    skillet: { setup: skilletSetup, at: new THREE.Vector3(skilletSetup.launch[0], isl.top, skilletSetup.launch[2]), what: 'skillet', label: 'Sugar cube' },
   };
-  for (const c of Object.values(carry)) c.ghost = ghostOf(c.o, c.to);
   const graceAway = [room.data.door ? room.data.door.pos[0] : 3.2, 0, (room.data.door ? room.data.door.pos[2] : 4) - 0.6];
 
   // ------------------------------------------------------------ getting about: round the island, never through it
@@ -321,7 +342,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   // ------------------------------------------------------------ state
   const st = { phase: 'off', t: 0, tries: 2, cut: { lever: null, breaker: null }, burned: {}, late: null, near: false, said: null,
-    paused: false, arrows: false, result: null, log: [], fixed: {}, paid: {}, mini: null, root: false, carry: null, chat: null, graceSaved: false, ideaDone: false, gracePath: [], talkI: 0, intro: false, savedPaid: false };
+    paused: false, arrows: false, result: null, log: [], fixed: {}, paid: {}, mini: null, root: false, carry: null, flick: null, skilletAnim: null, chat: null, graceSaved: false, ideaDone: false, gracePath: [], talkI: 0, intro: false, savedPaid: false };
   const talk = makeTalk(camera);
   talk.show(false);
   // the list of small beginnings, top right, under the coins
@@ -345,6 +366,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   function resetWorld() {
     st.cut = { lever: null, breaker: null }; st.burned = {}; st.late = null; st.near = false; st.result = null; st.slipped = false; st.held = null;
     st.fixed = {}; st.root = false; st.carry = null; st.graceSaved = false; st.gracePath = []; closeChat(); reset(P.metal_jug); drawPanel();
+    flick.cancel(); st.flick = null; st.skilletAnim = null; for (const c of Object.values(carry)) { flick.reset(c.setup); flick.show(c.setup, true); }
     pose(0, st.cut); room.beadBusy = false; P.bead.visible = true; P.bead.position.fromArray(room.data.bead);
     if (play.loose) play.loose.reset();   // the crate and stool you knocked over stand where they were
     for (const a of [player, partner, grace]) { a.busy = false; a.locked = false; }
@@ -366,10 +388,11 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (phase === 'live') {
       hud.clock(''); graceU = graceWant = 12;
       // what was fixed in the planning time is out of the chain: a strand with its small beginning fixed counts as cut from the start
-      if (st.carry) dropCarry();
+      if (st.flick) flick.cancel();
       closeChat();
+      if (!st.fixed.skillet) flick.show(skilletSetup, false);   // the skillet slides through where that line stood
       if (st.fixed.drip) { st.root = true; st.cut.root = true; }
-      if (st.fixed.skillet) st.cut.skilletAt = skilletSafe.clone();
+      if (st.fixed.skillet) st.cut.skilletAt = skilletOff.clone();
       for (const [id, f] of Object.entries(FIXES)) if (f.knot && st.fixed[id]) st.cut[f.knot] = 0;
     }
     if (phase === 'saved') {
@@ -427,13 +450,13 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       return;
     }
     if (st.phase === 'read') {
+      if (st.flick) { st.t -= dt; return; }   // the clock waits while you aim and the chain falls
       stepGrace(dt, false); stepPartner(dt);
       hud.clock((T.read - st.t).toFixed(1));
       if (input.hit('KeyR')) { enter('read'); return; }
       if (input.hit('KeyQ')) command();
       if (input.hit('KeyE')) interact();
       if (st.chat) { for (const [i, code] of ['Digit1', 'Digit2', 'Digit3'].entries()) if (input.hit(code)) answer(i); if (Math.hypot(player.pos.x - grace.pos.x, player.pos.z - grace.pos.z) > 2.4) closeChat(); }
-      stepCarry();
       if (st.t >= T.read) enter('live');
       return;
     }
@@ -482,36 +505,21 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   const fixedKnot = (id) => Object.entries(FIXES).some(([f, x]) => x.knot === id && st.fixed[f]);
   const nearGrace = () => Math.hypot(player.pos.x - grace.pos.x, player.pos.z - grace.pos.z) < 1.6;
   const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-  const holdAt = new THREE.Vector3();
-  const holdPoint = () => holdAt.set(player.pos.x + Math.sin(player.facing) * 0.42, 1.08, player.pos.z + Math.cos(player.facing) * 0.42);
-  // the thing in reach that can be picked up: not yet in its place, within a step of you
-  const pickable = () => Object.keys(carry).find((id) => !st.fixed[id] && st.carry !== id && carry[id].o && flat(carry[id].o.position, player.pos) < 1.0);
-  const onIsland = (p) => Math.abs(p.x - isl.x) < isl.w / 2 && Math.abs(p.z - isl.z) < isl.d / 2;
-  function stepCarry() {
-    if (!st.carry) return;
-    const c = carry[st.carry]; holdPoint();
-    c.o.position.lerp(holdAt, 0.35); c.o.rotation.y = player.facing;
-  }
-  function dropCarry() {
-    const c = carry[st.carry]; st.carry = null;
-    const r = rest.get(c.o); if (r) c.o.quaternion.copy(r.q);
-    c.o.position.y = onIsland(c.o.position) ? isl.top : 0;
-    sound.play('early'); say('drop');
-  }
-  // E in the planning time: pick up, set down, or talk
+  // the sugar cube in reach: a chain not yet fallen, its launch spot within a step of you
+  const pickable = () => Object.keys(carry).find((id) => !st.fixed[id] && flat(carry[id].at, player.pos) < 1.1);
+  // E in the planning time: flick, or talk
   function interact() {
-    if (st.phase !== 'read' || st.chat) return;
-    if (st.carry) {
-      const id = st.carry, c = carry[id];
-      if (flat(c.o.position, c.to) < 0.7) {   // in its place
-        st.carry = null; c.o.position.copy(c.to); const r = rest.get(c.o); if (r) c.o.quaternion.copy(r.q);
-        sound.play(id === 'drip' ? 'toaster' : 'pans', 0.7); done(id);
-      } else dropCarry();
-      return;
-    }
+    if (st.phase !== 'read' || st.chat || st.flick) return;
     const id = pickable();
-    if (id) { st.carry = id; player.play('reach', { once: true }); sound.play(id === 'drip' ? 'toaster' : 'pans', 0.4); say('pick ' + id); return; }
+    if (id) { startFlick(id); return; }
     if (nearGrace()) openChat();
+  }
+  async function startFlick(id) {
+    st.flick = id; player.locked = true; player.play('reach', { once: true }); say('flick ' + id); hud.clearLabels();
+    const r = await flick.play(carry[id].setup);
+    st.flick = null; play.cinema = null; player.locked = false; st.said = null;
+    if (r.cancelled) return;
+    if (r.won) done(id); else hud.tip(TEXT.flickLost, 4);
   }
   function done(id) {
     st.fixed[id] = true; drawPanel(); say('fixed ' + id); st.said = null;
@@ -558,7 +566,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   function guide(live) {
     if (!live) {
       if (st.chat) return { text: 'Press 1, 2 or 3 to answer Grace.', mine: null };
-      if (st.carry) return { text: TEXT.carry(carry[st.carry].what), mine: null };
+      if (st.flick) return { text: '', mine: null };
       const id = pickable();
       if (id) return { text: TEXT.pick(carry[id].what), mine: null };
       if (nearGrace() && !st.fixed.grace) return { text: TEXT.talk, mine: null };
@@ -585,10 +593,14 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     hud.tick(dt, tmp);
     if (!st.paused && !st.mini) talk.tick(dt);
     const read = st.phase === 'read', live = st.phase === 'live';
+    flick.update(dt, reduced.matches);
+    if (st.skilletAnim !== null && st.skilletAnim < 1) {   // knocked: the skillet skids out of line and spins
+      st.skilletAnim = Math.min(1, st.skilletAnim + dt * 2.2); const k = 1 - (1 - st.skilletAnim) ** 3;
+      P.skillet.position.lerpVectors(skilletFrom, skilletOff, k); P.skillet.quaternion.copy(rest.get(P.skillet).q); P.skillet.rotateY(k * 2.4);
+    }
     for (const [id, c] of Object.entries(carry)) {
-      const on = read && !st.fixed[id];
-      if (c.ghost) { c.ghost.visible = on; c.ghost.userData.mat.opacity = 0.18 + 0.14 * Math.sin(time * 4); }
-      if (on && st.carry !== id) hud.label('carry-' + id, `${c.label}  +20`, [c.o.position.x, c.o.position.y + 0.35, c.o.position.z], 'knot'); else hud.unlabel('carry-' + id);
+      const on = read && !st.fixed[id] && !st.flick;
+      if (on) hud.label('carry-' + id, `${c.label}  +20`, [c.at.x, c.at.y + 0.3, c.at.z], 'knot'); else hud.unlabel('carry-' + id);
     }
     if (read && !st.fixed.grace) hud.label('grace', 'Grace  +20', [grace.pos.x, grace.height + 0.1, grace.pos.z], 'knot'); else hud.unlabel('grace');
     const g = read || live ? guide(live) : null;
@@ -604,15 +616,15 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   }
 
   const mission = {
-    st, T, knots, hud, pose, player, partner, grace, send, chain, carry, talk, interact, answer,
+    st, T, knots, hud, pose, player, partner, grace, send, chain, carry, talk, interact, answer, flick, startFlick,
     start() {
       // the lead picked on the home screen plays; the other one is the partner
       let lead = player.id;
       try { lead = JSON.parse(localStorage.getItem('bat.lead') || 'null') || lead; } catch { /* keep */ }
       if (lead !== player.id && lead === partner.id) player.swapLook(partner);
       for (const a of [player, partner, grace]) a.root.visible = true; sound.unlock(); sound.bed('rain', true); sound.bed('hum', true); st.tries = 2; st.arrows = false; st.paused = false; play.frozen = false; hud.show(true);
-      st.intro = false; talk.show(true); coins.show(true); enter('card'); },
-    stop() { for (const k of Object.values(knots)) k.ring.visible = false; for (const c of Object.values(carry)) if (c.ghost) c.ghost.visible = false; closeChat(); marker.visible = false; hud.clearLabels();
+      st.intro = false; talk.show(true); coins.show(true); if (P.board) P.board.visible = false; enter('card'); },
+    stop() { for (const k of Object.values(knots)) k.ring.visible = false; flick.cancel(); for (const c of Object.values(carry)) flick.show(c.setup, false); if (P.board) P.board.visible = true; closeChat(); marker.visible = false; hud.clearLabels();
       talk.show(false); coins.show(false); panel.hidden = true; for (const a of [player, partner, grace]) a.root.visible = false; sound.quiet(); st.phase = 'off'; hud.show(false); resetWorld(); renderer.toneMappingExposure = exposure; },
     pause(on) { if (st.phase === 'off' || st.paused === on) return; st.paused = on; play.frozen = on; hud.card(on ? TEXT.paused : null, on ? TEXT.pausedSmall : ''); if (!on && st.phase === 'card') hud.card(TEXT.card1, TEXT.card2); },
     restart() { st.paused = false; play.frozen = false; this.start(); },

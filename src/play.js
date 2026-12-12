@@ -47,7 +47,7 @@ export async function makePlay({ canvas, camera, room, scene }) {
   let acc = 0;
   let script = null;   // { x, z, until }: a scripted push, for automated tests
   const play = {
-    physics, input, follow, player, actors, loose, active: false, frozen: false, cinema: null, time: 0,
+    physics, input, follow, player, actors, loose, active: false, frozen: false, cinema: null, time: 0, timeScale: 1, onLook: null,
     hooks: [],           // called once per fixed step with (dt): the mission plugs in here
     start() { this.active = true; input.enabled = true; input.release(); camera.fov = 55; camera.updateProjectionMatrix(); },
     stop() { this.active = false; input.enabled = false; input.release(); input.unlock(); },
@@ -55,8 +55,8 @@ export async function makePlay({ canvas, camera, room, scene }) {
     update(dt) {
       if (!this.active || this.frozen) return 0;
       const look = input.look();
-      follow.look(look.dx, look.dy);
-      acc += Math.min(dt, 0.05);   // a long frame never skips more than three steps of the world
+      if (this.onLook) this.onLook(look.dx, look.dy); else follow.look(look.dx, look.dy);   // a mission can take the mouse (aiming)
+      acc += Math.min(dt, 0.05) * this.timeScale;   // timeScale below 1 is slow motion   // a long frame never skips more than three steps of the world
       let n = 0;
       while (acc >= STEP) {
         acc -= STEP; n += 1; this.time += STEP;
