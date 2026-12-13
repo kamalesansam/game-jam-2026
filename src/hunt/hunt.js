@@ -65,21 +65,21 @@ export function addClue(who, text) {
 export const clues = () => { const c = load().clues; return Array.isArray(c) ? c : []; };
 
 // Telling people the vision (owner, 13 Dec): nothing on screen says who dies first or where. The lead can tell anyone
-// they talk to what they saw, and that person guesses where in the tower it could be, from what they know of it. The
-// person it is about recognises their own room. What the lead says is the first look of the next person's vision.
+// they talk to what they saw, and that person guesses where in the tower it could be, from what they know of it. Only
+// a guess, never sure (owner, 13 Dec: they might suggest, but never say it confidently), the person it is about too. What the lead says is the first look of the next person's vision.
 const SAW = {
   15: { say: 'I saw a drop of water swelling on a cold pipe, right over a power strip. And a clock. Eleven fourteen.',
-    them: 'A sweating pipe over a power strip? That sounds like a kitchen. The cafe on fifteen has one like that.',
-    own: 'A sweating pipe? Ours has been dripping all week, right by the power strip. You mean here?' },
+    them: 'A sweating pipe over a power strip? I am not sure. A kitchen, maybe? The cafe on fifteen might have something like that.',
+    own: 'A sweating pipe? Hm. Ours does drip a bit, near the strip. But that could be anywhere, love.' },
   21: { say: 'I saw a pin sliding out of something heavy. And a clock. Eleven sixteen.',
-    them: 'A pin out of something heavy? Weights, maybe. There is a gym on twenty-one.',
-    own: 'A pin? The stack on that machine has had a loose one for weeks.' },
+    them: 'A pin out of something heavy? No idea. Weights, maybe? I think there is a gym somewhere up on twenty-one.',
+    own: 'A pin? Hm. One of these machines has a loose one, I think. Could be anything, though.' },
   3: { say: 'I saw a steel flask by a stair door, at the top of a ramp. And a clock. Eleven eighteen.',
-    them: 'A ramp and a stair door? Only the car park has ramps. That is the basement, B1.',
-    own: 'A flask by the stair door? There is one up there right now, at the top of my ramp.' },
+    them: 'A ramp and a stair door? Not sure. The car park down in the basement has ramps, maybe?',
+    own: 'A flask by a stair door? Hm. People leave all sorts by the doors down here. Maybe.' },
   29: { say: 'I saw a coaster a hair over the edge of a bar. And a clock. Eleven twenty.',
-    them: 'A bar? The only bar in this tower is in the studio, right at the top. Twenty-nine.',
-    own: 'A coaster on the edge of the bar? That would be mine. Over there.' },
+    them: 'A bar? I do not know. I think the studio up at the top has one. Twenty-nine, maybe?',
+    own: 'A coaster on the edge of a bar? Hm. There is a bar up here, but I really could not say.' },
 };
 // what the lead says about the vision, and what `who` (a person's id) answers; null before any vision this night
 export function sawTalk(who, h = load()) {
