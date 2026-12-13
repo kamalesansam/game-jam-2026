@@ -21,11 +21,13 @@ export function skywalkJuice(level) {
     if (st.doom && st.doom !== doom && !st.doom.card) juice.tense(0.9);          // someone you could not get off the span
     if (st.slowing && st.slowing !== slowing) juice.tense(0.8);                  // the film slowing into a death
     doom = st.doom; slowing = st.slowing;
-    if (ph !== 'before' && ph !== 'live') {
-      // won on the landing by the tower door: it slides open to let you in
-      if (ph === 'won' && st.doorK > 0 && doorK === 0) juice.level(3, { k: 0.2, glow: 'cold', sound: 'door_slide' });
-      doorK = st.doorK || 0; return;
+    if (ph === 'door') {   // after the fall: the door release again, and the door
+      if (st.hold === me.id) juice.hold(st.doorK);
+      if (st.doorK > 0 && doorK === 0) juice.level(3, { k: 0.2, glow: 'cold', sound: 'door_slide' });
+      if (st.doorK >= 0.7 && doorK < 0.7) juice.level(3, { k: 0.7, glow: 'warm' });
+      doorK = st.doorK; return;
     }
+    if (ph !== 'before' && ph !== 'live') { doorK = st.doorK || 0; return; }
     // the door release: the key fills under your finger as the leaves part, the door is heard, and open is a beat
     if (st.hold === me.id) juice.hold(st.doorK);
     if (st.doorK > 0 && doorK === 0) juice.level(3, { k: 0.2, glow: 'cold', sound: 'door_slide' });

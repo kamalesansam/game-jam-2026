@@ -50,6 +50,9 @@ const TEXT = {
   left: (names) => `Still on the glass: ${names}. Bring them off.`,
   allOff: 'Everyone is off the glass. Now step off it yourself.',
   partnerOn: 'Wait for your partner to get off the glass.', partnerComing: 'Your partner is coming off the glass.',
+  // after the span has gone: the way in is the tower door (owner, 13 Dec: opening it stays a task of its own)
+  openDoor: 'Now open the door: look at the button beside it and hold E.', goIn: 'The door is open. Go through.',
+  theyOpen: 'Wait for your partner to open the tower door.',
   send: 'Look at the button by the door and press Q. Your partner will hold it.',
   near: 'Stay by the door. It opens when the floor moves.',
   holdWait: 'Stay here. When the floor moves, hold E.', holdNow: 'Hold E.',
@@ -202,7 +205,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
   const controls = makeControlsIntro(play.input);
   const escort = makeEscort({
     people: [...strangers.map((s) => ({ a: s.a, name: s.name, home: (t, out) => strangerAt(s, t, out) })), { a: kid, name: 'The boy', home: (t, out) => kidAt(t, out) }],
-    player, partner, x0, x1, off: OFF, doorX, prompts, tip: (text) => hud.tip(text, 2.5),
+    // (none of them once the span has gone: by the tower door, E is the door release's alone)
+    player, partner, x0, x1, off: OFF, doorX, prompts: { ...prompts, add: (it) => prompts.add({ ...it, when: () => st.phase !== 'door' && (!it.when || it.when()) }) },
+    tip: (text) => hud.tip(text, 2.5),
     // spoken, and on two laptops the host sends the same lines to the guest (room 'say' below)
     say: (l) => {
       story.talk.say(l, { interrupt: true });
@@ -373,7 +378,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     if (st.phase === 'off' || st.phase === 'premo' || st.phase === 'title' || coop.solo) return;
     if (st.phase === 'lobby' && ['won', 'done', 'lobby'].includes(h.ph)) return;   // walking on to the lift: this laptop's own (skywalk-lobby.js)
     // a new phase, or a new night after a rewind or R: start it here too
-    if ((h.ph !== st.phase && ['before', 'live', 'won', 'done', 'wait'].includes(h.ph)) || (h.ph === 'live' && h.night !== coop.night)) { coop.night = h.night; enter(h.ph); st.t = h.t; }
+    if ((h.ph !== st.phase && ['before', 'live', 'won', 'door', 'done', 'wait'].includes(h.ph)) || (h.ph === 'live' && h.night !== coop.night)) { coop.night = h.night; enter(h.ph); st.t = h.t; }
     if (h.ph !== st.phase) return;
     if (!st.doom && !st.rewind && !h.doom && !h.rw) { if (Math.abs(h.t - st.t) > 0.25) st.t = h.t; else st.t += (h.t - st.t) * 0.3; }
     st.hold = h.hold; st.jammed = h.jammed; st.through = { ...h.through };
@@ -386,7 +391,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     const now = performance.now();
     if (!together() || now - coop.sentAt < 120) return;   // about eight a second each: Supabase's free tier allows 100 a second for the project
     coop.sentAt = now;
-    const holding = st.phase === 'live' && inReach(player) && play.input.down('KeyE') && !player.locked;
+    const holding = (st.phase === 'live' || st.phase === 'door') && inReach(player) && play.input.down('KeyE') && !player.locked;
     const m = { x: +player.pos.x.toFixed(3), z: +player.pos.z.toFixed(3), f: +player.facing.toFixed(3), ph: st.phase, paused: !!(st.paused || st.menu), hold: holding, learn: controls.on };
     if (coop.host) m.s = { ph: st.phase, night: st.night, t: st.t, hold: st.hold, jammed: st.jammed, through: st.through, rw: !!st.rewind, doom: st.doom ? { id: st.doom.a.id, how: st.doom.how } : null, west: st.west, esc: escort.netState(), bf: +st.before.toFixed(1) };
     coop.room.send('p', m);
@@ -560,7 +565,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     if (open && !errand.through) { errand.to = [doorX + 0.2, 0.0]; errand.hold = false; errand.through = true; }
     // nothing asked of them, and everyone you had to save is off the glass: they get off it too, at the nearer end
     if (!errand.to && onGlass(partner.pos.x) && everyoneOff()) {
-      errand.to = PARTNER_OFF[partner.pos.x > (x0 + x1) / 2 ? 'east' : 'west']; errand.hold = false; errand.off = true; say('partner off');
+      // to the landing you are on, while the clock still holds (the walk is all on the glass); else the nearer end
+      const yours = st.phase === 'before' && st.before > 8 && !onGlass(player.pos.x) && !(st.through[player.id] && !st.west[player.id]) ? (player.pos.x < 0 ? 'west' : 'east') : null;
+      errand.to = PARTNER_OFF[yours || (partner.pos.x > (x0 + x1) / 2 ? 'east' : 'west')]; errand.hold = false; errand.off = true; say('partner off');
     }
     if (!errand.to) { partner.walk(0, 0, dt); return; }
     const dx = errand.to[0] - partner.pos.x, dz = errand.to[1] - partner.pos.z, dd = Math.hypot(dx, dz);
@@ -581,18 +588,44 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     }
     partner.walk(ux, uz, dt, { cap: errand.through ? Infinity : Math.max(0.4, dd * 2.6) });
   }
-  // Won from a landing by the tower door: the door opens for whoever is still out there, and they walk in (as the
-  // leads do who held it open: stepThrough takes each on at the door line). Each laptop walks both; the host says who is through.
-  function walkIn(dt) {
-    const out = [player, partner].filter((a) => !st.through[a.id] && !st.dead[a.id] && a.pos.x > x1 + OFF);
-    if (!out.length) return;
-    st.doorK = Math.min(1, st.doorK + dt / 0.7);
-    for (const a of out) {
-      a.locked = true; a.busy = false;
-      const lane = (a === player) === leads() ? -0.45 : 0.45, tx = st.doorK > 0.7 ? doorX : doorX - 0.6;
-      const dx = tx - a.pos.x, dz = lane - a.pos.z, dd = Math.hypot(dx, dz), len = Math.min(dd, 1.3 * dt);
-      if (dd > 1e-3) a.glide(a.pos.x + (dx / dd) * len, a.pos.z + (dz / dd) * len, dt); else a.glide(a.pos.x, a.pos.z, dt);
+  // While the span goes (won): the leads on a landing stand still and watch it; their hands are off the keys
+  function watchFall(dt) {
+    for (const a of [player, partner]) {
+      if (st.dead[a.id] || (st.through[a.id] && !st.west[a.id])) continue;
+      a.locked = true; a.busy = false; a.walk(0, 0, dt); a.face((x0 + x1) / 2, 0, dt);
     }
+  }
+  // a lead still out on the east landing once the span has gone: the way in is the tower door, and it is theirs to open
+  const doorLeft = () => [player, partner].some((a) => !st.dead[a.id] && !st.through[a.id] && a.pos.x > x1);
+  // After the fall (phase 'door'): the release opens the door on its battery. Hold E until it is open; then it stays open.
+  // The host says who holds and when it is open; each laptop moves the leaves from that.
+  function stepRelease(dt) {
+    const pHold = inReach(player) && play.input.down('KeyE') && !player.locked && !st.through[player.id];
+    const qHold = together() ? !!coop.remote?.hold : errand.hold && inReach(partner);
+    if (leads()) {
+      const who = st.jammed ? null : pHold ? player.id : qHold ? partner.id : null;
+      if (who !== st.hold) { if (who) { say('hold ' + who); sound.play('cut'); } else if (st.hold) say('let go ' + st.hold); st.hold = who; }
+      if (st.hold && st.doorK >= 0.999) { st.jammed = true; st.hold = null; say('door open'); }
+    }
+    for (const a of [player, partner]) { const on = st.hold === a.id; if (on && !a.busy) { a.busy = true; a.play('reach'); } else if (!on && a.busy && !a.locked) a.busy = false; }
+    const want = st.jammed || st.hold ? 1 : 0;
+    st.doorK += Math.sign(want - st.doorK) * Math.min(Math.abs(want - st.doorK), dt / 0.7);
+  }
+  // the span has gone from under the landings' edges: nobody walks out over the drop
+  function keepOn(a, dt) {
+    if (st.through[a.id] && !st.west[a.id]) return;
+    if (a.pos.x > 0 && a.pos.x < x1 + OFF + 0.05) a.glide(x1 + OFF + 0.05, a.pos.z, dt);
+    else if (a.pos.x <= 0 && a.pos.x > x0 - OFF - 0.05) a.glide(x0 - OFF - 0.05, a.pos.z, dt);
+  }
+  // The fall, framed (owner, 13 Dec: it must be seen; a player looking the wrong way must not miss it). The span hangs
+  // from its east bearing, so from the east landing it drops away out of sight under your feet: it is seen from the
+  // west landing, high, over the heads of anyone there, looking east down the span. The look follows the span part way
+  // down as it swings, so the whole of it stays in the picture, hanging, with the people on the far landing beyond.
+  const fallAt = new THREE.Vector3(), FALL_FROM = [x0 - 2.1, 2.25, 0.25], FALL_REST = [1.2, 0.35, 0];
+  function fallCam() {
+    span.updateMatrixWorld(); fallAt.fromArray(FALL_REST).applyMatrix4(spanRestInv).applyMatrix4(span.matrixWorld);
+    const k = 0.6, look = [FALL_REST[0] + (fallAt.x - FALL_REST[0]) * k, FALL_REST[1] + (fallAt.y - FALL_REST[1]) * k, FALL_REST[2]];
+    return { pos: FALL_FROM, look };
   }
   function stepDoor(dt, t) {
     // a hold counts while someone is at the button with a hand on it
@@ -871,6 +904,15 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
       st.crackFrom = grow.length(BEFORE - st.before) / CRACK_LEN; st.night = (st.night || 0) + 1;
     }
     if (phase === 'won') { sound.play('saved'); st.winT = 0; st.said = null; hud.tip('', 0.01); hud.unlabel('release'); }
+    if (phase === 'door') {
+      // the span has gone and you are on the landing by the tower door: your own feet again, facing the door
+      play.cinema = null; camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); st.said = null; st.hold = null;
+      for (const a of [player, partner]) if (!st.through[a.id]) { a.locked = false; a.busy = false; }
+      if (player.pos.x > x1) { player.facing = Math.PI / 2; play.follow.yaw = Math.PI / 2; play.follow.pitch = -0.08; }
+      // on your own, with you in the west: your partner, out by the door, opens it for themselves
+      if (!together() && player.pos.x < x0 && partner.pos.x > x1 && !st.through[partner.id]) send(holdSpot, true);
+    }
+    if (phase === 'done' && prev === 'door') { st.said = null; hud.tip('', 0.01); }   // "Go through" has been done
     if (phase === 'done') {
       // the span has gone, seen from the doorway (that is this level's "what would have been"): then your lead's
       // thread card, and the first two faces of the tally light up
@@ -902,7 +944,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     if (it.id === 'wait') coop.room.send('stay');
     else coop.room.send('lead', { i: escort.people.findIndex((q) => 'p-' + q.a.id === it.id) });
   }
-  prompts.add({ id: 'release', name: 'Door release', action: 'Hold to open', reach: 1.15, at: btn.toArray(), when: () => st.phase === 'live' && !st.through[player.id], use: () => {} });
+  prompts.add({ id: 'release', name: 'Door release', action: 'Hold to open', reach: 1.15, at: btn.toArray(), when: () => (st.phase === 'live' || (st.phase === 'door' && !st.jammed)) && !st.through[player.id], use: () => {} });
   // Slow motion and the cards run on real time (frame), because the chain clock itself is what slows down.
   function realTime(dt) {
     const k = st.doom;
@@ -1046,11 +1088,22 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
       return;
     }
     if (st.phase === 'won') {
-      st.t += dt; st.winT += dt; walkIn(dt); stepThrough(dt); stepCrowd(dt, st.t, false); cues(st.t - dt, st.t); pose(Math.min(st.t, T.end + 1.5));
-      if (leads() && st.winT > 1.2 && st.t > T.end + 1.2) enter('done');
+      st.t += dt; st.winT += dt; watchFall(dt); stepThrough(dt); stepCrowd(dt, st.t, false); cues(st.t - dt, st.t); pose(Math.min(st.t, T.end + 1.5));
+      if (leads() && st.winT > 1.2 && st.t > T.end + 1.2) enter(doorLeft() ? 'door' : 'done');
       return;
     }
-    if (st.phase === 'done') { beat.step(dt); walkIn(dt); stepThrough(dt); if (leads() && hit('KeyR')) enter('before'); else if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR'); }
+    if (st.phase === 'door') {
+      st.t += dt;
+      if (together()) driveRemote(dt); else stepPartner(dt, st.t);
+      stepRelease(dt); stepThrough(dt); stepCrowd(dt, st.t, false); useKey(input); pose(Math.min(st.t, T.end + 1.5));
+      keepOn(player, dt); if (!together()) keepOn(partner, dt);
+      if (leads() && hit('KeyR')) { enter('before'); return; }
+      if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR');
+      // (a lead left in the west has nowhere more to go: the way across has gone)
+      if (leads() && [player, partner].every((a) => st.through[a.id] || st.dead[a.id] || a.pos.x < 0)) enter('done');
+      return;
+    }
+    if (st.phase === 'done') { beat.step(dt); stepThrough(dt); if (leads() && hit('KeyR')) enter('before'); else if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR'); }
   }
 
   function stepPremo(dt, input) {
@@ -1183,6 +1236,13 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     if (!offGlass(partner)) return together() ? TEXT.partnerOn : TEXT.partnerComing;
     return null;
   }
+  function doorGuide() {
+    if (st.through[player.id] && !st.west[player.id]) return st.through[partner.id] || st.dead[partner.id] ? null : TEXT.wait;
+    if (player.pos.x < x0) return TEXT.theyOpen;   // you are in the west: the door is your partner's
+    if (st.jammed || st.doorK > 0.6) return TEXT.goIn;
+    if (inReach(player)) return TEXT.holdNow;
+    return TEXT.openDoor;
+  }
   // one instruction at a time
   function guide() {
     const t = st.t;
@@ -1232,15 +1292,19 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     const wall = (sec) => hud.clock(`11:${String(10 + Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec) % 60).padStart(2, '0')} PM`);
     if (st.phase === 'before') wall(52 + BEFORE - Math.max(0, st.before));
     if (st.phase === 'live' && !st.doom && !st.rewind) wall(52 + BEFORE + Math.max(0, st.t - HELD));
-    if (st.phase !== 'before' && st.phase !== 'live') prompts.hide();
+    if (st.phase !== 'before' && st.phase !== 'live' && st.phase !== 'door') prompts.hide();
     if (st.phase === 'premo' || st.phase === 'live' || st.phase === 'won') {
       const a = reduced.matches ? 0 : shake(st.t);
       if (a > 0) { camera.position.x += Math.sin(time * 71) * a; camera.position.y += Math.cos(time * 83) * a * 0.7; camera.rotation.z += Math.sin(time * 47) * a * 0.15; }
     }
     if (st.phase === 'premo' && st.roll && st.wake == null && !reduced.matches) camera.rotateZ(THREE.MathUtils.degToRad(st.roll));   // a burst's knocked frame (aim)
-    if (st.phase === 'won' || st.phase === 'done') {   // from the doorway, the span goes
-      play.cinema = { pos: [doorX + 0.9, 1.62, 0.55], look: [-1.5, 0.6 - 0.3 * span01(st.t, T.bearing, T.end), 0] };
+    if (st.phase === 'won' || st.phase === 'done') {   // the span goes, and nobody can miss it
+      play.cinema = fallCam();
       if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
+    }
+    if (st.phase === 'door') {   // the one instruction: open the door, then through it
+      const g = doorGuide();
+      if (g !== st.said) { st.said = g; hud.tip(g || '', g ? 1e9 : 0.01); if (g) sound.play('send'); }
     }
   }
 
