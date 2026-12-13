@@ -504,7 +504,7 @@ function host() {
     ticker.textContent = on ? `${pn || 'Your partner'} is in.` : 'Waiting for your partner.';
     if (on) begin.focus();
   };
-  openRoom(code, 'host').then((r) => {
+  openRoom(code, 'host', { chat: false }).then((r) => {
     lobbyRoom = r; r.hello({ lead: state.lead, code });
     r.onPartner(setHere);
     r.on('hi', (h) => { if (r.here && h?.name) setHere(true); });   // their name can arrive a moment after they do
@@ -527,7 +527,7 @@ function join() {
     const code = input.value.trim().toUpperCase(), mine = ++trying;
     leaveRoom();
     msg.replaceChildren(el('b', { text: 'Looking for the room.' }));
-    openRoom(code, 'guest').then((r) => {
+    openRoom(code, 'guest', { chat: false }).then((r) => {
       if (mine !== trying) { r.close(); return; }
       lobbyRoom = r; r.hello({ joined: true });
       const lost = setTimeout(() => { if (!r.here) msg.replaceChildren(el('b', { text: 'No room with that code.' }), ' Check the four letters with your partner.'); }, 6000);

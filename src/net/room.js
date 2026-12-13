@@ -7,6 +7,7 @@
 // the same browser on one laptop can then play together, which is how the co-op is tested.
 import { SUPABASE } from './config.js';
 import { player, setPartnerName } from './player.js';
+import { mountChat } from './chat.js';
 
 const GONE_AFTER = 3.5;   // seconds without a word from the partner before they count as gone
 
@@ -14,7 +15,8 @@ export const supabaseReady = () => !!(SUPABASE.url && SUPABASE.key);
 
 // role: 'host' or 'guest'. Returns { send(type, data), on(type, fn), onPartner(fn), here, close() }.
 // onPartner(fn) is called with true when the partner arrives and false when they leave.
-export async function openRoom(code, role) {
+// A level page gets the small chat box (src/net/chat.js); the menu's waiting screen passes { chat: false }.
+export async function openRoom(code, role, { chat = true } = {}) {
   const local = !supabaseReady() || new URLSearchParams(location.search).has('local');
   const handlers = new Map(), partnerFns = new Set();
   const room = {
@@ -75,6 +77,7 @@ export async function openRoom(code, role) {
   room.on('bye', () => setHere(false));
   window.addEventListener('pagehide', () => room.close(), { once: true });
   room.send('hi', hello);
+  if (chat) { try { mountChat(room); } catch (err) { console.warn('room: no chat box', err); } }
   return room;
 }
 
