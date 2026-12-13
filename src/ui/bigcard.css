@@ -1,0 +1,116 @@
+/* The big cards (src/ui/bigcard.js): a level's title, a result, "Paused", "Waiting for your partner". One look with the
+   reward (src/ui/praise.js): a small spaced line between two rules, the big line slamming in letter by letter in
+   light, a flare across it, and the red thread under it. What changes with the tone is the light and the thread:
+     title  cool white letters between film bars; the thread draws across and a pulse runs along it
+     fail   white letters going red at the foot, landing with a jolt; the thread is whole, tight and humming
+     plain  warm white; the thread is drawn and still
+     calm   no slam, the letters rise quickly and the room dims behind (a pause must feel instant)
+     wait   as calm, with a pulse that keeps running along the thread while you wait for someone */
+#m-card.bc, #m-result.bc {
+  --bc-a: #ffffff; --bc-b: #f6efe4; --bc-c: #e3c9a6; --bc-glow: rgba(255, 196, 140, 0.34); --bc-rule: #ffc98a;
+  isolation: isolate; top: 0; bottom: 0; box-sizing: border-box; justify-content: center; gap: 0; padding-bottom: 7svh;
+  font-family: var(--play-font, var(--font-ui)); color: #fbf4e8;
+}
+#m-card.bc[data-tone="title"], #m-result.bc[data-tone="title"] { --bc-b: #f1f4f8; --bc-c: #b9c6d8; --bc-glow: rgba(150, 185, 235, 0.36); --bc-rule: #c6d3e6; }
+#m-card.bc[data-tone="fail"], #m-result.bc[data-tone="fail"] { --bc-b: #ffe4dc; --bc-c: #ff6a52; --bc-glow: rgba(226, 58, 46, 0.6); --bc-rule: #ff8a76; }
+.bc > .m-big { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.bc-fx { display: contents; }
+
+/* what sits behind the words */
+.bc-veil { position: fixed; inset: 0; z-index: -2; opacity: 0;
+  background: radial-gradient(ellipse 70% 52% at 50% 47%, rgba(7, 8, 11, 0.8) 0, rgba(7, 8, 11, 0.5) 50%, rgba(7, 8, 11, 0) 82%); }
+.bc[data-tone="fail"] .bc-veil { background: radial-gradient(ellipse 74% 58% at 50% 47%, rgba(24, 5, 4, 0.84) 0, rgba(20, 4, 3, 0.56) 52%, rgba(12, 2, 2, 0.22) 84%),
+  radial-gradient(ellipse 120% 100% at 50% 50%, rgba(0, 0, 0, 0) 52%, rgba(120, 14, 10, 0.4) 100%); }
+.bc[data-tone="calm"] .bc-veil, .bc[data-tone="wait"] .bc-veil { background: radial-gradient(ellipse 90% 80% at 50% 47%, rgba(8, 9, 12, 0.78) 0, rgba(8, 9, 12, 0.6) 60%, rgba(8, 9, 12, 0.5) 100%); }
+#m-result.bc.dark { background: radial-gradient(ellipse 80% 70% at 50% 46%, #2a0907 0, #150504 55%, #070303 100%); }
+.bc.on .bc-veil { animation: bcFade 0.45s ease both; }
+.bc[data-tone="calm"].on .bc-veil, .bc[data-tone="wait"].on .bc-veil { animation-duration: 0.16s; }
+.bc-bar { position: fixed; left: 0; right: 0; height: 10.5svh; z-index: -1; background: #050608; display: none; }
+.bc-bar.t { top: 0; transform: translateY(-101%); } .bc-bar.b { bottom: 0; transform: translateY(101%); }
+.bc[data-tone="title"] .bc-bar { display: block; }
+.bc[data-tone="title"].on .bc-bar { animation: bcBar 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* the small line above, between two rules */
+.bc-kick { order: 1; position: relative; display: flex; align-items: center; gap: calc(var(--pu, 1px) * 18); height: calc(var(--pu, 1px) * 26); margin-bottom: calc(var(--pu, 1px) * 10);
+  font-size: max(13px, calc(var(--pu, 1px) * 19)); font-weight: 600; letter-spacing: 0.46em; text-transform: uppercase; color: #f6ead8; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+.bc-kick[hidden] { display: none; }
+.bc-kick span { padding-left: 0.46em; white-space: nowrap; }
+.bc-kick s { display: block; width: calc(var(--pu, 1px) * 64); height: 1px; background: linear-gradient(90deg, rgba(255, 201, 138, 0), var(--bc-rule)); transform-origin: 100% 50%; }
+.bc-kick s:last-child { background: linear-gradient(90deg, var(--bc-rule), rgba(255, 201, 138, 0)); transform-origin: 0 50%; }
+.bc.on .bc-kick span { animation: bcKick 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.04s both; }
+.bc.on .bc-kick s { animation: bcRule 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.24s both; }
+
+/* the big line */
+.bc-hero { order: 2; position: relative; max-width: 13em; font-size: var(--fs, calc(var(--pu, 1px) * 96)); line-height: 1.04; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase;
+  text-wrap: balance; font-kerning: none; font-feature-settings: "kern" 0; padding-left: 0.07em;
+  filter: drop-shadow(0 0 calc(var(--pu, 1px) * 16) var(--bc-glow)) drop-shadow(0 calc(var(--pu, 1px) * 2) calc(var(--pu, 1px) * 2) rgba(0, 0, 0, 0.65)); }
+.bc-w { display: inline-block; white-space: nowrap; }
+.bc-l { display: inline-block; background: linear-gradient(180deg, var(--bc-a) 22%, var(--bc-b) 54%, var(--bc-c) 90%); -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent; will-change: transform, opacity, filter; }
+/* every letter lands, then a glint keeps passing along the line */
+.bc.on .bc-l { animation: bcLetter 0.56s cubic-bezier(0.17, 1.35, 0.3, 1) calc(var(--t0, 0.24s) + var(--i) * var(--step, 0.05s)) both,
+  bcGlint 3.6s ease-in-out calc(var(--t0, 0.24s) + 1.3s + var(--i) * 0.045s) infinite; }
+.bc[data-tone="fail"].on .bc-l { animation: bcLetter 0.5s cubic-bezier(0.17, 1.35, 0.3, 1) calc(var(--t0, 0.24s) + var(--i) * var(--step, 0.05s)) both; }
+.bc[data-tone="fail"].on .bc-word { display: inline-block; animation: bcJolt 0.42s linear calc(var(--t0, 0.24s) + var(--n) * var(--step, 0.05s) + 0.1s) both; }
+.bc[data-tone="calm"].on .bc-l, .bc[data-tone="wait"].on .bc-l { animation: bcRise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 0.014s) both; }
+.bc-flare { position: absolute; left: -12%; right: -12%; top: 52%; height: calc(var(--pu, 1px) * 2); margin-top: calc(var(--pu, 1px) * -1); border-radius: 50%; opacity: 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 244, 228, 0.95) 32%, #fff 50%, rgba(255, 244, 228, 0.95) 68%, rgba(255, 255, 255, 0));
+  box-shadow: 0 0 calc(var(--pu, 1px) * 14) calc(var(--pu, 1px) * 2) var(--bc-glow); }
+.bc.on .bc-flare { animation: bcFlare 0.95s ease-out calc(var(--t0, 0.24s) + var(--n) * var(--step, 0.05s)) both; }
+.bc-ring { position: absolute; left: 50%; top: 52%; width: calc(var(--pu, 1px) * 120); height: calc(var(--pu, 1px) * 120); margin: calc(var(--pu, 1px) * -60) 0 0 calc(var(--pu, 1px) * -60);
+  border-radius: 50%; border: calc(var(--pu, 1px) * 2) solid var(--bc-b); opacity: 0; }
+.bc.on .bc-ring { animation: bcRing 1.05s cubic-bezier(0.1, 0.7, 0.2, 1) calc(var(--t0, 0.24s) + var(--n) * var(--step, 0.05s)) both; }
+.bc[data-tone="calm"] :is(.bc-flare, .bc-ring), .bc[data-tone="wait"] :is(.bc-flare, .bc-ring) { display: none; }
+
+/* the thread */
+.bc-thread { order: 3; display: block; width: min(calc(var(--pu, 1px) * 780), 92vw); height: calc(var(--pu, 1px) * 40); margin-top: calc(var(--pu, 1px) * -2); overflow: visible; }
+.bc-thread path { fill: none; stroke-linecap: round; }
+.bc-thread .th { stroke: url(#bcThread); stroke-width: 2.4; stroke-dasharray: 1000; stroke-dashoffset: 1000; filter: drop-shadow(0 0 calc(var(--pu, 1px) * 5) rgba(255, 70, 50, 0.75)); }
+.bc-thread .pu { stroke: #fff3dc; stroke-width: 3.2; stroke-dasharray: 90 2000; stroke-dashoffset: 90; opacity: 0; filter: drop-shadow(0 0 calc(var(--pu, 1px) * 7) #ffc27a) drop-shadow(0 0 calc(var(--pu, 1px) * 2) #fff); }
+.bc.on .bc-thread .th { animation: bcDraw 0.7s cubic-bezier(0.4, 0, 0.2, 1) 0.3s both; }
+.bc[data-tone="title"].on .bc-thread .pu { animation: bcPulse 1.5s linear 0.95s infinite; }
+.bc[data-tone="fail"].on .bc-thread .th { animation: bcDraw 0.2s linear 0.1s both; }
+.bc[data-tone="fail"].on .bc-thread { animation: bcHum 0.085s linear 0.3s 18; }
+.bc[data-tone="fail"].on .bc-thread .pu { animation: bcPulse 0.9s linear 0.4s infinite; stroke: #ffd0c4; }
+.bc[data-tone="calm"] .bc-thread, .bc[data-tone="wait"] .bc-thread { height: calc(var(--pu, 1px) * 30); opacity: 0.8; }
+.bc[data-tone="calm"].on .bc-thread .th, .bc[data-tone="wait"].on .bc-thread .th { animation: bcDraw 0.3s ease-out 0.04s both; }
+.bc[data-tone="wait"].on .bc-thread .pu { animation: bcPulse 2.4s linear 0.4s infinite; }
+
+/* the line under it, with its keys as keys */
+.bc > .m-small { order: 4; margin-top: calc(var(--pu, 1px) * 12); max-width: 46rem; font: 600 max(14px, calc(var(--pu, 1px) * 17)) / 1.6 var(--play-font, var(--font-ui)); letter-spacing: 0.02em;
+  color: color-mix(in srgb, #fbf4e8 92%, transparent); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); text-wrap: balance; }
+.bc.on > .m-small { animation: bcSmall 0.45s ease var(--after, 1s) both; }
+.bc[data-tone="calm"].on > .m-small, .bc[data-tone="wait"].on > .m-small { animation-duration: 0.22s; }
+kbd.play-kbd { font-family: var(--play-font, var(--font-ui)); margin: 0 0.34em; vertical-align: baseline; }   /* the letter in the key sits on the line's own baseline */
+kbd.play-kbd:first-child { margin-left: 0; }
+kbd.play-kbd.tight { margin-right: 0.1em; }
+.bc.on > .m-small kbd.play-kbd:first-of-type { animation: bcKey 1.7s ease-in-out calc(var(--after, 1s) + 0.5s) infinite; }
+
+/* going: the whole card lets go at once, the big line lifting a little as it does */
+.bc.on.out { animation: bcOut 0.32s cubic-bezier(0.4, 0, 1, 1) both; }
+.bc.on.out .bc-hero { animation: bcLift 0.32s cubic-bezier(0.4, 0, 1, 1) both; }
+.bc[data-tone="calm"].on.out, .bc[data-tone="wait"].on.out { animation-duration: 0.14s; }
+
+@keyframes bcFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bcBar { to { transform: none; } }
+@keyframes bcKick { from { opacity: 0; letter-spacing: 1.1em; } to { opacity: 1; letter-spacing: 0.46em; } }
+@keyframes bcRule { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+@keyframes bcLetter { 0% { opacity: 0; transform: translateY(46%) scale(1.9); filter: blur(calc(var(--pu, 1px) * 14)) brightness(3); } 55% { opacity: 1; filter: blur(0) brightness(1.9); } 100% { opacity: 1; transform: none; filter: blur(0) brightness(1); } }
+@keyframes bcGlint { 0%, 9%, 100% { filter: brightness(1); } 4% { filter: brightness(1.75); } }
+@keyframes bcJolt { 0% { transform: translate(0, 0); } 12% { transform: translate(calc(var(--pu, 1px) * -5), calc(var(--pu, 1px) * 3)); } 28% { transform: translate(calc(var(--pu, 1px) * 4), calc(var(--pu, 1px) * -2)); }
+  46% { transform: translate(calc(var(--pu, 1px) * -3), calc(var(--pu, 1px) * 1)); } 66% { transform: translate(calc(var(--pu, 1px) * 2), 0); } 84% { transform: translate(calc(var(--pu, 1px) * -1), 0); } 100% { transform: translate(0, 0); } }
+@keyframes bcRise { from { opacity: 0; transform: translateY(34%); } to { opacity: 1; transform: none; } }
+@keyframes bcFlare { 0% { opacity: 0; transform: scaleX(0.05); } 22% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1.22); } }
+@keyframes bcRing { 0% { opacity: 0.9; transform: scale(0.3); } 100% { opacity: 0; transform: scale(7.5, 2.6); } }
+@keyframes bcDraw { to { stroke-dashoffset: 0; } }
+@keyframes bcPulse { 0% { stroke-dashoffset: 90; opacity: 0; } 6% { opacity: 1; } 90% { opacity: 1; } 100% { stroke-dashoffset: -1000; opacity: 0; } }
+@keyframes bcHum { 0%, 100% { transform: translateY(0); } 25% { transform: translateY(calc(var(--pu, 1px) * 1.6)); } 75% { transform: translateY(calc(var(--pu, 1px) * -1.6)); } }
+@keyframes bcSmall { from { opacity: 0; transform: translateY(calc(var(--pu, 1px) * 8)); } to { opacity: 1; transform: none; } }
+@keyframes bcKey { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); } 50% { box-shadow: 0 0 calc(var(--pu, 1px) * 10) calc(var(--pu, 1px) * 1) rgba(255, 236, 210, 0.5); background: color-mix(in srgb, #fbf4e8 16%, transparent); } }
+@keyframes bcOut { to { opacity: 0; } }
+@keyframes bcLift { to { transform: translateY(-0.1em) scale(1.03); letter-spacing: 0.1em; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bc *, .bc { animation-duration: 0.01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+  .bc-bar, .bc-thread .pu, .bc-ring, .bc-flare { display: none !important; }
+}
