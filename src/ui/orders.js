@@ -1,4 +1,5 @@
 import './orders.css';
+import { alone, leadName } from '../engine/alone.js';
 
 // Playing alone, your partner is the other lead, and you never do their part for them: you tell them what to do, or
 // they ask you first and you answer. (Owner, 13 Dec: "we just tell them do this do that, or the partner asks shall i
@@ -20,7 +21,7 @@ export function makeOrders() {
   let cur = null;
   const row = (key, text) => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = key; li.append(b, text); return li; };
   function show(c, head, rows) {
-    cur = c; who.textContent = c.who; line.textContent = head;
+    cur = c; who.textContent = alone() ? leadName() : c.who;   // solo, one lead: your own lead asks you line.textContent = head;
     list.replaceChildren(...rows.map(([k, t]) => row(k, t)));
     el.dataset.kind = c.kind; el.hidden = false; bar.style.transform = 'scaleX(1)';
   }
