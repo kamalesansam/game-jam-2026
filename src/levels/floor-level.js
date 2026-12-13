@@ -334,6 +334,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     camera.getWorldDirection(aimDir);
     let best = null, bestA = 0.2;
     for (const s of cfg.saves) {
+      if (s.kind !== 'press' && s.kind !== 'carry') continue;   // a thing to pick up and move (hands.js) is yours, by hand
       if (!open3(s) || (s.kind === 'carry' && !propOf(s))) continue;
       const p = whereOf(s), d = p.distanceTo(camera.position);
       if (d > 7) continue;
