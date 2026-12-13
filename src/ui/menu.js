@@ -3,7 +3,8 @@
 import { access, ACTIONS, canBind, keyName } from './access.js';   // first: the player's own keys are turned before the menu reads them
 import './menu.css';
 import './cursor.js';
-import { boot } from './loader.js';
+import { boot, onScreen } from './loader.js';
+import { loadNext } from './next-ring.js';
 import { emblem, glyph, wordmark } from './emblem.js';
 import { makeLiveLobby } from './lobby3d.js';
 import { openRoom, supabaseReady } from '../net/room.js';
@@ -954,3 +955,6 @@ const lobbyUp = () => new Promise((resolve) => {
   const l = LEVELS.find((x) => x.id === goLevel);
   if (l && l.built) start(l.id);   // the menu checked it was open before sending the player here
 });
+// The moment the lobby is on screen, level 1 starts coming down behind it, with the ring in the corner. New game then
+// opens a page that finds most of it in the cache; its loading screen covers only what had not arrived.
+if (!goLevel && !new URLSearchParams(location.search).has('still')) onScreen.then(() => loadNext('skywalk', { label: 'Level 1', raise: true }));

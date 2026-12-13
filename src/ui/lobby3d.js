@@ -49,7 +49,12 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
   const listeners = new Set();
   const emit = () => { for (const f of listeners) f(api); };
 
+  // On a first visit the opening plays over the page while this loads (it is the loading screen). Its pictures come
+  // first (window.__introPictures, from index.html and src/intro/start.js), so the two do not split a slow line.
+  const afterIntroPictures = () => window.__introPictures || null;
+
   async function load() {
+    await afterIntroPictures();
     room = await buildSkywalk(renderer);
     scene.background = room.sky;
     scene.backgroundRotation.y = SKY_TURN.value = room.look.skyTurn || 0;
@@ -92,7 +97,7 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
   const cache = {};
   async function setLead(id) {
     leadId = id;
-    if (!cache[id]) cache[id] = loader.loadAsync(`/home/lobby/avatars/${id}.glb`).then((g) => makePerson(g)).catch(() => null);
+    if (!cache[id]) cache[id] = Promise.resolve(afterIntroPictures()).then(() => loader.loadAsync(`/home/lobby/avatars/${id}.glb`)).then((g) => makePerson(g)).catch(() => null);
     const p = await cache[id];
     if (leadId !== id) return;              // chosen again meanwhile
     if (lead) scene.remove(lead.root);
@@ -227,13 +232,34 @@ vec3 lookUnfilm( vec3 c ) {
   }
   new ResizeObserver(resize).observe(box);
 
+  // While the opening plays, the lobby's first frame is made cheap ahead of time, a little at a time, so it does not stall
+  // the flight and the lobby can show the moment the opening ends: one texture sent to the graphics card every few
+  // frames, then the shaders built in parallel where the browser can (KHR_parallel_shader_compile). Nothing is drawn.
+  let warmed = null;
+  function warm() {
+    if (warmed || !room) return warmed;
+    warmed = (async () => {
+      const maps = new Set();
+      scene.traverse((o) => {
+        for (const m of [].concat(o.material || [])) for (const v of Object.values(m)) if (v?.isTexture && !v.isRenderTargetTexture) maps.add(v);
+      });
+      for (const t of maps) {
+        if (!/^play/.test(document.documentElement.dataset.intro || '')) break;   // over already: the first frame does the rest
+        try { renderer.initTexture(t); } catch { /* the first frame sends it */ }
+        await new Promise((r) => setTimeout(r, 60));
+      }
+      try { await renderer.compileAsync(scene, camera); } catch { /* the first frame builds them */ }
+    })();
+    return warmed;
+  }
+
   let frames = 0, slow = 0;
   function frame(ms) {
     raf = requestAnimationFrame(frame);
     // while the opening (src/intro) plays over the page, the lobby leaves every frame to it. The lobby's own first frame
     // sends every texture to the graphics card in one go, seconds of work, so it is drawn before the opening or after it,
     // never under it.
-    if (/^play/.test(document.documentElement.dataset.intro || '')) { last = 0; return; }
+    if (/^play/.test(document.documentElement.dataset.intro || '')) { last = 0; if (settled) warm(); return; }
     const dt = Math.min(0.05, last ? (ms - last) / 1000 : 0.016);
     last = ms;
     const t = ms / 1000;
