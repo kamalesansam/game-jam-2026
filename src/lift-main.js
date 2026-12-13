@@ -28,6 +28,7 @@ import { makeBursts } from './levels/bursts.js';
 import { applyLook } from './levels/look.js';
 import { juice } from './engine/juice.js';
 import { liftJuice } from './tower/lift-juice.js';
+import './ui/clues.js';   // N: the notebook of what people said when asked
 import { ORDER, LEAD_TIME, load, store, reset, next, byFloor, floorPage } from './hunt/hunt.js';
 
 // The hunt's lift (src/hunt/hunt.js). The leads are in the car, its doors shut. A vision shows a little of what is
@@ -410,8 +411,18 @@ async function arrived() {
     leave(target, 700);
     return;
   }
-  // the wrong floor: the doors open on it, quiet, its person at what they are doing; then the doors shut and the next
-  // vision shows a little more
+  // Every floor is open (owner, 13 Dec: walk round the tower, talk to each of them, ask what they have seen, get clues).
+  // Another floor with someone on it who is not safe yet: the leads step out on it, onto its own page, with its own
+  // clock. The vision here was only a clue to who is first.
+  const other = byFloor(to);
+  if (other && !hunt.saved.includes(to)) {
+    mode = 'go'; clock.on = false;
+    tell('go', { floor: to });
+    if (guest()) { setTimeout(() => leave(other), 2500); return; }
+    leave(other, 700);
+    return;
+  }
+  // a floor with nobody on it: the doors open on it, quiet; then the doors shut and the next vision shows a little more
   hunt.tries[target.floor] = (hunt.tries[target.floor] || 0) + 1; store(hunt);
   // (a room that is still on its way holds the doors shut, off the clock: on a real connection the car got there first,
   // the doors opened on a black doorway and the lead said the person there was fine)
@@ -635,7 +646,7 @@ renderer.setAnimationLoop(() => {
     if (mode === 'walk') {
       const aim = car.aim();
       ui.dot(aim ? 'on' : '');
-      if (!told.button && tipHold <= 0) ui.tip('Look at a floor button and press E.', 0.3);
+      if (!told.button && tipHold <= 0) ui.tip('Every floor is open. Look at a button and press E. N for the notebook.', 0.3);
       if (!car.busy && !chat.busy) { visionIn -= dt; if (visionIn <= 0) vision(); }
     }
     }

@@ -4,7 +4,8 @@
 // everyone is safe. The order is the night's own: whoever dies first is next.
 //
 // What the hunt knows lives in localStorage, so it outlives each page (one page per floor, see src/main.js):
-//   { saved: [floor ids], seen: { floor: hints seen }, tries: { floor: wrong floors tried } }
+//   { saved: [floor ids], seen: { floor: hints seen }, tries: { floor: wrong floors tried },
+//     clues: [{ who, text }] what the people of the tower told the leads when asked (src/ui/clues.js) }
 // The lift page (src/lift-main.js) reads and writes it; a floor's page only marks its person saved.
 
 // whoever dies first, first: the floor, its page's level, the person and the minute (each level file's own clock)
@@ -14,10 +15,13 @@ export const ORDER = [
   { floor: 3, level: 4, who: 'frank', name: 'Frank', at: [23, 18, 0] },
   { floor: 29, level: 5, who: 'claire', name: 'Claire', at: [23, 20, 0] },
 ];
-export const LEAD_TIME = 75;   // seconds on the lift's clock from the vision to the minute it happens
+// seconds on the lift's clock from the vision to the minute it happens. At least five minutes (owner, 13 Dec: keep the
+// clocks, but give the player breathing time to walk the floors, talk to people and collect clues)
+export const LEAD_TIME = 300;
+export const FLOOR_TIME = 300;   // the least any floor's own clock gives, once the leads step out on it
 
 const KEY = 'bat.hunt';
-const blank = () => ({ saved: [], seen: {}, tries: {}, told: false });
+const blank = () => ({ saved: [], seen: {}, tries: {}, told: false, clues: [] });
 export function load() {
   try { return { ...blank(), ...(JSON.parse(localStorage.getItem(KEY) || 'null') || {}) }; } catch { return blank(); }
 }
@@ -48,3 +52,14 @@ export function floorPage(o, extra = new URLSearchParams()) {
   for (const [k, v] of extra) to.set(k, v);
   return '/?' + to;
 }
+
+// a clue: what someone said when the leads asked them, kept for the night (the notebook, src/ui/clues.js). True if new.
+export function addClue(who, text) {
+  const h = load();
+  if (!Array.isArray(h.clues)) h.clues = [];
+  if (h.clues.some((c) => c.text === text)) return false;
+  h.clues.push({ who, text });
+  store(h);
+  return true;
+}
+export const clues = () => { const c = load().clues; return Array.isArray(c) ? c : []; };

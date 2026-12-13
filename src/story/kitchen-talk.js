@@ -1,6 +1,7 @@
 import { makeTalk } from './talk.js';
 import { afterVision } from './banter.js';
-import { OPEN, ANSWERS, GOOD } from './kitchen-lines.js';
+import { OPEN, ANSWERS, GOOD, ASK } from './kitchen-lines.js';
+import { notebook } from '../ui/clues.js';
 import { recall, memoryOf, remember, GRACE_AGAIN } from './memory.js';
 
 // What people say in the kitchen (level 2), and talking to Grace. The lines and voices are teammate t4nu's (branch
@@ -16,14 +17,14 @@ const LINES = {
 // the lines and their other wordings: kitchen-lines.js
 const GRACE = { open: OPEN, answers: ANSWERS, good: GOOD };
 const NEAR = 1.6, AWAY = 2.4, FACING = Math.PI / 3;
-const KEYS = ['Digit1', 'Digit2', 'Digit3'];
+const KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 
 export function makeKitchenTalk({ camera, hud, player, partner, grace, banter = true, seerIsMe = () => true, onGood = () => {} }) {
   const talk = makeTalk(camera);
   talk.show(false);
   const box = document.createElement('div'); box.id = 'choice'; box.hidden = true;
   document.body.appendChild(box);
-  const st = { chat: null, n: 0, said: [], was: 'off' };
+  const st = { chat: null, n: 0, said: [], was: 'off', asked: new Set() };
   // each answer is said a different way each time, and so is what Grace says back
   const turn = new Map();
   const pick = (list) => { const i = turn.get(list) || 0; turn.set(list, i + 1); return list[i % list.length]; };
@@ -41,7 +42,9 @@ export function makeKitchenTalk({ camera, hud, player, partner, grace, banter = 
     const line = (st.n === 0 && recall('grace')) || GRACE.open[st.n % GRACE.open.length]; st.n += 1;
     // three of the four answers, in a new order each time
     // two of the wrong answers and the one that moves her, in a new order each time
-    const options = [...GRACE.answers.slice().sort(() => Math.random() - 0.5).slice(0, 2), GRACE.good].sort(() => Math.random() - 0.5);
+    // and the questions not asked yet (up to two, in order), before the rest: four answers in all
+    const asks = ASK.filter((a) => !st.asked.has(a)).slice(0, 2).map((a) => [[a[0]], [a[1]], 'ask']);
+    const options = [...asks, ...[...GRACE.answers.slice().sort(() => Math.random() - 0.5).slice(0, 3 - asks.length), GRACE.good].sort(() => Math.random() - 0.5)];
     st.chat = { options };
     talk.say([[grace, line, { secs: 30 }]], { interrupt: true });
     st.chat.words = options.map(([mine]) => pick(mine));
@@ -58,6 +61,13 @@ export function makeKitchenTalk({ camera, hud, player, partner, grace, banter = 
     const o = st.chat && st.chat.options[i], mine = st.chat && st.chat.words[i];
     if (!o) return;
     close(false);
+    if (o[2] === 'ask') {   // a question: she answers, and it goes in the notebook
+      const a = ASK.find((x) => x[0] === mine);
+      if (a) st.asked.add(a);
+      talk.say([[player, mine], [grace, o[1][0], { secs: Math.min(9, 1.6 + o[1][0].length * 0.06) }]], { interrupt: true });   // longer than a passing line: it is read
+      notebook.add('Grace, the cafe kitchen', o[1][0]);
+      return;
+    }
     // warned again after the bridge, she half believes them (memory.js)
     const again = memoryOf('grace')?.by && (o === GRACE.answers[0] ? GRACE_AGAIN.run : o === GRACE.answers[3] ? GRACE_AGAIN.future : null);
     talk.say([[player, mine], [grace, again || pick(o[1])]], { interrupt: true });

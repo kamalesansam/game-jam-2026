@@ -66,6 +66,12 @@ const level = {
     // a line can be a list of variants: the level says them in turn, and each has its own voice file
     good: [['Claire, there is a car with its lights on downstairs. Is it yours?', 'Claire, someone left their headlights on in the car park. A small grey one. Yours?', 'Claire! There is a car down in B1 with its lights on. I think it is yours.'],
       ['Oh no, my battery. Thank you!', 'Not again. I will run down. Thank you!', 'My battery! I will be two minutes.']],
+    // asking what they have seen (owner, 13 Dec): each question once, the answer goes in the leads' notebook (src/ui/clues.js)
+    ask: [
+      ['Seen anything strange up here tonight, Claire?', 'Someone left the boiling tap on the bar open, right over the ice bucket. And a coaster is sitting a hair over the edge of the bar.'],
+      ['Has anything up here been playing up?', 'The blinds come down on their own when the steam sensor sees a cloud. And the panel in the floor by the bar runs the whole room.'],
+      ['What is that hoist over the table?', 'A showpiece, from when this was a warehouse. It hangs on one open hook, no latch. I sit right under it to work.'],
+    ],
     bad: [
       [['Claire, the hoist is going to fall on you!', 'Claire, please, move! That hoist is coming down!', 'Claire, get away from that table. Now!'], ['That hoist has hung there since they built this place.', 'It is a showpiece. It has not moved in years.', 'You are making me nervous. Stop it.']],
       [['Nice view.', 'Some view you have up here.'], ['It is better without the storm.', 'On a clear night you can see the river.']],

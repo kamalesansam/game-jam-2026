@@ -18,6 +18,8 @@ import { openRoom, roomFromAddress } from '../net/room.js';
 import { makeBursts } from './bursts.js';
 import { FLOORS } from '../tower/floors.js';
 import { hintFilm } from '../cinema/hint-film.js';
+import { FLOOR_TIME } from '../hunt/hunt.js';
+import { notebook } from '../ui/clues.js';
 
 // a line that names keys (W A S D, E, R): the same line with the keys the player chose (Settings, Keys)
 const keysOf = (text) => String(text).replace(/\b[WASDEQR]\b/g, (k) => access.show(k));
@@ -47,6 +49,9 @@ const SND = { crash: 'tray_crash', bang: 'brace_hit', spark: 'arc_1', surge: 'ar
 const pad = (n) => String(n).padStart(2, '0');
 
 export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer, cinema, post }) {
+  // at least five minutes on every floor's clock (owner, 13 Dec: breathing time to look round, ask and find clues)
+  if (cfg.who && cfg.read < FLOOR_TIME) cfg.read = FLOOR_TIME;
+  const hintGap = () => 30 + Math.random() * 20;   // seconds between the hints that cut in while nothing is done
   const hud = makeHud(camera);
   const prompts = makePrompts(camera);
   const chat = makeChoice();
@@ -99,7 +104,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   const kit = { room, bursts, scene, camera, reduced, prop, part, who, sound: { play: (n) => sound.play(SND[n] || n) } };
   const chain = cfg.make(room, kit);
   const T = chain.T;
-  const st = { phase: 'off', left: cfg.read, t: 0, cut: NONE(), n: 0, paused: false, menu: false, calm: false, carry: {}, set: {}, hint: 0, hintIn: 0, cardT: 0, missT: 0, doneT: 0, asked: 0, result: null };
+  const st = { phase: 'off', left: cfg.read, t: 0, cut: NONE(), n: 0, paused: false, menu: false, calm: false, carry: {}, set: {}, hint: 0, hintIn: 0, cardT: 0, missT: 0, doneT: 0, asked: 0, asked2: new Set(), result: null };
   const dead = (cut) => chain.falls(cut) && !cut.away;
   let fired = -Infinity;
   // the world at chain time t, and whatever that moment sets off (each event once, as the clock passes it)
@@ -223,8 +228,10 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (!met && recall) { try { const r = recall(W.id); line = typeof r === 'string' ? r : (r && r.text) || null; } catch { line = null; } }
     met = true;
     if (!line) line = turn(K.open[st.asked++ % K.open.length]);
-    const wrong = K.bad.map(([text, reply], i) => { const said = turn(text); return { text: said, reply: again(i, said, turn(reply)) }; }).sort(() => Math.random() - 0.5).slice(0, 2);
-    const options = [...wrong, { text: turn(K.good[0]), reply: turn(K.good[1]), good: true }].sort(() => Math.random() - 0.5);
+    // the questions not asked yet (up to two, in order) come first; then the wrong answers and the one that moves them
+    const asks = (K.ask || []).filter(([text]) => !st.asked2.has(text)).slice(0, 2).map(([text, reply]) => ({ text, reply, ask: true }));
+    const wrong = K.bad.map(([text, reply], i) => { const said = turn(text); return { text: said, reply: again(i, said, turn(reply)) }; }).sort(() => Math.random() - 0.5).slice(0, asks.length > 1 ? 1 : 2);
+    const options = [...asks, ...[...wrong, { text: turn(K.good[0]), reply: turn(K.good[1]), good: true }].sort(() => Math.random() - 0.5)];
     talk.say([[who, line, { secs: 30 }]], { interrupt: true });   // the voice; the words are in the answers' panel while it is open
     chat.open({ who: W.name, said: line, options });
     hud.tip('');
@@ -235,6 +242,12 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (far) { chat.close(); return; }
     const o = chat.step(play.input);
     if (!o) return;
+    if (o.ask) {   // a question: they answer, and what they said goes in the notebook (src/ui/clues.js)
+      st.asked2.add(o.text);
+      talk.say([[player, o.text], [who, o.reply, { secs: Math.min(9, 1.6 + o.reply.length * 0.06) }]], { interrupt: true });
+      notebook.add(`${W.name}, ${cfg.place}`, o.reply);
+      return;
+    }
     talk.say([[player, o.text], [who, o.reply]], { interrupt: true });
     if (o.good) { if (leads()) doSave('who', me()); else coop.room.send('use', { id: 'who' }); }
   }
@@ -322,7 +335,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     await film(shots, { pose: (t) => poseAt(t, NONE(), true) });
     shots.after();
     real();
-    st.hintIn = 16 + Math.random() * 14;
+    st.hintIn = hintGap();
     if (st.phase === 'off') return;
     backToPlay();
     // the lead who saw it says so, and the other one says where to look (src/story/banter.js), or one plain line
@@ -373,7 +386,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
 
   // ------------------------------------------------------------ rounds
   function newRound(n = st.n + 1) {
-    st.n = n; st.left = cfg.read; st.cut = NONE(); st.carry = {}; st.set = {}; st.result = null; st.hintIn = 16 + Math.random() * 14; st.asked = 0;
+    st.n = n; st.left = cfg.read; st.cut = NONE(); st.carry = {}; st.set = {}; st.result = null; st.hintIn = hintGap(); st.asked = 0;
     fired = -Infinity; bursts.clear();
     for (const s of cfg.saves) { const o = s.prop && propOf(s), r = rest.get(s.id); if (o && r) { o.position.copy(r.p); o.quaternion.copy(r.q); } if (s.apply) s.apply(room, false); }
     poseAt(0, st.cut, true);
