@@ -47,8 +47,9 @@ function out(p, d, boxes) {
 // wall on its door side for physics rays to find). light(cam, at, side): the page's lights that ride with its camera
 // go round with the shot (cam where it stands, at the face, side a level unit vector to its right); it may return a
 // function that puts them back after the frame is drawn. people(): everyone on the page (actors with a root), kept out
-// of the way between the lens and the face as the other lead is.
-export function makeTalkCam({ camera, post, allow = () => true, boxes = null, light = null, people = null }) {
+// of the way between the lens and the face as the other lead is. air: boxes ({ lo, hi }) where the physics has a wall
+// that only stops people (the landing's edge on level 6, open to the drop): the lens may stand past them.
+export function makeTalkCam({ camera, post, allow = () => true, boxes = null, light = null, people = null, air = null }) {
   let shot = null, cutEx = null, lastInput = -1e9;
   const held = new Set();
   const now = () => performance.now() / 1000;
@@ -68,7 +69,21 @@ export function makeTalkCam({ camera, post, allow = () => true, boxes = null, li
   const busy = () => held.size > 0 || now() - lastInput < STILL;
 
   const eye = new THREE.Vector3(), f = new THREE.Vector3(), dir = new THREE.Vector3(), q = new THREE.Quaternion(), o = new THREE.Vector3();
-  const lat = new THREE.Vector3(), from = new THREE.Vector3();
+  const lat = new THREE.Vector3(), from = new THREE.Vector3(), at = new THREE.Vector3();
+  const inAir = (p) => air.some((b) => p.x > b.lo[0] - 0.02 && p.x < b.hi[0] + 0.02 && p.y > b.lo[1] - 0.02 && p.y < b.hi[1] + 0.02 && p.z > b.lo[2] - 0.02 && p.z < b.hi[2] + 0.02);
+  // the distance along a physics ray to the first wall that is really there (through any wall of air), or null
+  const wall = (physics, p, d, max) => {
+    let past = 0;
+    for (let n = 0; n < 4 && past < max; n++) {
+      at.copy(p).addScaledVector(d, past);
+      const hit = physics.ray(at, d, max - past);
+      if (hit == null) return null;
+      at.addScaledVector(d, hit);
+      if (!air || !air.length || !inAir(at)) return past + hit;
+      past += hit + 0.15;
+    }
+    return null;
+  };
   const heads = new WeakMap();
   const headOf = (root) => { if (!heads.has(root)) heads.set(root, root.getObjectByName('Bip01_Head') || root.getObjectByName('Bip01 Head') || null); return heads.get(root); };
   // where to stand in front of them: { dir, d } or null when there is no room for a front shot here
@@ -92,7 +107,7 @@ export function makeTalkCam({ camera, post, allow = () => true, boxes = null, li
         for (const [r, u] of LINES) {
           from.copy(eye).addScaledVector(lat, r); from.y += u;
           // a ray from beside the eyes that starts inside a wall they stand against meets it at once: it says nothing
-          try { const hit = actor.physics.ray(from, dir, free); if (hit != null && (hit > 0.03 || (r === 0 && u === 0))) free = Math.min(free, hit); } catch { /* no room to ask */ }
+          try { const hit = wall(actor.physics, from, dir, free); if (hit != null && (hit > 0.03 || (r === 0 && u === 0))) free = Math.min(free, hit); } catch { /* no room to ask */ }
         }
       }
       // the other lead, and anyone else about, stays out of the shot's way (physics rays never see people)
