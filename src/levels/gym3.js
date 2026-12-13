@@ -34,7 +34,7 @@ const level = {
   next: '/?level=4',
   text: {
     goal: 'Something in this room kills Joel at 11:16. Find what starts it, and stop it.',
-    keys: 'W A S D to move. Mouse to look. E uses or picks up what you are looking at. F throws.',
+    keys: 'W A S D to move. Mouse to look. E uses or picks up what you are looking at. G throws.',
     run: 'T lets 11:16 come. Or keep looking: one small thing may not be enough.',
     back: 'It has not happened yet.',
     miss: 'The light rail came down on Joel. It is 11:14 again.',
