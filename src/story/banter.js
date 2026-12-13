@@ -37,12 +37,11 @@ export const VISIONS = {
   'tower:strip': ['The drop! It lands right on a live power strip.', 'Then switch that strip off, or catch the drip before it falls.'],
   'tower:room': ['It is Grace. In the kitchen, at her counter. She is the one!', 'Then we go to Grace. Get her away from that counter, now.'],
   // level 3: the gym, Joel
-  'gym:pin': ['A pin, sliding out of the weight stack on the cable machine.', 'A weight stack. That is the gym. Check the machines.'],
-  'gym:tread': ['A treadmill, running with nobody on it.', 'Find that treadmill. Pull its red stop cord.'],
-  'gym:flask': ['A steel flask, shaking on a treadmill\'s console.', 'Get that flask off the console before it tips.'],
-  'gym:ring': ['A ring light on a thin tripod, its cable running to the wall.', 'Follow that cable to the east wall. Pull the plug.'],
-  'gym:rail': ['Dust falling from the light rail, right over the platform.', 'Someone is under that rail. Look at the lifting platform.'],
-  'gym:room': ['It is Joel. Lifting on the platform, right under it.', 'Then talk Joel off that platform. Now.'],
+  'gym:collar': ['A spring collar, lying on the floor by a bench.', 'A collar belongs on the end of a bar. Find the bar it fell off.'],
+  'gym:plates': ['Plates on a bar with no collar. They were creeping out.', 'Someone is benching with a bare sleeve. Find that bar.'],
+  'gym:arms': ['The safety arms on a rack, right down in the lowest hole.', 'Then nothing catches the bar if it drops. Raise those arms.'],
+  'gym:phone': ['A phone on the floor, lighting up beside someone\'s head.', 'Whoever is under that bar will turn to look. Move the phone.'],
+  'gym:room': ['It is Joel. Benching in the rack, all alone.', 'Then talk Joel off that bench. Now.'],
   // level 4: the car park, Frank
   'carpark:flask': ['A steel flask, rolling down concrete steps.', 'Concrete steps... the car park. Let\'s go down.'],
   'carpark:trolley': ['A trolley at the bottom of the ramp, one wheel turned.', 'Wheel that trolley away from the ramp.'],

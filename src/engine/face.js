@@ -9,8 +9,9 @@ import * as THREE from 'three';
 // pushes: one freezes with tight lips, one shouts with the brows down, one wails with the eyes screwed up. Each face is built
 // with just those four shapes (morph targets), already mixed for that person.
 // The two leads are the exception that matters most: their heads are one sealed skin (SEALED below), so their eyes
-// never shut and their mouths stay shut (Tanu) or part only a little (Sam). Their faces keep their own features and
-// show it with the brows and lips.
+// never shut and their mouths part only a little. Their faces keep their own features and
+// show it with the brows and lips. Tanu's painted lips were one skin until tools/glb/tanu_mouth.py cut them along the
+// painted line and put a mouth behind them.
 // face.set('scream', 1, 0.12) eases into one; tick(dt) every frame. No gore: a face only ever shows fear, never harm.
 export const EXPRESSIONS = ['fear', 'scream', 'gasp', 'wince'];   // 'calm' is none of them
 const BASIS = ['jaw', 'part', 'wide', 'frown', 'upper', 'lower', 'pucker', 'press', 'chin', 'skew', 'nose',
@@ -31,7 +32,7 @@ const MACROS = {
 // pulls down), pucker, press, chin (bunches up), skew (to their left; negative right), nose (wrinkles).
 export const LOOKS = {
   // the leads: sealed faces (see SEALED). Eyes open, every feature where it was drawn; the brows and the set of the
-  // lips carry it, gently. Sam's lips part a little (FIX sam sealed); Tanu's stay shut. Their voices do the screaming.
+  // lips carry it, gently. Both leads' lips part a little (FIX sealed). Their voices do the screaming.
   sam: {
     fear: { worry: 0.35, eyesWide: 0.3, frown: 0.3, jaw: 0.1 },                                           // a hard, wide stare, lips just apart
     scream: { browsDown: 0.8, squint: 0.3, wide: 0.4, frown: 0.5, nose: 0.5, jaw: 0.2, lower: 0.15 },      // a shout, braced against it
@@ -39,9 +40,9 @@ export const LOOKS = {
     wince: { browsDown: 0.8, squint: 0.45, press: 0.35, wide: 0.3, nose: 0.5 },                           // lips pressed shut
   },
   tanu: {
-    fear: { worry: 0.5, eyesWide: 0.2, frown: 0.35, chin: 0.3 },                                          // brows knot upward, the mouth turns down
-    scream: { worry: 0.7, squint: 0.3, frown: 0.5, wide: 0.15, chin: 0.4 },                                // a cry held behind closed lips
-    gasp: { browsUp: 0.5, eyesWide: 0.25, pucker: 0.4 },
+    fear: { worry: 0.5, eyesWide: 0.2, frown: 0.35, chin: 0.3, jaw: 0.08 },                               // brows knot upward, the mouth turns down, lips just apart
+    scream: { worry: 0.7, squint: 0.3, frown: 0.5, wide: 0.15, chin: 0.2, jaw: 0.18, lower: 0.12 },        // a cry, the lips parted on it
+    gasp: { browsUp: 0.5, eyesWide: 0.25, pucker: 0.4, jaw: 0.14 },                                       // a short breath in
     wince: { browsDown: 0.6, squint: 0.4, press: 0.3, skew: 0.25, nose: 0.3 },
   },
   // the four the thread runs through
@@ -120,12 +121,15 @@ export const LOOKS = {
     wince: { tight: 1, browsDown: 0.9, wide: 0.5, press: 0.4 },
   },
 };
+// The mouth while talking (speak.js drives it 0..1 with the syllables). Small: words, not a scream.
+const TALK = { default: { jaw: 0.3, part: 0.22 }, sam: { jaw: 0.2, lower: 0.1 }, kid: { jaw: 0.26, part: 0.2 } };
+
 // A sealed face is one skin with the features drawn on it: nothing behind the lips, no lid that can come down over the
 // eye (the two leads; FIX sealed). Opening that mouth tears a ragged hole in it and shutting those eyes smears them
 // into a dark line, so on a sealed face those pushes are held at nothing whatever a look asks for, and the rest stay
 // inside what was looked at up close and found to keep the face its own (face-lab.html). Anything past these is cut.
 // One face may be let a little further where it was looked at and holds (FIX sealed: { jaw: ... }): Sam's lips part
-// cleanly up to a small opening; Tanu's tear at the corner at any opening at all, so hers stay at nothing.
+// cleanly up to a small opening, and so do Tanu's since her mouth was cut (tools/glb/tanu_mouth.py).
 const SEALED = { jaw: 0, part: 0, upper: 0, lower: 0, closeL: 0.25, closeR: 0.25, openL: 0.3, openR: 0.3,
   press: 0.4, wide: 0.4, frown: 0.55, pucker: 0.5, chin: 0.5, skew: 0.3, nose: 0.5, cheekL: 0.4, cheekR: 0.4,
   browInL: 0.75, browInR: 0.75, browOutL: 0.5, browOutR: 0.5, knit: 0.8 };
@@ -312,7 +316,7 @@ function sculpt(p, L, out, isEye, side = -1, inner = 0, real = false) {
 // sealed: { jaw: 0.22 } is the same, with that push let as far as given instead.
 export const FIX = {
   sam: { eyes: [-0.0685, -0.0272, 0.0075], abs: { eyeL: [0.038, 1.638, 0.066], eyeR: [-0.023, 1.638, 0.066], up: [0.008, 1.578, 0.088], low: [0.008, 1.568, 0.085], cL: [0.032, 1.576, 0.078], cR: [-0.016, 1.576, 0.078] }, seamY: 1.5762, sealed: { jaw: 0.22, lower: 0.2 } },
-  tanu: { eyes: [-0.0751, -0.0271, 0.011], abs: { eyeL: [0.042, 1.547, 0.06], eyeR: [-0.02, 1.547, 0.06], up: [0.007, 1.4875, 0.075], low: [0.007, 1.478, 0.073], cL: [0.028, 1.485, 0.066], cR: [-0.016, 1.485, 0.066] }, seamY: 1.4855, sealed: true, throat: 0.12, jawWide: [0.8, 1.15] },
+  tanu: { eyes: [-0.0751, -0.0271, 0.011], abs: { eyeL: [0.042, 1.547, 0.06], eyeR: [-0.02, 1.547, 0.06], up: [0.007, 1.4875, 0.075], low: [0.007, 1.478, 0.073], cL: [0.028, 1.485, 0.066], cR: [-0.016, 1.485, 0.066] }, seamY: 1.4845, sealed: { jaw: 0.22, lower: 0.2 }, cave: 1, throat: 0.12, jawWide: [0.8, 1.15] },
   // Grace, Joel and Claire are scans whose lips' line is not flat and whose face bones stand a centimetre off the
   // skin: the line and its two ends are measured off the front view (seamY in the middle, cL and cR the corners, on
   // the skin, bow its shape). Joel's and Claire's eyes sit well under their eye bones. teeth: how far their upper
@@ -498,6 +502,9 @@ export function addFace(root, id = '', opts = {}) {
   const fix = typeof id === 'string' ? FIX[id] || {} : id || {};
   const look = { ...(LOOKS[typeof id === 'string' ? id : ''] || LOOKS.default), ...(opts.looks || {}) };
   const sealed = !!fix.sealed;
+  // talking (src/engine/speak.js): a mouth that opens and shuts on the syllables. Not on a fully sealed face (Tanu's
+  // mouth tears at any opening); Sam's stays inside his own cap.
+  if (!(sealed && fix.sealed === true) && !look.talk) look.talk = TALK[typeof id === 'string' ? id : ''] || TALK.default;
   // sealed: true keeps to SEALED as it stands; sealed: { jaw: 0.22, ... } lets this one face go that far instead
   const caps = sealed ? { ...SEALED, ...(typeof fix.sealed === 'object' ? fix.sealed : {}) } : null;
   const names = Object.keys(look), recipes = names.map((n) => compile(look[n], caps));
@@ -574,7 +581,10 @@ export function addFace(root, id = '', opts = {}) {
       const jaw = { value: 0 }, real = { value: sides ? 1 : 0 }; jaws.push(jaw);
       const one = (m0) => {
         const m = m0.clone();
-        m.onBeforeCompile = (sh) => {
+        // a painted look (Tanu: people.js look) is part of the face: it stays under this patch (clone() drops it)
+        const under = m0.userData.look ? m0.onBeforeCompile : null;
+        m.onBeforeCompile = (sh, renderer) => {
+          if (under) under(sh, renderer);
           sh.uniforms.uJaw = jaw; sh.uniforms.uRealMouth = real; sh.uniforms.uShut = shut;
           sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMouth; varying vec4 vMouth; attribute vec3 aLash; varying vec3 vLash;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMouth = aMouth; vLash = aLash;');
           sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uJaw; uniform float uRealMouth; varying vec4 vMouth; uniform vec2 uShut; varying vec3 vLash;').replace('#include <map_fragment>', `#include <map_fragment>
@@ -583,7 +593,7 @@ float mouthIn = smoothstep(0.05, 0.08, vMouth.y * uJaw);
 float mouthWide = smoothstep(0.0, 0.12, uJaw) * mix(clamp((vMouth.x - mix(0.9, 0.15, smoothstep(0.2, 1.0, uJaw))) / 0.1, 0.0, 1.0), vMouth.x, uRealMouth);
 float mouthDark = max(mouthGap, max(mouthIn, mouthWide));`).replace('#include <opaque_fragment>', 'outgoingLight *= mix(1.0, 0.004, smoothstep(0.0, 1.0, mouthDark));\nfloat eyeShut = clamp(dot(clamp(vLash.yz, 0.0, 1.0), smoothstep(vec2(0.55), vec2(0.95), uShut)), 0.0, 1.0), lashFar = clamp(vLash.x, 0.0, 9.0);\noutgoingLight *= mix(1.0, 0.3, exp(-lashFar / 0.2) * eyeShut) * (1.0 - 0.3 * exp(-lashFar / 1.4) * eyeShut);\n#include <opaque_fragment>');
         };
-        m.customProgramCacheKey = () => 'face-mouth';
+        m.customProgramCacheKey = () => (under ? 'face-mouth-look' : 'face-mouth');
         return m;
       };
       o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
@@ -592,11 +602,13 @@ float mouthDark = max(mouthGap, max(mouthIn, mouthWide));`).replace('#include <o
   });
   if (!meshes.length) return null;
   const now = Object.fromEntries(names.map((k) => [k, 0])), want = { ...now };
-  let rate = 8, jitter = 0, t = 0;
+  let rate = 8, jitter = 0, t = 0, mouthV = 0;
   const face = {
     meshes, landmarks: L, names, sealed,
     // true once the face is back at rest and nothing is asked of it
-    get resting() { return names.every((k) => want[k] === 0 && Math.abs(now[k]) < 0.003); },
+    get resting() { return mouthV < 0.003 && names.every((k) => want[k] === 0 && Math.abs(now[k]) < 0.003); },
+    // talking: how far the mouth is open on this syllable, 0..1 (src/engine/speak.js), over whatever look is held
+    mouth(v) { const n = Math.max(0, Math.min(1, v)); if (n === mouthV) return; mouthV = n; face.apply(); },
     // ease toward a look by name ('calm' or any unknown name is the face at rest), or a mix of looks { fear: 0.5, gasp: 0.5 },
     // over about 'seconds', with a tremble while it holds
     set(expr, amount = 1, seconds = 0.15) {
@@ -615,7 +627,7 @@ float mouthDark = max(mouthGap, max(mouthIn, mouthWide));`).replace('#include <o
     },
     apply() {
       const tremble = jitter ? 0.05 * Math.sin(t * 37) * Math.sin(t * 23) : 0;
-      const v = names.map((s) => Math.max(0, now[s] + (now[s] > 0.05 ? tremble : 0)));
+      const v = names.map((s) => s === 'talk' ? mouthV : Math.max(0, now[s] + (now[s] > 0.05 ? tremble : 0)));
       // a sealed face never goes past one whole look, however many are asked for at once
       const total = v.reduce((a, b) => a + b, 0), keep = sealed && total > 1 ? 1 / total : 1;
       let open = 0, shutL = 0, shutR = 0;

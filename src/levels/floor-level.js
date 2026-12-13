@@ -4,6 +4,8 @@ import { loadPerson } from '../engine/people.js';
 import { makeHud } from '../missions/hud.js';
 import { makePrompts } from '../ui/prompt.js';
 import { makeChoice } from '../ui/choice.js';
+import { makeOrders } from '../ui/orders.js';
+import { initNav, makeNav } from '../engine/nav.js';
 import { makeTalk } from '../story/talk.js';
 import { captions, readFor } from '../story/captions.js';
 import { portraitOf } from '../ui/deathcard.js';
@@ -17,6 +19,7 @@ import { mark } from '../ui/tally.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
 import { makeBursts } from './bursts.js';
 import { FLOORS } from '../tower/floors.js';
+import { work } from '../engine/activity.js';
 import { hintFilm } from '../cinema/hint-film.js';
 import { FLOOR_TIME } from '../hunt/hunt.js';
 import { notebook } from '../ui/clues.js';
@@ -197,6 +200,10 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (changed) cutsFromSaves();
   }
   function doHand(name, by, how) {
+    // a fault in one thing's hands must never stop the night: logged, and the world steps on
+    try { doHandNow(name, by, how); } catch (err) { console.warn('hands:', how, name, err); }
+  }
+  function doHandNow(name, by, how) {
     if (how === 'grab') { if (hands.grab(name, by) && by === me() && !st.toldHands) { st.toldHands = true; hud.tip(keysOf(hands.byName[name].spec.push ? 'Walk to wheel it. E lets go, G gives it a shove.' : 'E sets it down right where you hold it: the floor, a bench, the bar. G throws it.'), 7); } }
     else if (how === 'drop') hands.drop(by);
     else if (how === 'throw') hands.toss(by);
@@ -215,7 +222,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
         const a = actorOf(by);
         o.position.set(a.pos.x + Math.sin(a.facing) * 0.32, 1.02, a.pos.z + Math.cos(a.facing) * 0.32);
         o.quaternion.copy(rest.get(s.id).q);
-      } else if (st.set[s.id]) { o.position.fromArray(s.to); o.quaternion.copy(rest.get(s.id).q); }
+      } else if (st.set[s.id] && !(s.place && s.place(o))) { o.position.fromArray(s.to); o.quaternion.copy(rest.get(s.id).q); }   // place(o): the level puts it (a collar on a moving bar)
     }
   }
   // by: 'host' or 'guest'. how: 'take' or 'set' for a thing that is carried.
@@ -226,7 +233,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (!s) return;
     if (s.kind === 'carry') {
       if (how === 'set') { if (st.carry[id] === by) { st.carry = { ...st.carry, [id]: null }; st.set = { ...st.set, [id]: true }; sound.play(SND[s.sound] || s.sound || 'strip_land'); } }
-      else if (!st.carry[id] && !st.set[id]) { st.carry = { ...st.carry, [id]: by }; st.cut.moved.add(s.prop); if (s.cut) st.cut[s.cut] = true; said(s); }
+      else if (!st.carry[id] && !st.set[id]) { st.carry = { ...st.carry, [id]: by }; st.cut.moved.add(s.prop); if (s.cut) st.cut[s.cut] = true; said(s, by); }
       return;
     }
     if (st.cut[s.cut]) return;
@@ -235,10 +242,10 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     sound.play(SND[s.sound] || s.sound || 'locked');
     if (s.apply) s.apply(room, true);
     poseAt(0, st.cut, true);   // what was done shows at once: the level's pose knows every cut
-    said(s);
+    said(s, by);
   }
   // one line from a lead about what was just done: it tells the player it counted
-  function said(s) { if (s.say) talk.say([[st.asked++ % 2 ? partner : player, turn(s.say)]], { next: true }); hud.tip(cfg.text.run, 6); }
+  function said(s, by) { if (s.say) talk.say([[by === 'partner' ? partner : st.asked++ % 2 ? partner : player, turn(s.say)]], { next: true }); hud.tip(cfg.text.run, 6); }
   function useSave(s, how) {
     player.play('reach', { once: true });
     if (leads()) doSave(s.id, me(), how); else coop.room.send('use', { id: s.id, how });
@@ -259,9 +266,9 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     for (const h of hands.items) {
       const n = h.name, sp = h.spec, at = () => hands.centre(n, hv);
       list.push({ id: 'h:' + n, name: sp.name || n, action: sp.push ? 'Take hold of it' : 'Pick up', reach: sp.reach ?? 1.4, at, when: () => st.phase === 'read' && free() && !hands.holder(n), use: () => handUse(n, 'grab') });
-      list.push({ id: 'h:' + n + ':held', name: sp.name || n, action: sp.push ? 'Let go · F Shove' : 'Set down · F Throw', reach: 3, at, when: () => st.phase === 'read' && hands.heldBy(me()) === n, use: () => handUse(n, 'drop') });
+      list.push({ id: 'h:' + n + ':held', name: sp.name || n, action: sp.push ? 'Let go · G Shove' : 'Set down · G Throw', reach: 3, at, when: () => st.phase === 'read' && hands.heldBy(me()) === n, use: () => handUse(n, 'drop') });
     }
-    if (who && cfg.talk) list.push({ id: 'who', name: W.name, action: 'Talk', reach: 1.9, at: () => tmp.set(who.pos.x, 1.45, who.pos.z), when: () => st.phase === 'read' && !st.cut.away && !chat.isOpen, use: openTalk });
+    if (who && cfg.talk) list.push({ id: 'who', name: W.name, action: 'Talk', reach: 1.9, at: () => (W.talkAt ? tmp.fromArray(W.talkAt) : tmp.set(who.pos.x, 1.45, who.pos.z)), when: () => st.phase === 'read' && !st.cut.away && !chat.isOpen, use: openTalk });
     if (lift && cfg.next) list.push({ id: 'lift', name: 'Lift', action: cfg.liftAction || 'Call it', reach: 1.9, at: at3(lift.door), when: () => st.phase === 'done', use: goNext });
     prompts.set(list);
   }
@@ -311,7 +318,116 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (!who || duo) return;
     if (away) { who.busy = false; who.current = null; who.teleport(W.away[0], W.away[1], faceOf(W.away, W.at)); return; }
     who.teleport(W.at[0], W.at[1], faceOf(W.at, W.face));
-    who.busy = true; who.play(W.clip || 'reach'); if (who.current) who.current.timeScale = W.pace ?? 0.4;
+    work(who, W.clip || 'reach', W.pace ?? 0.4);   // at their own job (src/engine/activity.js)
+  }
+
+  // ------------------------------------------------------------ your partner, playing alone
+  // You never do their part by hand: Q, and you tell them what to do; or, when you keep looking at something that
+  // could be undone, they ask "shall I?" and you answer 1 for yes or 2 for no (src/ui/orders.js; owner, 13 Dec).
+  const orders = makeOrders();
+  const pname = () => (partner.id === 'tanu' ? 'Tanu' : 'Sam');
+  const pSay = (text) => talk.say([[partner, text]], { next: true });
+  const job = { s: null, stage: null, t: 0, best: Infinity, follow: false };
+  const gaze = { id: null, t: 0 };
+  const offered = new Set();
+  const aimDir = new THREE.Vector3(), aimTo = new THREE.Vector3();
+  const lower = (x) => x.charAt(0).toLowerCase() + x.slice(1);
+  const open3 = (s) => !isDone(s) && !(s.kind === 'carry' && (st.carry[s.id] || st.set[s.id]));
+  const whereOf = (s) => (s.kind === 'carry' ? propOf(s).getWorldPosition(aimTo) : aimTo.fromArray(s.at));
+  // the thing under your crosshair that could still be undone, within a few steps
+  function aimed() {
+    camera.getWorldDirection(aimDir);
+    let best = null, bestA = 0.2;
+    for (const s of cfg.saves) {
+      if (s.kind !== 'press' && s.kind !== 'carry') continue;   // a thing to pick up and move (hands.js) is yours, by hand
+      if (!open3(s) || (s.kind === 'carry' && !propOf(s))) continue;
+      const p = whereOf(s), d = p.distanceTo(camera.position);
+      if (d > 7) continue;
+      const a = Math.acos(Math.min(1, p.sub(camera.position).normalize().dot(aimDir)));
+      if (a < bestA) { bestA = a; best = s; }
+    }
+    return best;
+  }
+  // a way round the furniture (Recast, as the kitchen's partner has): to a spot within reach of the thing, the nearest
+  let nav = null, navAsked = false;
+  if (!coop) routeTo.warm = setTimeout(() => routeTo({ x: 0, z: 0 }, 1), 0);   // built while the opening plays
+  function routeTo(p, reach) {
+    if (!navAsked) { navAsked = true; initNav().then(() => { try { nav = makeNav(room.data); } catch { nav = null; } }).catch(() => {}); }
+    if (!nav) return null;
+    const from = [partner.pos.x, partner.pos.z];
+    let best = null, len = Infinity;
+    for (let r = reach * 0.6; r <= reach * 1.05; r += reach * 0.45) for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2, to = [p.x + Math.sin(a) * r, p.z + Math.cos(a) * r];
+      const path = nav.path(from, to);
+      if (!path) continue;
+      let l = 0, q = from; for (const w of path) { l += Math.hypot(w[0] - q[0], w[1] - q[1]); q = w; }
+      if (l < len) { len = l; best = path; }
+    }
+    return best;
+  }
+  function partnerDo(s) {
+    orders.close();
+    job.s = s; job.stage = 'go'; job.t = 0; job.best = Infinity; job.follow = false; job.path = null; offered.add(s.id);
+    pSay(`On it. The ${lower(s.name)}.`);
+    sound.play('send');
+  }
+  function openOrders() {
+    if (chat.isOpen || st.phase !== 'read') return;
+    const s = aimed();
+    orders.menu({ who: 'Tell ' + pname(), said: s ? `You are looking at the ${lower(s.name)}.` : 'What should they do?', options: [
+      s && job.s !== s && { text: `${s.action} (${lower(s.name)})`, go: () => partnerDo(s) },
+      !job.follow && { text: 'Come with me', go: () => { orders.close(); job.s = null; job.follow = true; pSay('Right behind you.'); } },
+      (job.follow || job.s) && { text: 'Wait here', go: () => { orders.close(); job.s = null; job.follow = false; pSay('I will wait here.'); } },
+    ] });
+  }
+  function stepOrders(dt) {
+    if (coop || st.phase !== 'read') { if (orders.isOpen) orders.close(); return; }
+    if (chat.isOpen) { orders.close(); return; }
+    orders.tick(dt);
+    if (!orders.step(play.input) && play.input.hit('KeyQ')) { openOrders(); return; }
+    // you keep your eyes on something that could be undone: they ask if it is theirs to do
+    const s = orders.isOpen || job.s ? null : aimed();
+    if (!s || s.id !== gaze.id) { gaze.id = s ? s.id : null; gaze.t = 0; return; }
+    gaze.t += dt;
+    if (gaze.t > 1.4 && !offered.has(s.id)) {
+      offered.add(s.id);
+      orders.ask({ who: pname(), said: `The ${lower(s.name)}. Shall I ${lower(s.action)}?`, secs: 8, yes: () => partnerDo(s), no: (late) => { if (!late) pSay('All right. I will leave it.'); } });
+    }
+  }
+  // they walk to it, as a person would, and do it with their own hands
+  function stepPartner(dt) {
+    const s = job.s;
+    if (!s && job.follow) {   // a step behind you, off your shoulder
+      const dx = player.pos.x - partner.pos.x, dz = player.pos.z - partner.pos.z, d = Math.hypot(dx, dz);
+      if (d > 1.4) partner.walk(dx / d, dz / d, dt, { cap: Math.max(0.4, (d - 1.2) * 2.5) }); else { partner.walk(0, 0, dt); partner.face(player.pos.x, player.pos.z, dt); }
+      return;
+    }
+    if (!s || st.phase !== 'read') { partner.walk(0, 0, dt); return; }
+    if (job.stage === 'go' && !open3(s)) { job.s = null; partner.walk(0, 0, dt); return; }   // you got there first
+    const p = job.stage === 'set' ? aimTo.fromArray(s.to) : whereOf(s);
+    const full = job.stage === 'set' ? s.toReach ?? 1.5 : s.reach ?? 1.4, reach = full * 0.75;
+    const dx = p.x - partner.pos.x, dz = p.z - partner.pos.z, d = Math.hypot(dx, dz);
+    if (d > reach) {
+      if (job.path === null) job.path = routeTo(p, full) || [];   // (none found: straight at it)
+      if (job.path.length) {
+        const [wx, wz] = job.path[0], ex = wx - partner.pos.x, ez = wz - partner.pos.z, ed = Math.hypot(ex, ez);
+        if (ed < 0.15) { job.path.shift(); job.best = Infinity; job.t = 0; return; }
+        job.t += dt; if (ed < job.best - 0.05) { job.best = ed; job.t = 0; }
+        if (job.t > 2) job.path = [];   // something is in the way after all: go on straight
+        else { partner.walk(ex / ed, ez / ed, dt, { cap: job.path.length === 1 ? Math.max(0.4, ed * 2.6) : Infinity }); return; }
+      }
+      job.t += dt;
+      if (d < job.best - 0.05) { job.best = d; job.t = 0; }
+      const stuck = job.t > 1.5;
+      if (stuck && d >= full * 1.2) { job.s = null; partner.walk(0, 0, dt); pSay(`I cannot get to the ${lower(s.name)}. You take it.`); return; }   // walled off: they say so, never stand there pushing
+      if (!stuck) { partner.walk(dx / d, dz / d, dt, { cap: Math.max(0.4, (d - reach) * 2.6 + 0.3) }); return; }
+      // as near as the room lets them, and that is near enough to reach it
+    }
+    partner.walk(0, 0, dt); partner.face(p.x, p.z, 1);
+    partner.play('reach', { once: true });
+    if (s.kind === 'carry' && job.stage === 'go') { doSave(s.id, 'partner', 'take'); job.stage = 'set'; job.best = Infinity; job.t = 0; job.path = null; return; }
+    if (s.kind === 'carry') doSave(s.id, 'partner', 'set'); else doSave(s.id, 'partner');
+    job.s = null;
   }
 
   // ------------------------------------------------------------ films
@@ -447,7 +563,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     out = null; player.locked = false;
     if (lift && !walkedOut) { walkedOut = true; stepOutOfLift(mine, theirs, look); }
     for (const a of [player, partner, who]) if (a) a.root.visible = true;
-    hud.result(null); hud.card(null); hud.tip(''); chat.close(); talk.stop(); beat.stop();
+    hud.result(null); hud.card(null); hud.tip(''); chat.close(); talk.stop(); beat.stop(); orders.close(); job.s = null; job.follow = false; offered.clear(); gaze.id = null;
     st.phase = 'card'; st.cardT = out ? Math.max(3.6, out.T + 0.3) : 3.6;
     hud.card(cfg.card[0], cfg.card[1]);
     hud.clock(clock());
@@ -523,19 +639,19 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   // ------------------------------------------------------------ every step of the world
   function step(dt) {
     if (st.phase === 'off' || st.paused || filming) return;
-    if (coop) { if (coop.room.here) driveRemote(dt); else partner.walk(0, 0, dt); } else partner.walk(0, 0, dt);
+    if (coop) { if (coop.room.here) driveRemote(dt); else partner.walk(0, 0, dt); } else stepPartner(dt);
     if (!beat.active) stepWho(dt);   // while the save moment plays they stand and look at what missed them
     holdCarried();
-    if (st.phase === 'card') { stepOut(dt); st.cardT -= dt; if (st.cardT <= 0) { hud.card(null); st.phase = 'read'; hud.tip(cfg.text.goal, 9); hud.keys(keysOf(cfg.text.keys), 14); } }
+    if (st.phase === 'card') { stepOut(dt); st.cardT -= dt; if (st.cardT <= 0) { hud.card(null); st.phase = 'read'; hud.tip(cfg.text.goal, 9); hud.keys(keysOf(cfg.text.keys + (coop ? '' : ' Q tells your partner what to do.')), 14); } }
     if (st.phase === 'miss') { st.missT -= dt; if (st.missT <= 0 && leads()) newRound(); return; }
     if (beat.active) { beat.step(dt); return; }   // the save moment has the screen (Space or Enter skips to the reward)
     if (st.phase === 'done' && st.doneT > 0) { st.doneT -= dt; if (st.doneT <= 0) { hud.result(null); hud.tip(`${cfg.hunt ? (lift ? 'Call the lift, or press Enter. Someone else in the tower is next.' : 'Enter for the lift. Someone else in the tower is next.') : cfg.last ? (lift ? 'Call the lift, or press Enter, to see how the night ends.' : 'Enter to see how the night ends.') : cfg.next ? (lift ? 'Call the lift for the next floor, or press Enter.' : 'Enter for the next floor.') : cfg.text.end || ''} M for the menu.`, 3600); } }
     if (st.phase === 'done') { const it = st.menu ? null : prompts.update(player.pos); if (it && play.input.hit('KeyE')) it.use(); else if (play.input.hit('Enter')) goNext(); return; }
     if (st.phase !== 'read') return;
-    hands.step();
+    try { hands.step(); } catch (err) { console.warn('hands: step', err); }
     if (!st.menu) {
       const it = prompts.update(player.pos);
-      stepTalk();
+      stepTalk(); stepOrders(dt);
       if (it && play.input.hit('KeyE')) it.use();
       const mine = hands.heldBy(me());
       if (mine && (play.input.hit('KeyG') || play.input.hit('Mouse0'))) handUse(mine, 'throw');
@@ -551,7 +667,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   play.hooks.push(step);
 
   const level = {
-    st, T, hud, talk, prompts, chat, player, partner, who, chain, cfg, bursts, hands,
+    st, T, hud, talk, prompts, chat, player, partner, who, chain, cfg, bursts, hands, orders, partnerDo, job,
     get filming() { return filming; },
     pose: (t, cut = NONE()) => poseAt(t, cut, true),
     // once a frame, with real seconds

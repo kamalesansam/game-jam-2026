@@ -6,6 +6,7 @@ import { makeKitchenMission } from './missions/kitchen1.js';
 import { sound } from './engine/sound.js';
 import { makeCinema } from './cinema/cinema.js';
 import { kitchenHint } from './cinema/premo-kitchen.js';
+import { work } from './engine/activity.js';
 
 // A preview page for the level premonitions: the built kitchen, Grace, and her premonition played live.
 // Click or Enter plays it again. F toggles full screen. ?once plays it once and stops (for recording).
@@ -43,7 +44,7 @@ mission.player.root.visible = false; mission.partner.root.visible = false;
 g.root.visible = true;
 const faceX = isl.d > isl.w ? isl.x : s.mat[0], faceZ = isl.d > isl.w ? s.mat[2] : isl.z;
 g.teleport(s.mat[0], s.mat[2], Math.atan2(faceX - s.mat[0], faceZ - s.mat[2]));
-g.busy = true; g.play('reach'); if (g.current) g.current.timeScale = 0.45;
+work(g, 'reach', 0.45);   // slicing at the counter (src/engine/activity.js)
 renderer.shadowMap.autoUpdate = true;
 
 const once = new URLSearchParams(location.search).has('once');

@@ -255,7 +255,7 @@ def export():
             x0, y0, x1, y1 = unary_union(shapes).bounds
             mx, my = (x1 - x0) * 0.07, (y1 - y0) * 0.16
             draw(shapes, size, (x0 - mx, y0 - my, x1 + mx, y1 + my), fg='#ffffff', bg='#000000').save(os.path.join(folder, name + '.png'))
-            draw(shapes, size, (x0 - mx, y0 - my, x1 + mx, y1 + my), fg='#000000', bg='#af0102').save(os.path.join(folder, name + '-on-red.png'))
+            draw(shapes, size, (x0 - mx, y0 - my, x1 + mx, y1 + my), fg='#000000', bg='#8a0303').save(os.path.join(folder, name + '-on-red.png'))
         print('stills in', folder)
 
 

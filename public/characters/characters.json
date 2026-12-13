@@ -18,14 +18,14 @@
     "height": 1.72,
     "clips": "tanu.glb",
     "note": "t4nu's HAIRLINE Sky as Tanu (the team's own model from the Sky character sheet: long dark red hair, coat), built by t4nu with tools/avatar/hairline_leads.mjs on the stand-in skeleton, then given our Mixamo walk, stroll and jog, soles, shares and relaxed idle and reach by the avatar thread's pipeline. Clips: idle, walk, stroll, jog, reach. Since December 13 it is the home lobby's copy (public/home/lobby/avatars/tanu.glb: her sheet's face and eye, a smooth face window in the painted hair, no strand groom, the hems taken in, the printed hands painted out) with the sides of the hair painted from the back of her head (tools/glb/tanu_hair_sides.py); src/engine/people.js shows the painting by its _LOOK numbers, as bright as the room lights her. About 82k triangles. No hair bones, so the hair does not swing.",
-    "bytes": 6592728
+    "bytes": 6638200
   },
   "grace": {
     "file": "grace.glb",
     "height": 1.65,
     "clips": "grace.glb",
-    "note": "Claudia Rigged 002. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach.",
-    "bytes": 12741196
+    "note": "Claudia Rigged 002. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach. Its activity clip \"slice\" is a CMU motion capture carried onto its skeleton by tools/mocap/cmu_clip.py (recipe tools/mocap/recipes/grace.json).",
+    "bytes": 12879992
   },
   "joel": {
     "file": "joel.glb",
@@ -38,15 +38,15 @@
     "file": "frank.glb",
     "height": 1.83,
     "clips": "frank.glb",
-    "note": "Microsoft Rocketbox Security_Male_01 (MIT), on the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach.",
-    "bytes": 7279536
+    "note": "Microsoft Rocketbox Security_Male_01 (MIT), on the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach. Its activity clip \"sip\" is a CMU motion capture carried onto its skeleton by tools/mocap/cmu_clip.py (recipe tools/mocap/recipes/frank.json).",
+    "bytes": 7396672
   },
   "claire": {
     "file": "claire.glb",
     "height": 1.68,
     "clips": "claire.glb",
-    "note": "Carla Rigged 001. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach.",
-    "bytes": 12175752
+    "note": "Carla Rigged 001. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach. Its activity clip \"notes\" is a CMU motion capture carried onto its skeleton by tools/mocap/cmu_clip.py (recipe tools/mocap/recipes/claire.json).",
+    "bytes": 12283496
   },
   "stranger_technician": {
     "file": "stranger_technician.glb",

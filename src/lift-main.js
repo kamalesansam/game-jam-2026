@@ -1,3 +1,5 @@
+import './ui/pause-only.js';   // first: this page loads the menu only for its pause menu
+import './ui/menu.js';
 import * as THREE from 'three';
 import { makePost, BLOOM } from './engine/post.js';
 import { warmScene } from './engine/warm.js';
@@ -31,6 +33,7 @@ import { juice } from './engine/juice.js';
 import { liftJuice } from './tower/lift-juice.js';
 import './ui/clues.js';   // N: the notebook of what people said when asked
 import { ORDER, LEAD_TIME, load, store, reset, next, byFloor, floorPage } from './hunt/hunt.js';
+import { work } from './engine/activity.js';
 
 // The hunt's lift (src/hunt/hunt.js). The leads are in the car, its doors shut. A vision shows a little of what is
 // coming for whoever dies next in this tower: a small thing in their room, never who, never where. The player looks at
@@ -131,6 +134,7 @@ async function floorSet(id, onProgress) {
   scene.add(room.group);
   room.data.spots = { ...(room.data.spots || {}), start_a: [cfg.start.a[0], 0, cfg.start.a[1]], start_b: [cfg.start.b[0], 0, cfg.start.b[1]] };
   room.loose = {};
+  if (cfg.arrange) cfg.arrange(room);   // a level's own furniture moves, before it becomes solid
   if (cfg.colliders) room.data.colliders.push(...cfg.colliders);
   const play = await makePlay({ canvas, camera, room, scene });
   for (const a of play.actors) a.root.visible = false;   // the leads are in the car
@@ -153,11 +157,11 @@ async function floorSet(id, onProgress) {
   const W = cfg.who;
   if (W && W.id !== 'partner') {
     f.who = await person(f, W.id, W.at[0], W.at[1], Math.atan2(W.face[0] - W.at[0], W.face[1] - W.at[1]));
-    f.who.ghost = true; f.who.busy = true; f.who.play(W.clip || 'reach'); if (f.who.current) f.who.current.timeScale = W.pace ?? 0.4;
+    f.who.ghost = true; work(f.who, W.clip || 'reach', W.pace ?? 0.4);   // at their own job (src/engine/activity.js)
   }
   // its chain, set at the start: the vision poses it along its own clock, and nothing it does makes a sound or breaks
   const bursts = makeBursts(room.group);
-  const kit = { room, bursts, scene, camera, reduced: () => calm, prop, part, sound: { play: () => {} } };
+  const kit = { room, bursts, scene, camera, reduced: () => calm, prop, part, who: f.who || null, sound: { play: () => {} } };
   const chain = cfg.make(room, kit);
   chain.pose(0, NO_CUT());
   f.kit = kit; f.chain = chain;
@@ -319,7 +323,7 @@ function tag(text) { captions.show(''); const el = document.querySelector('#prem
 const roomBox = (f) => { const [W, H, D] = f.room.data.size, m = 0.15; return [{ lo: [-W / 2 + m, 0.3, -D / 2 + m], hi: [W / 2 - m, H - 0.2, D / 2 - m] }]; };
 // the talk after a vision, seen from in front of whoever is speaking (src/cinema/talk-cam.js): in the car, standing
 // still; the face lamp the way out uses lights them, and goes dark again after each frame
-makeTalkCam({ camera, post, boxes: () => roomBox(car), allow: () => mode === 'walk' && home === car && !paused && !cinema.active,
+makeTalkCam({ camera, post, boxes: () => roomBox(car), people: () => car.play.actors, allow: () => mode === 'walk' && home === car && !paused && !cinema.active,
   light: (c) => { const l = car.faceLamp; if (!l) return null; l.position.copy(c); l.position.y += 0.22; l.intensity = 0.6; return () => { l.intensity = 0; }; } });
 async function vision(fromHost = false) {
   if (guest() && !fromHost) { nextVision(); return; }   // the host's visions are the guest's
@@ -595,8 +599,12 @@ let paused = false;
 function pause(on) {
   if (paused === on) return;
   paused = on; (home || car).play.frozen = on;
-  ui.say(on ? 'Paused' : null, on ? 'Click to carry on. Press M for the menu.' : '', false);
+  // the pause menu (src/ui/menu.js) is the only pause screen (owner, 13 Dec); the old card only if the menu failed to load
+  if (on && window.__home?.pauseMenu) { window.__home.pauseMenu(); return; }
+  if (!window.__home) ui.say(on ? 'Paused' : null, on ? 'Click to carry on. Press M for the menu.' : '', false);
 }
+const pausable = () => mode === 'lobby' || mode === 'walk' || mode === 'ride' || mode === 'look';
+window.__pauseHost = { active: () => pausable() && !cinema.active, paused: () => paused, pause: (on) => pause(on), lock: () => lock(), restart: () => location.reload() };
 addEventListener('keydown', (e) => {
   if (mode === 'load' || e.repeat) return;
   const c = e.code;
@@ -608,8 +616,8 @@ addEventListener('keydown', (e) => {
   if (c === 'KeyE' && mode === 'walk') pressButton(car.aim());
   if (c === 'KeyE' && mode === 'lobby' && lobbyIt) lobbyIt.use();
 });
-addEventListener('click', () => { if (mode === 'load') return; if (mode === 'ready') return begin(); if (paused) pause(false); lock(); });
-addEventListener('blur', () => { if (mode === 'lobby' || mode === 'walk' || mode === 'ride' || mode === 'look') pause(true); });
+addEventListener('click', (e) => { if (mode === 'load' || e.target?.closest?.('#home')) return; if (mode === 'ready') return begin(); if (paused) pause(false); lock(); });
+addEventListener('blur', () => { if (pausable()) pause(true); });
 const small = () => { document.getElementById('small').hidden = innerWidth >= 900; };
 addEventListener('resize', small); small();
 function applySettings(s) {
@@ -707,5 +715,7 @@ window.__game = {
   begin, vision, press: (id) => pressButton({ button: label(id), far: false }), late,
   set left(s) { clock.left = s; },
 };
+// Esc lets the mouse go before the page hears the key: that is the player's own pause, so the pause menu opens
+for (const p of [lobby, car]) if (p?.play?.input) p.play.input.onLockLost = () => { if (pausable() && !cinema.active && document.hasFocus()) pause(true); };
 progress(1, 'Ready');
 begin();   // no "press Enter" card (owner, 13 Dec): the lift starts as soon as it is built; the first click takes the mouse

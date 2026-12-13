@@ -9,9 +9,11 @@ import { makeChainPhysics } from './kitchen1-physics.js';
 import { makeKitchenTalk } from '../story/kitchen-talk.js';
 import { makeKitchenSaves } from './kitchen-saves.js';
 import { makePrompts } from '../ui/prompt.js';
+import { makeOrders } from '../ui/orders.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
 import { makeSaveBeat } from '../ui/savebeat.js';
 import { mark } from '../ui/tally.js';
+import { work } from '../engine/activity.js';
 import { react, readyFace } from '../engine/react.js';
 
 // Mission 1, the cafe kitchen. Spec: docs/specs/mission-1-kitchen.md.
@@ -26,7 +28,7 @@ export const T = {
 const TEXT = {
   card1: '11:14 PM. The cafe kitchen.', card2: 'Grace is closing up. She has done this round a thousand times.',
   // one instruction at a time; the next appears when the last is done
-  stepSend: 'Look at the breaker box by the door and press Q. Your partner will go to it.',
+  stepSend: 'Press Q to tell your partner which one to take: the breaker box or the steam lever.',
   stepWalk: (where) => `Now walk to the ${where} and face it.`,
   stepWait: 'Stay here. T lets 11:14 come. When the ring pulses, press E.', stepNow: 'Press E when the ring pulses.', stepCut: 'Cut. Hold still.',
   dead: 'The drop fell on a dead strip.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
@@ -369,7 +371,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     const wiping = u < 4 && grace.moving < 0.2;
     if (wiping) {   // at the mat she faces the counter and wipes it down
       grace.face(counter()[0], counter()[1], dt);
-      if (!grace.busy) { grace.busy = true; grace.play('reach'); if (grace.current) grace.current.timeScale = 0.45; }
+      if (!grace.busy) work(grace, 'reach', 0.45);   // slicing at the counter (src/engine/activity.js)
     } else if (grace.busy) grace.busy = false;
   }
 
@@ -412,7 +414,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   function place() {
     const [mine, theirs] = coop && !coop.host ? [s.start_b, s.start_a] : [s.start_a, s.start_b];
     player.teleport(mine[0], mine[2], Math.PI); partner.teleport(theirs[0], theirs[2], Math.PI);
-    grace.teleport(s.mat[0], s.mat[2], Math.PI); errand.path = []; errand.knot = null; marker.visible = false;
+    grace.teleport(s.mat[0], s.mat[2], Math.PI); errand.path = []; errand.knot = null; marker.visible = false; orders.close(); asked.clear(); askIn = 3;
     play.follow.yaw = Math.atan2(isl.x - mine[0], isl.z - mine[2]); play.follow.pitch = -0.08;
   }
   function enter(phase) {
@@ -502,7 +504,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       if (!tower && leads() && hit('KeyT') && T.read - st.t > 3) { let rem = (((12 - st.t) % 14) + 14) % 14; if (rem < 3) rem += 14; st.t = Math.max(st.t, T.read - rem); }
       if (leads() && !tower && hit('KeyR')) { enter('read'); return; }
       if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR');
-      if (input.hit('KeyQ') && !together()) command();
+      stepOrders(dt, input);
       const idle = !!tower && tower.held();   // the tower has a panel open, or the leads are not on this floor: E is not for the room
       st.prompt = story.open || idle ? null : prompts.update(player.pos);
       // E does what the prompt on screen says: it talks to Grace only when the prompt is hers (or the talk is open)
@@ -527,7 +529,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       stepGrace(dt, true); if (!together()) stepPartner(dt);
       for (const a of [player, partner]) if (a.locked && t >= a.lockUntil) { a.locked = false; a.busy = false; }
       for (const id of Object.keys(knots)) if (t >= knots[id].open && t <= knots[id].close && (inReach(player, id) || inReach(partner, id))) st.near = true;
-      if (input.hit('KeyQ') && !together()) command();
+      stepOrders(dt, input);
       if (input.hit('KeyE') && !player.locked) {
         const id = knotFor(player);
         if (id && together()) coop.room.send('reach');
@@ -588,17 +590,43 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     else { coop.room.send('use', { id: it.id }); player.play('reach', { once: true }); }
   }
 
-  // Q: send the partner to the knot you are looking at, or to the spot on the floor under the crosshair
-  function command() {
-    camera.getWorldDirection(tmp2);
-    let best = null, bestA = 0.3;
-    for (const id of Object.keys(knots)) { tmp.copy(knots[id].at).sub(camera.position).normalize(); const a = Math.acos(Math.min(1, tmp.dot(tmp2))); if (a < bestA) { bestA = a; best = id; } }
-    if (best) { send(partner, knots[best].stand, best); say('send ' + best); sound.play('send'); return; }
-    if (tmp2.y > -0.05) return;
-    const k = -camera.position.y / tmp2.y; tmp.copy(camera.position).addScaledVector(tmp2, k);
-    const hw = room.data.size[0] / 2 - 0.4, hd = room.data.size[2] / 2 - 0.4;
-    if (Math.abs(tmp.x) > hw || Math.abs(tmp.z) > hd) return;
-    send(partner, [tmp.x, 0, tmp.z]); say('send floor');
+  // Playing alone, your partner is never yours to move by hand: Q, and you tell them which knot is theirs; or they ask
+  // you first and you answer 1 for yes or 2 for no (src/ui/orders.js; owner, 13 Dec).
+  const orders = makeOrders();
+  const pname = partner.id === 'tanu' ? 'Tanu' : 'Sam';
+  const pSay = (text) => story.talk.say([[partner, text]], { next: true });
+  const asked = new Set();
+  let askIn = 3;
+  function order(id) {
+    orders.close();
+    if (id === 'here') { const to = [player.pos.x + Math.sin(player.facing + 2.2) * 0.8, 0, player.pos.z + Math.cos(player.facing + 2.2) * 0.8]; send(partner, to); pSay('Coming.'); say('order here'); }
+    else { send(partner, knots[id].stand, id); pSay(id === 'breaker' ? 'I have the breaker. Say when.' : 'I have the steam lever. Say when.'); say('order ' + id); }
+    sound.play('send', 0.5);
+  }
+  function openOrders() {
+    if (story.open) return;
+    const on = errand.knot;
+    orders.menu({ who: 'Tell ' + pname, said: 'Which one is theirs?', options: [
+      on !== 'breaker' && { text: 'Take the breaker box by the door', go: () => order('breaker') },
+      on !== 'lever' && { text: 'Take the steam lever on the coffee machine', go: () => order('lever') },
+      { text: 'Come over here', go: () => order('here') },
+    ] });
+  }
+  function partnerAsks(dt) {
+    if (together() || tower || story.open || orders.isOpen || errand.knot || saves.skilletOut || st.fix.off) return;
+    if ((askIn -= dt) > 0) return;
+    if (asked.has('knot')) return;
+    asked.add('knot'); askIn = 4;
+    const mine = knotFor(player);   // you are already at one: they offer the other
+    const id = mine === 'breaker' ? 'lever' : 'breaker', other = id === 'breaker' ? 'lever' : 'breaker';
+    orders.ask({ who: pname, said: `Shall I take the ${knots[id].where}? You take the ${knots[other].where}.`, secs: 10,
+      yes: () => order(id), no: (late) => { if (!late) order(other); } });
+  }
+  function stepOrders(dt, input) {
+    if (together()) return;
+    if (story.open) { orders.close(); return; }
+    orders.tick(dt); partnerAsks(dt);
+    if (!orders.step(input) && input.hit('KeyQ')) openOrders();
   }
 
   // What to tell the player now. One instruction at a time: the next one appears when this one is done.
@@ -651,7 +679,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
 
   const mission = {
     beat,
-    st, T, knots, hud, pose, player, partner, grace, send, chain, story, prompts, kitchenSaves: saves, get coop() { return coop; },
+    st, T, knots, hud, pose, player, partner, grace, send, order, orders, chain, story, prompts, kitchenSaves: saves, get coop() { return coop; },
     // the saves before the drop, for the tower's round: [{ id, name, action, key, reach, at(), when(), use() }]
     get saves() { return saves.saves; },
     // make the strip safe before the bead falls (the tower's first way to save Grace): how says what was done
