@@ -1,3 +1,5 @@
+import './ui/pause-only.js';   // first: this page loads the menu only for its pause menu
+import './ui/menu.js';
 import * as THREE from 'three';
 import { makePost, BLOOM } from './engine/post.js';
 import { warmScene } from './engine/warm.js';
@@ -595,8 +597,12 @@ let paused = false;
 function pause(on) {
   if (paused === on) return;
   paused = on; (home || car).play.frozen = on;
-  ui.say(on ? 'Paused' : null, on ? 'Click to carry on. Press M for the menu.' : '', false);
+  // the pause menu (src/ui/menu.js) is the only pause screen (owner, 13 Dec); the old card only if the menu failed to load
+  if (on && window.__home?.pauseMenu) { window.__home.pauseMenu(); return; }
+  if (!window.__home) ui.say(on ? 'Paused' : null, on ? 'Click to carry on. Press M for the menu.' : '', false);
 }
+const pausable = () => mode === 'lobby' || mode === 'walk' || mode === 'ride' || mode === 'look';
+window.__pauseHost = { active: () => pausable() && !cinema.active, paused: () => paused, pause: (on) => pause(on), lock: () => lock(), restart: () => location.reload() };
 addEventListener('keydown', (e) => {
   if (mode === 'load' || e.repeat) return;
   const c = e.code;
@@ -608,8 +614,8 @@ addEventListener('keydown', (e) => {
   if (c === 'KeyE' && mode === 'walk') pressButton(car.aim());
   if (c === 'KeyE' && mode === 'lobby' && lobbyIt) lobbyIt.use();
 });
-addEventListener('click', () => { if (mode === 'load') return; if (mode === 'ready') return begin(); if (paused) pause(false); lock(); });
-addEventListener('blur', () => { if (mode === 'lobby' || mode === 'walk' || mode === 'ride' || mode === 'look') pause(true); });
+addEventListener('click', (e) => { if (mode === 'load' || e.target?.closest?.('#home')) return; if (mode === 'ready') return begin(); if (paused) pause(false); lock(); });
+addEventListener('blur', () => { if (pausable()) pause(true); });
 const small = () => { document.getElementById('small').hidden = innerWidth >= 900; };
 addEventListener('resize', small); small();
 function applySettings(s) {
@@ -707,5 +713,7 @@ window.__game = {
   begin, vision, press: (id) => pressButton({ button: label(id), far: false }), late,
   set left(s) { clock.left = s; },
 };
+// Esc lets the mouse go before the page hears the key: that is the player's own pause, so the pause menu opens
+for (const p of [lobby, car]) if (p?.play?.input) p.play.input.onLockLost = () => { if (pausable() && !cinema.active && document.hasFocus()) pause(true); };
 progress(1, 'Ready');
 begin();   // no "press Enter" card (owner, 13 Dec): the lift starts as soon as it is built; the first click takes the mouse

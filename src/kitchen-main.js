@@ -145,9 +145,11 @@ async function walk(opts = {}) {
 }
 // the mouse let go with the window still in front: that was Esc, the player's own pause (on two laptops a pause that is
 // not their own is ignored, so without this Esc had to be pressed twice there); otherwise it is only a lost focus
-play.input.onLockLost = () => { if (play.active) mission.pause(true, !document.hasFocus()); };
-window.addEventListener('blur', () => { if (play.active) mission.pause(true, true); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && play.active) mission.pause(true, true); });
+// every pause opens the pause menu (src/ui/menu.js), the only pause screen (owner, 13 Dec)
+const pauseNow = (auto) => { mission.pause(true, auto); if (mission.st.paused || mission.st.menu) window.__home?.pauseMenu?.(); };
+play.input.onLockLost = () => { if (play.active) pauseNow(!document.hasFocus()); };
+window.addEventListener('blur', () => { if (play.active) pauseNow(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && play.active) pauseNow(true); });
 const names = Object.keys(kitchen.cameras);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'f' || e.key === 'F') return;   // full screen is the menu's (src/ui/menu.js), on every screen
