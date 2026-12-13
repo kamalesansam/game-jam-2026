@@ -47,6 +47,7 @@ export default defineConfig({
         tower: resolve(import.meta.dirname, 'tower.html'),
         lift: resolve(import.meta.dirname, 'lift.html'),
         ending: resolve(import.meta.dirname, 'ending.html'),
+        outro: resolve(import.meta.dirname, 'outro.html'),
       },
     },
   },
