@@ -15,12 +15,22 @@
     return t.tagName === 'INPUT' && !/^(button|checkbox|radio|range|submit|reset|color|file|image)$/i.test(t.type || '');
   };
   var isF = function (e) { return e.code === 'KeyF' || e.key === 'f' || e.key === 'F'; };
-  function toggle() {
+  // A busy page (a level arriving) can take seconds to report that full screen changed, so the key keeps its own
+  // count: each press flips what the player wants, and one switch at a time is asked for until the screen matches.
+  var want = null, busy = false;
+  function settle() {
+    if (busy || want === null || !!full() === want) { if (!busy) want = null; return; }
+    busy = true;
+    var p = null;
     try {
-      if (full()) { var x = d.exitFullscreen || d.webkitExitFullscreen; var p = x && x.call(d); if (p && p.catch) p.catch(function () {}); }
-      else { var r = de.requestFullscreen || de.webkitRequestFullscreen; var q = r && r.call(de, { navigationUI: 'hide' }); if (q && q.catch) q.catch(function () {}); }
-    } catch (err) { /* the browser said no: nothing else changes */ }
+      if (want) { var r = de.requestFullscreen || de.webkitRequestFullscreen; p = r && r.call(de, { navigationUI: 'hide' }); }
+      else { var x = d.exitFullscreen || d.webkitExitFullscreen; p = x && x.call(d); }
+    } catch (err) { p = null; }
+    var done = function () { busy = false; setTimeout(settle, 0); };
+    var fail = function () { busy = false; want = null; };   // the browser said no: nothing else changes
+    if (p && p.then) p.then(done, fail); else fail();
   }
+  function toggle() { want = !(want === null ? !!full() : want); settle(); }
   window.__toggleFullscreen = toggle;
   function onKey(e) {
     if (!isF(e) || e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || typing()) return;

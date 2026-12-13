@@ -151,9 +151,21 @@ function keepCameraIn() {
 }
 
 // the talk after a hint, seen from in front of whoever is speaking (src/cinema/talk-cam.js); the fill and the face key
-// that ride with the camera go round with it
+// that ride with the camera go round to that side of the face, as far off it as the game's own camera keeps them (at
+// the front shot's own distance they wash the face out)
+const toCam = new THREE.Vector3();
 makeTalkCam({ camera, post, boxes, allow: () => play.active && !cinema.active && !level.filming && !level.st.paused && !level.st.menu,
-  light: (c, at, side) => { fill.position.copy(c).add(up); crew.key.position.copy(c).addScaledVector(side, 1.0); crew.key.position.y += 0.9; crew.key.target.position.copy(at); crew.key.target.position.y -= 0.3; return null; } });
+  light: (c, at, side) => {
+    toCam.copy(c).sub(at).setY(0).normalize();
+    fill.position.copy(at).addScaledVector(toCam, 2.8).add(up);
+    crew.key.position.copy(at).addScaledVector(toCam, 2.8).addScaledVector(side, 1.4); crew.key.position.y += 1.2;
+    crew.key.target.position.copy(at); crew.key.target.position.y -= 0.4;
+    // the rim goes behind the speaker as this shot sees them (left where the game camera put it, it sits in front of
+    // their face and greys it out)
+    crew.rim.position.copy(at).addScaledVector(toCam, -2.2).addScaledVector(side, -0.8); crew.rim.position.y += 1.3;
+    crew.rim.target.position.copy(at); crew.rim.target.position.y -= 0.5;
+    return null;
+  } });
 
 // the waiting view, behind the begin card
 const wait = room.cameras.hero || Object.values(room.cameras)[0];

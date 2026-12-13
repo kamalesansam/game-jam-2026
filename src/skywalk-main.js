@@ -104,8 +104,8 @@ function begin() {
   hudView.textContent = ''; hudStats.hidden = !q.has('stats'); document.getElementById('hud-title').hidden = true;
   level.start();
 }
-// the night can be paused while it is yours to play: the 45 s at the crack, the chain itself, and the walk to the lift
-const walking = () => level.st.phase === 'live' || level.st.phase === 'before' || level.st.phase === 'lobby';
+// the night can be paused while it is yours to play: the 45 s at the crack, the chain itself, the tower door after it, and the walk to the lift
+const walking = () => level.st.phase === 'live' || level.st.phase === 'before' || level.st.phase === 'door' || level.st.phase === 'lobby';
 // the mouse let go: with the window still in front that was Esc, the player's own pause (on two laptops a pause that is
 // not their own is ignored); with the window left behind it is only a lost focus
 play.input.onLockLost = () => { if (play.active && walking()) level.pause(true, !document.hasFocus()); };
