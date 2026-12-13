@@ -216,7 +216,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
       if (together() && coop.host) coop.room.send('say', { l: l.map(([a, t, o]) => [a.id, t, o?.name || null]) });
     },
   });
-  const nameOf = (a) => (a.id === 'tanu' ? 'Tanu' : a.id === 'sam' ? 'Sam' : escort.people.find((q) => q.a === a)?.name || '');
+  const nameOf = (a) => (a.id === 'tanu' ? 'Sky' : a.id === 'sam' ? 'Sam' : escort.people.find((q) => q.a === a)?.name || '');
   const portraits = new Map();
   const portrait = (a) => { if (!portraits.has(a)) portraits.set(a, portraitOf(renderer, a.look)); return portraits.get(a); };
 
@@ -563,7 +563,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
   // Playing alone, the partner is never yours to rescue: you tell them what to do (Q), or they ask you first and you
   // answer 1 for yes or 2 for no (src/ui/orders.js; owner, 13 Dec). Left with nothing to do once the floor goes, they get off the glass.
   const orders = makeOrders();
-  const pname = partner.id === 'tanu' ? 'Tanu' : 'Sam';
+  const pname = partner.id === 'tanu' ? 'Sky' : 'Sam';
   const pSay = (text) => story.talk.say([[partner, text]], { next: true });
   const asked = new Set();   // what they have asked this night (each once)
   let askIn = 2.5;           // real seconds before they may ask anything
@@ -987,7 +987,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
       // thread card, and the first two faces of the tally light up
       const big = together() ? TEXT.coopWin : TEXT.win, small = together() ? (coop.host ? TEXT.coopWinHost : TEXT.coopWinGuest) : TEXT.winSmall;
       mark(partner.id, '11:11 PM');
-      beat.run({ id: player.id, name: player.id === 'tanu' ? 'Tanu' : 'Sam', time: '11:11 PM', line: big.replace(/\.$/, ''),
+      beat.run({ id: player.id, name: player.id === 'tanu' ? 'Sky' : 'Sam', time: '11:11 PM', line: big.replace(/\.$/, ''),
         praise: { kicker: together() ? 'You both made it' : 'You made it', hero: 'Off the glass' }, after: () => { if (st.phase === 'done') hud.tip(small, 3600); } });   // the reward has said it: only the one instruction stays
       // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
       try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const done = Array.isArray(v) ? v : []; if (!done.includes(1)) localStorage.setItem('bat.saved', JSON.stringify([...done, 1])); } catch { /* storage off: the menu keeps level 2 shut */ }
@@ -1191,7 +1191,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
         st.cardFor = shot.cardFor; st.cardOn = true; st.timeScale = 0; kill(a, 'span', st.t, true);
         if (shot.cardFor === 'player' && post && post.warp) post.warp.arm();   // keep the vision's last frame for the way out of it
         if (shot.cardFor === 'partner') st.shot += 1;
-        card.show({ portrait: portrait(a), name: a.id === 'tanu' ? 'Tanu' : 'Sam', line: '', len: 'film', reduced: reduced.matches, seed: a.id.length * 7 + 1 });
+        card.show({ portrait: portrait(a), name: a.id === 'tanu' ? 'Sky' : 'Sam', line: '', len: 'film', reduced: reduced.matches, seed: a.id.length * 7 + 1 });
         return;
       }
     }

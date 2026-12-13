@@ -20,7 +20,7 @@ export function memoryOf(id) { return read()[id] || null; }
 export function remember(id, patch) { const m = read(); m[id] = { ...(m[id] || {}), ...patch }; write(m); }
 export function forgetSkywalk() { write({}); }
 
-const LEAD = { sam: 'Sam', tanu: 'Tanu' };
+const LEAD = { sam: 'Sam', tanu: 'Sky' };
 // [brought off the glass by a lead (with that lead's name), left waiting, both]
 export const RECALL = {
   grace: {

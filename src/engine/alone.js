@@ -42,4 +42,4 @@ export function speakerFor(a) {
   const near = leads.filter((l) => !a.root?.parent || top(l.root) === top(a.root));
   return near[near.length - 1] || leads[leads.length - 1] || null;
 }
-export const leadName = () => (leadId() === 'tanu' ? 'Tanu' : 'Sam');
+export const leadName = () => (leadId() === 'tanu' ? 'Sky' : 'Sam');

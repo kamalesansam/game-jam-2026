@@ -25,7 +25,7 @@ run(0.6); key('Space'); ok(2,'Space on the title card starts the 45 s before the
 { L.start(); run(1.0); inp.pressed.add('Space'); L.skip(); tick(); run(0.2); const kept=st.phase==='title'; run(0.3); key('Space');
   ok(48,'the Space that skips the film leaves the goal card up; a second Space takes it',kept&&st.phase==='before',`card kept=${kept}, then ${st.phase}`); }
 { L.start(); let shows=0, names=[]; const s0=L.card.show; L.card.show=(o)=>{shows++; names.push(o.name||'-'); return s0.call(L.card,o);}; const sec=until(()=>st.phase==='title',90); L.card.show=s0;
-  ok(3,'the opening cuts away for the four strangers, then the partner, then you',shows===6&&names.slice(0,4).every(n=>n==='-')&&names[5]===(P.id==='tanu'?'Tanu':'Sam'),`${shows} cards: ${names.join(', ')}, ${sec.toFixed(1)} s`);
+  ok(3,'the opening cuts away for the four strangers, then the partner, then you',shows===6&&names.slice(0,4).every(n=>n==='-')&&names[5]===(P.id==='tanu'?'Sky':'Sam'),`${shows} cards: ${names.join(', ')}, ${sec.toFixed(1)} s`);
   ok(4,'the opening lasts under 40 s',sec<40,`${sec.toFixed(1)} s`); }
 
 // the door release
@@ -59,7 +59,7 @@ ok(20,'standing on the south side of the span when the handrail goes',dies(2.0,0
 { live(5.1); P.teleport(doorX-0.9,-0.4,Math.PI/2); Q.teleport(doorX-0.9,0.45,Math.PI/2); L.send([doorX-0.9,0.45],false); const n=until(()=>st.doom||st.phase!=='live',0.8);
   ok(49,'on the landing by the shut door at 5.4 s, everyone else off: nothing reaches you, the night is won',!st.doom&&(st.phase==='won'||st.phase==='done'),st.doom?st.doom.a.id+' '+st.doom.how:st.phase); }
 { live(0); const r0=st.doom; until(()=>st.doom,7); const at=st.t, sc=[]; for(let i=0;i<20;i++){tick(); sc.push(L.timeScale);} ok(23,'death: the world slows to 0.12 before the card',Math.min(...sc)<0.2&&Math.min(...sc)>=0.1-1e-9||L.card.active,`scale down to ${Math.min(...sc).toFixed(2)} from ${at.toFixed(2)}`);
-  until(()=>L.card.active,2); ok(24,'then the red card, with your name',L.card.active&&/Sam|Tanu/.test(L.card.canvas.getAttribute('aria-label')),L.card.canvas.getAttribute('aria-label'));
+  until(()=>L.card.active,2); ok(24,'then the red card, with your name',L.card.active&&/Sam|Sky/.test(L.card.canvas.getAttribute('aria-label')),L.card.canvas.getAttribute('aria-label'));
   until(()=>!L.card.active,6); until(()=>!st.rewind,3); ok(25,'after the card the night winds back to the crack, 45 s on the clock, and goes again',st.phase==='before'&&st.t<T.bolt&&st.before>44&&!st.dead[P.id],`t=${st.t.toFixed(2)} before=${st.before.toFixed(1)}`); }
 { g.level.st.calm=true; live(4.9); P.teleport(1.0,0.6,0); const n=until(()=>L.card.active,1.5); ok(26,'reduced motion: no slow motion, the card at once',n<0.4,`${n.toFixed(2)} s`); g.level.st.calm=false; }
 

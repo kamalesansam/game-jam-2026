@@ -4,7 +4,7 @@
 import { portrait } from './threadcard.js';
 
 export const PEOPLE = [
-  { id: 'sam', name: 'Sam' }, { id: 'tanu', name: 'Tanu' }, { id: 'grace', name: 'Grace' },
+  { id: 'sam', name: 'Sam' }, { id: 'tanu', name: 'Sky' }, { id: 'grace', name: 'Grace' },
   { id: 'joel', name: 'Joel' }, { id: 'frank', name: 'Frank' }, { id: 'claire', name: 'Claire' },
 ];
 const KEY = 'bat.people';

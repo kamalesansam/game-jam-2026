@@ -13,7 +13,7 @@ It runs in a desktop browser (Chrome, Edge, Firefox or Safari) on a laptop or de
 
 ## How to play
 
-1. On the home screen, pick **New game**, then **Solo**, choose your lead (Sam or Tanu) and press **Begin**.
+1. On the home screen, pick **New game**, then **Solo**, choose your lead (Sam or Sky) and press **Begin**.
 2. Watch the vision. It shows you every link in the chain: what breaks first, what that knocks loose, and who it reaches. Press Space to skip it on a replay.
 3. You wake up just before the first link goes. Use what you saw: walk up to people and bring them to safety, switch off or move the thing that starts the chain, and send your partner where they are needed.
 4. If someone dies, the game shows you how and winds back to the start of the moment. Try again with what you learned.
