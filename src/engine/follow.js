@@ -5,7 +5,7 @@ import * as THREE from 'three';
 // even that is boxed in, it swings round to the open side of the room, so it never ends up inside a wall or the
 // lead's head in a corner. Out in the open it eases back to the shoulder.
 const LIFTS = [0, 0.3, 0.6, 0.9, 1.2, 1.4];   // extra downward tilt of the boom, in radians, tried in turn
-const SWINGS = [0, 0.55, -0.55, 1.1, -1.1, 1.65, -1.65];   // turns of the boom tried when no rise is enough
+const SWINGS = [0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, Math.PI];   // turns of the boom tried over a corner
 const SIDE = 0.2;                   // half the width of the camera's body: two more rays this far either side
 const MIN_PITCH = -1.45;            // the highest view looks nearly straight down (83 degrees), up under the ceiling
 
@@ -22,6 +22,7 @@ export class FollowCamera {
     this.sens = 0.0024;
     this.lift = 0;            // how far the boom is risen right now (eases toward the wanted rise)
     this.want = 0;            // the rise this spot needs
+    this.turning = 0;         // which way it is turning itself out of a corner (-1, 0, 1)
     this.pivot = new THREE.Vector3();
     this.fwd = new THREE.Vector3();   // the boom's line (the camera looks along it), rise included
     this.tmp = new THREE.Vector3();
@@ -80,24 +81,31 @@ export class FollowCamera {
       if (c >= needAt(i)) { rise = i; break; }
       if (c > most + 0.05) { most = c; mostAt = i; }
     }
-    if (rise < 0) {
-      rise = mostAt;
-      // boxed in even from above, deep in a corner: find the open side, rising as little as will do
-      if (most < 0.8) {
-        let best = most - mostAt * 0.12;
-        for (const s of SWINGS) if (s !== 0) for (let i = 0; i < LIFTS.length; i++) {
-          const score = Math.min(at(LIFTS[i], s), this.dist) - i * 0.12 - Math.abs(s) * 0.15;
-          if (score > best + 0.1) { best = score; rise = i; swing = s; }
-        }
+    const fits = (sw) => { for (let i = 0; i < LIFTS.length; i++) if (at(LIFTS[i], sw) >= needAt(i)) return i; return -1; };
+    if (rise < 0) rise = mostAt;
+    // high over a corner the picture is mostly two walls: if the boom swung round to the open room would need much less
+    // rise, the camera turns that way (as third-person games do), and looks back at the lead from the room's side.
+    // A steep rise costs more the higher it goes, a turn costs by its size, and changing the way it turns costs extra,
+    // so a lead backed against one flat wall keeps their view, and a lead jammed into a corner gets turned out of it.
+    if (rise >= 3 || at(LIFTS[rise]) < needAt(rise)) {
+      const base = at(LIFTS[rise]) >= needAt(rise) ? LIFTS[rise] ** 2 : 3;
+      let best = base;
+      for (const sw of SWINGS) {
+        if (sw === 0) continue;
+        const i = fits(sw);
+        if (i < 0) continue;
+        const cost = LIFTS[i] ** 2 + 0.5 * Math.abs(sw) + (this.turning && Math.sign(sw) !== this.turning ? 0.3 : 0);
+        if (cost < best - 0.05) { best = cost; swing = sw; }
       }
     }
+    this.turning = swing === 0 ? 0 : Math.sign(swing);
     // hold a rise until the lower view is clearly free again, so the camera does not bob at the edge of a wall
     const held = LIFTS.indexOf(this.want);
     // (it comes down one step at a time, each step only once the view below it has room to spare)
     if (held > rise) rise = at(LIFTS[held - 1]) >= needAt(held - 1) + 0.25 ? held - 1 : held;
     this.want = LIFTS[rise];
     // the camera turns itself toward the open side, gently, as other games do; the lead's walking follows the camera
-    if (swing !== 0) this.yaw += Math.sign(swing) * Math.min(Math.abs(swing), dt * 0.9);
+    if (swing !== 0) this.yaw += Math.sign(swing) * Math.min(Math.abs(swing), dt * 1.6);
     // rise smoothly (quicker going up than coming down)
     this.lift += (this.want - this.lift) * Math.min(1, dt * (this.want > this.lift ? 5 : 2.5));
 
