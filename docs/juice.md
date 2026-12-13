@@ -14,7 +14,9 @@ play.update(dt * juice.scale);                  // hit-stop and slow motion reac
 ```
 
 It is on the skywalk, the kitchen, levels 3 to 6 (`src/floor-main.js`) and the ending. A page that swaps its player
-or its scene (the tower) calls `juice.attach({ play, scene })` again; that costs nothing.
+or its scene (the tower) calls `juice.attach({ play, scene })` again; that costs nothing. It is not yet on the hunt's
+lift page (`src/lift-main.js`, which has three players: the car, the lobby and the film set) or on the old tower page;
+there the caption strip and the speech bubbles still open and type, because those live in `src/story`.
 
 ## Five levels, by how much the moment matters
 
@@ -103,11 +105,19 @@ Death's lines are timed to the picture, so Death speaks close to on time and the
 - A line that has waited for Death longer than its own reading time plus a second is over (the picture has moved on).
 
 So a film's words are one track in practice: wherever Death speaks, write no narration you need read, and leave
-Death's line room (its file length minus the 1.7 s echo) before the next narration line. Measured on 13 Dec: level
-1's opening shows Death for the first 9 s (both opening lines, back to back), then the narration from "The bolt
-shears" on, with Death at 16.9 s, 27.9 s and 30.2 s; six narration lines never show (the title line, the boy, the
-kick, the crack, "You two are trapped", "Your partner."). The kitchen film shows "11:14 PM. The cafe kitchen." and
-then Death's three lines.
+Death's line room (its file length minus the 1.7 s echo) before the next narration line.
+
+A line can name its own tag: `captions.show(text, since, tag)`, `pace.want(text, tag)`, and a third value in a
+`captionTrack` row, `[time, line, tag]`. `''` shows the line with no tag (level 1's real world, before the vision);
+left out, the tag stays as it was. A line that waited for Death goes up under its own tag, not the one before it.
+
+Measured on 13 Dec, in real time, on the line times the film gives (level 1's opening with the boy, 38.9 s): the
+four real-world lines show with no tag at 0.1 s, 4.0 s, 10.0 s and 12.2 s. Death waits for the crack line to be
+read and speaks at 14.4 s and 18.7 s, then "No one leaves." at 23.3 s. Under the Premonition tag come the roof rib
+at 26.6 s and the bearing at 30.7 s; Death at 32.7 s and 35.0 s; "And you. All of it from one pebble." at 37.0 s.
+Six vision lines never show: the bolt, the power cut, the cross brace, "You two are trapped", the handrail (on the
+edge: it had waited 3.1 s for Death and its limit is 3.08 s) and "Your partner.". The kitchen film shows "11:14 PM.
+The cafe kitchen." and then Death's three lines.
 
 ## Menu
 
