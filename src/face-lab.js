@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import { loadGLB } from './engine/assets.js';
 import { addFace, landmarks, FIX } from './engine/face.js';
-import { loadPerson } from './engine/people.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // A bench for the face shapes (src/engine/face.js): one character's head, lit evenly, front and three quarter views.
-// ?c=grace  ?game  ?view=front|three|side  ?grid  ?set=scream  ?set=jaw:1,worry:0.5  ?noface (the model as it is, no face built)
+// ?c=grace  ?view=front|three|side  ?grid  ?set=scream  ?set=jaw:1,worry:0.5  ?noface (the model as it is, no face built)
 const q = new URLSearchParams(location.search);
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -13,9 +12,8 @@ renderer.setSize(innerWidth, innerHeight); renderer.toneMapping = THREE.ACESFilm
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x303030);
 const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
 const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(0.6, 1.2, 1.5); scene.add(key);
-// ?game loads the person as the levels do (src/engine/people.js: their shading, and Tanu's painted look)
-const root = q.has('game') ? (await loadPerson(q.get('c') || 'grace')).model : (await loadGLB(`/characters/${q.get('c') || 'grace'}.glb`)).scene;
-scene.add(root);
+const gltf = await loadGLB(`/characters/${q.get('c') || 'grace'}.glb`);
+const root = gltf.scene; scene.add(root);
 root.updateMatrixWorld(true);
 // ?set=scream (one of the character's own looks) or ?set=jaw:1,worry:0.5 (a mix of pushes to try). On the two leads a
 // mix is held to what a sealed face may do (SEALED in face.js): the bench shows only what the game can show.
