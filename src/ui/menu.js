@@ -20,7 +20,7 @@ const LEVELS = [
   { id: 3, name: 'The gym', who: 'Joel', time: '11:16 PM', built: true, page: '/?level=3', pageCheck: false, img: '/home/level-gym.jpg', text: 'Joel trains late, with his music up. A pin the size of a nail is about to start something.' },
   { id: 4, name: 'The car park', who: 'Frank', time: '11:18 PM', built: true, page: '/?level=4', pageCheck: false, img: '/home/level-carpark.jpg', text: 'Frank is writing up his log in the basement. A flask left by a stair door is about to start something.' },
   { id: 5, name: 'The studio', who: 'Claire', time: '11:20 PM', built: true, page: '/?level=5', pageCheck: false, img: '/home/level-studio.jpg', text: 'Claire is going over her notes on the top floor. A coaster on the edge of the bar is about to start something.' },
-  { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '11:22 PM', built: true, page: '/?level=6', pageCheck: false, img: '/home/level-landing.jpg', text: 'The span is gone and the four are safe. That leaves the two of you, at the edge where it was. A steel bolt cap by the lift doors is about to start something.' },
+  { id: 6, name: 'The west landing', who: 'Sam and Sky', time: '11:22 PM', built: true, page: '/?level=6', pageCheck: false, img: '/home/level-landing.jpg', text: 'The span is gone and the four are safe. That leaves the two of you, at the edge where it was. A steel bolt cap by the lift doors is about to start something.' },
 ];
 const doneLevels = () => { try { const v = JSON.parse(localStorage.getItem('bat.saved')); return Array.isArray(v) ? v : []; } catch { return []; } };
 // the level select: level 1 is always open, and beating any level opens every built level and the ending, so a player
@@ -47,7 +47,7 @@ const INTRO = { src: '/intro/intro.mp4', poster: '/home/skywalk.jpg' };
 const LEADS = [
   // img: the face from the lead's reference sheet (the HAIRLINE pack: Characters/Sam, and Characters/Sky for Tanu). figure: the whole sheet view.
   { id: 'sam', name: 'Sam', role: 'Saw the skywalk fall', img: '/home/lead-sam.jpg', figure: '/home/ref-sam.jpg', sheet: '#7f7e7e' },
-  { id: 'tanu', name: 'Tanu', role: 'Saw the skywalk fall', img: '/home/lead-tanu.jpg', figure: '/home/ref-tanu.jpg', sheet: '#9f9f9f' },
+  { id: 'tanu', name: 'Sky', role: 'Saw the skywalk fall', img: '/home/lead-tanu.jpg', figure: '/home/ref-tanu.jpg', sheet: '#9f9f9f' },
 ];
 const OTHERS = ['Grace', 'Joel', 'Frank', 'Claire'];
 const DEFAULTS = { master: 80, music: 60, effects: 80, sensitivity: 50, quality: 'auto', reducedMotion: false, font: 'barlow', subs: 'm', safe: false, keys: {}, v: 2 };
@@ -758,7 +758,7 @@ function credits() {
     el('div', { class: 'col shots' }, el('div', { class: 'hd', text: 'Rooms' }),
       el('div', { class: 'pics' }, fig('/home/tile-story.jpg', 'Cafe kitchen'), fig('/home/skywalk.jpg', 'Skywalk'), fig('/home/tile-missions.jpg', 'Studio')),
       el('div', { class: 'hd', text: 'People' }),
-      el('div', { class: 'pics' }, fig('/home/lead-sam.jpg', 'Sam'), fig('/home/lead-tanu.jpg', 'Tanu'), fig('/home/tile-together.jpg', 'The thread'))),
+      el('div', { class: 'pics' }, fig('/home/lead-sam.jpg', 'Sam'), fig('/home/lead-tanu.jpg', 'Sky'), fig('/home/tile-together.jpg', 'The thread'))),
     el('div', { class: 'col' }, el('div', { class: 'hd', text: 'Credits' }),
       st('Made by', 'Sam Kamalesan, Tanushka V'), st('Engine', 'three.js, Vite'), st('Physics', 'Jolt Physics, Recast Navigation'), st('Scenes', 'Blender, rendered in Cycles'),
       st('Models', 'Poly Haven (CC0)'), st('Models', 'Sketchfab artists (CC BY 4.0)'), st('People', 'Microsoft Rocketbox (MIT)'),

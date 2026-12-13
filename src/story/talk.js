@@ -11,7 +11,7 @@ import './story.css';
 // A conversation is a list of [actor, line] played one after another. say() queues; interrupt replaces whatever was
 // being said; next lets the line being said finish but drops the ones still waiting (they no longer fit what happened).
 // The bubble stays up while the line plays, so it doubles as the line's subtitle.
-const NAMES = { sam: 'Sam', tanu: 'Tanu', grace: 'Grace' };
+const NAMES = { sam: 'Sam', tanu: 'Sky', grace: 'Grace' };
 export const nameOf = (a) => NAMES[a?.id] || (a?.id ? a.id[0].toUpperCase() + a.id.slice(1) : '');
 
 // how loud a voice plays: the menu's master volume (src/ui/menu.js settings), read once and kept up to date

@@ -329,7 +329,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   // You never do their part by hand: Q, and you tell them what to do; or, when you keep looking at something that
   // could be undone, they ask "shall I?" and you answer 1 for yes or 2 for no (src/ui/orders.js; owner, 13 Dec).
   const orders = makeOrders();
-  const pname = () => (partner.id === 'tanu' ? 'Tanu' : 'Sam');
+  const pname = () => (partner.id === 'tanu' ? 'Sky' : 'Sam');
   const pSay = (text) => talk.say([[partner, text]], { next: true });
   const job = { s: null, stage: null, t: 0, best: Infinity, follow: false };
   const gaze = { id: null, t: 0 };
