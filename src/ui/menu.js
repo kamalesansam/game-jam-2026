@@ -345,7 +345,7 @@ function askNameOnce() {
     const go = (e) => { e?.preventDefault(); const n = cleanName(input.value); if (!n) { msg.textContent = 'Type a name, or play as a guest.'; input.focus(); return; } player.enter(n); done(); };
     const page = el('div', { id: 'first-name-page', role: 'dialog', 'aria-label': 'Your name' },
       el('form', { on: { submit: go }, novalidate: true },
-        el('label', { for: 'first-name', text: 'What should we call you?' }), input, msg,
+        el('label', { for: 'first-name', text: 'Enter your nickname' }), input, msg,
         el('div', { class: 'fn-btns' }, el('button', { type: 'submit', class: 'fn-go', text: 'Continue' }), el('button', { type: 'button', class: 'fn-guest', text: 'Play as guest', on: { click: done } }))));
     document.body.append(page); input.focus();
   };
