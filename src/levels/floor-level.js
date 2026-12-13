@@ -17,6 +17,7 @@ import { mark } from '../ui/tally.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
 import { makeBursts } from './bursts.js';
 import { FLOORS } from '../tower/floors.js';
+import { hintFilm } from '../cinema/hint-film.js';
 
 // a line that names keys (W A S D, E, R): the same line with the keys the player chose (Settings, Keys)
 const keysOf = (text) => String(text).replace(/\b[WASDEQR]\b/g, (k) => access.show(k));
@@ -287,27 +288,43 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (leads() && together()) coop.room.send('vision', { i });
     st.hint = Math.max(st.hint, i + 1);
     const leadsSeen = [player.root.visible, partner.root.visible];
-    player.root.visible = partner.root.visible = false;
     const stood = who ? [who.pos.x, who.pos.z, who.facing, who.busy] : null;
-    const back = duo && shot.who && W.marks ? onMarks() : null;   // the finale's last hint is the two of you
-    if (who && !duo) { if (shot.who) placeWho(false); else who.root.visible = false; }
+    let back = null, world = false;
+    // the room as one look of the vision needs it: nobody in it but the person, when the look is of them
+    const stage = (h) => {
+      if (back) { back(); back = null; }
+      player.root.visible = partner.root.visible = false;
+      if (duo && h.who && W.marks) back = onMarks();   // the finale's last hint is the two of you
+      if (who && !duo) { if (h.who) placeWho(false); else who.root.visible = false; }
+      if (h.before) h.before(kit);
+      lightHint(h, true);
+    };
+    // and the room as it really is: as the way out of the vision starts, and again when the film is over
+    const real = () => {
+      if (world) return;
+      world = true;
+      lightHint(shot, false);
+      fired = -Infinity;
+      poseAt(0, st.cut, true);
+      if (back) { back(); back = null; }
+      player.root.visible = leadsSeen[0]; partner.root.visible = leadsSeen[1];
+      if (who && !duo) { who.root.visible = true; if (st.cut.away) { who.busy = false; who.current = null; who.teleport(stood[0], stood[1], stood[2]); } else placeWho(false); }
+    };
     talk.stop();
     tag('Premonition');
     fired = Infinity;   // a vision makes no sound of its own and breaks nothing
-    if (shot.before) shot.before(kit);
-    lightHint(shot, true);
-    await film([shot], { pose: (t) => poseAt(t, NONE(), true) });
-    lightHint(shot, false);
-    fired = -Infinity;
-    poseAt(0, st.cut, true);
-    if (back) back();
-    player.root.visible = leadsSeen[0]; partner.root.visible = leadsSeen[1];
-    if (who && !duo) { who.root.visible = true; if (st.cut.away) { who.busy = false; who.current = null; who.teleport(stood[0], stood[1], stood[2]); } else placeWho(false); }
+    // whose vision it is: the host's lead, on both screens
+    const seer = coop && !coop.host ? partner : player, other = seer === player ? partner : player;
+    // cut the way the owner's reference is cut (src/cinema/hint-film.js): what was seen before comes back in bursts, the
+    // camera whips onto the new thing, the lens pushes in as time all but stops, and the way out is through the seer's eyes
+    const shots = hintFilm(shot, { n: i, calm: reduced(), earlier: hints.slice(0, i), stage, out: { lead: seer, others: [other, duo ? null : who], enter: real } });
+    await film(shots, { pose: (t) => poseAt(t, NONE(), true) });
+    shots.after();
+    real();
     st.hintIn = 16 + Math.random() * 14;
     if (st.phase === 'off') return;
     backToPlay();
     // the lead who saw it says so, and the other one says where to look (src/story/banter.js), or one plain line
-    const seer = coop && !coop.host ? partner : player, other = seer === player ? partner : player;
     if (afterVision) afterVision(talk, { seer, partner: other, key: `${cfg.banter || cfg.room}:${shot.key}` });
     else if (shot.say) talk.say([[seer, turn(shot.say)]], { interrupt: true });
   }

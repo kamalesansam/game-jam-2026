@@ -118,7 +118,7 @@ export function makeCinema({ camera, canvas, post = null }) {
       if (!run) return;
       const s = run.shots[run.i];
       run.local += dt;
-      pace.tick(dt);
+      pace.tick(dt, !!s.warp);   // the way out is the real world again: the vision's line is out of sight under it
       if (s.card) {
         if (!card.tick(dt)) begin(run.i + 1);
         return;
