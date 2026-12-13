@@ -40,6 +40,9 @@ const plan = {
   card: { text: 'By a Thread', paths: mark.paths, viewBox: mark.viewBox, through: mark.through, glow: '#ffffff', lit: '#ffffff' },
   // the name stands large, so that its letters are windows worth looking through
   fit: { wide: 0.92, tall: 0.9, high: 0.62 },
+  // When it is over the keyboard goes back to whatever held it before (the engine sees to that). If nothing did, it
+  // lands on the home screen's first tile, New game or Continue, as on a visit without the opening.
+  returnFocus: '#home .tile',
   // The name is drawn very slowly, a piece at a time (the owner asked twice for slower: 6.6 s from the first line
   // to the last); its letters fill, open and are held as windows while the view sets off, slow and even; then one
   // steady flight, a world every 1.6 s as in the intro it follows, a rest on the last, a fast rewind, and the
