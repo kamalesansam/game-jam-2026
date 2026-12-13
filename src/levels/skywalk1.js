@@ -875,7 +875,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     if (st.into != null) {
       st.into += dt;
       const k = st.into / INTO;
-      if (k < 1) post.warp.set(k, st.intoAt[0], st.intoAt[1], 1, st.into); else { post.warp.off(); st.into = null; }
+      if (k < 1) post.warp.set(k, st.intoAt[0], st.intoAt[1], 1, st.into, true); else { post.warp.off(); st.into = null; }
     }
     if (st.cardOn) {
       if (!card.tick(dt)) {

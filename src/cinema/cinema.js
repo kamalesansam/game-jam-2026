@@ -34,9 +34,10 @@ import { death } from '../story/death.js';
 //           seer's eye with a radial motion blur and a glitch, never a turn, while the camera flies out of it (needs
 //           the post chain's warp, given to makeCinema as post). No roll on a warp shot.
 //   warpIn  { eye: () => Vector3, dur }: the vision begins (owner, 13 Dec: the same radial blur whenever a lead gets a
-//           vision). The shot before it is the real world, the lead's face rushing at the lens; its last frame is held
-//           and pulled straight into their eye with the same radial blur and glitch, for dur seconds, while this shot
-//           (the vision) plays around it. The eye is where it was in that last real frame.
+//           vision; the zoom out is after it, never before). The shot before it is the real world, the lead's face
+//           rushing at the lens; its last frame is held and swells on into their eye with the same radial blur and
+//           glitch, for dur seconds of real time, while this shot (the vision) opens out of the eye. The eye is where
+//           it was in that last real frame.
 const SCOPE = 2.39;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (k) => k * k * (3 - 2 * k);
@@ -160,11 +161,11 @@ export function makeCinema({ camera, canvas, post = null }) {
         post.warp.set(u, eyeV.x * 0.5 + 0.5, eyeV.y * 0.5 + 0.5, reduced.matches ? 0 : 1, run.local);
       }
       if (run.into && post && post.warp) {
-        // the real world's last frame goes into the lead's eye, the vision's first cuts streaming in around it; then it
-        // is gone and the vision plays on its own
+        // the camera flies on into the lead's eye: the real world's last frame swells round it and the vision's first
+        // cuts open out of the eye; then the real world is gone and the vision plays on its own
         const w = run.into; w.t += dt;
         const k = w.t / w.dur;
-        if (k < 1) post.warp.set(k, w.at[0], w.at[1], 1, w.t);
+        if (k < 1) post.warp.set(k, w.at[0], w.at[1], 1, w.t, true);
         else {
           run.into = null;
           const next = run.shots[run.i + 1];

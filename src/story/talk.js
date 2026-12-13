@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { voiceKey } from './voice-key.js';
 import { typeOn } from './captions.js';
+import { talkCam } from '../cinema/talk-cam.js';
 import './story.css';
 
 // Speech bubbles over people's heads, with the spoken line. Made by teammate t4nu (branch tx4nu-voice); the voices are
@@ -103,7 +104,9 @@ export function makeTalk(camera) {
         v.project(camera);
         // a speaker out of the picture (behind the camera, off the side, hidden) still gets the words: the bubble
         // drops to the bottom of the screen like a subtitle, without its tail
-        const off = v.z > 1 || !actor.root.visible || Math.abs(v.x) > 1.02 || v.y < -1.02 || v.y > 1.2;
+        // and so does every line while the camera is round in front of a speaker (src/cinema/talk-cam.js): the bubble
+        // maths follow the game's camera, not that shot
+        const off = talkCam.on || v.z > 1 || !actor.root.visible || Math.abs(v.x) > 1.02 || v.y < -1.02 || v.y > 1.2;
         b.classList.toggle('pinned', off);
         if (off && floor === null) floor = pinnedY(h);
         const x = off ? w / 2 : Math.min(w - 140, Math.max(140, (v.x + 1) / 2 * w)), y = off ? floor : Math.max(70, (1 - v.y) / 2 * h);
