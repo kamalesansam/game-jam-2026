@@ -319,7 +319,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       const room = await openRoom(link.code, link.role);
       coop = { ...link, room, host: link.role === 'host', solo: false, remote: null, keys: new Set(), goneAt: 0, sentAt: 0, met: false };
       room.hello({ lead: player.id, level: 1 });
-      room.on('p', (m) => { coop.remote = m; if (!coop.host && m.s) applyHost(m.s); });
+      room.on('p', (m) => { if (!m) return; coop.remote = m; if (!coop.host && m.s) applyHost(m.s); });
       // gone: what they last sent is not where they are when they come back. met: they have been in this room at all
       room.onPartner((on) => { if (on) coop.met = true; else coop.remote = null; });
       room.on('key', (k) => coop.keys.add(k));
