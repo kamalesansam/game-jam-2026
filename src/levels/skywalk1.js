@@ -892,6 +892,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
         st.cardOn = true; st.timeScale = 0;
         card.show({ portrait: portrait(s.a), name: '', len: 'film', reduced: reduced.matches, seed: st.shot * 17 + 3 });
       }
+      // the lens goes in on their face every frame of the freeze: the chain's own step (a play hook) comes only once
+      // in a dozen frames when the clock runs at 4%, and the camera would turn in jumps
+      if (st.slowing) { aim(); camera.position.fromArray(play.cinema.pos); camera.lookAt(...play.cinema.look); }
     }
     // a shot may ask the chain clock to run slow (speed: 0.4) so a small cause reads; ramped in and out over RAMP
     if (st.slowing || st.cardOn) return;
@@ -991,7 +994,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     if (st.cardOn || st.slowing || st.whiteT != null) { if (st.slowing) { const t0 = st.t; st.t += dt; stepCrowd(dt, st.t, true, st.slowing); cues(t0, st.t); pose(st.t); aim(); } return; }
     if (shot.slow && !st.dead[shot.slow.a.id]) {
       strangerAt(shot.slow, st.t + LEAD, tmp);
-      if (hazards[shot.slow.hit](tmp.x, tmp.z, st.t + LEAD)) { st.slowing = shot.slow; st.slowReal = 0; st.slowFrom = st.timeScale; react(shot.slow.a, 'scream'); }
+      if (hazards[shot.slow.hit](tmp.x, tmp.z, st.t + LEAD)) { st.slowing = shot.slow; st.slowReal = 0; st.slowFrom = st.timeScale; st.freezeCam = undefined; react(shot.slow.a, 'scream'); }
     }
     if (shot.cardFor) {
       const a = shot.cardFor === 'player' ? player : partner;
@@ -1022,19 +1025,44 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
   // on their face: it turns to their eyes and zooms until head and shoulders fill the frame (rules 3 and 10). A shot
   // may also give roll, in degrees: the frame knocked over on a burst.
   const freezeEye = new THREE.Vector3(), freezeLook = new THREE.Vector3(), freezeAt = new THREE.Vector3();
+  const fcF = new THREE.Vector3(), fcD = new THREE.Vector3(), fcS = new THREE.Vector3(), fcDir = new THREE.Vector3();
+  const across = (h, d) => THREE.MathUtils.radToDeg(2 * Math.atan(h / 2 / Math.max(0.3, d)));   // the fov that shows h metres at d
+  // The shot's camera cannot see their face (it is behind them, or a wall is in the way): the freeze cuts round to the
+  // front of their face, a little to one side, where the room has space (the physics' ray). null: the shot sees it.
+  function faceCam(a, from) {
+    const eye = eyePoint(a.root, a.id);
+    a.root.getWorldDirection(fcF); fcF.y = 0; fcF.normalize();
+    fcD.copy(eye).sub(from); const far = fcD.length(); fcD.y = 0; fcD.normalize();
+    let blocked = false;
+    try { const hit = play.physics.ray(from, fcDir.copy(eye).sub(from).normalize(), far); blocked = hit != null && hit < far - 0.25; } catch { /* no physics to ask */ }
+    if (fcF.dot(fcD) < 0.25 && !blocked) return null;
+    fcS.set(-fcF.z, 0, fcF.x);
+    for (const side of [0.45, -0.45, 0]) {
+      fcDir.copy(fcF).addScaledVector(fcS, side).normalize();
+      let d = 1.35;
+      try { const hit = play.physics.ray(eye, fcDir, d + 0.3); if (hit != null) d = Math.min(d, hit - 0.3); } catch { /* no physics */ }
+      if (d >= 0.7) return { pos: eye.clone().addScaledVector(fcDir, d).add(new THREE.Vector3(0, 0.03, 0)).toArray(), wide: across(0.9, d), tight: across(0.6, d) };
+    }
+    return null;
+  }
   function aim() {
     const c = SHOTS[st.shot].cam(st.t);
-    let look = c.look, fv = c.fov;
+    let pos = c.pos, look = c.look, fv = c.fov;
     if (st.slowing && !reduced.matches) {
       const k = ease(clamp01((st.slowReal - FREEZE_AT) / (FREEZE_SNAP + FREEZE_HOLD)));
       freezeEye.copy(eyePoint(st.slowing.a.root, st.slowing.a.id));
-      look = freezeLook.fromArray(c.look).lerp(freezeEye, k).toArray();
-      const tight = THREE.MathUtils.radToDeg(2 * Math.atan(0.4 / Math.max(0.5, freezeEye.distanceTo(freezeAt.fromArray(c.pos)))));   // 80 cm of them, top to bottom
-      fv = c.fov + (Math.min(c.fov, tight) - c.fov) * k;
+      // the snap: if this shot cannot see their face, cut round to it as time all but stops
+      if (st.freezeCam === undefined && st.slowReal >= FREEZE_AT) st.freezeCam = faceCam(st.slowing.a, freezeAt.fromArray(c.pos));
+      if (st.freezeCam) { pos = st.freezeCam.pos; look = freezeEye.toArray(); fv = st.freezeCam.wide + (st.freezeCam.tight - st.freezeCam.wide) * k; }
+      else {
+        look = freezeLook.fromArray(c.look).lerp(freezeEye, k).toArray();
+        const tight = across(0.6, freezeEye.distanceTo(freezeAt.fromArray(c.pos)));   // 60 cm of them, top to bottom: head and shoulders
+        fv = c.fov + (Math.min(c.fov, tight) - c.fov) * k;
+      }
     }
-    play.cinema = { pos: c.pos, look };
+    play.cinema = { pos, look };
     if (camera.fov !== fv) { camera.fov = fv; camera.updateProjectionMatrix(); }
-    st.roll = c.roll || 0;
+    st.roll = st.slowing && st.freezeCam ? 0 : c.roll || 0;
   }
   function skip() { if (st.phase !== 'premo') return; card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.flashT = null; st.wake = null; if (post && post.warp) post.warp.off(); st.timeScale = 1; white.style.opacity = '0'; enter('title'); }
   // The way out of the vision: it was the lead's. The last frame of it is pulled straight back into their eyes with a
