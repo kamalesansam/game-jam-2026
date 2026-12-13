@@ -318,7 +318,7 @@ function tag(text) { captions.show(''); const el = document.querySelector('#prem
 // where a camera may be in the car or the lobby: inside its walls (the car's physics has no wall on its door side)
 const roomBox = (f) => { const [W, H, D] = f.room.data.size, m = 0.15; return [{ lo: [-W / 2 + m, 0.3, -D / 2 + m], hi: [W / 2 - m, H - 0.2, D / 2 - m] }]; };
 // the talk after a vision, seen from in front of whoever is speaking (src/cinema/talk-cam.js): in the car, standing
-// still; the face lamp the way in and out use lights them, and goes dark again after each frame
+// still; the face lamp the way out uses lights them, and goes dark again after each frame
 makeTalkCam({ camera, post, boxes: () => roomBox(car), allow: () => mode === 'walk' && home === car && !paused && !cinema.active,
   light: (c) => { const l = car.faceLamp; if (!l) return null; l.position.copy(c); l.position.y += 0.22; l.intensity = 0.6; return () => { l.intensity = 0; }; } });
 async function vision(fromHost = false) {
@@ -329,17 +329,16 @@ async function vision(fromHost = false) {
   const was = mode, fov = camera.fov;
   mode = 'film'; chat.stop(); ui.tip(''); ui.dot(null); ui.film(true);
   home.play.active = false; home.play.input.enabled = false;
-  // the way in starts on the lead's face where they stand (src/cinema/hint-film.js wayIn); less motion: a plain cut
-  if (calm) { draw(set); ui.cut(0.085); }
+  draw(set);
   tag('Premonition');
-  // the vision is cut the way the owner's reference is cut (src/cinema/hint-film.js): into the eyes of the lead who
-  // sees it (the host's lead, on both screens), what was seen before comes back in bursts, the camera whips onto the new
-  // thing, the lens pushes in as time all but stops, and the way out is through the same eyes, back where they stand
+  ui.cut(0.085);
+  // the vision is cut the way the owner's reference is cut (src/cinema/hint-film.js): what was seen before comes back
+  // in bursts, the camera whips onto the new thing, the lens pushes in as time all but stops, and the way out is
+  // through the eyes of the lead who saw it (the host's lead, on both screens), back where the two of them stand
   const seer = guest() ? home.partner : home.play.player, other = guest() ? home.play.player : home.partner;
   const shots = hintFilm(shot, {
     n: i, calm, earlier: set.hints.slice(0, i),
     stage: (h) => { set.stage(h); set.light(h, true); },
-    into: { lead: seer, others: [other], lamp: home.faceLamp, boxes: roomBox(home), leave: () => draw(set) },
     out: { lead: seer, others: [other], lamp: home.faceLamp, boxes: roomBox(home), enter: () => { set.light(shot, false); set.unstage(); draw(home); } },
   });
   try { await post.film.play(cinema, shots, { pose: (t) => set.pose(t), reduced: () => calm }); } finally {
