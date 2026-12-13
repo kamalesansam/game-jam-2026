@@ -76,6 +76,7 @@ scene.add(room.group);
 renderer.shadowMap.needsUpdate = true;
 // where the leads stand at the start: the level says
 room.data.spots = { ...(room.data.spots || {}), start_a: [cfg.start.a[0], 0, cfg.start.a[1]], start_b: [cfg.start.b[0], 0, cfg.start.b[1]] };
+if (cfg.arrange) cfg.arrange(room);   // a level's own furniture moves, and its own loose things are made, before they become solid
 // the things a lead can get their hands on (the level's `hands`, src/levels/hands.js): real bodies that are picked up,
 // set down, thrown and shoved. Everything else stays where the chain puts it.
 room.loose = Object.fromEntries(Object.entries(cfg.hands || {}).filter(([n]) => room.props && room.props[n]).map(([n, v]) => [n, { mass: v.mass, friction: v.friction, restitution: v.restitution, sound: v.sound }]));

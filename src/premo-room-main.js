@@ -10,6 +10,7 @@ import { sound } from './engine/sound.js';
 import { makeCinema } from './cinema/cinema.js';
 import { portraitOf } from './ui/deathcard.js';
 import { ROOMS } from './cinema/premo-rooms.js';
+import { work } from './engine/activity.js';
 
 // Preview of a level premonition in one of the built rooms: /premo-room.html?room=gym|carpark|studio.
 // Click or Enter plays it. F full screen. Esc skips.
@@ -30,7 +31,7 @@ const physics = new Physics(room.data);
 const who = new Actor(cfg.person, physics, cfg.at[0], cfg.at[1]);
 const p = await loadPerson(cfg.person); who.setModel(p.model, p.clips, p.height); who.id = p.id; scene.add(who.root);
 who.teleport(cfg.at[0], cfg.at[1], Math.atan2(cfg.face[0] - cfg.at[0], cfg.face[1] - cfg.at[1]));
-who.busy = true; who.play(cfg.clip); if (who.current) who.current.timeScale = 0.45;
+work(who, cfg.clip, 0.45);   // at their own job (src/engine/activity.js)
 const film = cfg.make(room);
 const cinema = makeCinema({ camera, canvas });
 // a soft fill riding with the camera, the way a film crew lights faces in a dark room; it reaches only a few metres
@@ -54,4 +55,4 @@ canvas.addEventListener('click', () => { if (!cinema.active) run(); });
 const clock = new THREE.Clock();
 function frame(dt, t) { fill.position.copy(camera.position).add(new THREE.Vector3(0, 0.25, 0)); fx.tick(t, camera); who.update(dt); cinema.tick(dt); post.render(t); }
 renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05); frame(dt, clock.elapsedTime); });
-window.__premo = { run, cinema, camera, renderer, step: (dt) => frame(dt, clock.elapsedTime) };
+window.__premo = { run, cinema, camera, renderer, who, step: (dt) => frame(dt, clock.elapsedTime) };
