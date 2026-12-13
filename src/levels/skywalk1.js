@@ -606,7 +606,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     if (mine.length) {   // take them off at the nearer end, then leave them there
       const end = PARTNER_OFF[nearEnd(partner.pos.x)];
       errand.to = end; errand.off = true;
-      const there = Math.hypot(end[0] - partner.pos.x, end[1] - partner.pos.z) < 0.35;
+      const there = Math.hypot(end[0] - partner.pos.x, end[1] - partner.pos.z) < (onGlass(partner.pos.x) ? 0.35 : 1.6);   // on the landing is there enough: it is small and has people in it
       errand.wait = there ? (errand.wait || 0) + dt : 0;
       // they leave them once all are at their places along the landing's walls (out of the way, in the middle the way back stays clear)
       if (there && (mine.every((q) => q.a.pos.x > x1 + 0.55 || q.a.pos.x < x0 - 0.55) || errand.wait > 6)) { escort.stay(partner); errand.wait = 0; }
