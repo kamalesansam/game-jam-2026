@@ -494,7 +494,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
         else if (!out && st.west[a.id]) { delete st.through[a.id]; delete st.west[a.id]; }
       }
       if (st.west[a.id]) continue;
-      if (leads() && !st.through[a.id] && a.pos.x > doorX - 0.42 && Math.abs(a.pos.z) < 0.62 && st.doorK > 0.7) { st.through[a.id] = st.t; say('through ' + a.id); a.locked = true; }
+      // (not whoever has a hand on the release: the button is inside the doorway's reach, and a holder standing there was
+      // walked on the moment the door was open, which let go of it and shut the door on the other lead)
+      if (leads() && !st.through[a.id] && st.hold !== a.id && a.pos.x > doorX - 0.42 && Math.abs(a.pos.z) < 0.62 && st.doorK > 0.7) { st.through[a.id] = st.t; say('through ' + a.id); a.locked = true; }
       if (st.through[a.id]) {
         const k = Math.min(1, (st.t - st.through[a.id]) / 1.1), z = a === player ? -0.45 : 0.45;
         a.glide(doorX + 0.25 + 1.3 * ease(k), a.pos.z + (z - a.pos.z) * Math.min(1, dt * 3), dt);
