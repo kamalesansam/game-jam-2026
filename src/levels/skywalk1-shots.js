@@ -1,5 +1,5 @@
 // The skywalk opening's shot list. It opens on the boy and his pebble, in the real world (shots 1 to 10), and the
-// premonition starts on your eyes with a flash (flash: true). After that, the 36-shot film (design doc section 7.1, storyboard
+// premonition starts on your eyes (flash: true marks that cut: the way in through them, src/levels/skywalk1.js into()). After that, the 36-shot film (design doc section 7.1, storyboard
 // docs/superpowers/specs/boards/storyboard-opening.jpg), cut to the chain clock the level plays.
 // The level only reads what makeShots returns; contract in the previous header:
 //   { to, cam(t) => { pos, look, fov }, slow?, cardFor? }, chain time in seconds from 11:10:51, +x east, +y up, north -z.
