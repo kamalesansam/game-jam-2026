@@ -51,7 +51,7 @@ const PANEL = [-6.15, 1.05, -1.445];                           // the breaker pa
 const level = {
   id: 6, room: 'skywalk', banter: 'landing', floor: 24, place: 'the west landing',
   who: { id: 'partner', danger: [-4.7, 0.3], marks: [[-5.5, -0.3], [-5.8, -1.0]] },   // the other lead: whoever you are not. marks: where the two stand in a film
-  start: { a: [-6.45, -0.45], b: [-5.65, 0.1], look: [-4.2, 0.1] },
+  start: { a: [-6.45, -0.45], b: [-5.4, -0.95], look: [-4.2, 0.1] },   // b is out of the middle: the landing is two steps wide
   clock: [23, 22, 0], clockText: '11:22 PM', read: 120,
   light: { fill: 1.2, reach: 6, hint: 9 },
   // a small landing with one side open: the camera sits closer, and may hang out over the gap (the edge only stops
