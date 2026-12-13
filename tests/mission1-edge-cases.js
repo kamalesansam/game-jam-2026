@@ -14,7 +14,7 @@ toLive(2.6); st.cut.lever=2.92; st.cut.breaker=3.69; run(2.5); ok('5b','cuts 0.7
 toLive(3.5); m.partner.teleport(s.start_b[0],s.start_b[2],0); st.cut.breaker=3.5; while(st.t<T.lever-1.5/60) pl.update(1/60); const tt=st.t; E(); ok(6,'cut in the last frame of the window counts',st.cut.lever!==null&&st.cut.lever<=T.lever,'pressed at '+tt.toFixed(3)+', cut at '+(st.cut.lever&&st.cut.lever.toFixed(3)));
 const tipNow=()=>{m.frame(0.016,0); return document.getElementById('m-tip').textContent;};
 toRead(); const i1=tipNow(); m.send(m.partner,m.knots.breaker.stand,'breaker'); const i2=tipNow(); face(m.player,s.lever_stand,m.knots.lever.at); pl.update(1/60); const i3=tipNow();
-ok(7,'one instruction at a time: send, then walk, then wait',/press Q/.test(i1)&&/walk to the steam lever/.test(i2)&&/Stay here/.test(i3),[i1,i2,i3].map(x=>x.slice(0,28)).join(' > '));
+ok(7,'one instruction at a time: send, then walk, then wait',/press Q/i.test(i1)&&/walk to the steam lever/.test(i2)&&/Stay here/.test(i3),[i1,i2,i3].map(x=>x.slice(0,28)).join(' > '));
 toRead(); run(5); key('KeyR'); ok(10,'R in the read phase restarts its clock',st.phase==='read'&&st.t<0.1,`t=${st.t.toFixed(2)} tries=${st.tries}`);
 toLive(1.0); key('KeyR'); ok(11,'R during the live chain is ignored',st.phase==='live'&&st.t>1);
 toLive(3.1); E(); run(1.9); const ph=st.phase; key('KeyR'); ok(12,'R during the saved freeze is ignored',ph==='saved'&&st.phase==='saved',ph);
