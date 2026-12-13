@@ -60,7 +60,7 @@ const level = {
   cameraBoxes: [{ lo: [-6.85, 0.3, -1.5], hi: [-3.2, 2.6, 1.5] }, { past: -4.95, lo: [-6.85, 0.3, -1.3], hi: [-3.2, 2.2, 1.3] }],
   models: ['WetFloorSign_01', 'power_box_01'],
   card: ['11:20 PM. The west landing, floor 24.', 'Where the span was. The four are safe. That leaves the two of you.'],
-  cardLine: 'Level 6, 11:22 PM',
+  cardLine: 'Floor 24, 11:22 PM',
   next: '/ending.html?play', last: true,
   text: {
     goal: 'It comes for the two of you at 11:22. Find what starts it, and stop it.',

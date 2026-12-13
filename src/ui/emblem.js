@@ -3,6 +3,8 @@
 // The thread makes one slow fall and rise, passes between the dots of the colon, and runs out loose on the right.
 // Drawn by us; used in the footer, on the credits sheet and, as an outline, on the pause screen.
 // The loading screen in index.html draws the same shapes inline: keep the numbers below and that markup the same.
+import { WORDMARK } from './wordmark.js';
+
 const BOX = [66, 64];
 const BARS = [10.5, 21.5, 36, 47];   // left edges; each bar is BAR_W wide and runs from y 9 to y 55
 const BAR_W = 6.4;
@@ -26,6 +28,15 @@ export function emblem({ size = 32, wire = false, title = 'By a Thread' } = {}) 
   const span = document.createElement('span');
   span.className = 'emblem'; span.innerHTML = svg;
   return span;
+}
+
+// The name beside the mark, in the game's own lettering: the letters of the opening's title, set on one line
+// (tools/intro/title.py draws them). A picture, so it carries the name for a screen reader.
+export function wordmark({ title = 'By a Thread' } = {}) {
+  const b = document.createElement('b');
+  b.className = 'wordmark'; b.setAttribute('role', 'img'); b.setAttribute('aria-label', title);
+  b.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WORDMARK.box[0]} ${WORDMARK.box[1]}" aria-hidden="true"><path d="${WORDMARK.d}" fill="currentColor"/></svg>`;
+  return b;
 }
 
 // small line glyphs for the controls that need one. 24 x 24, drawn here, no icon set.

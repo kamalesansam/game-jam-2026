@@ -40,7 +40,7 @@ const level = {
   look: { exposure: 1.5, bake: { walls: 1.8, dark: 1.8, marble: 1.8, floor: 1.5 } },   // the walls and floor were near black: lifted, the room shows its size (t4nu)
   slimKeep: ['island'],   // the bar keeps its true size: the coaster and the tap sit on it
   card: ['11:18 PM. The studio, top floor.', 'Claire is going over her notes at the low table. The storm leans on the glass.'],
-  cardLine: 'Level 5, 11:20 PM',
+  cardLine: 'Floor 29, 11:20 PM',
   next: '/?level=6',
   text: {
     goal: 'Something in this room kills Claire at 11:20. Find what starts it, and stop it.',

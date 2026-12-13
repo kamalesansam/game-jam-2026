@@ -4,7 +4,7 @@ import { access, ACTIONS, canBind, keyName } from './access.js';   // first: the
 import './menu.css';
 import './cursor.js';
 import { boot } from './loader.js';
-import { emblem, glyph } from './emblem.js';
+import { emblem, glyph, wordmark } from './emblem.js';
 import { makeLiveLobby } from './lobby3d.js';
 import { openRoom, supabaseReady } from '../net/room.js';
 import { music } from '../engine/music.js';
@@ -44,8 +44,8 @@ const openLevels = () => LEVELS.filter((l) => l.open);
 const INTRO = { src: '/intro/intro.mp4', poster: '/home/skywalk.jpg' };
 const LEADS = [
   // img: the face from the lead's reference sheet (the HAIRLINE pack: Characters/Sam, and Characters/Sky for Tanu). figure: the whole sheet view.
-  { id: 'sam', name: 'Sam', role: 'Leads levels 1 and 3', img: '/home/lead-sam.jpg', figure: '/home/ref-sam.jpg', sheet: '#7f7e7e' },
-  { id: 'tanu', name: 'Tanu', role: 'Leads levels 2 and 4', img: '/home/lead-tanu.jpg', figure: '/home/ref-tanu.jpg', sheet: '#9f9f9f' },
+  { id: 'sam', name: 'Sam', role: 'Saw the skywalk fall', img: '/home/lead-sam.jpg', figure: '/home/ref-sam.jpg', sheet: '#7f7e7e' },
+  { id: 'tanu', name: 'Tanu', role: 'Saw the skywalk fall', img: '/home/lead-tanu.jpg', figure: '/home/ref-tanu.jpg', sheet: '#9f9f9f' },
 ];
 const OTHERS = ['Grace', 'Joel', 'Frank', 'Claire'];
 const DEFAULTS = { master: 80, music: 60, effects: 80, sensitivity: 50, quality: 'auto', reducedMotion: false, font: 'barlow', subs: 'm', safe: false, keys: {}, v: 2 };
@@ -76,11 +76,13 @@ const savedCount = () => store.get('saved', []).length;
 
 // ------------------------------------------------------------------ the shell
 const TABS = [
-  ['home', 'Home', () => home()], ['missions', 'Levels', () => missions()], ['together', 'Play together', () => together()],
+  ['home', 'Home', () => home()], ['missions', 'Floors', () => missions()], ['together', 'Play together', () => together()],
   ['settings', 'Settings', () => settingsScreen()], ['howto', 'How to play', () => howTo()], ['credits', 'Credits', () => credits()],
 ];
 // ------------------------------------------------------------------ the lobby
-// Blender renders of the skywalk from one camera: the empty span, and the same frame with a lead standing in it.
+// Pictures of the skywalk from the lobby's camera: the empty span, and the same frame with a lead standing in it. They
+// are frames of the live lobby itself (lobby3d.js), so the picture and the live lobby are one view: the picture stands
+// in where the live lobby cannot run (no WebGL, a slow machine, less motion) and behind the other screens.
 // public/home/lobby/lobby.json says which leads have a picture, where each one stands in it, and which widths were
 // rendered. The values below stand in until that file arrives, and stay if it never does.
 const LOBBY = { dir: '/home/lobby/', frame: [1680, 720], sizes: [1680], leads: { sam: { x: 0.762, box: [0.7146, 0.2769, 0.8094, 0.88] } }, lost: new Set() };
@@ -170,7 +172,7 @@ root.append(
   el('header', { class: 'hud' }, el('div', { class: 'me' }, meName, meSub), tabsEl, el('div', { class: 'wallet' }, el('span', { class: 'lbl', text: 'Saved' }), wSaved, wClock)),
   el('div', { class: 'ticker' }, ticker), resumeBtn,
   stage,
-  el('footer', { class: 'foot' }, el('div', { class: 'mark' }, emblem({ size: 40 }), el('b', { text: 'By a Thread' })), el('div', { class: 'foot-r' }, keys, fsBtn)),
+  el('footer', { class: 'foot' }, el('div', { class: 'mark' }, emblem({ size: 40 }), wordmark()), el('div', { class: 'foot-r' }, keys, fsBtn)),
 );
 document.body.append(root);
 const cursor = { on() {}, off() {} };   // the pointer is a CSS cursor (src/ui/cursor.css): nothing to switch here
@@ -208,7 +210,7 @@ function tickClock() {
 function drawHud() {
   const lead = LEADS.find((l) => l.id === state.lead);
   meName.textContent = player.name || lead.name;   // the player's own name once they have given one, with their lead beside it
-  meSub.replaceChildren(player.name ? el('i', { text: lead.name }) : '', 'Level', el('i', { text: String(store.get('progress', { mission: 1 }).mission) }), `of ${MISSIONS.length}`, el('i', { text: state.mode === 'solo' ? 'Solo' : 'Two' }));
+  meSub.replaceChildren(player.name ? el('i', { text: lead.name }) : '', 'Floor', el('i', { text: String(store.get('progress', { mission: 1 }).mission) }), `of ${MISSIONS.length}`, el('i', { text: state.mode === 'solo' ? 'Solo' : 'Two' }));
   wSaved.textContent = `${savedCount()} / ${MISSIONS.length}`;
   for (const b of tabBtns) b.dataset.tab === state.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
 }
@@ -268,10 +270,10 @@ function home() {
   screen('home', [
     el('div', { class: 'hub' },
       // one column of choices on the left: the start card (where you left off), then a plain list; the lead stands on the right
-      saved ? tile('banner', 'play', m.img, 'Continue', `Level ${m.id}. ${m.name}. ${m.who}, ${m.time}.`, () => leadPick(continueFrom(m.id)))
-            : tile('banner', 'play', m.img, 'New game', 'Level 1. The skywalk. 11:10 PM.', newGame),
-      ...(saved ? [tile('', 'fresh', null, 'New game', 'Start again from level 1', newGame)] : []),
-      tile('', 'missions', null, 'Levels', `${openLevels().length} of ${MISSIONS.length} open`, missions),
+      saved ? tile('banner', 'play', m.img, 'Continue', `${m.name}. ${m.who}, ${m.time}.`, () => leadPick(continueFrom(m.id)))
+            : tile('banner', 'play', m.img, 'New game', 'The skywalk. 11:10 PM.', newGame),
+      ...(saved ? [tile('', 'fresh', null, 'New game', 'Start again from the skywalk', newGame)] : []),
+      tile('', 'missions', null, 'Floors', `${openLevels().length} of ${MISSIONS.length} open`, missions),
       tile('', 'together', null, 'Play together', 'Two laptops, one room code', together),
       tile('', 'settings', null, 'Settings', 'Sound, picture, keys, subtitles', () => settingsScreen()),
       tile('', 'howto', null, 'How to play', 'The keys, one step at a time', howTo),
@@ -341,7 +343,7 @@ function nameScreen({ next = modePick, back = home, path = [['Home', home], ['Ne
     listCol(path, renaming ? 'Your name' : 'Who is playing', rows),
     box('Your name', { text: [el('form', { on: { submit: go }, novalidate: true }, el('label', { class: 'lbl', for: 'player-name' }, 'What should the game call you', input)), msg] }),
     box('Where it shows', { kids: [subStrip('On screen'), kSave, kEnd, kRoom, kv('Spoken', 'Never. The voices are recorded'),
-      subStrip('Kept online'), kv('What', 'Name, levels, times'), kv('Why', 'Saves follow you. Fastest saves'), kv('Status', serverText())] }),
+      subStrip('Kept online'), kv('What', 'Name, floors, times'), kv('Why', 'Saves follow you. Fastest saves'), kv('Status', serverText())] }),
   )], { backTo: back, tab: state.tab === 'settings' ? 'settings' : 'home', hints: [['Enter', 'OK']], say: 'A nickname is all the game asks for. You can skip it.' });
   draw(); input.select?.();
 }
@@ -396,7 +398,7 @@ function playerScreen(note = '') {
     box('Player summary', { kids: [subStrip('You'), kv('Name', player.name || 'Not set', true), kv('Save code', showCode(player.code) || 'None'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`),
       subStrip('Your fastest saves'), ...(Object.keys(best).length ? MISSIONS.filter((m) => best[m.id]).map((m) => kv(m.who, clockText(best[m.id]))) : [kv('None yet', 'Save someone')]),
       subStrip('Online'), kv('Status', player.name ? serverText() : 'Off. No name given')] }),
-  )], { backTo: back, tab: 'settings', say: 'Only a nickname, your levels and your times are kept online.' });
+  )], { backTo: back, tab: 'settings', say: 'Only a nickname, your floors and your times are kept online.' });
 }
 
 // ------------------------------------------------------------------ new game: mode, then who you are
@@ -411,13 +413,22 @@ function modePick() {
       row('Together', () => { state.mode = 'together'; together(); }, { onFocus: showD('together') }),
     ]),
     desc,
-    box('Your game', { kids: [subStrip('Story'), kv('Opens on', 'The skywalk'), kv('First level', (openLevels()[0] || LEVELS[0]).name), subStrip('Progress'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`), kv('Levels open', `${openLevels().length} of ${MISSIONS.length}`)] }),
+    box('Your game', { kids: [subStrip('Story'), kv('Opens on', 'The skywalk'), kv('First floor', (openLevels()[0] || LEVELS[0]).name), subStrip('Progress'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`), kv('Floors open', `${openLevels().length} of ${MISSIONS.length}`)] }),
   )], { backTo: newGame, tab: 'home', say: player.name ? `New game. Choose how you play, ${player.name}.` : 'New game. Choose how you play.' });
 }
 
 // "Who are you": the last step of New game, and the first of Continue. `from` says where it came from and what Begin does.
 const NEW_GAME = { path: () => [['Home', home], ['New game', newGame], ['Solo', modePick]], backTo: () => modePick, label: 'Begin', begin: () => intro(() => start(firstLevel())) };
-const continueFrom = (id) => ({ path: () => [['Home', home], ['Continue', () => leadPick(continueFrom(id))]], backTo: () => home, label: 'Continue', begin: () => start(id) });
+// a night already under way in the tower (src/hunt/hunt.js): Continue goes back into the lift, to hunt whoever is next
+function huntContinue() {
+  let h = null;
+  try { h = JSON.parse(localStorage.getItem('bat.hunt') || 'null'); } catch { h = null; }
+  const saved = (h && Array.isArray(h.saved)) ? h.saved : [];
+  if (!saved.length || saved.length >= 4) return false;
+  location.assign(`/lift.html?from=${saved[saved.length - 1]}`);
+  return true;
+}
+const continueFrom = (id) => ({ path: () => [['Home', home], ['Continue', () => leadPick(continueFrom(id))]], backTo: () => home, label: 'Continue', begin: () => huntContinue() || start(id) });
 function leadPick(from) {
   if (!from || typeof from.begin !== 'function') from = NEW_GAME;
   const lead = LEADS.find((l) => l.id === state.lead);
@@ -463,7 +474,7 @@ function together() {
     listCol([['Home', home], ['Play together', together]], 'Room', [row('Host a room', host, { first: true, onFocus: showD('host') }), row('Join a room', join, { onFocus: showD('join') }),
       row('Your name', () => nameScreen({ renaming: true, next: together, back: together, path: [['Home', home], ['Play together', together], ['Your name', () => {}]] }), { value: player.name || 'Not set', onFocus: showD('name') })]),
     desc,
-    box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), kv('Here', '1'), kv('You', player.name || 'No name given'), subStrip('Level'), kv('Plays', 'The skywalk, then the kitchen'), subStrip('Server'), kv('Status', serverText())] }),
+    box('Room summary', { kids: [subStrip('Players'), kv('Needed', '2'), kv('Here', '1'), kv('You', player.name || 'No name given'), subStrip('Night'), kv('Plays', 'The skywalk, then the hunt through the tower'), subStrip('Server'), kv('Status', serverText())] }),
   )], { backTo: home, tab: 'together', say: 'Play together. Each of you opens the game on your own laptop.' });
 }
 function host() {
@@ -542,14 +553,14 @@ function join() {
 
 // ------------------------------------------------------------------ missions: a table, and the facts of the one in focus
 function missions() {
-  const info = box('Level info', { kids: [] });
+  const info = box('Floor info', { kids: [] });
   const back = state.paused ? pause : home;
   const status = (m) => (m === ENDING ? (selectOpen() ? 'Open' : 'Locked') : m.done ? 'Saved' : m.open ? 'Open' : m.built ? 'Locked' : 'Not built');
-  const why = (m) => (m === ENDING ? (selectOpen() ? 'Open' : 'Beat one level first') : m.done ? 'Saved. Play it again any time' : m.open ? 'Open' : m.built ? 'Beat one level first' : 'Not built yet');
+  const why = (m) => (m === ENDING ? (selectOpen() ? 'Open' : 'Save someone first') : m.done ? 'Saved. Play it again any time' : m.open ? 'Open' : m.built ? 'Save someone first' : 'Not built yet');
   const isOpen = (m) => (m === ENDING ? selectOpen() : m.open);
   const showM = (m) => () => {
     info.replaceChildren(
-      el('div', { class: 'hd' }, el('span', { text: 'Level info' })), subStrip(m === ENDING ? 'The ending' : `Level ${m.id}`),
+      el('div', { class: 'hd' }, el('span', { text: 'Floor info' })), subStrip(m === ENDING ? 'The ending' : m.name),
       kv('Place', m.name), kv('Person', m.who), kv('Clock', m.time), kv('Status', why(m), true),
       subStrip('The thread'), el('div', { class: 'tx' }, el('p', { text: m.text })), ...(m !== ENDING && m.built ? fastest(m) : []), isOpen(m) ? picEl(m.img, m.name) : null);
   };
@@ -581,11 +592,11 @@ function missions() {
   showM(MISSIONS[0])();
   screen('levels', [el('div', { class: 'split' },
     el('section', { class: 'table' },
-      el('div', { class: 'hd' }, el('span', { text: 'Levels' }), el('small', { text: selectOpen() ? 'Every level is open. Start where you like' : 'Beat one level and every level opens' })),
+      el('div', { class: 'hd' }, el('span', { text: 'Floors' }), el('small', { text: selectOpen() ? 'Every floor is open. Start where you like' : 'Save someone and every floor opens' })),
       head, rows,
       el('div', { class: 'ft' }, el('span', { text: `${openLevels().length} of ${MISSIONS.length} open` }), el('span', { text: player.name ? `${player.name}: ${savedCount()} saved` : `${savedCount()} saved` }))),
     info,
-  )], { backTo: back, tab: 'missions', say: 'One mission. Six levels, one tower, one night.' });
+  )], { backTo: back, tab: 'missions', say: 'One tower, one night. Every floor, fastest saves.' });
 }
 
 // ------------------------------------------------------------------ settings: list, description, summary
@@ -695,7 +706,7 @@ function keysScreen(focusId = ACTIONS[0].id, note = '') {
       row('Reset keys', () => { settings.keys = {}; saveSettings(); keysScreen(ACTIONS[0].id, 'Every key is back as built.'); }, { chev: false, disabled: !changedKeys() })]),
     desc,
     box('Keys that stay', { kids: [subStrip('Always'), ...fixed.map(([k, v]) => kv(k, v)), subStrip('Yours'), kv('Changed', `${changedKeys()} of ${ACTIONS.length}`, true)] }),
-  )], { backTo: back, tab: 'settings', hints: [['Enter', 'Change'], ['Up Down', 'Move']], say: 'Your keys are saved on this laptop and used on every level.' });
+  )], { backTo: back, tab: 'settings', hints: [['Enter', 'Change'], ['Up Down', 'Move']], say: 'Your keys are saved on this laptop and used on every floor.' });
 }
 
 // ------------------------------------------------------------------ how to play
@@ -727,7 +738,7 @@ function credits() {
   const fig = (src, cap) => el('figure', {}, el('img', { src, alt: '' }), el('figcaption', { text: cap }));
   const card = el('section', { class: 'card', tabindex: '-1', 'aria-label': 'Credits', 'data-first': true },
     el('div', { class: 'who' }, el('div', { class: 'em' }, emblem({ size: 40 })), el('div', { class: 'nm' }, 'By a Thread', el('small', { text: 'Game Jam Hyderabad 2026' })),
-      el('div', { class: 'bar', style: `--p:${openLevels().length / MISSIONS.length}` }, el('span', { text: 'Levels' }), el('i'), el('span', { text: `${openLevels().length} / ${MISSIONS.length}` }))),
+      el('div', { class: 'bar', style: `--p:${openLevels().length / MISSIONS.length}` }, el('span', { text: 'Floors' }), el('i'), el('span', { text: `${openLevels().length} / ${MISSIONS.length}` }))),
     el('div', { class: 'col shots' }, el('div', { class: 'hd', text: 'Rooms' }),
       el('div', { class: 'pics' }, fig('/home/tile-story.jpg', 'Cafe kitchen'), fig('/home/skywalk.jpg', 'Skywalk'), fig('/home/tile-missions.jpg', 'Studio')),
       el('div', { class: 'hd', text: 'People' }),
@@ -735,7 +746,7 @@ function credits() {
     el('div', { class: 'col' }, el('div', { class: 'hd', text: 'Credits' }),
       st('Made by', 'Sam Kamalesan, Tanushka V'), st('Engine', 'three.js, Vite'), st('Physics', 'Jolt Physics, Recast Navigation'), st('Scenes', 'Blender, rendered in Cycles'),
       st('Models', 'Poly Haven (CC0)'), st('Models', 'Sketchfab artists (CC BY 4.0)'), st('People', 'Microsoft Rocketbox (MIT)'),
-      st('Textures', 'Poly Haven, ambientCG (CC0)'), st('Type', 'DM Serif Display, Barlow, Archivo'), st('Type', 'IBM Plex Sans, DSEG7 (OFL)'),
+      st('Textures', 'Poly Haven, ambientCG (CC0)'), st('Type', 'Barlow, Archivo, Cinzel'), st('Type', 'IBM Plex Sans, DSEG7 (OFL)'),
       st('Code help', 'Claude'),
       el('div', { class: 'rank' }, el('span', { text: 'Every artist by name' }), el('span', { text: 'CREDITS.md' }))),
   );
@@ -749,8 +760,8 @@ function pause() {
   const m = MISSIONS.find((x) => x.id === store.get('progress', { mission: 1 }).mission) || MISSIONS[0];
   const items = [
     ['resume', 'Resume', 'Game', resume],
-    ['restart', 'Restart the level', 'Game', () => { const g = window.__game; leavePause(); hide(); g?.mission?.stop?.(); g?.walk?.(); }],
-    ['missions', 'Levels', 'Game', () => missions()],
+    ['restart', 'Start this floor again', 'Game', () => { const g = window.__game; leavePause(); hide(); g?.mission?.stop?.(); g?.walk?.(); }],
+    ['missions', 'Floors', 'Game', () => missions()],
     ['settings', 'Settings', 'Options', () => settingsScreen()],
     ['howto', 'How to play', 'Options', () => howTo()],
     ['quit', 'Quit to home', 'Game', () => { leavePause(); if (goLevel) location.assign('/'); else show(); }],   // a level page frees its level by leaving
@@ -775,7 +786,7 @@ function pause() {
     place(knobs.find((k) => k.hasAttribute('aria-current')) || knobs[0]);
   };
   const tally = el('div', { class: 'tally' },
-    el('div', { class: 't' }, kbd(String(m.id)), `Level. ${m.name}`),
+    el('div', { class: 't' }, kbd(String(m.id)), `${m.name}`),
     player.name ? el('div', { class: 'n who' }, el('span', { text: 'Playing' }), el('span', { text: player.name })) : null,
     el('div', { class: 'n' }, el('span', { text: 'Saved' }), el('span', { text: String(savedCount()) })),
     el('div', { class: 'n' }, el('span', { text: 'In progress' }), el('span', { text: '1' })),
@@ -879,6 +890,7 @@ window.addEventListener('keydown', (e) => {
   // F switches full screen anywhere: in the menus, in a level, on the pause screen (never while typing)
   if ((e.key === 'f' || e.key === 'F') && !keyListen && !e.repeat && !e.metaKey && !e.ctrlKey && document.activeElement?.tagName !== 'INPUT') { setFull(!document.fullscreenElement); }
   if (document.getElementById('intro')) return;
+  if (/^play/.test(document.documentElement.dataset.intro || '')) return;   // the opening (src/intro) is over the page: keys are its own
   if (root.hidden) {
     if (document.getElementById('begin')) e.stopPropagation();
     // in a mission with the mouse already free, Esc opens the pause screen
@@ -906,15 +918,33 @@ window.__home = { show, hide, pause, resume, settings };
 // ?noboot skips the loading screen: automated layout checks use it
 // ?level=2 comes from the end of the skywalk page: go straight to the kitchen's start card, not the menu
 const goLevel = Number(new URLSearchParams(location.search).get('level'));
-(new URLSearchParams(location.search).has('noboot') ? Promise.resolve() : boot()).then(() => {
+// The live lobby loads next to the game, lead and all, and the loading screen stays up until it has drawn a frame with the
+// lead standing in it: the home screen opens on the lobby as it is, not on a picture that the lobby then replaces, and
+// the lead is never seen arriving late. Sam approved its two avatars (2026-12-12). ?still shows the pictures instead.
+const home3d = !new URLSearchParams(location.search).has('still') && !goLevel;   // a level page never builds the lobby
+const liveWanted = () => state.tab === 'home' && !root.hidden && !root.classList.contains('behind');
+if (home3d) {
+  live = makeLiveLobby(lobbyEl, { reduced });
+  let seen = false;
+  live?.onChange(() => {
+    lobbyEl.classList.toggle('live-on', !!(live.ready() && live.hasLead() && !live.failed));
+    if (!live.ready() || seen) return;
+    seen = true;
+    // its first frame arrives under the loading screen: it is simply there when that screen leaves, with no fade of its own
+    const c = lobbyEl.querySelector('canvas.live');
+    if (c && document.getElementById('boot')) { c.style.transition = 'none'; void c.offsetWidth; c.style.transition = ''; }
+  });
+  live?.setLead(state.lead);   // the lead's model comes down with the room, not after it
+  live?.loaded.then(() => { if (liveWanted()) { live.wanted = true; live.setLead(state.lead); live.start(); } });
+}
+// resolves once the live lobby shows (or never will: no WebGL, less motion, a load that failed)
+const lobbyUp = () => new Promise((resolve) => {
+  if (!live || reduced()) { resolve(); return; }
+  const check = () => { if (live.failed || live.ready()) resolve(); };
+  live.onChange(check); live.loaded.then(check); check();
+});
+(new URLSearchParams(location.search).has('noboot') ? Promise.resolve() : boot({ view: lobbyUp })).then(() => {
   show();
-  // the live lobby starts loading once the game is in; until it draws its first frame, the pictures show
-  // the live lobby is on: Sam approved its two avatars as they are (2026-12-12). ?still shows the Blender pictures instead.
-  if (!new URLSearchParams(location.search).has('still') && !goLevel) {   // a level page never builds the lobby
-    live = makeLiveLobby(lobbyEl, { reduced });
-    live?.onChange(() => lobbyEl.classList.toggle('live-on', !!(live.ready() && live.hasLead() && !live.failed)));
-    live?.loaded.then(() => { if (state.tab === 'home' && !root.hidden && !root.classList.contains('behind')) { live.wanted = true; live.setLead(state.lead); live.start(); } });
-  }
   const l = LEVELS.find((x) => x.id === goLevel);
   if (l && l.built) start(l.id);   // the menu checked it was open before sending the player here
 });

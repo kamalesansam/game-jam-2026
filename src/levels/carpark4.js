@@ -36,7 +36,7 @@ const level = {
   slimKeep: ['van', 'booth', 'barrier'],
   models: ['modified_thermos', PIPES],
   card: ['11:16 PM. The car park, basement.', 'Frank is writing up his log at the booth. Water drips somewhere in the dark.'],
-  cardLine: 'Level 4, 11:18 PM',
+  cardLine: 'B1, 11:18 PM',
   next: '/?level=5',
   text: {
     goal: 'Something down here kills Frank at 11:18. Find what starts it, and stop it.',
