@@ -40,7 +40,9 @@ export async function openRoom(code, role) {
     if (!msg || msg.from !== other) return;
     setHere(true, msg.type === 'hi' ? msg.data : null);
     const fns = handlers.get(msg.type);
-    if (fns) for (const fn of fns) fn(msg.data);
+    // a message this game did not write, or one that lost its data on the way, must not take the level down: a
+    // listener that cannot read it is skipped, and the others still hear it
+    if (fns) for (const fn of fns) { try { fn(msg.data); } catch (err) { console.warn('room: could not read a', msg.type, 'message', err); } }
   };
   // a hello every second: it says I am still here, and who I am playing
   let hello = { sid: Math.random().toString(36).slice(2, 10), name: player.name };   // sid: this page, so a reload can be told from the page before it. name: the player's nickname
