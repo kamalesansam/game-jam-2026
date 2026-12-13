@@ -32,6 +32,9 @@ export const T = {
 const EMERGENCY = 1.1;           // candela of each amber battery lamp after the power cut
 const LEAD = 0.2;               // chain seconds between a death being certain and the contact
 const SLOW = 0.12, RAMP = 0.25, HOLD = 0.5;   // design doc 5.1: ramp to 0.12 speed over 0.25 s, hold half a second
+// The premonition's own freeze (docs/cinema/shot-grammar.md, rule 3): what kills comes at its real speed until an
+// instant before it lands, then the clock drops to 4% in a frame or two and holds while the lens goes in on the face
+const FREEZE_AT = 0.09, FREEZE_SNAP = 0.05, FROZEN = 0.04, FREEZE_HOLD = 0.72;
 const REACH = 0.95, FACING = Math.PI / 3;
 const BEFORE = 45;                // real seconds on the cracked glass before the bolt starts to go
 const HELD = 1.0;                 // the chain clock held there: the pebble is in the joint, the hairline is spreading
@@ -859,7 +862,12 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     }
     if (st.phase !== 'premo') return;
     // into the vision: a white flash off the lead's eyes, gone in a third of a second
-    if (st.flashT != null) { st.flashT += dt; white.style.opacity = String(st.flashT < 0.05 ? 1 : Math.max(0, 1 - (st.flashT - 0.05) / 0.3)); if (st.flashT > 0.35) st.flashT = null; }
+    // (a shot's flash: true is that one; flash: seconds is the white frame on a hard cut inside the vision, shorter and not full white)
+    if (st.flashT != null) {
+      const hard = typeof st.flashLen === 'number', full = hard ? 0.03 : 0.05, fade = hard ? st.flashLen : 0.3;
+      st.flashT += dt; white.style.opacity = String((hard ? 0.85 : 1) * (st.flashT < full ? 1 : Math.max(0, 1 - (st.flashT - full) / fade)));
+      if (st.flashT > full + fade) st.flashT = null;
+    }
     if (st.cardOn) {
       if (!card.tick(dt)) {
         // the frame the card goes must already be the next picture: the white for the player, else the next shot's camera
@@ -875,11 +883,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
       if (st.whiteT > 0.9) { st.whiteT = null; st.timeScale = 1; enter('title'); }
       return;
     }
-    if (st.slowing) {   // slow into a stranger's death; the card cuts in a few frames before the contact
+    if (st.slowing) {   // into a stranger's death: real speed, then all but stopped; the card cuts in an instant before the contact
       st.slowReal += dt;
       const from = st.slowFrom ?? 1;
-      st.timeScale = reduced.matches ? 1 : from + (SLOW - from) * ease(clamp01(st.slowReal / RAMP));
-      if (reduced.matches || st.slowReal > RAMP + HOLD) {
+      st.timeScale = reduced.matches ? 1 : st.slowReal < FREEZE_AT ? from : from + (FROZEN - from) * clamp01((st.slowReal - FREEZE_AT) / FREEZE_SNAP);
+      if (reduced.matches || st.slowReal > FREEZE_AT + FREEZE_SNAP + FREEZE_HOLD) {
         const s = st.slowing; st.slowing = null; st.slowReal = 0; kill(s.a, s.hit, st.t, true);
         st.cardOn = true; st.timeScale = 0;
         card.show({ portrait: portrait(s.a), name: '', len: 'film', reduced: reduced.matches, seed: st.shot * 17 + 3 });
@@ -1007,13 +1015,26 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     const shot = SHOTS[st.shot];
     if (st.t >= shot.to && !shot.cardFor && (!shot.slow || st.dead[shot.slow.a.id] || st.t > shot.to + 1.5)) {
       st.shot = Math.min(SHOTS.length - 1, st.shot + 1);
-      if (SHOTS[st.shot].flash && !reduced.matches) st.flashT = 0;
+      if (SHOTS[st.shot].flash && !reduced.matches) { st.flashT = 0; st.flashLen = SHOTS[st.shot].flash; }
     }
   }
+  // A shot's camera. In the freeze before a stranger's death the camera stays where the shot put it and the lens goes in
+  // on their face: it turns to their eyes and zooms until head and shoulders fill the frame (rules 3 and 10). A shot
+  // may also give roll, in degrees: the frame knocked over on a burst.
+  const freezeEye = new THREE.Vector3(), freezeLook = new THREE.Vector3(), freezeAt = new THREE.Vector3();
   function aim() {
     const c = SHOTS[st.shot].cam(st.t);
-    play.cinema = { pos: c.pos, look: c.look };
-    if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
+    let look = c.look, fv = c.fov;
+    if (st.slowing && !reduced.matches) {
+      const k = ease(clamp01((st.slowReal - FREEZE_AT) / (FREEZE_SNAP + FREEZE_HOLD)));
+      freezeEye.copy(eyePoint(st.slowing.a.root, st.slowing.a.id));
+      look = freezeLook.fromArray(c.look).lerp(freezeEye, k).toArray();
+      const tight = THREE.MathUtils.radToDeg(2 * Math.atan(0.4 / Math.max(0.5, freezeEye.distanceTo(freezeAt.fromArray(c.pos)))));   // 80 cm of them, top to bottom
+      fv = c.fov + (Math.min(c.fov, tight) - c.fov) * k;
+    }
+    play.cinema = { pos: c.pos, look };
+    if (camera.fov !== fv) { camera.fov = fv; camera.updateProjectionMatrix(); }
+    st.roll = c.roll || 0;
   }
   function skip() { if (st.phase !== 'premo') return; card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.flashT = null; st.wake = null; if (post && post.warp) post.warp.off(); st.timeScale = 1; white.style.opacity = '0'; enter('title'); }
   // The way out of the vision: it was the lead's. The last frame of it is pulled straight back into their eyes with a
@@ -1103,6 +1124,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
       const a = reduced.matches ? 0 : shake(st.t);
       if (a > 0) { camera.position.x += Math.sin(time * 71) * a; camera.position.y += Math.cos(time * 83) * a * 0.7; camera.rotation.z += Math.sin(time * 47) * a * 0.15; }
     }
+    if (st.phase === 'premo' && st.roll && st.wake == null && !reduced.matches) camera.rotateZ(THREE.MathUtils.degToRad(st.roll));   // a burst's knocked frame (aim)
     if (st.phase === 'won' || st.phase === 'done') {   // from the doorway, the span goes
       play.cinema = { pos: [doorX + 0.9, 1.62, 0.55], look: [-1.5, 0.6 - 0.3 * span01(st.t, T.bearing, T.end), 0] };
       if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
