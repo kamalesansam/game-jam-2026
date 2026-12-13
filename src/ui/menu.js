@@ -336,12 +336,12 @@ function askNameOnce() {
   if (goLevel || player.name || new URLSearchParams(location.search).has('noname')) return;
   try { if (localStorage.getItem('bat.asked')) return; } catch { return; }
   const ask = () => {
-    if (root.hidden || state.tab !== 'home') return;
+    if (root.hidden || state.tab !== 'home') { dispatchEvent(new CustomEvent('bat:name-done')); return; }
     try { localStorage.setItem('bat.asked', '1'); } catch { /* this visit only */ }
     // a blank page of its own (owner, 13 Dec): the question, the box, Continue and Play as guest, nothing else; then the lobby
     const input = el('input', { type: 'text', id: 'first-name', maxlength: String(player.NAME_MAX), autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Your name' });
     const msg = el('p', { class: 'fn-msg', 'aria-live': 'polite' });
-    const done = () => { page.hidden = true; page.replaceChildren(); drawHud(); home(); };
+    const done = () => { page.hidden = true; page.replaceChildren(); drawHud(); home(); dispatchEvent(new CustomEvent('bat:name-done')); };   // the judges' note comes now (about-note.js)
     const go = (e) => { e?.preventDefault(); const n = cleanName(input.value); if (!n) { msg.textContent = 'Type a name, or play as a guest.'; input.focus(); return; } player.enter(n); done(); };
     const page = el('div', { id: 'first-name-page', role: 'dialog', 'aria-label': 'Your name' },
       el('form', { on: { submit: go }, novalidate: true },
@@ -349,8 +349,9 @@ function askNameOnce() {
         el('div', { class: 'fn-btns' }, el('button', { type: 'submit', class: 'fn-go', text: 'Continue' }), el('button', { type: 'button', class: 'fn-guest', text: 'Play as guest', on: { click: done } }))));
     document.body.append(page); input.focus();
   };
+  // straight after the opening, before the judges' note (which waits for 'bat:name-done'); a note already up goes first
   if (window.__aboutNote === 'up') addEventListener('bat:about-note-done', () => setTimeout(ask, 150), { once: true });
-  else setTimeout(() => { if (window.__aboutNote === 'up') addEventListener('bat:about-note-done', () => setTimeout(ask, 150), { once: true }); else ask(); }, 900);
+  else ask();
 }
 function nameScreen({ next = modePick, back = home, path = [['Home', home], ['New game', newGame]], renaming = false, note = '', first = false } = {}) {
   const had = player.name;

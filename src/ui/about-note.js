@@ -44,6 +44,18 @@ const make = (tag, cls, text) => { const e = document.createElement(tag); if (cl
 
 // showAbout({ delay, again }) puts the note up once the loading screen has gone and `delay` ms have passed, and
 // resolves when it is closed (false at once if it was already shown this visit, unless `again`).
+// The first visit asks for a nickname first (src/ui/menu.js askNameOnce); the note waits until it is answered
+// (owner, 13 Dec: "after the name entry, only then the note will come"). If no name page turns up, it does not wait.
+function nameFirst() {
+  let due = false;
+  try { due = !localStorage.getItem('bat.asked') && !localStorage.getItem('bat.player') && !new URLSearchParams(location.search).has('noname'); } catch { due = false; }
+  if (!due) return Promise.resolve();
+  return new Promise((resolve) => {
+    addEventListener('bat:name-done', () => resolve(), { once: true });
+    setTimeout(() => { if (!document.getElementById('first-name-page')) resolve(); }, 4000);
+  });
+}
+
 export function showAbout({ delay = 0, again = false } = {}) {
   if (up) return up;
   if (new URLSearchParams(location.search).has('noabout')) return Promise.resolve(false);
@@ -114,5 +126,5 @@ const home = [...q.keys()].every((k) => k.startsWith('intro'));
 if (home && !q.has('noabout') && aboutDue()) {
   // a beat in the lobby after the opening has played out, at once when there was none
   const played = /^play/.test(document.documentElement.dataset.intro || '');
-  onScreen.then(() => showAbout({ delay: played ? 900 : 0 })).catch((e) => console.error('[about note]', e));
+  onScreen.then(nameFirst).then(() => showAbout({ delay: played ? 900 : 0 })).catch((e) => console.error('[about note]', e));
 }
