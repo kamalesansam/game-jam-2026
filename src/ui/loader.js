@@ -31,6 +31,9 @@ const TEXT = {
 let release;
 const ready = new Promise((resolve) => { release = resolve; });
 let menuAsked = () => {};
+// resolves when this screen has gone and the home screen is what is seen (the lobby standing, the opening over)
+let onScreenNow;
+export const onScreen = new Promise((resolve) => { onScreenNow = resolve; });
 // view: a function the menu passes, returning a promise for its first view (the live lobby, with the lead standing in it).
 // The loading screen stays over the menu until then, so the lobby is never seen arriving in pieces.
 export function boot({ view = null } = {}) { menuAsked(view); return ready; }
@@ -38,9 +41,18 @@ export function boot({ view = null } = {}) { menuAsked(view); return ready; }
 const saved = (key, fallback) => { try { const v = localStorage.getItem('bat.' + key); return v == null ? fallback : JSON.parse(v); } catch { return fallback; } };
 const sentence = (s) => (/[.!?]$/.test(s) ? s : `${s}.`);
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+// The opening (src/intro) is the loading screen on a first visit: it plays over this one from the first paint, and this
+// one is only seen if something is still loading when it ends. Resolves when it is over (at once if it is not playing).
+const introPlaying = () => /^play/.test(document.documentElement.dataset.intro || '');
+const introOver = () => new Promise((resolve) => {
+  if (!introPlaying()) { resolve(); return; }
+  const seen = new MutationObserver(() => { if (!introPlaying()) { seen.disconnect(); resolve(); } });
+  seen.observe(document.documentElement, { attributes: true, attributeFilter: ['data-intro'] });
+  setTimeout(() => { seen.disconnect(); resolve(); }, 60000);   // its script never came: the page is not held for it
+});
 
 const root = document.getElementById('boot');
-if (!root || new URLSearchParams(location.search).has('noboot')) { root?.remove(); release(); } else start();
+if (!root || new URLSearchParams(location.search).has('noboot')) { root?.remove(); release(); introOver().then(() => onScreenNow()); } else start();
 
 function start() {
   const $ = (sel) => root.querySelector(sel);
@@ -202,6 +214,7 @@ function start() {
   const onRejection = (e) => { if (e.reason?.name !== 'AbortError') fail(); };
   // while this screen is up, keys do not reach the menu or the game behind it. The one button keeps Enter and Space.
   function onKey(e) {
+    if (introPlaying()) return;   // the opening is over this screen: Escape and its Skip button are its own
     e.stopImmediatePropagation();
     if (e.key !== 'Tab' && e.key !== 'Enter' && e.key !== ' ') return;
     if (e.target === actEl && e.key !== 'Tab') return;
@@ -221,33 +234,36 @@ function start() {
     phase = 'opening';
     stopWatching();
     release();   // boot().then(show): the menu draws itself underneath
+    let quick = false;
     try {
       await wait(0);
+      // the live lobby draws its first frame only once the opening is over (it would stall the flight): until then the
+      // menu waits under the opening, and the lobby's own clock starts after it
+      const played = introPlaying();
+      await introOver();
+      const after = performance.now();
       const coming = menuPictures();
       const lobby = menu.view ? Promise.race([Promise.resolve().then(menu.view).catch(() => {}), wait(LOBBY_MS)]) : null;
       if (coming.length || lobby) { draw(); await Promise.all([Promise.race([Promise.all(coming), wait(GRACE_MS)]), lobby]); }
+      // the opening ended on a lobby that was ready (or a moment from it): straight to the lobby, this screen never seen
+      quick = played && performance.now() - after < 1200;
     } finally {
       draw(true); say(TEXT.ready);   // 100%, the whole mark lit
-      setTimeout(leave, reduced() ? 0 : FADE_MS);   // the last bar fills, then the screen goes
+      if (quick) { leave(true); } else setTimeout(leave, reduced() ? 0 : FADE_MS);   // the last bar fills, then the screen goes
     }
   }
   function openMenu() {   // the button after 45 seconds: the menu, while the kitchen carries on arriving behind it
     phase = 'opening';
     stopWatching();
-    delete document.documentElement.dataset.introDue;   // asked for the menu while things still arrive: no opening over it
     release();
     leave();
   }
-  function leave() {
+  function leave(now = false) {
     if (phase === 'leaving' || phase === 'gone') return;
     phase = 'leaving';
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('keyup', onKey, true);
-    // The opening (src/intro) is due on this visit: its sheet goes up over this screen now, with the menu ready under both.
-    // It waits for the loading to finish because the game's own work stalls every frame while it arrives.
-    const html = document.documentElement;
-    if ('introDue' in html.dataset) { delete html.dataset.introDue; html.dataset.intro = 'play'; window.dispatchEvent(new Event('bat:intro')); }
-    if (reduced()) { gone(); return; }
+    if (now === true || reduced()) { gone(); return; }
     root.classList.add('leaving');
     root.addEventListener('transitionend', (e) => { if (e.target === root) gone(); });
     setTimeout(gone, FADE_MS + 250);   // a hidden tab may never report the end of the fade
@@ -256,6 +272,7 @@ function start() {
     if (phase === 'gone') return;
     phase = 'gone'; held.length = 0;
     root.remove();
+    introOver().then(() => onScreenNow());
   }
 
   root.dataset.live = '';   // the script in index.html stands down

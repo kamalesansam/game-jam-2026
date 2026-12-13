@@ -38,8 +38,10 @@
     </script>
     <script>
       // The opening (src/intro). Decided here: it is due once a visit, on the plain home address only, never with
-      // reduced motion or data saver. ?intro=1 plays it again, ?intro=0 keeps it away. It plays when the loading
-      // screen has finished (src/ui/loader.js puts its sheet up as it leaves), so nothing loads while it flies.
+      // reduced motion or data saver. ?intro=1 plays it again, ?intro=0 keeps it away. It is the loading screen: it plays
+      // at once, its red sheet up from the first paint, while the lobby loads behind it. If the lobby is still coming when
+      // it ends, the loading screen under it shows what is left (src/ui/loader.js).
+      // __introPictures: the lobby's files wait for the opening's pictures (2.9 MB), or 8 seconds, so the flight has them.
       (function (root) {
         try {
           var q = new URLSearchParams(location.search), ask = q.get('intro');
@@ -55,7 +57,11 @@
             seen = /\bintro:seen\b/.test(window.name);
             if (!seen) window.name += ' intro:seen';
           }
-          if (ask === '1' || !seen) root.setAttribute('data-intro-due', '');
+          if (ask === '1' || !seen) {
+            root.setAttribute('data-intro', 'play');
+            var pics; window.__introPictures = new Promise(function (r) { pics = r; });
+            window.__introPicturesIn = pics; setTimeout(pics, 8000);
+          }
         } catch (e) { /* no intro: the page is there */ }
       })(document.documentElement);
     </script>
@@ -147,10 +153,12 @@
     </div>
     <p id="small" hidden>By a Thread needs a keyboard and a mouse. Open it on a laptop.</p>
     <!-- The game arrives on its own, so the loading screen and the menu are up before it. If it cannot start, the loading screen says so. -->
-    <script type="module">import('/src/main.js');</script>
-    <script type="module" src="/src/ui/loader.js"></script>
-    <script type="module" src="/src/ui/menu.js"></script>
-    <!-- The opening: its plan. The engine and its pictures are fetched only when the gate above said it is due. -->
-    <script type="module" src="/src/intro/start.js"></script>
+    <!-- Each part comes down on its own, so the small ones never wait for the big ones. The opening first: its plan and
+         engine are small, and it plays the moment they arrive (only when the gate above said it is due). Then the loading
+         screen's script, and with it the menu (and the lobby, three.js and all) and the game. -->
+    <script type="module">
+      import('/src/intro/start.js');
+      import('/src/ui/loader.js').then(() => { import('/src/main.js'); import('/src/ui/menu.js'); });
+    </script>
   </body>
 </html>
