@@ -2,13 +2,14 @@
 // multiplayer"). It rides the room's own channel (src/net/room.js, message type 'chat'), so it needs nothing new on
 // Supabase. Every co-op page gets it: src/net/room.js mounts it when a room opens on a level page.
 //
-// Y opens the box (Enter in the box sends, Esc or an empty Enter closes it). While it is open the game hears none of
-// the keys typed into it. New lines show for a few seconds and fade; the last lines of this room are kept for the tab
+// "/" opens the box (owner, 13 Dec); Enter in the box sends, the close button (or Esc) closes it. While it is open the
+// mouse is let go so the close button can be clicked, without the pause that letting go of it brings otherwise
+// (src/engine/input.js reads window.__chatOpen), and the game hears none of the keys typed into it. New lines show for a few seconds and fade; the last lines of this room are kept for the tab
 // (sessionStorage), so the talk carries from the skywalk to the lift to the next floor.
 import { player, partnerName, cleanName } from './player.js';
 
 const KEEP = 30, SHOW = 6, FADE_AFTER = 9000, MAX = 140;
-const OPEN_KEY = 'KeyY';
+const OPEN_KEY = 'Slash';
 const clean = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX);
 
 let mounted = null;
@@ -26,11 +27,11 @@ export function mountChat(room) {
   const box = document.createElement('div');
   box.id = 'coop-chat';
   box.setAttribute('aria-live', 'polite');
-  box.innerHTML = '<ol class="cc-log"></ol><form class="cc-form" autocomplete="off"><input class="cc-in" type="text" maxlength="' + MAX + '" spellcheck="false" aria-label="Message to your partner" placeholder="Say something to your partner"><span class="cc-hint"><kbd class="play-kbd">Enter</kbd> send <kbd class="play-kbd">Esc</kbd> close</span></form><div class="cc-tip"><kbd class="play-kbd">Y</kbd> Chat</div>';
+  box.innerHTML = '<ol class="cc-log"></ol><form class="cc-form" autocomplete="off"><input class="cc-in" type="text" maxlength="' + MAX + '" spellcheck="false" aria-label="Message to your partner" placeholder="Say something to your partner"><span class="cc-hint"><kbd class="play-kbd">Enter</kbd> send</span><button class="cc-x" type="button" aria-label="Close chat" title="Close chat">×</button></form><div class="cc-tip"><kbd class="play-kbd">/</kbd> Chat</div>';
   document.body.append(box);
-  const log = box.querySelector('.cc-log'), form = box.querySelector('.cc-form'), input = box.querySelector('.cc-in');
+  const log = box.querySelector('.cc-log'), form = box.querySelector('.cc-form'), input = box.querySelector('.cc-in'), shut = box.querySelector('.cc-x');
 
-  let net = null, open = false;
+  let net = null, open = false, locked = null;
   const who = (from) => (from === 'me' ? (player.name || 'You') : (partnerName() || 'Partner'));
   function draw() {
     log.textContent = '';
@@ -56,11 +57,17 @@ export function mountChat(room) {
     if (open === on) return;
     open = on;
     box.classList.toggle('open', on);
+    window.__chatOpen = on;
     if (on) {
+      locked = document.pointerLockElement;   // the mouse is let go so the close button can be clicked
+      if (locked) document.exitPointerLock();
       input.value = '';
       input.focus({ preventScroll: true });
     } else {
       input.blur();
+      // back to the game as it was: the mouse is taken again (this runs inside the key press or click that closed the box)
+      if (locked && !document.pointerLockElement && locked.isConnected) { try { locked.requestPointerLock()?.catch?.(() => {}); } catch { /* the next click on the game takes it */ } }
+      locked = null;
     }
     draw();
   }
@@ -80,7 +87,9 @@ export function mountChat(room) {
     e.stopPropagation();
     if (e.key === 'Escape') { e.preventDefault(); show(false); }
   });
-  input.addEventListener('blur', () => { if (open) show(false); });
+  shut.addEventListener('mousedown', (e) => e.preventDefault());   // the box keeps its focus until the click lands
+  shut.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); show(false); });
+  input.addEventListener('blur', () => { if (open) setTimeout(() => { if (open && document.activeElement !== input) show(false); }, 0); });
   window.addEventListener('keydown', (e) => {
     if (e.code !== OPEN_KEY || e.repeat || e.metaKey || e.ctrlKey || e.altKey || open || !net) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;
@@ -126,6 +135,9 @@ const CSS = `
 #coop-chat .cc-in::placeholder { color: var(--play-dim, #bdb8b0); }
 #coop-chat .cc-hint { color: var(--play-dim, #bdb8b0); font-size: var(--play-t-xs, 12px); white-space: nowrap; }
 #coop-chat .cc-hint kbd { margin: 0 3px 0 6px; }
+#coop-chat .cc-x { flex: none; width: 26px; height: 26px; margin-left: 2px; padding: 0; display: grid; place-items: center; cursor: pointer;
+  background: none; border: 1px solid var(--play-line, rgba(236, 231, 221, 0.6)); color: inherit; font: 400 22px/1 var(--font-ui); }
+#coop-chat .cc-x:hover, #coop-chat .cc-x:focus-visible { background: var(--accent, #d8392b); border-color: var(--accent, #d8392b); outline: 0; }
 #coop-chat .cc-tip { align-self: flex-end; display: flex; align-items: center; gap: 6px; color: var(--play-dim, #bdb8b0); font-size: var(--play-t-xs, 12px);
   text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.75; }
 #coop-chat.open .cc-tip { display: none; }
