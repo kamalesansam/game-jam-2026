@@ -76,6 +76,68 @@ function lit(mat) {
   mat.customProgramCacheKey = () => 'people_light';
 }
 
+// ---- a person who carries their own look (Tanu). Her model has her sheet's face and hair as a painting, and three
+// numbers a vertex in _look that say how to show it (tools/glb/lobby_tanu_look.py; the home lobby reads the same numbers
+// in src/ui/lobby3d.js): x how much of the painting the screen shows as it is painted, y how much of the room's light
+// the surface still takes (the bump map and the gloss go with it), z the brightest the painting may show. Cloth is
+// 0, 1, 1: lit by the room like everyone else. So her face is the sheet's face in every room and every film shot,
+// instead of whatever each room's lamps made of it.
+// The painting is put out as light that lands on the screen in its own colours through the film curve (three's ACES,
+// in the last pass) at exposure 1, as far as the room lights her: the light that reaches each point of her face (the
+// room's lamps, its sky and the people's fill, shadows and all, as a white card there would get it) against LOOK_ROOM,
+// rolled off so a lit room shows the painting as it is and a dark one dims it with everyone else. When the skywalk's
+// lamps die, she goes dark with them.
+const LOOK_ROOM = 1.2;   // light (luminance) that shows about three quarters of the painting: level 1's walkway gives her face about 2.5, the kitchen at night about 0.3
+const LOOK_FLAT = 0.75;  // how far her painted surface's normal is turned to face the camera, for the room's light on it
+const LOOK_FRAGMENT = `
+varying vec3 vLook;
+#define LOOK_FLAT ${LOOK_FLAT.toFixed(3)}
+// the light that puts the colour c on the screen: the film curve run backwards (its two matrices inverted, and its
+// fitted curve solved for what goes in)
+vec3 lookUnfilm( vec3 c ) {
+	const mat3 OUT_INV = mat3( vec3( 0.64304, 0.05927, 0.00596 ), vec3( 0.31119, 0.93144, 0.06393 ), vec3( 0.04578, 0.00929, 0.93012 ) );
+	const mat3 IN_INV = mat3( vec3( 1.76474, - 0.14703, - 0.03634 ), vec3( - 0.67578, 1.16025, - 0.16244 ), vec3( - 0.08896, - 0.01322, 1.19877 ) );
+	vec3 y = clamp( OUT_INV * c, 0.0, 0.85 );      // 0.85 keeps the brightest paint under the bloom's threshold
+	vec3 qa = 1.0 - 0.983729 * y, qb = 0.0245786 - 0.4329510 * y, qc = - 0.000090537 - 0.238081 * y;
+	vec3 v = ( - qb + sqrt( qb * qb - 4.0 * qa * qc ) ) / ( 2.0 * qa );
+	return max( IN_INV * v, 0.0 ) * 0.6;
+}`;
+function look(mat) {
+  if (!mat.isMeshStandardMaterial) return;
+  const light = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, renderer) => {
+    light(sh, renderer);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 _look;\nvarying vec3 vLook;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvLook = _look;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>${LOOK_FRAGMENT}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+	float lookCap = min( 1.0, vLook.z / max( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.0001 ) );
+	diffuseColor.rgb *= vLook.y * lookCap;`)
+      // and where she shows her painting, the surface is lit as if it mostly faced the camera: the room's light then says
+      // how bright the painting is, not where its shadows fall (the painting has its own), and no crease of the mesh can
+      // put a dark spot on her face
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tnormal = normalize( mix( nonPerturbedNormal, normal, vLook.y ) );\n\tnormal = normalize( mix( normal, normalize( vViewPosition ), LOOK_FLAT * min( 1.0, vLook.x * 50.0 ) ) );')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+	// seen from behind it is the inside of her hair, in its own shade (it shows past the neck)
+	// (the painting is read here, not set as the material's emissive map, so a copy of the material that goes without this
+	// patch, as the death card's portrait does, is the plain lit material and does not glow)
+	totalEmissiveRadiance = lookUnfilm( texture2D( map, vMapUv ).rgb * vLook.x * lookCap * ( gl_FrontFacing ? 1.0 : 0.3 ) ) * min( 1.0, vLook.x * 50.0 );`)
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.specularColor *= vLook.y;\n\tmaterial.specularF90 *= vLook.y;')
+      // as far as the room lights her: the light landing here is what the surface's own diffuse light says, over its colour
+      .replace('#include <aomap_fragment>', `{
+		const vec3 LOOK_LUM = vec3( 0.2126, 0.7152, 0.0722 );
+		float lookLight = dot( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, LOOK_LUM ) / max( dot( BRDF_Lambert( material.diffuseColor ), LOOK_LUM ), 1e-7 );
+		totalEmissiveRadiance *= tanh( clamp( lookLight / ${LOOK_ROOM.toFixed(3)}, 0.0, 8.0 ) );   // a room's sky light can come out below nothing at a grazing normal
+	}
+	#include <aomap_fragment>`)
+      // a material puts vertex colour on its base colour only: here it dims everything, the painting and the glints too
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\n\tgl_FragColor.rgb *= vColor.rgb;\n#endif');
+  };
+  mat.customProgramCacheKey = () => 'people_light_look';
+}
+
 export async function loadPerson(id, tint = null) {
   await cast();
   if (!list[id]) id = list.sam ? 'sam' : 'temp';
@@ -89,6 +151,7 @@ export async function loadPerson(id, tint = null) {
     m.material = m.material.clone();
     m.material.envMapIntensity = 0.5;
     lit(m.material);
+    if (m.geometry.attributes._look) look(m.material);
     if (tint) m.material.color.multiply(new THREE.Color(tint));
   });
   const clips = {};
