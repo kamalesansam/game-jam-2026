@@ -316,7 +316,9 @@ function sculpt(p, L, out, isEye, side = -1, inner = 0, real = false) {
 // sealed: { jaw: 0.22 } is the same, with that push let as far as given instead.
 export const FIX = {
   sam: { eyes: [-0.0685, -0.0272, 0.0075], abs: { eyeL: [0.038, 1.638, 0.066], eyeR: [-0.023, 1.638, 0.066], up: [0.008, 1.578, 0.088], low: [0.008, 1.568, 0.085], cL: [0.032, 1.576, 0.078], cR: [-0.016, 1.576, 0.078] }, seamY: 1.5762, sealed: { jaw: 0.22, lower: 0.2 } },
-  tanu: { eyes: [-0.0751, -0.0271, 0.011], abs: { eyeL: [0.042, 1.547, 0.06], eyeR: [-0.02, 1.547, 0.06], up: [0.007, 1.4875, 0.075], low: [0.007, 1.478, 0.073], cL: [0.028, 1.485, 0.066], cR: [-0.016, 1.485, 0.066] }, seamY: 1.4845, sealed: { jaw: 0.22, lower: 0.2 }, cave: 1, throat: 0.12, jawWide: [0.8, 1.15] },
+  // Tanu's mouth sits where tools/glb/tanu_face_shape.py brought it forward (her sheet's profile); hingeBack keeps the
+  // jaw's hinge where it was, under her ears
+  tanu: { eyes: [-0.0751, -0.0271, 0.011], abs: { eyeL: [0.042, 1.547, 0.06], eyeR: [-0.02, 1.547, 0.06], up: [0.007, 1.4875, 0.083], low: [0.007, 1.478, 0.081], cL: [0.028, 1.485, 0.073], cR: [-0.016, 1.485, 0.071] }, seamY: 1.4845, sealed: { jaw: 0.22, lower: 0.2 }, cave: 1, throat: 0.12, jawWide: [0.8, 1.15], hingeBack: 1.78 },
   // Grace, Joel and Claire are scans whose lips' line is not flat and whose face bones stand a centimetre off the
   // skin: the line and its two ends are measured off the front view (seamY in the middle, cL and cR the corners, on
   // the skin, bow its shape). Joel's and Claire's eyes sit well under their eye bones. teeth: how far their upper
