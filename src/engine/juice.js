@@ -90,14 +90,17 @@ const FEEL = {
 
 // Recordings (public/sfx, CREDITS.md "Game feel"). name: [level, file, built]: with a file, the recording goes under
 // that cue name; with a built name, that built sound stands in until the recording has loaded.
+// The levels were set by measuring the files against the game's own (13 Dec): takes of one thing are evened out
+// (some files are 6 dB quieter than their twins), a key press peaks about where a footstep does, a tick 5 dB under
+// that, the low hit sits at the level of the break it goes under, and the death's hit is 2 dB under the collapse.
 const REC = {
-  heartbeat: [0.9], impact: [0.8], impact2: [0.75], whoosh: [0.7], gasp: [0.6], cloth: [0.5], cloth2: [0.5], cloth3: [0.5], bump: [0.6],
-  ui_tick: [0.5], ui_tick2: [0.5], ui_tick3: [0.5], ui_press: [0.5], ui_press2: [0.5],
-  switch: [0.7], switch2: [0.7], pickup: [0.7], setdown: [0.7], door_slide: [0.6],
-  knock_metal1: [0.6], knock_metal2: [0.6], knock_wood1: [0.6], knock_wood2: [0.6], knock_glass1: [0.5], knock_glass2: [0.5], knock_glass3: [0.5],
-  knock_ceramic1: [0.5], knock_ceramic2: [0.5], knock_ceramic3: [0.5],
-  freeze: [0.85, 'impact', 'freeze'], drop: [0.5, 'drop', 'drop'], cut: [0.7, 'cut', 'cut'], early: [0.7, 'early', 'early'], locked: [0.7, 'early', 'locked'],
-  rewind: [0.6, 'rewind', 'rewind'], toaster: [0.7, 'toaster', 'toaster'], surge: [0.45, 'surge', 'surge'], send: [0.3, 'ui_tick2', 'send'], saved: [0.5, 'whoosh', 'saved'],
+  heartbeat: [0.9], impact: [0.62], impact2: [1.0], whoosh: [0.7], gasp: [0.6], cloth: [0.45], cloth2: [0.7], cloth3: [0.6], bump: [0.6],
+  ui_tick: [0.65], ui_tick2: [1.0], ui_tick3: [1.4], ui_press: [1.0], ui_press2: [1.8],
+  switch: [1.4], switch2: [0.6], pickup: [0.7], setdown: [0.7], door_slide: [0.6],
+  knock_metal1: [0.6], knock_metal2: [0.6], knock_wood1: [0.55], knock_wood2: [0.7], knock_glass1: [0.6], knock_glass2: [0.42], knock_glass3: [0.5],
+  knock_ceramic1: [0.6], knock_ceramic2: [0.42], knock_ceramic3: [0.4],
+  freeze: [0.7, 'impact', 'freeze'], drop: [0.5, 'drop', 'drop'], cut: [0.7, 'cut', 'cut'], early: [0.7, 'early', 'early'], locked: [0.7, 'early', 'locked'],
+  rewind: [0.6, 'rewind', 'rewind'], toaster: [0.7, 'toaster', 'toaster'], surge: [0.45, 'surge', 'surge'], send: [0.65, 'ui_tick2', 'send'], saved: [0.5, 'whoosh', 'saved'],
 };
 // what a loose thing sounds like when it is knocked, by what it is made of (src/engine/loose.js names the material)
 const KNOCK = { metal: ['knock_metal1', 'knock_metal2'], wood: ['knock_wood1', 'knock_wood2'], glass: ['knock_glass1', 'knock_glass2', 'knock_glass3'], ceramic: ['knock_ceramic1', 'knock_ceramic2', 'knock_ceramic3'] };
@@ -186,7 +189,7 @@ function move(dt) {
     // pulled up short: from a jog to nothing in a stride
     if (S.lastSpeed > a.speed * 1.25 && sp < S.lastSpeed - 9 * dt && want < 0.4 && S.t - S.stopAt > 0.6) { S.stopAt = S.t; juice.kick(0, -0.004, -0.014, 0.5); vary(CLOTH, { gain: 0.35, spread: 0.15 }); }
     // walked into something: the body stops, the camera takes it
-    if (want > 1.1 && sp < want * 0.35 && S.lastSpeed > 1.0 && S.t - S.bumpAt > 0.7) { S.bumpAt = S.t; juice.kick(jit(0.004), -0.003, 0.012, 0.6); juice.shake(0.12); vary(['bump'], { gain: 0.35 + 0.2 * clamp(S.lastSpeed / 3) }); }
+    if (want > 1.1 && sp < want * 0.35 && S.lastSpeed > 1.0 && S.t - S.bumpAt > 0.7) { S.bumpAt = S.t; juice.kick(jit(0.004), -0.003, 0.012, 0.6); juice.shake(0.12); vary(['bump'], { gain: 0.14 + 0.1 * clamp(S.lastSpeed / 3) }); }
   }
   S.lastSpeed = sp;
   // near a thing you can use, the lens leans in a little toward it
@@ -365,7 +368,7 @@ function update(dt) {
     S.beatT -= dt;
     if (S.beatT <= 0) {
       S.beatT = 1.05 - 0.6 * S.danger;   // 57 a minute, up to 133
-      S.beat = 1; sound.shot('heartbeat', { gain: 0.3 + 0.7 * S.danger, rate: 0.95 + 0.1 * S.danger });
+      S.beat = 1; sound.shot('heartbeat', { gain: 0.28 + 0.55 * S.danger, rate: 0.95 + 0.1 * S.danger });
       if (!still()) { S.fovV -= 3.2 * S.danger; if (S.danger > 0.5) again(document.getElementById('m-clock'), 'j-tick'); }
     }
   } else S.beatT = Math.min(S.beatT, 0.25);

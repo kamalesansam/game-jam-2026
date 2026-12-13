@@ -5,7 +5,11 @@
 // this has a tiny one of its own: five files, 16 KB in all, fetched and decoded once the page is idle, and played from
 // the first click or key on (a browser plays nothing before one). It only listens to the page: src/ui/menu.js is left alone.
 const TAKES = { tick: ['ui_tick', 'ui_tick2', 'ui_tick3'], press: ['ui_press', 'ui_press2'] };
-const GAIN = { tick: 0.2, press: 0.4 };
+// Levels measured against the menu's music (it plays near -25 dB): a tick peaks around -17 dB and a press around
+// -11 dB at the default volume, so both are heard over it and neither is loud. TRIM evens the takes out (the files
+// are not equally loud).
+const GAIN = { tick: 0.65, press: 1.3 };
+const TRIM = { ui_tick: 1, ui_tick2: 1.55, ui_tick3: 2.15, ui_press: 1, ui_press2: 1.8 };
 const PICK = 'button:not([disabled]), a[href], input, select, [role="button"], [role="option"], [role="tab"]';
 const raw = {}, bufs = {}, lastTake = {};
 const AC = window.AudioContext || window.webkitAudioContext, OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -64,7 +68,7 @@ function play(kind, k = 1) {
   if (ready.length > 1 && name === lastTake[kind]) name = ready[(ready.indexOf(name) + 1) % ready.length];
   lastTake[kind] = name;
   const src = ctx.createBufferSource(), g = ctx.createGain();
-  src.buffer = bufs[name]; src.playbackRate.value = 0.94 + Math.random() * 0.12; g.gain.value = GAIN[kind] * k;
+  src.buffer = bufs[name]; src.playbackRate.value = 0.94 + Math.random() * 0.12; g.gain.value = GAIN[kind] * TRIM[name] * k;
   src.connect(g).connect(out); src.start();
 }
 
