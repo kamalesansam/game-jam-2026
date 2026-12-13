@@ -543,9 +543,11 @@ function keepCameraIn(f) {
   const x = RW / 2 - 0.25, z = RD / 2 - 0.25, y0 = 0.3, y1 = RH - 0.25, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   pivotIn.set(cl(p.x, -x, x), cl(p.y, y0, y1), cl(p.z, -z, z));
   let k = 1;
-  const lim = (a, b, lo, hi) => { if (b > hi) k = Math.min(k, (hi - a) / (b - a)); else if (b < lo) k = Math.min(k, (lo - a) / (b - a)); };
+  // an axis the lead is pressed against is clamped on its own (see src/floor-main.js), so the camera is not drawn into their head
+  const lim = (a, b, lo, hi) => { if (b > hi && a < hi) k = Math.min(k, (hi - a) / (b - a)); else if (b < lo && a > lo) k = Math.min(k, (lo - a) / (b - a)); };
   lim(pivotIn.x, c.x, -x, x); lim(pivotIn.y, c.y, y0, y1); lim(pivotIn.z, c.z, -z, z);
   c.set(pivotIn.x + (c.x - pivotIn.x) * k, pivotIn.y + (c.y - pivotIn.y) * k, pivotIn.z + (c.z - pivotIn.z) * k);
+  c.set(cl(c.x, -x, x), cl(c.y, y0, y1), cl(c.z, -z, z));
 }
 function stepLobby(dt) {
   const f = lobby, A = f.play.player, B = f.partner;
