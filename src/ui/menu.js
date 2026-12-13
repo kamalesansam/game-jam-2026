@@ -367,7 +367,7 @@ function nameScreen({ next = modePick, back = home, path = [['Home', home], ['Ne
   const rows = [goRow];
   if (!renaming && !had) rows.push(row('Play as guest', () => next(), { sub: 'No name needed. Your progress stays on this laptop' }));
   if (!renaming && had) rows.push(row(`Not ${had}`, () => { player.forget(true); drawHud(); nameScreen({ next, back, path, note: 'A new player. The night starts from the beginning.' }); }, { sub: 'Somebody else is playing: start them fresh' }));
-  if (!renaming) rows.push(row('I have a save code', () => codeScreen({ back: () => nameScreen({ next, back, path }), path: [...path, ['Save code', () => {}]] }), { sub: 'Carry on a game from another laptop' }));
+  // (a save from another laptop is loaded under Settings, Player: the name prompt keeps to the name)
   input.addEventListener('input', draw);
   screen('name', [el('div', { class: 'cols' },
     listCol(path, renaming ? 'Your name' : 'Who is playing', rows),
