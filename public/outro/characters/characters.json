@@ -1,0 +1,82 @@
+{
+  "temp": {
+    "file": "temp.glb",
+    "height": 1.81,
+    "clips": "temp.glb",
+    "note": "Stand-in until Sam picks the leads. Rocketbox Male_Adult_17 (MIT). Clips inside the GLB: idle, walk, jog, reach."
+  },
+  "sam": {
+    "file": "sam.glb",
+    "height": 1.77,
+    "clips": "sam.glb",
+    "note": "HAIRLINE Sam (the team's own model from the character sheets: MakeHuman CC0 head and skin, curly hair, hoodie, headphones) on the stand-in skeleton. Built by tools/avatar/hairline_leads.mjs: chin tuft painted out, face sharpened, detail normal maps, soft hair. Clips inside the GLB (12 Dec night): idle = m_idle_neutral_01, walk = m_walk_fast_01, jog = m_run_neutral from the Rocketbox library, each with the capture's own hip motion (exported on Male_Adult_17 by tools/blender/export_character.py, carried onto this model by tools/avatar/lead_clips.mjs), plus reach and jump, keyed by hand in the same export. The true stride of the walk and jog is stored in the file (scene extras `stride`; the game reads it as userData.stride). The pictures of his hands that were baked onto the hips of his trousers were painted out by tools/avatar/sam_hip_hands.mjs.",
+    "natural": true
+  },
+  "tanu": {
+    "file": "tanu.glb",
+    "height": 1.73,
+    "clips": "tanu.glb",
+    "note": "Tanu (12 Dec night): Microsoft Rocketbox Female_Adult_08 (MIT). Textures at 1024 (tools/avatar/shrink_textures.mjs), hair alpha-tested (tools/avatar/rocketbox_hair_mask.mjs). Red hair highlights painted on her hair textures by tools/avatar/tanu_baddie.mjs (baddie.py); her face and skin are the model's own (the make-up pass was removed). Clips inside the GLB: idle = f_idle_neutral_01, walk = f_walk_fast_01, jog = f_run_neutral from the same library, each with the capture's own hip motion (exported by tools/blender/export_character.py with WALK_CLIP=f_walk_fast_01 JOG_CLIP=f_run_neutral, carried onto this file by tools/avatar/lead_clips.mjs), plus reach and jump, keyed by hand in the same export. The true stride of the walk and jog is stored in the file (scene extras `stride`; the game reads it as userData.stride). She walks at 1.55 m/s and runs at the 3.2 m/s cap, like Sam.",
+    "natural": true
+  },
+  "grace": {
+    "file": "grace.glb",
+    "height": 1.65,
+    "clips": "grace.glb",
+    "note": "Claudia Rigged 002. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach."
+  },
+  "joel": {
+    "file": "joel.glb",
+    "height": 1.8,
+    "clips": "joel.glb",
+    "note": "Nathan Animated 003. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach."
+  },
+  "frank": {
+    "file": "frank.glb",
+    "height": 1.83,
+    "clips": "frank.glb",
+    "note": "Microsoft Rocketbox Security_Male_01 (MIT), on the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach."
+  },
+  "claire": {
+    "file": "claire.glb",
+    "height": 1.68,
+    "clips": "claire.glb",
+    "note": "Carla Rigged 001. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach."
+  },
+  "stranger_technician": {
+    "file": "stranger_technician.glb",
+    "height": 1.8,
+    "clips": "stranger_technician.glb",
+    "note": "Night maintenance technician. Construction_Male_08. Microsoft Rocketbox (MIT) on the stand-in skeleton. Clips: idle, walk, jog, reach, react."
+  },
+  "stranger_courier": {
+    "file": "stranger_courier.glb",
+    "height": 1.8,
+    "clips": "stranger_courier.glb",
+    "note": "Food courier. Delivery_Male_01. Microsoft Rocketbox (MIT) on the stand-in skeleton. Clips: idle, walk, jog, reach, react."
+  },
+  "stranger_cleaner": {
+    "file": "stranger_cleaner.glb",
+    "height": 1.68,
+    "clips": "stranger_cleaner.glb",
+    "note": "Night cleaner (pairs with public/props/cleaning_trolley.glb). Female_Adult_14. Microsoft Rocketbox (MIT) on the stand-in skeleton. Clips: idle, walk, jog, reach, react."
+  },
+  "stranger_office": {
+    "file": "stranger_office.glb",
+    "height": 1.7,
+    "clips": "stranger_office.glb",
+    "note": "Office worker. Business_Female_01. Microsoft Rocketbox (MIT) on the stand-in skeleton. Clips: idle, walk, jog, reach, react, phone (hand at the ear)."
+  },
+  "crowd_man": {
+    "file": "crowd_man.glb",
+    "height": 1.8,
+    "clips": "crowd_man.glb",
+    "note": "Background figure, no card. Business_Male_05. Microsoft Rocketbox (MIT). Clips: idle, walk, jog, reach."
+  },
+  "crowd_woman": {
+    "file": "crowd_woman.glb",
+    "height": 1.68,
+    "clips": "crowd_woman.glb",
+    "note": "Background figure, no card. Female_Adult_09. Microsoft Rocketbox (MIT). Clips: idle, walk, jog, reach."
+  }
+}
