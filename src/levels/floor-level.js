@@ -317,7 +317,8 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     const seer = coop && !coop.host ? partner : player, other = seer === player ? partner : player;
     // cut the way the owner's reference is cut (src/cinema/hint-film.js): what was seen before comes back in bursts, the
     // camera whips onto the new thing, the lens pushes in as time all but stops, and the way out is through the seer's eyes
-    const shots = hintFilm(shot, { n: i, calm: reduced(), earlier: hints.slice(0, i), stage, out: { lead: seer, others: [other, duo ? null : who], enter: real } });
+    const [RW, RH, RD] = room.data.size, boxes = cfg.cameraBoxes || [{ lo: [-(RW / 2 - 0.3), 0.3, -(RD / 2 - 0.3)], hi: [RW / 2 - 0.3, RH - 0.3, RD / 2 - 0.3] }];   // as src/floor-main.js keeps its camera in
+    const shots = hintFilm(shot, { n: i, calm: reduced(), earlier: hints.slice(0, i), stage, out: { lead: seer, others: [other, duo ? null : who], enter: real, boxes } });
     await film(shots, { pose: (t) => poseAt(t, NONE(), true) });
     shots.after();
     real();

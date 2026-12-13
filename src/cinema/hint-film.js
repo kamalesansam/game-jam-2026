@@ -25,7 +25,8 @@ const WHIP = 0.3;     // seconds: the whip onto the new thing
 const BURST = 0.28;   // seconds: one look back at an earlier thing
 const OUT = 1.1;      // seconds: the way out through the lead's eyes
 const PUSH = 1.3;     // the hold ends on a lens this much longer than it began
-const FAR = 1.5;      // metres from the lead's eyes where the way out ends, when there is room: head and shoulders
+const FAR = 1.5;      // metres from the lead's eyes where the way out ends, when there is room
+const FACE = 0.45;    // metres of them, top to bottom, in the last frame of the way out: a close up, whatever the room
 // how each whip comes in, taken in turn: radians to the side, radians up, and degrees of roll that level out as it lands
 const WAYS = [[0.5, 0.09, 8], [-0.46, -0.07, -7], [0.4, -0.1, -6], [-0.52, 0.08, 7]];
 
@@ -74,26 +75,35 @@ export function hintFilm(hint, { n = 0, earlier = [], stage = () => {}, out = nu
 // lead: the actor whose vision it was. others: actors the camera must not end up inside. enter(): called as the shot
 // starts, to put the real world back in the picture. lamp: a point light already in the lead's scene, dark; it is lit
 // for the shot from just over the lens, so a face in a dim place can be seen (a light added on the spot would make every
-// shader in the scene compile again, in the middle of the cut). lampK: how bright.
-export function wayOut({ lead, others = [], enter = null, calm = false, dur = OUT, lamp = null, lampK = 0.8 }) {
+// shader in the scene compile again, in the middle of the cut). lampK: how bright. boxes: where a camera may be in the
+// lead's room ([{ lo, hi, past? }], as src/floor-main.js keeps its follow camera in): the walls the physics may not have
+// (a lift car's physics has none on its door side, for one).
+export function wayOut({ lead, others = [], enter = null, calm = false, dur = OUT, lamp = null, lampK = 0.8, boxes = null }) {
   const from = { pos: [0, 0, 0], look: [0, 0, 0] }, to = { pos: [0, 0, 0], look: [0, 0, 0] };
+  let shot = null;
   let turned = null, shown = true;
   const eye = () => eyePoint(lead.root, lead.id);
   const start = () => {
     if (enter) enter();
     shown = lead.root.visible; lead.root.visible = true;
     // straight ahead of them if there is room to look back at their face, else the nearest clear way round
-    const clear = clearWay(lead, eye(), others);
-    if (clear.turn) { turned = lead.facing; lead.facing += clear.turn; lead.root.rotation.y = lead.facing; }
+    lead.root.updateMatrixWorld(true);
+    const clear = clearWay(lead, eye(), others, boxes);
+    if (clear.turn) { turned = lead.facing; lead.facing += clear.turn; lead.root.rotation.y = lead.facing; lead.root.updateMatrixWorld(true); }
     const e = eye(), a = lead.facing, f = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), side = new THREE.Vector3(-f.z, 0, f.x);
     from.pos = e.clone().addScaledVector(f, 0.1).toArray(); from.look = e.toArray();
-    to.pos = e.clone().addScaledVector(f, clear.far).addScaledVector(side, 0.14 * clear.far).add(new THREE.Vector3(0, 0.02, 0)).toArray();
+    // the end: out along their look, a little to one side, and never through a wall (drawn back toward the eye if it would be)
+    const end = fit(e, e.clone().addScaledVector(f, clear.far).addScaledVector(side, 0.14 * clear.far).add(new THREE.Vector3(0, 0.02, 0)), boxes);
+    to.pos = end.toArray();
     to.look = e.clone().add(new THREE.Vector3(0, -0.03, 0)).toArray();
+    // the lens that ends on the same close up however far the room let the camera go (cinema.js sets it after start:
+    // a focal length on the 2.39 frame, 15 mm tall)
+    shot.lens = THREE.MathUtils.clamp(Math.round((7.5 * end.distanceTo(e)) / (FACE / 2)), 24, 50);
     if (lamp) { lamp.position.fromArray(to.pos).addScaledVector(f, 0.25).add(new THREE.Vector3(0, 0.22, 0)); lamp.intensity = lampK; }   // from just over the lens: soft and flat on the face
     react(lead, 'gasp', { voice: false });   // they come out of it with a start (src/engine/react.js)
   };
-  return {
-    dur: calm ? 0.6 : dur, lens: 30, fstop: 2.8, start, warp: { eye }, cam: from, to, move: 'out',
+  shot = {
+    dur: calm ? 0.6 : dur, lens: 35, fstop: 2.8, start, warp: { eye }, cam: from, to, move: 'out',
     // the film is over: their face settles, and they stand as they stood
     after() {
       react(lead, 'calm', { seconds: 1.2 });
@@ -102,18 +112,19 @@ export function wayOut({ lead, others = [], enter = null, calm = false, dur = OU
       if (lamp) lamp.intensity = 0;
     },
   };
+  return shot;
 }
 
 // Which way the camera can back off from the lead's eyes: { turn, far }, turn in radians from the way they face (0 when
 // there is room ahead of them), far in metres. The room is asked through the lead's own physics world (a ray that sees
 // walls and furniture, never people); the people in others are kept out of the camera's way by where they stand.
-function clearWay(lead, eye, others) {
+function clearWay(lead, eye, others, boxes) {
   const dir = new THREE.Vector3();
   let best = null;
   for (const turn of [0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.4, -2.4, Math.PI]) {
     const a = lead.facing + turn;
     dir.set(Math.sin(a), 0, Math.cos(a));
-    let free = FAR + 0.3;
+    let free = Math.min(FAR + 0.3, out(eye, dir, boxes) + 0.3);
     try { const hit = lead.physics && lead.physics.ray ? lead.physics.ray(eye, dir, free) : null; if (hit != null) free = Math.min(free, hit); } catch { /* no room to ask */ }
     for (const o of others) {
       if (!o || !o.pos || o === lead) continue;
@@ -127,4 +138,23 @@ function clearWay(lead, eye, others) {
     if (!best || score > best.score) best = { turn, far, score };
   }
   return { turn: best.turn, far: Math.max(0.3, best.far) };
+}
+
+// How far a camera can go from p along d before it leaves the boxes it is in (Infinity with no boxes). A box with past
+// counts only east of that x, as src/floor-main.js has it.
+function out(p, d, boxes) {
+  let t = Infinity;
+  for (const b of boxes || []) {
+    if (b.past !== undefined && p.x <= b.past) continue;
+    if (p.x < b.lo[0] || p.x > b.hi[0] || p.y < b.lo[1] || p.y > b.hi[1] || p.z < b.lo[2] || p.z > b.hi[2]) continue;   // not in it
+    ['x', 'y', 'z'].forEach((k, i) => { if (Math.abs(d[k]) > 1e-6) t = Math.min(t, ((d[k] > 0 ? b.hi[i] : b.lo[i]) - p[k]) / d[k]); });
+  }
+  return Math.max(0, t);
+}
+// q, drawn back along the line from p until it is inside every box p is in
+function fit(p, q, boxes) {
+  const d = q.clone().sub(p), len = d.length();
+  if (!boxes || len < 1e-6) return q;
+  const room = out(p, d.normalize(), boxes);
+  return room >= len ? q : p.clone().addScaledVector(d, Math.max(0.3, room));
 }
