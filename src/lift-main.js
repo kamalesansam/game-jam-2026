@@ -24,6 +24,8 @@ import { makePrompts } from './ui/prompt.js';
 import { VISIONS } from './story/banter.js';
 import { makeBursts } from './levels/bursts.js';
 import { applyLook } from './levels/look.js';
+import { juice } from './engine/juice.js';
+import { liftJuice } from './tower/lift-juice.js';
 import { ORDER, LEAD_TIME, load, store, reset, next, byFloor, floorPage } from './hunt/hunt.js';
 
 // The hunt's lift (src/hunt/hunt.js). The leads are in the car, its doors shut. A vision shows a little of what is
@@ -75,6 +77,8 @@ const car = await makeLift({ renderer, canvas, camera, portal, sound: liftSound,
 car.reset(from);
 const post = makePost(renderer, car.scene, camera, {});
 const cinema = makeCinema({ camera, canvas, post });
+// the game feel (src/engine/juice.js): it draws its shake and lens with the floor beyond the doors drawn the same way
+juice.attach({ camera, post, scene: car.scene, play: car.play, before: (t) => doorway(t) });
 const CAR_LOOK = { exposure: car.exposure, grade: { uVignette: 0.55, uGrain: 0.035, uBlack: 0, uCool: 1, uSat: 1 } };
 const gradeNow = () => Object.fromEntries(Object.keys(CAR_LOOK.grade).map((k) => [k, post.grade.uniforms[k].value]));
 
@@ -240,6 +244,7 @@ function draw(f) {
   renderer.toneMappingExposure = l.exposure;
   for (const [k, v] of Object.entries(l.grade)) post.grade.uniforms[k].value = v;
   post.bloom.strength = BLOOM.strength; post.bloom.radius = BLOOM.radius; post.bloom.threshold = BLOOM.threshold;
+  juice.attach({ scene: f.scene, play: (home || car).play });
 }
 function resize() {
   const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio, 1.25);
@@ -335,7 +340,7 @@ function pressButton(t, fromHost = false) {
   if (guest() && !fromHost) { tip('Your partner picks the floor.', 3); return; }
   if (t.far) { tip('Too far to reach.', 2); return; }
   const floor = { B1: 3 }[t.button] ?? Number(t.button);
-  if (FLOORS[floor] && FLOORS[floor].locked) { car.press(t.button); sound.play('locked'); tip('24 does not light. The skywalk is behind you.', 4); return; }
+  if (FLOORS[floor] && FLOORS[floor].locked) { car.press(t.button); juice.level(2, { k: 0.7, glow: 'red', sound: false }); juice.shake(0.1); tip('24 does not light. The skywalk is behind you.', 4); return; }
   const o = byFloor(floor);
   if (o && hunt.saved.includes(floor)) { car.press(t.button); tip(`${o.name} is safe on ${label(floor)}. Not there.`, 4); return; }
   if (floor === car.at) { tip('The car is already here.', 3); return; }
@@ -468,7 +473,7 @@ function keepCameraIn(f) {
 }
 function stepLobby(dt) {
   const f = lobby, A = f.play.player, B = f.partner;
-  f.play.update(dt);
+  f.play.update(dt * juice.scale);
   keepCameraIn(f);
   // the other lead stays by them and looks at them
   const dx = A.pos.x - B.pos.x, dz = A.pos.z - B.pos.z, d = Math.hypot(dx, dz);
@@ -539,6 +544,7 @@ try { applySettings(JSON.parse(localStorage.getItem('bat.settings') || 'null'));
 // ------------------------------------------------------------ every frame
 const tclock = new THREE.Clock();
 let chatHeld = false;
+const feel = liftJuice({ car, clock, mode: () => mode, paused: () => paused });
 renderer.setAnimationLoop(() => {
   const dt = Math.min(tclock.getDelta(), 0.1), t = tclock.elapsedTime;
   if (!cur) return;
@@ -555,7 +561,7 @@ renderer.setAnimationLoop(() => {
     const event = car.step(dt);
     if (event === 'arrived' && ride) arrived();
     if (look) { look.t -= dt; if (look.t <= 0) lookDone(); }
-    car.play.update(dt);
+    car.play.update(dt * juice.scale);
     if (turnTo) {
       const fo = car.play.follow, k = Math.min(1, dt * 4);
       let d = turnTo.yaw - fo.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -572,11 +578,11 @@ renderer.setAnimationLoop(() => {
     }
   }
   showClock();
+  feel();
   const quiet = paused || mode === 'film' || cinema.active;
   if (quiet !== chatHeld) { chatHeld = quiet; chat.pause(quiet); }
   if (!quiet) chat.tick(dt);
-  doorway(t);
-  post.render(t, dt);
+  post.render(t, dt);   // the floor beyond the doors is drawn first (doorway, through juice's before)
 });
 
 // ------------------------------------------------------------ begin

@@ -219,6 +219,19 @@ The sounds of the game feel (`src/engine/juice.js`): the heartbeat that quickens
 | `knock_glass1.mp3` to `knock_glass3.mp3` | Bottle Hits | SeanPorio | https://freesound.org/people/SeanPorio/sounds/519260/ | a glass or bottle knocked |
 | `knock_ceramic1.mp3` to `knock_ceramic3.mp3` | Plate Plastic Ceramic Dropped On Floor Pack.wav | ralph.whitehead | https://freesound.org/people/ralph.whitehead/sounds/565728/ | a plate or cup knocked |
 
+## The lift (recordings from Freesound, CC0, public domain)
+
+Licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+The tower's lift (`src/tower/lift-sound.js`): its buttons, doors, ride, chime and stop. These recordings replaced the tones the lift used to build for itself; the built tones stay only as a fallback if a file fails to load. Cut, cleaned and levelled with ffmpeg; the ride is a seamless loop.
+
+| Sound | Recording | Author | Source | Used for |
+|---|---|---|---|---|
+| `lift_button1.mp3` to `lift_button3.mp3`, `lift_tick.mp3` | Elevator: Button 3 (Compilation) | Sheyvan | https://freesound.org/people/Sheyvan/sounds/475224/ | a floor button pressed (three takes), the soft click of each floor passing |
+| `lift_open.mp3`, `lift_shut.mp3` | elevator doors open close.wav | KrystianPawlowski | https://freesound.org/people/KrystianPawlowski/sounds/584911/ | the doors opening, the doors sliding shut and closing |
+| `lift_ding.mp3` | elevator-chime | nolan.creative | https://freesound.org/people/nolan.creative/sounds/789824/ | the chime when the car arrives (noise taken out) |
+| `lift_ride.mp3`, `lift_stop.mp3` | Elevator Ride Interior | Filmscore | https://freesound.org/people/Filmscore/sounds/825478/ | the hum of the ride (a loop), the brake as the car stops |
+
 ## Characters and animation
 
 | Asset | Author | Licence | Source | Used as |
