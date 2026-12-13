@@ -184,7 +184,10 @@ export function makeWayOn({ room, play, camera, level }) {
     way.mode = 'car';
     player.root.visible = false;
     camera.fov = 62; camera.updateProjectionMatrix();
-    if (!way.told) { way.told = true; hud.tip('Look at a floor button and press E.', 8); }
+    // the hunt (src/hunt/hunt.js): nobody picks a floor yet. The doors shut on both leads, and the lift's own page
+    // shows them who is next
+    if (!way.ride && (!together() || level.coop.host)) way.ride = { to: 'hunt', page: level.kitchenPage(), phase: 'wait', t: 0, hunt: true };
+    if (!way.told) { way.told = true; hud.tip('The doors close.', 4); }
   }
   function leaveCar() {
     way.mode = 'walk';
@@ -309,6 +312,8 @@ export function makeWayOn({ room, play, camera, level }) {
         const lost = !together() && here(partner) && !inCar(partner);
         if (lost && r.t > 4 && !inDoorway(player)) { const c = carSpot(); partner.teleport(c.x, c.z, partner.facing); }
         if (ready && !inDoorway(player) && !inDoorway(partner)) { r.phase = 'shut'; want = 0; liftSound.doors(); }
+      } else if (r.phase === 'shut' && k === 0 && r.hunt) {
+        r.phase = 'gone'; sound.bed('rain', false); go(r);
       } else if (r.phase === 'shut' && k === 0) {
         r.phase = 'move'; r.t = 0; liftSound.hum(true); show(levelText(r.shown), r.up ? 'up' : 'down');
         sound.bed('rain', false); music.floor('lift');
@@ -355,6 +360,10 @@ export function makeWayOn({ room, play, camera, level }) {
     ready: () => st.phase === 'done' && here(player),
     begin() {
       if (!this.ready()) return false;
+      // the hunt (src/hunt/hunt.js, owner 13 Dec): the leads get their breath back in the lobby on the lift's own page,
+      // where the vision of who is next cuts into their talk
+      if (!together() || level.coop.host) { go({ to: 'hunt', page: level.kitchenPage() }); return true; }
+      return false;
       level.skipTo('lobby', Math.min(st.t, level.T.end + 1.5));
       hud.result(null);
       play.cinema = null; camera.fov = 55; camera.updateProjectionMatrix();

@@ -30,7 +30,7 @@ const level = {
   look: { exposure: 1.6, bake: { walls: 2.4, dark: 1.8 } },
   slimKeep: ['bench_press', 'platform', 'barbell'],
   card: ['11:14 PM. The gym.', 'Joel trains late, with his music up.'],
-  cardLine: 'Level 3, 11:16 PM',
+  cardLine: 'Floor 21, 11:16 PM',
   next: '/?level=4',
   text: {
     goal: 'Something in this room kills Joel at 11:16. Find what starts it, and stop it.',
