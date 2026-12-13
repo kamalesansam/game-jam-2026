@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 
-// Third-person camera over the right shoulder. When a wall or a cabinet would come between it and the lead, it does
-// what a third-person game does in a tight spot: it rises over the lead and looks down (a small high view), and if
-// even that is boxed in, it swings round to the open side of the room, so it never ends up inside a wall or the
-// lead's head in a corner. Out in the open it eases back to the shoulder.
-const LIFTS = [0, 0.3, 0.6, 0.9, 1.2, 1.4];   // extra downward tilt of the boom, in radians, tried in turn
-const SWINGS = [0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, Math.PI];   // turns of the boom tried over a corner
-const SIDE = 0.2;                   // half the width of the camera's body: two more rays this far either side
-const MIN_PITCH = -1.45;            // the highest view looks nearly straight down (83 degrees), up under the ceiling
+// Third-person camera over the right shoulder. When the lead is backed into a corner or against a cabinet, so that the
+// boom would be pushed in closer than about a metre, it does what third-person games do: it turns toward the open
+// room and pulls back to a wider, diagonal view (about 35 degrees down, 3.3 m off), well away from the corner, with
+// the lead in the middle of it. Once there is room behind the lead again it zooms back in to the shoulder.
+const SWINGS = [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 2.6, -2.6, Math.PI];   // turns of the boom tried in a corner
+const SIDE = 0.2;           // half the width of the camera's body: two more rays this far either side
+const WIDE = { tilt: 0.5, dist: 3.3, low: -0.75 };   // the corner view: extra tilt down, length, steepest pitch
+const NEED = 1.15;          // the boom backs off to the corner view once a wall would push it in closer than this
+const MIN_PITCH = -1.2;
 
 export class FollowCamera {
   constructor(camera, physics) {
@@ -20,8 +21,8 @@ export class FollowCamera {
     this.height = 1.5;
     this.shoulder = 0.42;
     this.sens = 0.0024;
-    this.lift = 0;            // how far the boom is risen right now (eases toward the wanted rise)
-    this.want = 0;            // the rise this spot needs
+    this.lift = 0;            // how far into the wide corner view it is (0 shoulder, WIDE.tilt wide), eased
+    this.want = 0;            // where it is heading (0 or WIDE.tilt)
     this.turning = 0;         // which way it is turning itself out of a corner (-1, 0, 1)
     this.pivot = new THREE.Vector3();
     this.fwd = new THREE.Vector3();   // the boom's line (the camera looks along it), rise included
@@ -61,58 +62,44 @@ export class FollowCamera {
     return Math.max(0, best - 0.25);
   }
   update(dt, feet, exclude) {
-    // the shoulder offset is only taken as far as there is room for it beside the head
+    // the shoulder offset is only taken as far as there is room for it beside the head, and fades in the wide view, so
+    // the lead sits in the middle of it
     const rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw);   // right of the heading
     this.head.set(feet.x, feet.y + this.height, feet.z);
     const room = this.physics.ray(this.head, { x: rx, y: 0, z: rz }, this.shoulder + 0.25, exclude);
-    // and it fades as the camera rises, so the high view looks straight down on the lead, not past their shoulder
-    const sh = (room === null ? this.shoulder : Math.max(0, Math.min(this.shoulder, room - 0.25))) * Math.max(0, 1 - this.lift / 0.9);
+    const sh = (room === null ? this.shoulder : Math.max(0, Math.min(this.shoulder, room - 0.25))) * Math.max(0, 1 - this.lift / WIDE.tilt);
     this.pivot.set(this.head.x + rx * sh, this.head.y, this.head.z + rz * sh);
 
-    // the boom only rises once the wall would push it in closer than about a metre from the lead: a little closer than
-    // its full length is still a good view over the shoulder
-    const need = Math.min(this.dist, 1.15);
-    const at = (lift, swing = 0) => this.clear(this.line(this.tmp, this.yaw + swing, Math.max(MIN_PITCH, this.pitch - lift)), this.dist, lift > 0);
-    // the higher the view, the closer it may sit: from above, the lead still has the floor around them in the picture
-    const needAt = (i) => (i === 0 ? need : Math.min(need, 0.95));
-    let rise = -1, swing = 0, most = 0, mostAt = 0;
-    for (let i = 0; i < LIFTS.length; i++) {
-      const c = at(LIFTS[i]);
-      if (c >= needAt(i)) { rise = i; break; }
-      if (c > most + 0.05) { most = c; mostAt = i; }
-    }
-    const fits = (sw) => { for (let i = 0; i < LIFTS.length; i++) if (at(LIFTS[i], sw) >= needAt(i)) return i; return -1; };
-    if (rise < 0) rise = mostAt;
-    // high over a corner the picture is mostly two walls: if the boom swung round to the open room would need much less
-    // rise, the camera turns that way (as third-person games do), and looks back at the lead from the room's side.
-    // A steep rise costs more the higher it goes, a turn costs by its size, and changing the way it turns costs extra,
-    // so a lead backed against one flat wall keeps their view, and a lead jammed into a corner gets turned out of it.
-    if (rise >= 3 || at(LIFTS[rise]) < needAt(rise)) {
-      const base = at(LIFTS[rise]) >= needAt(rise) ? LIFTS[rise] ** 2 : 3;
-      let best = base;
+    // tilted down by up to WIDE.tilt in the wide view, never steeper than WIDE.low (or than the player's own look)
+    const pitchAt = (tilt) => Math.max(MIN_PITCH, Math.min(this.pitch, Math.max(WIDE.low, this.pitch - tilt)));
+    const at = (tilt, swing, len, sides) => this.clear(this.line(this.tmp, this.yaw + swing, pitchAt(tilt)), len, sides);
+    // the wide view starts once a wall would push the boom in closer than NEED, and holds until the shoulder view has
+    // nearly its whole length free again ("enough range"), then zooms back in
+    const shoulder = at(0, 0, this.dist, false);
+    const wide = this.want > 0 ? shoulder < Math.min(this.dist * 0.9, NEED + 0.6) : shoulder < NEED;
+    let swing = 0;
+    if (wide) {
+      // the open side: the turn whose wide view has the most room, small turns preferred, and the way it is already
+      // turning kept, so it does not swing back and forth
+      let best = -1;
       for (const sw of SWINGS) {
-        if (sw === 0) continue;
-        const i = fits(sw);
-        if (i < 0) continue;
-        const cost = LIFTS[i] ** 2 + 0.5 * Math.abs(sw) + (this.turning && Math.sign(sw) !== this.turning ? 0.3 : 0);
-        if (cost < best - 0.05) { best = cost; swing = sw; }
+        const c = Math.min(at(WIDE.tilt, sw, WIDE.dist, true), WIDE.dist);
+        const score = c - 0.45 * Math.abs(sw) - (this.turning && sw && Math.sign(sw) !== this.turning ? 0.4 : 0);
+        if (score > best + 0.05) { best = score; swing = sw; }
       }
     }
+    this.want = wide ? WIDE.tilt : 0;
     this.turning = swing === 0 ? 0 : Math.sign(swing);
-    // hold a rise until the lower view is clearly free again, so the camera does not bob at the edge of a wall
-    const held = LIFTS.indexOf(this.want);
-    // (it comes down one step at a time, each step only once the view below it has room to spare)
-    if (held > rise) rise = at(LIFTS[held - 1]) >= needAt(held - 1) + 0.25 ? held - 1 : held;
-    this.want = LIFTS[rise];
-    // the camera turns itself toward the open side, gently, as other games do; the lead's walking follows the camera
-    if (swing !== 0) this.yaw += Math.sign(swing) * Math.min(Math.abs(swing), dt * 1.6);
-    // rise smoothly (quicker going up than coming down)
-    this.lift += (this.want - this.lift) * Math.min(1, dt * (this.want > this.lift ? 5 : 2.5));
+    // the camera turns itself toward the open room, as other games do; the lead's walking follows the camera
+    if (swing !== 0) this.yaw += Math.sign(swing) * Math.min(Math.abs(swing), dt * 1.8);
+    // ease out to the wide view and back in to the shoulder
+    this.lift += (this.want - this.lift) * Math.min(1, dt * (this.want > this.lift ? 4 : 2.5));
+    const k = this.lift / WIDE.tilt, len = this.dist + (WIDE.dist - this.dist) * k;
 
-    this.line(this.fwd, this.yaw, Math.max(MIN_PITCH, this.pitch - this.lift));
-    const want = Math.max(0.35, Math.min(this.dist, this.clear(this.fwd, this.dist)));
+    this.line(this.fwd, this.yaw, pitchAt(this.lift));
+    const want = Math.max(0.35, Math.min(len, this.clear(this.fwd, len)));
     // pull in at once, ease back out
-    this.cur = want < this.cur ? want : this.cur + (want - this.cur) * Math.min(1, dt * 6);
+    this.cur = want < this.cur ? want : this.cur + (want - this.cur) * Math.min(1, dt * 4);
     this.camera.position.set(this.pivot.x - this.fwd.x * this.cur, this.pivot.y - this.fwd.y * this.cur, this.pivot.z - this.fwd.z * this.cur);
     this.tmp.copy(this.pivot).addScaledVector(this.fwd, 6);
     this.camera.lookAt(this.tmp);
