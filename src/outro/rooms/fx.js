@@ -22,7 +22,7 @@ import { wetFloor } from '../engine/wetfloor.js';
 //   }
 //
 // Kitchen keeps its own hand-placed effects in rooms/kitchen.js; this is for every room after it.
-const RAIN_TEXTURES = '/outro/rooms/kitchen';
+const RAIN_TEXTURES = '/rooms/kitchen';
 
 export function addRoomFx(room) {
   const { data, group, lights, shellParts } = room;
