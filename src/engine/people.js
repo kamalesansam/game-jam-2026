@@ -92,7 +92,6 @@ const LOOK_FLAT = 0.75;  // how far her painted surface's normal is turned to fa
 const LOOK_FRAGMENT = `
 varying vec3 vLook;
 #define LOOK_FLAT ${LOOK_FLAT.toFixed(3)}
-#define LOOK_INSIDE 0.8
 // the light that puts the colour c on the screen: the film curve run backwards (its two matrices inverted, and its
 // fitted curve solved for what goes in)
 vec3 lookUnfilm( vec3 c ) {
@@ -124,7 +123,7 @@ function look(mat) {
 	// seen from behind it is the inside of her hair, in its own shade (it shows past the neck)
 	// (the painting is read here, not set as the material's emissive map, so a copy of the material that goes without this
 	// patch, as the death card's portrait does, is the plain lit material and does not glow)
-	totalEmissiveRadiance = lookUnfilm( texture2D( map, vMapUv ).rgb * vLook.x * lookCap * ( gl_FrontFacing ? 1.0 : LOOK_INSIDE ) ) * min( 1.0, vLook.x * 50.0 );`)
+	totalEmissiveRadiance = lookUnfilm( texture2D( map, vMapUv ).rgb * vLook.x * lookCap * ( gl_FrontFacing ? 1.0 : 0.3 ) ) * min( 1.0, vLook.x * 50.0 );`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.specularColor *= vLook.y;\n\tmaterial.specularF90 *= vLook.y;')
       // as far as the room lights her: the light landing here is what the surface's own diffuse light says, over its colour
       .replace('#include <aomap_fragment>', `{
