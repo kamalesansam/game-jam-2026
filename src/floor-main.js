@@ -160,6 +160,10 @@ makeTalkCam({ camera, post, boxes, allow: () => play.active && !cinema.active &&
     fill.position.copy(at).addScaledVector(toCam, 2.8).add(up);
     crew.key.position.copy(at).addScaledVector(toCam, 2.8).addScaledVector(side, 1.4); crew.key.position.y += 1.2;
     crew.key.target.position.copy(at); crew.key.target.position.y -= 0.4;
+    // the rim goes behind the speaker as this shot sees them (left where the game camera put it, it sits in front of
+    // their face and greys it out)
+    crew.rim.position.copy(at).addScaledVector(toCam, -2.2).addScaledVector(side, -0.8); crew.rim.position.y += 1.3;
+    crew.rim.target.position.copy(at); crew.rim.target.position.y -= 0.5;
     return null;
   } });
 
