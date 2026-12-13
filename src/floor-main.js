@@ -80,6 +80,7 @@ room.data.spots = { ...(room.data.spots || {}), start_a: [cfg.start.a[0], 0, cfg
 // set down, thrown and shoved. Everything else stays where the chain puts it.
 room.loose = Object.fromEntries(Object.entries(cfg.hands || {}).filter(([n]) => room.props && room.props[n]).map(([n, v]) => [n, { mass: v.mass, friction: v.friction, restitution: v.restitution, sound: v.sound }]));
 if (cfg.colliders) room.data.colliders.push(...cfg.colliders);
+if (!landing) room.data.stepUp = cfg.stepUp ?? 0.15;   // flat floors: no lead walks up onto a low table or cabinet (src/engine/physics.js)
 // Room to move: every piece of furniture is a box that stops a person, as wide as its widest part. Each is drawn in a
 // little on the floor, so the lanes between things are wider and a person brushes past a corner instead of stopping on it.
 {

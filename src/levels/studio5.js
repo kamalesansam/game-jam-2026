@@ -33,12 +33,16 @@ function puffTexture() {
 
 const level = {
   id: 5, room: 'studio', floor: 29, place: 'the studio',
-  who: { id: 'claire', name: 'Claire', at: [0.4, -0.15], face: [0.4, -0.75], clip: 'reach', pace: 0.4, away: [2.6, 2.3], path: [[1.5, -0.4], [1.9, 1.2]], danger: [0.4, -0.75] },   // danger: the low table under the hoist
+  // Claire stands on the far side of the low table, facing it and the room (the gap between the table and the sofa is
+  // narrower than she is: standing there put her legs inside the sofa). She walks out round the lounge chair's side.
+  // Until her notes motion lands (src/engine/activity.js) she stands easy, not the slow reach with one arm out.
+  who: { id: 'claire', name: 'Claire', at: [0.4, -1.6], face: [0.4, -0.75], clip: 'idle', pace: 1, away: [2.6, 2.3], path: [[1.35, -1.6], [1.4, -0.3], [1.95, 0], [1.95, 1.2]], danger: [0.4, -0.75] },   // danger: the low table under the hoist
   start: { a: [2.2, 1.3], b: [2.9, 1.9], look: [0.4, -0.2] },   // out in the room, so the camera has space behind
   clock: [23, 20, 0], clockText: '11:20 PM', read: 120,
   light: { fill: 2.6, reach: 8, ambient: 1.9, hint: 12 },   // the floor is a wet mirror: a strong fill shows in it as a dot, so most of the lift is the sky's
   look: { exposure: 1.5, bake: { walls: 1.8, dark: 1.8, marble: 1.8, floor: 1.5 } },   // the walls and floor were near black: lifted, the room shows its size (t4nu)
-  slimKeep: ['island'],   // the bar keeps its true size: the coaster and the tap sit on it
+  slimKeep: ['island', 'sofa', 'coffee_table'],   // the bar keeps its true size: the coaster and the tap sit on it; no one walks into the sofa or the low table
+  colliders: [{ name: 'coffee_table', pos: [0.4, 0.155, -0.75], half: [0.5, 0.155, 0.5], rotY: 0 }],   // the low table had none: leads walked through it
   card: ['11:18 PM. The studio, top floor.', 'Claire is going over her notes at the low table. The storm leans on the glass.'],
   cardLine: 'Floor 29, 11:20 PM',
   next: '/?level=6',
@@ -95,7 +99,7 @@ const level = {
     { key: 'blinds', caption: 'Five blinds, starting down together.', say: 'The blinds. All five coming down at once, on their own.', dur: 1.8, lens: 28, fstop: 5.6, lit: 0, chain: [T.blinds, T.blinds + 0.7], cam: { pos: [1.2, 1.6, 0.6], look: [5.3, 2.6, -1.4] } },
     { key: 'steam', caption: 'A tap left open, over the ice bucket.', say: 'The tap on the bar, left open. The ice bucket right under its spout.', dur: 1.8, lens: 50, fstop: 4, lit: 6, chain: [T.tap - 0.4, T.tap - 0.05], cam: { pos: [-3.45, 1.42, 0.2], look: [-4.1, 1.12, -1.05] }, to: { pos: [-3.5, 1.4, 0.15], look: [-4.1, 1.12, -1.05] } },
     { key: 'hook', caption: 'A hook with no latch, high in the roof.', say: 'A hoist in the roof, on one open hook. Right over the low table.', dur: 2.0, lens: 35, fstop: 5.6, lit: 13, chain: [0, 0.2], cam: { pos: [-0.9, 1.0, -2.1], look: [0.4, 5.0, -0.75] }, to: { pos: [-0.85, 1.0, -2.05], look: [0.4, 5.2, -0.75] }, before: (kit) => kit.bursts.dust(new THREE.Vector3(0.4, 5.6, -0.75), 40, 0.5) },
-    { key: 'room', who: true, caption: 'The studio. Claire, at the low table.', say: 'It is Claire. At the low table, right under that hoist.', dur: 2.4, lens: 28, fstop: 5.6, lit: 0, chain: [0, 0.2], cam: { pos: [-2.6, 1.6, 2.6], look: [0.4, 1.3, -0.4] }, to: { pos: [-2.5, 1.6, 2.5], look: [0.4, 1.3, -0.4] } },
+    { key: 'room', who: true, caption: 'The studio. Claire, at the low table.', say: 'It is Claire. At the low table, right under that hoist.', dur: 2.4, lens: 28, fstop: 5.6, lit: 0, chain: [0, 0.2], cam: { pos: [-2.6, 1.6, 2.6], look: [0.4, 1.3, -1.3] }, to: { pos: [-2.5, 1.6, 2.5], look: [0.4, 1.3, -1.3] } },
   ],
 
   make(room, kit) {
@@ -225,7 +229,7 @@ const level = {
       }
       // nobody moved her: the hook jumps, the hoist starts down, and the picture cuts while it is still in the air
       s.push({ dur: 1.9, lens: 24, chain: [T.hoist - 0.1, T.hoist + 0.42], ease: 'ramp', cam: { pos: [-0.6, 0.6, -2.2], look: [0.4, 2.6, -0.5] }, to: { pos: [-0.6, 0.6, -2.2], look: [0.4, 3.4, -0.6] }, shake: 0.01, caption: 'The hook jumps off its eye, over Claire.' });
-      s.push({ dur: 0.7, lens: 50, chain: [T.hoist + 0.42, T.hoist + 0.48], cam: { pos: [0.5, 1.5, -1.3], look: [0.4, 1.45, -0.15] }, caption: '' });
+      s.push({ dur: 0.7, lens: 50, chain: [T.hoist + 0.42, T.hoist + 0.48], cam: { pos: [0.45, 1.5, -0.45], look: [0.4, 1.45, -1.6] }, caption: '' });
       return s;
     }
     return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), live, events, falls };

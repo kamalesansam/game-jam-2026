@@ -45,6 +45,9 @@ export class Physics {
     this.gravity = new J.Vec3(0, -9.81, 0);
     this.v = new J.Vec3(0, 0, 0); this.rv = new J.RVec3(0, 0, 0);
     this.update = new J.ExtendedUpdateSettings();
+    // how high a step a person walks up without being told: Jolt's own 0.4 m let a lead climb onto a low coffee table
+    // or cabinet. A room can say less (data.stepUp; the floors say 0.15, so furniture stops people).
+    if (data.stepUp != null) this.update.mWalkStairsStepUp = new J.Vec3(0, data.stepUp, 0);
     this.ray_ = new J.RRayCast(); this.raySettings = new J.RayCastSettings(); this.rayHit = new J.CastRayClosestHitCollisionCollector();
     this.versus = new J.CharacterVsCharacterCollisionSimple();
     this.identity = new J.Quat(0, 0, 0, 1);
