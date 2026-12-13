@@ -318,7 +318,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
 
   // ------------------------------------------------------------ your partner, playing alone
   // You never do their part by hand: Q, and you tell them what to do; or, when you keep looking at something that
-  // could be undone, they ask "shall I?" and you answer Y or N (src/ui/orders.js; owner, 13 Dec).
+  // could be undone, they ask "shall I?" and you answer 1 for yes or 2 for no (src/ui/orders.js; owner, 13 Dec).
   const orders = makeOrders();
   const pname = () => (partner.id === 'tanu' ? 'Tanu' : 'Sam');
   const pSay = (text) => talk.say([[partner, text]], { next: true });

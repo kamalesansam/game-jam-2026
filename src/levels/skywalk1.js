@@ -561,7 +561,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
   const PARTNER_OFF = { west: [x0 - 1.95, -1.02], east: [doorX - 0.7, 0.42] };
   const everyoneOff = () => escort.people.every((q) => escort.safe(q));
   // Playing alone, the partner is never yours to rescue: you tell them what to do (Q), or they ask you first and you
-  // answer Y or N (src/ui/orders.js; owner, 13 Dec). Left with nothing to do once the floor goes, they get off the glass.
+  // answer 1 for yes or 2 for no (src/ui/orders.js; owner, 13 Dec). Left with nothing to do once the floor goes, they get off the glass.
   const orders = makeOrders();
   const pname = partner.id === 'tanu' ? 'Tanu' : 'Sam';
   const pSay = (text) => story.talk.say([[partner, text]], { next: true });

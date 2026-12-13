@@ -590,7 +590,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
   }
 
   // Playing alone, your partner is never yours to move by hand: Q, and you tell them which knot is theirs; or they ask
-  // you first and you answer Y or N (src/ui/orders.js; owner, 13 Dec).
+  // you first and you answer 1 for yes or 2 for no (src/ui/orders.js; owner, 13 Dec).
   const orders = makeOrders();
   const pname = partner.id === 'tanu' ? 'Tanu' : 'Sam';
   const pSay = (text) => story.talk.say([[partner, text]], { next: true });

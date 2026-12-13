@@ -6,7 +6,7 @@ import './orders.css';
 //
 // const orders = makeOrders();
 // orders.ask({ who: 'Tanu', said: 'Shall I hold the door release?', yes() {}, no() {}, secs: 9 })
-//     Y (or 1) says yes, N (or 2) says no. Left unanswered for `secs`, it counts as no and they do not ask that again.
+//     1 (or Y) says yes, 2 says no (N is the notebook's, src/ui/clues.js). Left unanswered for `secs`, it counts as no and they do not ask that again.
 // orders.menu({ who: 'Tanu', options: [{ text: 'Hold the door release', go() {} }] })
 //     Q opens it, 1 to 4 picks, Q or Esc shuts it.
 // each frame: orders.step(input) (returns true when it took a key this frame); orders.tick(dt) runs the ask's clock.
@@ -31,7 +31,7 @@ export function makeOrders() {
     ask(c) {
       if (cur && cur.kind === 'menu') return false;   // you are giving an order: they wait for it
       const q = { kind: 'ask', secs: 9, left: c.secs || 9, ...c };
-      show(q, c.said, [['Y', c.yesText || 'Yes'], ['N', c.noText || 'No']]);
+      show(q, c.said, [['1', c.yesText || 'Yes'], ['2', c.noText || 'No']]);
       return true;
     },
     menu(c) {
@@ -52,7 +52,7 @@ export function makeOrders() {
       const c = cur;
       if (c.kind === 'ask') {
         if (input.hit('KeyY') || input.hit('Digit1') || input.hit('Numpad1')) { api.close(); if (c.yes) c.yes(); return true; }
-        if (input.hit('KeyN') || input.hit('Digit2') || input.hit('Numpad2')) { api.close(); if (c.no) c.no(false); return true; }
+        if (input.hit('Digit2') || input.hit('Numpad2')) { api.close(); if (c.no) c.no(false); return true; }
         return false;
       }
       for (let i = 0; i < c.options.length; i++) if (input.hit('Digit' + (i + 1)) || input.hit('Numpad' + (i + 1))) { api.close(); c.options[i].go(); return true; }
