@@ -38,6 +38,19 @@
     e.preventDefault();
     if (e.type === 'keydown' && !e.repeat) toggle();
   }
+  // In full screen, Esc belongs to the game (pause menu, back): Chrome's keyboard lock hands a short Esc press to the
+  // page instead of leaving full screen. Holding Esc (about 2 s) or pressing F still leaves it. Browsers without
+  // keyboard lock (Safari, Firefox) keep their own Esc.
+  function lockEsc() {
+    var kb = navigator.keyboard;
+    if (!kb || !kb.lock) return;
+    try {
+      if (full()) { var p = kb.lock(['Escape']); if (p && p.catch) p.catch(function () {}); }
+      else if (kb.unlock) kb.unlock();
+    } catch (err) {}
+  }
+  d.addEventListener('fullscreenchange', lockEsc);
+  d.addEventListener('webkitfullscreenchange', lockEsc);
   window.addEventListener('keydown', onKey, true);
   window.addEventListener('keyup', onKey, true);
   window.addEventListener('keypress', onKey, true);
