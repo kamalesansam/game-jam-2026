@@ -18,7 +18,7 @@
     "height": 1.72,
     "clips": "tanu.glb",
     "note": "t4nu's HAIRLINE Sky as Tanu (the team's own model from the Sky character sheet: long dark red hair, coat), built by t4nu with tools/avatar/hairline_leads.mjs on the stand-in skeleton, then given our Mixamo walk, stroll and jog, soles, shares and relaxed idle and reach by the avatar thread's pipeline. Clips: idle, walk, stroll, jog, reach. Since December 13 it is the home lobby's copy (public/home/lobby/avatars/tanu.glb: her sheet's face and eye, a smooth face window in the painted hair, no strand groom, the hems taken in, the printed hands painted out) with the sides of the hair painted from the back of her head (tools/glb/tanu_hair_sides.py); src/engine/people.js shows the painting by its _LOOK numbers, as bright as the room lights her. About 82k triangles. No hair bones, so the hair does not swing.",
-    "bytes": 6638200
+    "bytes": 6638232
   },
   "grace": {
     "file": "grace.glb",
