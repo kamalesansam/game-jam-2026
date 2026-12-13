@@ -61,5 +61,7 @@
 
 @media (prefers-reduced-motion: reduce) { #talk .bubble.in, #talk .bubble.in p i, #premo-cap.in p, #premo-cap.in p i, #premo-cap.open .tag, #premo-cap.open .who { animation: none; } }
 
-/* a front shot while the leads talk (src/cinema/talk-cam.js): what is pinned to the game's own view steps aside */
-body.talkcam #m-labels, body.talkcam #m-prompt, body.talkcam #t-dot { visibility: hidden; }
+/* a front shot while the leads talk (src/cinema/talk-cam.js): what is pinned to the game's own view steps aside. The
+   labels set their own visibility inline (missions/hud.js), so their box is taken away instead. */
+body.talkcam #m-labels { display: none; }
+body.talkcam #m-prompt, body.talkcam #t-dot { visibility: hidden; }
