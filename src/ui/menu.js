@@ -41,7 +41,8 @@ for (const l of LEVELS) if (l.page && l.pageCheck !== false) {
   fetch(l.page, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => { l.built = /skywalk-main|data-level/.test(t); })
     .catch(() => {}).finally(() => { if (!root.hidden && state.tab === 'home') home(); });
 }
-const firstLevel = () => openLevels()[0]?.id || 2;
+// New game always opens on the skywalk: the floors' nights only start once it is won (owner, 13 Dec)
+const firstLevel = () => 1;
 const MISSIONS = LEVELS;
 const openLevels = () => LEVELS.filter((l) => l.open);
 const INTRO = { src: '/intro/intro.mp4', poster: '/home/skywalk.jpg' };
