@@ -40,11 +40,12 @@
     ],
     "fov_y_deg": 40
   },
-  "scene": "skywalk rebuilt from the reference pack (tools/blender/skywalk.py --cam lobby)",
+  "scene": "frames of the live lobby (src/ui/lobby3d.js), taken at rest: the same camera, lights and lead the home screen draws, so the picture and the live lobby are one view",
   "sizesFor": {
     "sam": [
       1680,
       2520
     ]
-  }
+  },
+  "note": "x and box are where menu.js anchors the lobby on the home screen (kept from the first Blender renders, so the layout stays as approved); in these frames the lead stands at 0.704 of the width, where the live lobby draws them"
 }
