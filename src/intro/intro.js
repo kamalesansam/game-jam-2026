@@ -148,6 +148,7 @@ export function mount(userPlan = {}) {
     let going = false;
     let player = null;
     let sheet = null;
+    let before = null; // what held the keyboard when the sheet took it
     const started = performance.now();
 
     const end = (how) => {
@@ -171,7 +172,10 @@ export function mount(userPlan = {}) {
       if (sheet) sheet.remove();
       root.dataset.intro = 'done';
       root.dataset.introEnd = how;
-      if (held) land(plan.returnFocus);
+      if (held) {
+        if (before && before.isConnected && !before.disabled) before.focus({ preventScroll: true });
+        if (!before || document.activeElement !== before) land(plan.returnFocus);
+      }
       const detail = { how, seconds: Number(((performance.now() - started) / 1000).toFixed(2)), ...stats };
       if (new URLSearchParams(window.location.search).has('intro-stats')) report(detail);
       document.dispatchEvent(new CustomEvent('intro:end', { detail }));
@@ -240,7 +244,10 @@ export function mount(userPlan = {}) {
       }, 250);
       undo.push(() => window.clearInterval(watch));
 
-      // While it plays it is a dialog: nothing behind it can be reached.
+      // While it plays it is a dialog: nothing behind it can be reached. What held the keyboard is noted first: it gets
+      // the keyboard back when this is over, so the page is as it would have been had the intro not played.
+      const active = document.activeElement;
+      before = active && active !== document.body && !sheet.contains(active) ? active : null;
       for (const other of document.body.children) {
         if (other === sheet || other.inert || /^(SCRIPT|STYLE|LINK|TEMPLATE)$/.test(other.tagName)) continue;
         other.inert = true;

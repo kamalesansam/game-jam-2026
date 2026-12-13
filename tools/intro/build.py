@@ -79,6 +79,12 @@ for n in ('sam-guard', 'tanu-kneel'):
     sticker(n, q=88, grow=1.6, trim=1)
 for n in ('sam-stand', 'tanu-stand'):   # tall and thin: on a square canvas, see sticker()
     sticker(n, q=88, grow=1.6, square=True, trim=1)
+# and the two of them at work in the three rooms between: Sam carrying the steel jug off the counter and Tanu with the
+# strip's plug pulled, in the kitchen; Sam holding the loose rail up and Tanu lighting it with her torch, in the gym;
+# Sam bringing the ice bucket and Tanu reading her phone, in the penthouse
+sticker('sam-rail', q=88, grow=1.6, trim=1)
+for n in ('sam-jug', 'tanu-plug', 'tanu-torch', 'sam-bucket', 'tanu-phone'):
+    sticker(n, q=88, grow=1.6, square=True, trim=1)
 # the pictures with a way through them: the pane, the lift, a barbell collar, the terrace door
 sticker('glass'); sticker('lift')
 for n in ('collar', 'clock'):
@@ -97,10 +103,10 @@ for n in ('rack-falling', 'rail-falling', 'lamp-torn',
           'weight-stack', 'treadmill', 'spot-rail', 'platform', 'barbell', 'medicine-ball', 'shaker', 'flask', 'phone',
           'dumbbell-rack', 'speaker',
           # penthouse
-          'sofa', 'bar-stool', 'ice-bucket', 'glass-bar', 'sprinkler', 'smoke-sensor', 'winch', 'compact-steamer',
+          'sofa', 'bar-stool', 'glass-bar', 'sprinkler', 'smoke-sensor', 'winch', 'compact-steamer',
           'notebook', 'steel-coaster', 'roof-bay'):
     sticker(n, max_side=520, q=82)
-for n in ('cotter-pin', 'rack-peg', 'bottle', 'ring-light'):
+for n in ('cotter-pin', 'rack-peg', 'bottle'):
     sticker(n, max_side=520, q=82, square=True)
 # sparks, steam, breaking glass and water, photographed on black (tools/intro/fx.py), and glass cut from the pane (derive.py)
 for n in ('fx-sparks', 'fx-steam', 'fx-glass', 'fx-water'):

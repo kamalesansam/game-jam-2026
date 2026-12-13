@@ -11,6 +11,8 @@ import { sound } from './engine/sound.js';
 import { preloadPeople } from './engine/people.js';
 import { makeFloorLevel } from './levels/floor-level.js';
 import { contactShadows, faceLight, applyLook } from './levels/look.js';
+import { juice } from './engine/juice.js';
+import { floorJuice } from './levels/floor-juice.js';
 import { inHunt, liftPage, byFloor, markSaved, load as loadHunt } from './hunt/hunt.js';
 
 // Levels 3 to 6, each built on the page that plays it: /?level=3 the gym, 4 the car park, 5 the studio, 6 the west
@@ -87,6 +89,7 @@ if (cfg.colliders) room.data.colliders.push(...cfg.colliders);
 
 const post = makePost(renderer, scene, camera, cfg.post || (landing ? room.look.post : null) || {});
 const cinema = makeCinema({ camera, canvas, post });
+juice.attach({ camera, post, scene });   // the game feel: shake, hit-stop, heartbeat, dust (src/engine/juice.js)
 let dprCap = 1.25;
 function resize() {
   const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio, dprCap);
@@ -99,6 +102,8 @@ loadStep(loadTotal - 3, 'Waking the people');
 const play = await makePlay({ canvas, camera, room, scene });
 loadStep(loadTotal - 2, 'Setting the chain');
 const level = await makeFloorLevel({ cfg, room, play, scene, camera, renderer, cinema, post });
+juice.attach({ play });   // the player's own steps and speed reach the camera too
+const feel = floorJuice(level);
 loadStep(loadTotal - 1, 'Almost there');
 // a soft fill riding with the camera, the way a crew lights faces in a dark room; it reaches only a few metres
 const lit = cfg.light || {};
@@ -182,7 +187,7 @@ function applySettings(v) {
   v = { master: 80, effects: 80, sensitivity: 50, reducedMotion: false, ...(v || {}) };
   sound.volume((v.master / 100) * (v.effects / 100) * 0.9);
   play.follow.sens = 0.0008 + (v.sensitivity / 100) * 0.0032;
-  level.st.calm = !!v.reducedMotion;
+  level.st.calm = !!v.reducedMotion; juice.calm = !!v.reducedMotion;
 }
 addEventListener('bat:settings', (e) => applySettings(e.detail));
 try { applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null')); } catch { applySettings(null); }
@@ -195,8 +200,8 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   fx.tick(t, camera);
   if (cinema.active) { cinema.tick(dt); for (const a of play.actors) a.update(dt); }
-  else if (play.active) { play.update(dt); if (!play.cinema) keepCameraIn(); }
-  level.frame(dt, t);
+  else if (play.active) { play.update(dt * juice.scale); if (!play.cinema) keepCameraIn(); }
+  level.frame(dt, t); feel();
   fill.position.copy(camera.position).add(up);
   shade.update(); crew.update(dt);
   renderer.info.reset();
@@ -215,5 +220,5 @@ renderer.setAnimationLoop(() => {
   }
 });
 
-window.__game = { scene, renderer, camera, room, post, play, walk, level, mission: level, cinema, keepCameraIn };
+window.__game = { scene, renderer, camera, room, post, play, walk, level, mission: level, cinema, keepCameraIn, feel, juice };
 loadStep(loadTotal, 'Ready');
