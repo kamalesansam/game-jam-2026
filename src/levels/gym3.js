@@ -31,6 +31,7 @@ const rk = (x, y, z) => [RX - x, y, RZ - z];
 const ARMS = { low: -0.32, set: -0.02 };   // the safety arms, from where the model has them (top 0.646 m): the lowest hole, and just under his chest
 const armTop = (dy) => RACK.rig.armTop + dy;
 const THROAT = 0.6;                          // the bar's middle, resting on his neck
+const BAR_END = rk(0.86, 0.98, -0.295);   // the bare end of his bar, racked, if his bench is not up yet
 const COLLAR_FLOOR = rk(0.95, 0, 0.55), PHONE_FLOOR = rk(0.36, 0.005, -0.12);
 let joel = null;                             // Joel's bench (activity.js benchPress), once he is lying on it
 const BOOMBOX_FLOOR = [4.62, 0, 2.62];       // on the floor against the east wall, by his rack (room.json had it inside the dumbbell rack)
@@ -85,7 +86,10 @@ const level = {
   },
   // everything that can save him, each with the shared prompt (src/ui/prompt.js)
   saves: [
-    { id: 'collar', kind: 'carry', prop: 'collar', name: 'Spring collar', action: 'Pick it up', reach: 1.7, cut: 'root', to: rk(0.86, 0.98, -0.295), toName: 'Bare end of the bar', toAction: 'Clip the collar on', toReach: 1.7, sound: 'locked',
+    // the collar is a real thing in your hands (as in t4nu's gym, tx4nu-dev): pick it up off the floor, carry it to the bare
+    // end of his bar, and it clicks on by itself once it is close (or E at the bar end puts it on)
+    { id: 'collar', kind: 'snap', prop: 'collar', at: (out) => (bench() && bench().endAt(out)) || out.fromArray(BAR_END), within: 0.7, cut: 'root',
+      toName: 'Bare end of the bar', toAction: 'Clip the collar on', toReach: 1.9, sound: 'locked',
       place: (o) => { const b = bench(); if (!b) return false; b.collarOn(o, o.userData.thick); return true; },
       say: ['Collar is on. Those plates are not going anywhere.', 'Clipped on. The plates cannot creep now.'] },
     // hands on (src/levels/hands.js): his phone counts once it is out of his sight, picked up, set down or thrown
@@ -96,6 +100,7 @@ const level = {
   ],
   // what the leads can pick up, carry, set down anywhere, throw or shove (kg; sound when it hits something)
   hands: {
+    collar: { name: 'Spring collar', mass: 0.15, sound: 'metal' },
     phone: { name: 'Joel\'s phone', mass: 0.2, sound: 'plastic' },
     flask: { name: 'Steel flask', mass: 0.7, sound: 'metal' },
     medicine_ball: { name: 'Medicine ball', mass: 5, sound: 'card', high: 0.95 },
@@ -104,6 +109,17 @@ const level = {
   // his phone is a thing of the room (hands need it before the room is made solid): on the floor by his head
   arrange(room) {
     shapeSolids(room);
+    // the collar that fell off his bar, on the floor (made here, so the hands can pick it up: src/levels/hands.js)
+    if (!room.props.collar) {
+      try {
+        const collar = springCollar();
+        if (collar) {
+          collar.position.fromArray(COLLAR_FLOOR); collar.position.y = collar.userData.thick / 2;
+          collar.rotation.set(0, 0.6, Math.PI / 2); collar.name = 'collar';
+          room.group.add(collar); room.props.collar = collar;
+        }
+      } catch { /* no barbell pack: the other saves still work */ }
+    }
     if (room.props.boombox) room.props.boombox.position.set(...BOOMBOX_FLOOR);
     if (room.props.phone) return;
     try {
@@ -143,14 +159,7 @@ const level = {
   make(room, kit) {
     joel = kit.who || null;
     const P = room.props;
-    // the collar that fell off his bar, and his phone, on the floor
-    const collar = springCollar();
-    if (collar) {
-      collar.position.fromArray(COLLAR_FLOOR); collar.position.y = collar.userData.thick / 2;
-      collar.rotation.set(0, 0.6, Math.PI / 2); collar.name = 'collar';
-      room.group.add(collar); P.collar = collar;
-    }
-    level.arrange(room);   // the lift page's film set has had it too; here it is made if it was not
+    level.arrange(room);   // the collar and his phone, on the floor. The lift page's film set has had it too; here it is made if it was not
     const phone = P.phone || null, screen = [];
     let glow = null;
     if (phone) {

@@ -20,9 +20,9 @@ import { react, readyFace } from '../engine/react.js';
 // The chain is real physics (kitchen1-physics.js), simulated from its first frame for each set of cuts, so every pose
 // is still a function of the chain clock: the same on every run, and it can run backwards.
 export const T = {
-  // read: the seconds before 11:14. At least five minutes (owner, 13 Dec: breathing time to look round and talk to
-  // Grace), and 12 more than a whole number of her 14-second rounds, so she is where the night needs her when it comes
-  card: 2.5, read: 306, strip: 1.2, toaster: 1.35, skillet: 2.3, lever: 3.6, surge: 1.5, breaker: 3.7, peg: 4.8, freeze: 5.35,
+  // read: the seconds before 11:14. About two minutes (owner, 13 Dec 08:30 UTC: "a little less, like around 2
+  // minutes"), and 12 more than a whole number of her 14-second rounds, so she is where the night needs her when it comes
+  card: 2.5, read: 124, strip: 1.2, toaster: 1.35, skillet: 2.3, lever: 3.6, surge: 1.5, breaker: 3.7, peg: 4.8, freeze: 5.35,
   leverOpen: 2.9, breakerOpen: 3.0, together: 1.0, cutHold: 0.6, partnerDelay: 0.2, reach: 0.9, facing: Math.PI / 3,
 };
 const TEXT = {
@@ -512,6 +512,13 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       // her prompt is up but you stand side-on to her: turn, so E opens the talk the prompt promised (it wants you facing her)
       if (hers && !story.open && input.hit('KeyE')) player.face(grace.pos.x, grace.pos.z);
       if (!idle && !(hers && story.step(input, st.phase)) && input.hit('KeyE') && !player.locked && st.prompt) useSave(st.prompt);
+      // saved before 11:14 (owner, 13 Dec 08:30 UTC: "if they find a way to save them before the timer, then finish the
+      // level there itself and give the saved message"): the strip is off, the jug is under the drip, or Grace has been
+      // talked off her mat. A moment for the line about it, then her save moment, with no minute played.
+      if (leads() && (st.fix.off || saves.graceAway)) {
+        st.safeT = (st.safeT || 0) + dt;
+        if (st.safeT >= (st.fix.off ? 1.6 : 2.6)) { st.safeT = 0; st.graceSaved = !st.fix.off; orders.close(); enter('saved'); return; }
+      } else st.safeT = 0;
       if (leads() && st.t >= T.read) enter('live');
       return;
     }

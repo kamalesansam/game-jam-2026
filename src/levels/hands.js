@@ -16,6 +16,7 @@ import { sound } from '../engine/sound.js';
 //   centre(name, out)  where it is now (the middle of its model)
 //   away(name)   metres its middle is from where the room set it
 //   resting(name)      not held and barely moving
+//   pin(name) / pinned(name)  snapped where the level wants it, out of play (a collar on a bar)
 //   reset()      everything back, out of everyone's hands
 //   snap() / apply(s)  co-op: the host's poses and hands, and the guest following them
 // }
@@ -23,7 +24,7 @@ export function makeHands({ play, room, specs, actorOf }) {
   const physics = play.physics;
   const p = new THREE.Vector3(), q = new THREE.Quaternion(), yq = new THREE.Quaternion(), tmp = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   const box = new THREE.Box3(), ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
-  const items = [], byName = {};
+  const items = [], byName = {};   // an item may be .pinned (see pin)
   for (const it of play.loose.items) {
     const spec = specs[it.name];
     if (!spec || it.temp || byName[it.name]) continue;
@@ -147,11 +148,20 @@ export function makeHands({ play, room, specs, actorOf }) {
       h.o.position.copy(pose.p); h.o.quaternion.copy(pose.q);
     }
   }
+  // taken out of play where the level snaps it (a collar clicked onto a bar): out of anyone's hands and out of the
+  // world, and the level poses it from then on. reset() puts it back.
+  function pin(name) {
+    const h = byName[name];
+    if (!h || h.pinned) return;
+    if (h.by) { held[h.by] = null; h.by = null; }
+    h.pinned = true; h.it.held = true;   // loose.step leaves a held thing alone
+    physics.park(h.it.body);
+  }
   const away = (name) => { const h = byName[name]; if (!h) return 0; centre(name, tmp); return Math.hypot(tmp.x - h.rest.x, tmp.y - h.rest.y, tmp.z - h.rest.z); };
   const resting = (name) => { const h = byName[name]; return !!h && !h.by && physics.speed(h.it.body) < 0.08; };
 
   function reset() {
-    for (const h of items) { if (h.by) { held[h.by] = null; h.by = null; } if (h.it.held) { h.it.held = false; physics.unpark(h.it.body); } }
+    for (const h of items) { h.pinned = false; if (h.by) { held[h.by] = null; h.by = null; } if (h.it.held) { h.it.held = false; physics.unpark(h.it.body); } }
     play.loose.reset();
     if (guestOnly) for (const h of items) physics.hold(h.it.body);
   }
@@ -159,7 +169,8 @@ export function makeHands({ play, room, specs, actorOf }) {
   let guestOnly = false;
   const r3 = (v) => +v.toFixed(3);
   return {
-    items, byName, step, grab, drop, toss, centre, away, resting, reset,
+    items, byName, step, grab, drop, toss, centre, away, resting, reset, pin,
+    pinned: (name) => !!(byName[name] && byName[name].pinned),
     heldBy: (by) => held[by],
     holder: (name) => (byName[name] ? byName[name].by : null),
     follow() { guestOnly = true; for (const h of items) physics.hold(h.it.body); },
@@ -167,6 +178,7 @@ export function makeHands({ play, room, specs, actorOf }) {
       const out = {};
       for (const h of items) {
         const o = h.o;
+        if (h.pinned) continue;   // where the level snapped it: the guest snaps its own (floor-level.js)
         if (!h.by && o.position.distanceToSquared(h.it.rest.p) < 1e-6 && o.quaternion.angleTo(h.it.rest.q) < 1e-3) continue;
         out[h.name] = [r3(o.position.x), r3(o.position.y), r3(o.position.z), r3(o.quaternion.x), r3(o.quaternion.y), r3(o.quaternion.z), r3(o.quaternion.w), h.by || 0];
       }
@@ -174,6 +186,7 @@ export function makeHands({ play, room, specs, actorOf }) {
     },
     apply(s) {
       for (const h of items) {
+        if (h.pinned) continue;
         const v = s && s[h.name];
         const pos = v ? p.set(v[0], v[1], v[2]) : h.it.rest.p, rot = v ? q.set(v[3], v[4], v[5], v[6]) : h.it.rest.q;
         h.by = v && v[7] ? v[7] : null;
