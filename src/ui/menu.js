@@ -3,8 +3,9 @@
 import { access, ACTIONS, canBind, keyName } from './access.js';   // first: the player's own keys are turned before the menu reads them
 import './menu.css';
 import './cursor.js';
-import { boot, onScreen } from './loader.js';
-import { loadNext } from './next-ring.js';
+// the loading screen and the corner ring belong to index.html: a pause-only page (below) never loads them
+const loaderJs = () => import('./loader.js');
+const ringJs = () => import('./next-ring.js');
 import { emblem, glyph, wordmark } from './emblem.js';
 import { makeLiveLobby } from './lobby3d.js';
 import { openRoom, supabaseReady } from '../net/room.js';
@@ -176,6 +177,18 @@ root.append(
   el('footer', { class: 'foot' }, el('div', { class: 'mark' }, emblem({ size: 40 }), wordmark()), el('div', { class: 'foot-r' }, keys, fsBtn)),
 );
 document.body.append(root);
+// A level page that is not index.html (skywalk.html, lift.html) loads this file only for its pause menu (owner, 13 Dec:
+// "that pause menu only, when clicked on ESC"): it sets window.__pauseOnly first (src/ui/pause-only.js), and nothing
+// of the home screen is built or shown there. The page tells the menu how to pause through window.__pauseHost.
+const pauseOnly = !!window.__pauseOnly;
+if (pauseOnly) root.hidden = true;
+// how the menu stops, starts and restarts the level on this page: the page's own __pauseHost, or the level in __game
+const pauseHost = () => {
+  if (window.__pauseHost) return window.__pauseHost;
+  const g = window.__game, m = g && (g.mission || g.level);
+  if (!g?.play || !m) return null;
+  return { active: () => !!g.play.active && !(g.cinema && g.cinema.active) && m.st?.phase !== 'off', paused: () => !!(m.st?.paused || m.st?.menu), pause: (on) => m.pause?.(on), lock: () => g.play.input?.lock?.(), restart: () => { g.mission?.stop?.(); g.walk?.(); } };
+};
 const cursor = { on() {}, off() {} };   // the pointer is a CSS cursor (src/ui/cursor.css): nothing to switch here
 window.addEventListener('resize', layoutLobby);
 // the pointer selects what it moves over, as the arrow keys do, so one thing is selected at a time
@@ -761,11 +774,11 @@ function pause() {
   const m = MISSIONS.find((x) => x.id === store.get('progress', { mission: 1 }).mission) || MISSIONS[0];
   const items = [
     ['resume', 'Resume', 'Game', resume],
-    ['restart', 'Start this floor again', 'Game', () => { const g = window.__game; leavePause(); hide(); g?.mission?.stop?.(); g?.walk?.(); }],
+    ['restart', 'Start this floor again', 'Game', () => { const h = pauseHost(); leavePause(); hide(); try { h?.pause?.(false); h?.restart?.(); h?.lock?.(); } catch { /* the level carries on */ } }],
     ['missions', 'Floors', 'Game', () => missions()],
     ['settings', 'Settings', 'Options', () => settingsScreen()],
     ['howto', 'How to play', 'Options', () => howTo()],
-    ['quit', 'Quit to home', 'Game', () => { leavePause(); if (goLevel) location.assign('/'); else show(); }],   // a level page frees its level by leaving
+    ['quit', 'Quit to home', 'Game', () => { leavePause(); if (goLevel || pauseOnly) location.assign('/'); else show(); }],   // a level page frees its level by leaving
   ];
   const wheel = el('div', { class: 'wheel' });
   const label = el('div', { class: 'label' }, el('small'), el('b'));
@@ -799,12 +812,16 @@ function pause() {
 }
 window.addEventListener('resize', () => { if (state.paused && !root.hidden) pause._lay?.(); });
 function leavePause() { music.duck('pause', false); state.paused = false; root.classList.remove('pause'); resumeBtn.hidden = true; }
-function resume(how) {
+// Resume, or Esc on the pause menu: the menu is the only pause screen (owner, 13 Dec), so the level goes on at once,
+// with no "click to carry on" card left behind it. The mouse is taken back where the browser allows it; where it does
+// not (just after Esc let it go), the keys walk and the first click takes it (src/engine/input.js).
+function resume() {
   leavePause(); hide();
-  if (how === 'esc') return;   // the level stays on its own "click to carry on" card
-  const g = window.__game;
-  try { g?.mission?.pause?.(false); g?.play?.input?.lock?.(); } catch { /* the level's own card still works */ }
+  const h = pauseHost();
+  try { h?.pause?.(false); h?.lock?.(); } catch { /* the level's first click still takes the mouse */ }
 }
+// a level paused itself (Esc let the mouse go, the window lost focus): the pause menu opens over it
+function pauseMenu() { if (state.paused && !root.hidden) return; pause(); }
 
 // ------------------------------------------------------------------ intro and start
 function intro(next) {
@@ -892,12 +909,16 @@ window.addEventListener('keydown', (e) => {
   if (/^play/.test(document.documentElement.dataset.intro || '')) return;   // the opening (src/intro) is over the page: keys are its own
   if (root.hidden) {
     if (document.getElementById('begin')) e.stopPropagation();
-    // in a mission with the mouse already free, Esc opens the pause screen
-    // (the level stops with it: with the mouse free it may still be running, and the wheel must never open over a
-    // night whose clock is counting down behind it. Resume takes the pause off again; Esc leaves the level's own card.)
-    else if (e.key === 'Escape' && window.__game?.play?.active && !document.pointerLockElement) {
-      e.stopPropagation();
-      try { const g = window.__game; (g.mission || g.level)?.pause?.(true); } catch { /* the wheel still opens */ }
+    // in a level, Esc (or P) opens the pause menu, the only pause screen there is
+    // (the level stops with it: the menu must never open over a night whose clock is counting down behind it.
+    // Resume, or Esc again, takes the pause off.) With the mouse held, the browser lets it go on Esc and the
+    // level's lock-lost pause opens the menu (window.__home.pauseMenu).
+    else if ((e.key === 'Escape' || e.code === 'KeyP') && !e.repeat && pauseHost()?.active?.() && !(e.target?.closest?.('input, textarea'))) {
+      e.stopPropagation(); e.preventDefault();
+      const h = pauseHost();
+      try { h.pause(true); } catch { /* the menu still opens */ }
+      if (h.paused && !h.paused()) return;   // the level would not stop here (a film, a cut): no menu over a running clock
+      if (document.pointerLockElement) document.exitPointerLock();
       pause();
     }
     return;
@@ -919,14 +940,14 @@ window.addEventListener('keydown', (e) => {
   }
 }, true);
 
-window.__home = { show, hide, pause, resume, settings };
+window.__home = { show, hide, pause, pauseMenu, resume, settings };
 // ?noboot skips the loading screen: automated layout checks use it
 // ?level=2 comes from the end of the skywalk page: go straight to the kitchen's start card, not the menu
 const goLevel = Number(new URLSearchParams(location.search).get('level'));
 // The live lobby loads next to the game, lead and all, and the loading screen stays up until it has drawn a frame with the
 // lead standing in it: the home screen opens on the lobby as it is, not on a picture that the lobby then replaces, and
 // the lead is never seen arriving late. Sam approved its two avatars (2026-12-12). ?still shows the pictures instead.
-const home3d = !new URLSearchParams(location.search).has('still') && !goLevel;   // a level page never builds the lobby
+const home3d = !new URLSearchParams(location.search).has('still') && !goLevel && !pauseOnly;   // a level page never builds the lobby
 const liveWanted = () => state.tab === 'home' && !root.hidden && !root.classList.contains('behind');
 if (home3d) {
   live = makeLiveLobby(lobbyEl, { reduced });
@@ -948,11 +969,11 @@ const lobbyUp = () => new Promise((resolve) => {
   const check = () => { if (live.failed || live.ready()) resolve(); };
   live.onChange(check); live.loaded.then(check); check();
 });
-(new URLSearchParams(location.search).has('noboot') ? Promise.resolve() : boot({ view: lobbyUp })).then(() => {
+if (!pauseOnly) (new URLSearchParams(location.search).has('noboot') ? Promise.resolve() : loaderJs().then(({ boot }) => boot({ view: lobbyUp }))).then(() => {
   show();
   const l = LEVELS.find((x) => x.id === goLevel);
   if (l && l.built) start(l.id);   // the menu checked it was open before sending the player here
 });
 // The moment the lobby is on screen, level 1 starts coming down behind it, with the ring in the corner. New game then
 // opens a page that finds most of it in the cache; its loading screen covers only what had not arrived.
-if (!goLevel && !new URLSearchParams(location.search).has('still')) onScreen.then(() => loadNext('skywalk', { label: 'Level 1', raise: true }));
+if (!goLevel && !pauseOnly && !new URLSearchParams(location.search).has('still')) loaderJs().then(({ onScreen }) => onScreen).then(() => ringJs()).then(({ loadNext }) => loadNext('skywalk', { label: 'Level 1', raise: true }));

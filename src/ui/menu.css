@@ -460,3 +460,6 @@
 #home input#player-name { width: 100%; letter-spacing: 0.04em; text-transform: none; }
 #home input#save-code { width: 9.4em; letter-spacing: 0.22em; }
 #home .box .board .kv span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* the pause menu is the only pause screen (owner, 13 Dec): a level's own "Paused, click to carry on" card never shows under it */
+body:has(#home.pause:not([hidden])) #m-card { visibility: hidden; }

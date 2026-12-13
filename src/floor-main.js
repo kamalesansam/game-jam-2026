@@ -187,9 +187,11 @@ async function walk(opts = {}) {
   if (hunted) level.st.hint = Math.max(level.st.hint, Math.min((loadHunt().seen || {})[cfg.floor] || 0, 99));
   if (mine !== walks) return;
 }
-play.input.onLockLost = () => { if (play.active && !level.filming) level.pause(true, true); };
-addEventListener('blur', () => { if (play.active) level.pause(true, true); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && play.active) level.pause(true, true); });
+// every pause opens the pause menu (src/ui/menu.js), the only pause screen (owner, 13 Dec)
+const pauseNow = (auto) => { level.pause(true, auto); if (level.st.paused || level.st.menu) window.__home?.pauseMenu?.(); };
+play.input.onLockLost = () => { if (play.active && !level.filming) pauseNow(!document.hasFocus()); };
+addEventListener('blur', () => { if (play.active) pauseNow(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && play.active) pauseNow(true); });
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); level.hud.show(true); level.hud.result('The picture was lost.', 'Press R to reload.'); addEventListener('keydown', (k) => { if (k.key === 'r' || k.key === 'R') location.reload(); }); });
 // a window too narrow to play in says so, and holds the night (as the kitchen's page does)
 const small = () => { const el = document.getElementById('small'), on = innerWidth < 900; if (el) el.hidden = !on; if (on && play.active) level.pause(true); };

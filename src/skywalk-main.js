@@ -1,3 +1,5 @@
+import './ui/pause-only.js';   // first: this page loads the menu only for its pause menu
+import './ui/menu.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makePost } from './engine/post.js';
@@ -108,9 +110,12 @@ function begin() {
 const walking = () => level.st.phase === 'live' || level.st.phase === 'before' || level.st.phase === 'door' || level.st.phase === 'lobby';
 // the mouse let go: with the window still in front that was Esc, the player's own pause (on two laptops a pause that is
 // not their own is ignored); with the window left behind it is only a lost focus
-play.input.onLockLost = () => { if (play.active && walking()) level.pause(true, !document.hasFocus()); };
-window.addEventListener('blur', () => { if (play.active && walking()) level.pause(true, true); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && play.active && walking()) level.pause(true, true); });
+// Every pause opens the pause menu (src/ui/menu.js), the only pause screen (owner, 13 Dec); Esc there, or Resume, carries on.
+const pauseNow = (auto) => { level.pause(true, auto); if (level.st.paused || level.st.menu) window.__home?.pauseMenu?.(); };
+window.__pauseHost = { active: () => play.active && walking(), paused: () => !!(level.st.paused || level.st.menu), pause: (on) => level.pause(on), lock: () => play.input.lock(), restart: () => level.restart() };
+play.input.onLockLost = () => { if (play.active && walking()) pauseNow(!document.hasFocus()); };
+window.addEventListener('blur', () => { if (play.active && walking()) pauseNow(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && play.active && walking()) pauseNow(true); });
 // paused: the death card and its slow motion hold still under the pause card, instead of playing out behind it
 { const frame = level.frame; level.frame = (dt, t) => frame(level.st.paused ? 0 : dt, t); }
 const names = Object.keys(room.cameras);
