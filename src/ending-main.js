@@ -131,7 +131,7 @@ function enter(phase) {
     for (const f of four) { f.a.root.visible = false; f.a.teleport(f.x - 0.75, f.z * 0.8, EAST); }
     if (pebble) pebble.visible = true;
   }
-  if (phase === 'credits') { credits.start(); music.play('menu'); }
+  if (phase === 'credits') { location.assign('/'); }   // no end credits roll (owner, 13 Dec): after the title, back to the home screen
 }
 
 function stepFilm(dt) {
