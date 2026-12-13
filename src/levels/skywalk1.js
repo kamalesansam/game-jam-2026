@@ -615,13 +615,14 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     errand.gather = false; errand.to = null; errand.off = false; say('gathered');   // nobody left for them: they stay off (or step off) the glass
   }
   function stepPartner(dt, t) {
-    if (st.dead[partner.id] || st.through[partner.id]) return;
+    // (the west landing counts as through, but there they can still turn back for someone: only the tower door is for good)
+    if (st.dead[partner.id] || (st.through[partner.id] && !st.west[partner.id])) return;
     if (errand.gather) stepGather(dt);
     // the night has started and nobody asked anything of them: they do not stand there for it
     if (st.phase === 'live' && !errand.to && !errand.gather && onGlass(partner.pos.x)) { order('off', true); pSay('I am getting off the glass.'); }
     // when the way is open and nobody needs them at the button, they go
     const open = st.doorK > 0.6 && (st.jammed || st.hold !== partner.id);
-    if (open && !errand.through) { errand.to = [doorX + 0.2, 0.0]; errand.hold = false; errand.through = true; }
+    if (open && !errand.through && !st.west[partner.id]) { errand.to = [doorX + 0.2, 0.0]; errand.hold = false; errand.through = true; }
     // nothing asked of them, and everyone you had to save is off the glass: they get off it too, at the nearer end
     if (!errand.to && !errand.gather && onGlass(partner.pos.x) && everyoneOff()) {
       errand.to = PARTNER_OFF[partner.pos.x > (x0 + x1) / 2 ? 'east' : 'west']; errand.hold = false; errand.off = true; say('partner off');
