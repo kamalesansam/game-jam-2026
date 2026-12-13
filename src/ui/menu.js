@@ -26,7 +26,8 @@ const doneLevels = () => { try { const v = JSON.parse(localStorage.getItem('bat.
 // the level select: level 1 is always open, and beating any level opens every built level and the ending, so a player
 // (or a judge) short on time can go straight to the one they want. A level that was beaten says so.
 // every floor is open from the start (owner, 13 Dec: walk round the tower, find out what is going on with each of them)
-const selectOpen = () => true;
+// ...but only once the skywalk is won (owner, 13 Dec: the floors' nights start only after the skywalk). ?all opens them.
+const selectOpen = () => new URLSearchParams(location.search).has('all') || doneLevels().includes(1);
 for (const l of LEVELS) Object.defineProperty(l, 'open', { get: () => l.built && (l.id === 1 || selectOpen()) });
 for (const l of LEVELS) Object.defineProperty(l, 'done', { get: () => doneLevels().includes(l.id) });
 // the ending has its own page (ending.html, src/ending-main.js). It is listed under the levels once it is in the build.
@@ -40,7 +41,8 @@ for (const l of LEVELS) if (l.page && l.pageCheck !== false) {
   fetch(l.page, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => { l.built = /skywalk-main|data-level/.test(t); })
     .catch(() => {}).finally(() => { if (!root.hidden && state.tab === 'home') home(); });
 }
-const firstLevel = () => openLevels()[0]?.id || 2;
+// New game always opens on the skywalk: the floors' nights only start once it is won (owner, 13 Dec)
+const firstLevel = () => 1;
 const MISSIONS = LEVELS;
 const openLevels = () => LEVELS.filter((l) => l.open);
 const INTRO = { src: '/intro/intro.mp4', poster: '/home/skywalk.jpg' };
@@ -586,7 +588,7 @@ function missions() {
   const info = box('Floor info', { kids: [] });
   const back = state.paused ? pause : home;
   const status = (m) => (m === ENDING ? (selectOpen() ? 'Open' : 'Locked') : m.done ? 'Saved' : m.open ? 'Open' : m.built ? 'Locked' : 'Not built');
-  const why = (m) => (m === ENDING ? (selectOpen() ? 'Open' : 'Save someone first') : m.done ? 'Saved. Play it again any time' : m.open ? 'Open' : m.built ? 'Save someone first' : 'Not built yet');
+  const why = (m) => (m === ENDING ? (selectOpen() ? 'Open' : 'Finish the skywalk first') : m.done ? 'Saved. Play it again any time' : m.open ? 'Open' : m.built ? 'Finish the skywalk first' : 'Not built yet');
   const isOpen = (m) => (m === ENDING ? selectOpen() : m.open);
   const showM = (m) => () => {
     info.replaceChildren(
@@ -622,7 +624,7 @@ function missions() {
   showM(MISSIONS[0])();
   screen('levels', [el('div', { class: 'split' },
     el('section', { class: 'table' },
-      el('div', { class: 'hd' }, el('span', { text: 'Floors' }), el('small', { text: selectOpen() ? 'Every floor is open. Start where you like' : 'Save someone and every floor opens' })),
+      el('div', { class: 'hd' }, el('span', { text: 'Floors' }), el('small', { text: selectOpen() ? 'Every floor is open. Start where you like' : 'Get everyone off the skywalk and every floor opens' })),
       head, rows,
       el('div', { class: 'ft' }, el('span', { text: `${openLevels().length} of ${MISSIONS.length} open` }), el('span', { text: player.name ? `${player.name}: ${savedCount()} saved` : `${savedCount()} saved` }))),
     info,
