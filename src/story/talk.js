@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { voiceKey } from './voice-key.js';
+import { typeOn } from './captions.js';
 import './story.css';
 
 // Speech bubbles over people's heads, with the spoken line. Made by teammate t4nu (branch tx4nu-voice); the voices are
@@ -38,7 +39,7 @@ export function makeTalk(camera) {
     const b = bubble(item.actor);
     b.dataset.who = item.actor.id || '';
     b.querySelector('b').textContent = item.name || nameOf(item.actor);
-    b.querySelector('p').textContent = item.text;
+    typeOn(b.querySelector('p'), item.text, Math.min(1.4, 0.25 + item.text.length * 0.022));   // the words type on as the line is said (story.css)
     b.classList.remove('in'); void b.offsetWidth; b.classList.add('in');
     b.hidden = false;
     log.push([item.actor.id, item.text]);

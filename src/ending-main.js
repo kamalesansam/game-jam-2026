@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makePost } from './engine/post.js';
+import { juice } from './engine/juice.js';
 import { buildSkywalk, SKY_TURN } from './rooms/skywalk.js';
 import { makePlay } from './play.js';
 import { Actor } from './engine/actor.js';
@@ -57,6 +58,7 @@ const pebbleLight = new THREE.SpotLight(0xffe0bc, 3, 2.5, 0.5, 0.6, 2); pebbleLi
 room.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });   // the light is baked in: only people cast live shadows
 
 const post = makePost(renderer, scene, camera, room.look.post || {});
+juice.attach({ camera, post, scene });   // the game feel (src/engine/juice.js): here, the walk to the edge and the keys
 function resize() {
   const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio, 1.25);
   renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); post.setSize(w, h, dpr);
@@ -69,6 +71,7 @@ room.data.spots = { start_a: [-6.4, 0, 0.35], start_b: [-6.0, 0, -0.75] };
 room.data.colliders.push({ half: [0.06, 1.4, 1.9], pos: [EDGE + 0.12, 1.4, 0], rotY: 0 });
 loadStep(loadTotal - 3, 'Waking the people');
 const play = await makePlay({ canvas, camera, room, scene });
+juice.attach({ play });
 const player = play.player;
 const mk = async (id, x, z, facing) => {
   const a = new Actor(id, play.physics, x, z);
@@ -198,7 +201,7 @@ const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta(), t = clock.elapsedTime;
   room.tick(t, camera);
-  if (play.active) { play.update(dt); hud.tick(dt, new THREE.Vector3()); credits.tick(dt); }
+  if (play.active) { play.update(dt * juice.scale); hud.tick(dt, new THREE.Vector3()); credits.tick(dt); }
   post.render(t, dt);
 });
 window.__game = { scene, renderer, camera, room, post, play, st, enter, begin, credits, tally, four, partner, FILM, stepFilm };
