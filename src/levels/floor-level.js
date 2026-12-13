@@ -21,7 +21,7 @@ import { makeBursts } from './bursts.js';
 import { FLOORS } from '../tower/floors.js';
 import { work } from '../engine/activity.js';
 import { hintFilm } from '../cinema/hint-film.js';
-import { FLOOR_TIME } from '../hunt/hunt.js';
+import { FLOOR_TIME, sawTalk } from '../hunt/hunt.js';
 import { notebook } from '../ui/clues.js';
 import { makeHands } from './hands.js';
 
@@ -269,7 +269,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
       list.push({ id: 'h:' + n + ':held', name: sp.name || n, action: sp.push ? 'Let go · G Shove' : 'Set down · G Throw', reach: 3, at, when: () => st.phase === 'read' && hands.heldBy(me()) === n, use: () => handUse(n, 'drop') });
     }
     if (who && cfg.talk) list.push({ id: 'who', name: W.name, action: 'Talk', reach: 1.9, at: () => (W.talkAt ? tmp.fromArray(W.talkAt) : tmp.set(who.pos.x, 1.45, who.pos.z)), when: () => st.phase === 'read' && !st.cut.away && !chat.isOpen, use: openTalk });
-    if (lift && cfg.next) list.push({ id: 'lift', name: 'Lift', action: cfg.liftAction || 'Call it', reach: 1.9, at: at3(lift.door), when: () => st.phase === 'done', use: goNext });
+    if (lift && cfg.next) list.push({ id: 'lift', name: 'Lift', action: cfg.liftAction || 'Call it', reach: 1.9, at: at3(lift.door), when: () => st.phase === 'done' || (cfg.hunt && st.phase === 'read'), use: goNext });
     prompts.set(list);
   }
   // ---- talking to them: one line from them, three answers, one that moves them (lines: the level file, t4nu's voices)
@@ -281,9 +281,13 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     met = true;
     if (!line) line = turn(K.open[st.asked++ % K.open.length]);
     // the questions not asked yet (up to two, in order) come first; then the wrong answers and the one that moves them
-    const asks = (K.ask || []).filter(([text]) => !st.asked2.has(text)).slice(0, 2).map(([text, reply]) => ({ text, reply, ask: true }));
-    const wrong = K.bad.map(([text, reply], i) => { const said = turn(text); return { text: said, reply: again(i, said, turn(reply)) }; }).sort(() => Math.random() - 0.5).slice(0, asks.length > 1 ? 1 : 2);
-    const options = [...asks, ...[...wrong, { text: turn(K.good[0]), reply: turn(K.good[1]), good: true }].sort(() => Math.random() - 0.5)];
+    // in the hunt the lead can tell them the vision, and they guess where in the tower it could be (src/hunt/hunt.js)
+    let saw = null;
+    if (cfg.hunt) { try { saw = sawTalk(W.id); } catch { saw = null; } }
+    const seen = saw && !st.asked2.has(saw.say) ? [{ text: saw.say, reply: saw.reply, ask: true }] : [];
+    const asks = (K.ask || []).filter(([text]) => !st.asked2.has(text)).slice(0, seen.length ? 1 : 2).map(([text, reply]) => ({ text, reply, ask: true }));
+    const wrong = K.bad.map(([text, reply], i) => { const said = turn(text); return { text: said, reply: again(i, said, turn(reply)) }; }).sort(() => Math.random() - 0.5).slice(0, Math.max(1, 3 - seen.length - asks.length));
+    const options = [...seen, ...asks, ...[...wrong, { text: turn(K.good[0]), reply: turn(K.good[1]), good: true }].sort(() => Math.random() - 0.5)];
     talk.say([[who, line, { secs: 30 }]], { interrupt: true });   // the voice; the words are in the answers' panel while it is open
     chat.open({ who: W.name, said: line, options });
     hud.tip('');
@@ -539,7 +543,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   // on to the next floor: either lead can call it, and both go
   let going = false;
   function goNext() {
-    if (going || !cfg.next || st.phase !== 'done') return;
+    if (going || !cfg.next || (st.phase !== 'done' && !(cfg.hunt && st.phase === 'read'))) return;
     going = true;
     if (together()) coop.room.send('next');
     setTimeout(() => location.assign(nextPage()), together() ? 250 : 0);
@@ -642,7 +646,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (coop) { if (coop.room.here) driveRemote(dt); else partner.walk(0, 0, dt); } else stepPartner(dt);
     if (!beat.active) stepWho(dt);   // while the save moment plays they stand and look at what missed them
     holdCarried();
-    if (st.phase === 'card') { stepOut(dt); st.cardT -= dt; if (st.cardT <= 0) { hud.card(null); st.phase = 'read'; hud.tip(cfg.text.goal, 9); hud.keys(keysOf(cfg.text.keys + (coop ? '' : ' Q tells your partner what to do.')), 14); } }
+    if (st.phase === 'card') { stepOut(dt); st.cardT -= dt; if (st.cardT <= 0) { hud.card(null); st.phase = 'read'; hud.tip(cfg.hunt ? keysOf(lift ? 'Look around. Talk to whoever is here. Call the lift, or press Enter, to go on.' : 'Look around. Talk to whoever is here. Enter for the lift.') : cfg.text.goal, 9); hud.keys(keysOf(cfg.text.keys + (coop ? '' : ' Q tells your partner what to do.')), 14); } }
     if (st.phase === 'miss') { st.missT -= dt; if (st.missT <= 0 && leads()) newRound(); return; }
     if (beat.active) { beat.step(dt); return; }   // the save moment has the screen (Space or Enter skips to the reward)
     if (st.phase === 'done' && st.doneT > 0) { st.doneT -= dt; if (st.doneT <= 0) { hud.result(null); hud.tip(`${cfg.hunt ? (lift ? 'Call the lift, or press Enter. Someone else in the tower is next.' : 'Enter for the lift. Someone else in the tower is next.') : cfg.last ? (lift ? 'Call the lift, or press Enter, to see how the night ends.' : 'Enter to see how the night ends.') : cfg.next ? (lift ? 'Call the lift for the next floor, or press Enter.' : 'Enter for the next floor.') : cfg.text.end || ''} M for the menu.`, 3600); } }
@@ -656,6 +660,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
       const mine = hands.heldBy(me());
       if (mine && (play.input.hit('KeyG') || play.input.hit('Mouse0'))) handUse(mine, 'throw');
       if (play.input.hit('KeyT') && near()) runNow();
+      if (cfg.hunt && !chat.isOpen && play.input.hit('Enter')) goNext();   // wander on: every floor stays open
     }
     if (!leads()) return;
     judge();

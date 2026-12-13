@@ -2,6 +2,7 @@ import { makeTalk } from './talk.js';
 import { afterVision } from './banter.js';
 import { OPEN, ANSWERS, GOOD, ASK } from './kitchen-lines.js';
 import { notebook } from '../ui/clues.js';
+import { sawTalk, inHunt } from '../hunt/hunt.js';
 import { recall, memoryOf, remember, GRACE_AGAIN } from './memory.js';
 
 // What people say in the kitchen (level 2), and talking to Grace. The lines and voices are teammate t4nu's (branch
@@ -43,8 +44,12 @@ export function makeKitchenTalk({ camera, hud, player, partner, grace, banter = 
     // three of the four answers, in a new order each time
     // two of the wrong answers and the one that moves her, in a new order each time
     // and the questions not asked yet (up to two, in order), before the rest: four answers in all
-    const asks = ASK.filter((a) => !st.asked.has(a)).slice(0, 2).map((a) => [[a[0]], [a[1]], 'ask']);
-    const options = [...asks, ...[...GRACE.answers.slice().sort(() => Math.random() - 0.5).slice(0, 3 - asks.length), GRACE.good].sort(() => Math.random() - 0.5)];
+    // in the hunt the lead can tell her the vision, and she says where it could be (src/hunt/hunt.js)
+    let saw = null;
+    if (inHunt()) { try { saw = sawTalk('grace'); } catch { saw = null; } }
+    const seen = saw && !st.asked.has(saw.say) ? [[[saw.say], [saw.reply], 'ask', saw.say]] : [];
+    const asks = ASK.filter((a) => !st.asked.has(a)).slice(0, seen.length ? 1 : 2).map((a) => [[a[0]], [a[1]], 'ask']);
+    const options = [...seen, ...asks, ...[...GRACE.answers.slice().sort(() => Math.random() - 0.5).slice(0, Math.max(1, 3 - seen.length - asks.length)), GRACE.good].sort(() => Math.random() - 0.5)];
     st.chat = { options };
     talk.say([[grace, line, { secs: 30 }]], { interrupt: true });
     st.chat.words = options.map(([mine]) => pick(mine));
@@ -64,6 +69,7 @@ export function makeKitchenTalk({ camera, hud, player, partner, grace, banter = 
     if (o[2] === 'ask') {   // a question: she answers, and it goes in the notebook
       const a = ASK.find((x) => x[0] === mine);
       if (a) st.asked.add(a);
+      if (o[3]) st.asked.add(o[3]);   // the vision, told once
       talk.say([[player, mine], [grace, o[1][0], { secs: Math.min(9, 1.6 + o[1][0].length * 0.06) }]], { interrupt: true });   // longer than a passing line: it is read
       notebook.add('Grace, the cafe kitchen', o[1][0]);
       return;
