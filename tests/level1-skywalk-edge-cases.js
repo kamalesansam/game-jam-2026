@@ -73,7 +73,7 @@ ok(20,'standing on the south side of the span when the handrail goes',dies(2.0,0
 { live(0); const sig=()=>{L.skipTo('live',-0.6); const a=[]; for(let i=0;i<620;i++){pl.update(1/60); if(i%60===0)a.push(g.room.span.rotation.z.toFixed(5)+g.room.parts.brace_s.parent.rotation.x.toFixed(4)+g.room.parts.rail_3.parent.rotation.y.toFixed(4));} return a.join();}; ok(30,'the chain is the same on every run',sig()===sig()); }
 { live(0); P.teleport(doorX-1.0,0,Math.PI/2); pl.turn(Math.PI/2,-0.06); pl.push(0,1,2); run(2); ok(31,'walking into the shut door stops at it',!st.through[P.id]&&P.pos.x<doorX-0.2,`x=${P.pos.x.toFixed(2)}`); }
 { live(T.brace+0.9); const b=g.play.physics.solids.slice(-3)[1]; const y=b.GetPosition().GetY(); ok(32,'the fallen brace blocks the walkway',y>0,`collider at y=${y.toFixed(2)}`); }
-{ live(-0.6); tick(); const i1=tipNow(); L.send([stand[0],stand[1]],true); st.sent=true; const i2=tipNow(); run(T.power+0.1-st.t); const i3=tipNow(); ok(33,'one instruction at a time: send, wait, go',/press Q/.test(i1)&&/Stay by the door/.test(i2)&&/Through the door/.test(i3),[i1,i2,i3].map(x=>x.slice(0,24)).join(' > ')); }
+{ live(-0.6); tick(); const i1=tipNow(); L.send([stand[0],stand[1]],true); st.sent=true; const i2=tipNow(); run(T.power+0.1-st.t); const i3=tipNow(); ok(33,'one instruction at a time: send, wait, go',/press Q/i.test(i1)&&/Stay by the door/.test(i2)&&/Through the door/.test(i3),[i1,i2,i3].map(x=>x.slice(0,24)).join(' > ')); }
 { live(0.5); L.pause(true); const t0=st.t; for(let i=0;i<120;i++){pl.update(1/60);} ok(34,'paused: the clock does not move',st.t===t0&&st.paused); L.pause(false); }
 { live(0.5); const t0=st.t; pl.update(0.25); ok(35,'a 250 ms frame moves the clock at most 50 ms',st.t-t0<=0.0501,`${((st.t-t0)*1000).toFixed(0)} ms`); }
 { live(1.0); key('KeyR'); ok(36,'R restarts the level: back at the crack, 45 s on the clock',st.phase==='before'&&st.t<T.bolt&&st.before>44,`${st.phase} t=${st.t.toFixed(2)} before=${st.before.toFixed(1)}`); }
@@ -128,4 +128,11 @@ ok(20,'standing on the south side of the span when the handrail goes',dies(2.0,0
   // (the partner kept on the glass, so the night is not won and nobody walks on in through the door)
   before(); Ps.forEach((q)=>{q.mode='follow'; q.leader=P; q.a.teleport(x1-1.5,0,0);}); P.teleport(doorX-0.5,-0.3,Math.PI/2); Q.teleport(0,0.4,0); L.send([0,0.4],false); const k0=st.phase; run(2.5);
   ok(57,'taken onto the east landing, they stand along its walls, off the glass and out of the doorway',Ps.every(q=>E.safe(q)&&Math.abs(q.a.pos.z)>0.8),Ps.map(q=>q.name+' '+q.a.pos.x.toFixed(2)+','+q.a.pos.z.toFixed(2)).join('; ')+' '+k0+'>'+st.phase); }
+// playing alone the partner takes orders and is never yours to rescue (owner, 13 Dec)
+{ L.skipTo('live',-0.6); clearGlass(); inp.keys.clear(); P.teleport(x1+0.9,-0.4,Math.PI/2); Q.teleport(x1-1.2,0.4,Math.PI/2); L.send(null,false); const n=until(()=>st.doom||st.phase!=='live',6);
+  ok(58,'no order once the floor goes: the partner steps off the glass alone and the night is won',!st.doom&&(st.phase==='won'||st.phase==='done'),st.doom?st.doom.a.id+' '+st.doom.how:st.phase+' at '+n.toFixed(2)); }
+{ L.skipTo('before',-0.6); for(let i=0;i<5;i++) tick(); const ppl=L.escort.people; ppl.forEach(q=>{q.a.teleport(x0+1+ppl.indexOf(q)*0.6,0.3,0);}); P.teleport(x1+1.2,-0.4,0); L.order('gather',true); let n=0; while(n<60*60&&!ppl.every(q=>L.escort.safe(q))&&st.phase==='before'){tick();n++;}
+  ok(59,'told to bring people off, the partner brings every one of them off the glass',ppl.every(q=>L.escort.safe(q)),ppl.map(q=>q.name+' '+q.a.pos.x.toFixed(1)).join('; ')+' in '+(n/60).toFixed(1)+' s, '+st.phase); }
+{ L.skipTo('before',-0.6); st.before=20; L.orders.close(); for(let i=0;i<60*4;i++) tick(); const k=L.orders.kind, txt=document.getElementById('m-orders').textContent; key('KeyY');
+  ok(60,'the partner asks, and Y is an answer',k==='ask'&&!L.orders.isOpen&&/Shall I/.test(txt),k+': '+txt.slice(0,60)); }
 L.skipTo('live',-0.6); window.__edge=R; return R.length+' cases, '+R.filter(r=>r.includes('|FAIL|')).length+' failed';})()
