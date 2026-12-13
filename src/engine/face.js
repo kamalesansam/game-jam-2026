@@ -120,6 +120,9 @@ export const LOOKS = {
     wince: { tight: 1, browsDown: 0.9, wide: 0.5, press: 0.4 },
   },
 };
+// The mouth while talking (speak.js drives it 0..1 with the syllables). Small: words, not a scream.
+const TALK = { default: { jaw: 0.3, part: 0.22 }, sam: { jaw: 0.2, lower: 0.1 }, kid: { jaw: 0.26, part: 0.2 } };
+
 // A sealed face is one skin with the features drawn on it: nothing behind the lips, no lid that can come down over the
 // eye (the two leads; FIX sealed). Opening that mouth tears a ragged hole in it and shutting those eyes smears them
 // into a dark line, so on a sealed face those pushes are held at nothing whatever a look asks for, and the rest stay
@@ -498,6 +501,9 @@ export function addFace(root, id = '', opts = {}) {
   const fix = typeof id === 'string' ? FIX[id] || {} : id || {};
   const look = { ...(LOOKS[typeof id === 'string' ? id : ''] || LOOKS.default), ...(opts.looks || {}) };
   const sealed = !!fix.sealed;
+  // talking (src/engine/speak.js): a mouth that opens and shuts on the syllables. Not on a fully sealed face (Tanu's
+  // mouth tears at any opening); Sam's stays inside his own cap.
+  if (!(sealed && fix.sealed === true) && !look.talk) look.talk = TALK[typeof id === 'string' ? id : ''] || TALK.default;
   // sealed: true keeps to SEALED as it stands; sealed: { jaw: 0.22, ... } lets this one face go that far instead
   const caps = sealed ? { ...SEALED, ...(typeof fix.sealed === 'object' ? fix.sealed : {}) } : null;
   const names = Object.keys(look), recipes = names.map((n) => compile(look[n], caps));
@@ -592,11 +598,13 @@ float mouthDark = max(mouthGap, max(mouthIn, mouthWide));`).replace('#include <o
   });
   if (!meshes.length) return null;
   const now = Object.fromEntries(names.map((k) => [k, 0])), want = { ...now };
-  let rate = 8, jitter = 0, t = 0;
+  let rate = 8, jitter = 0, t = 0, mouthV = 0;
   const face = {
     meshes, landmarks: L, names, sealed,
     // true once the face is back at rest and nothing is asked of it
-    get resting() { return names.every((k) => want[k] === 0 && Math.abs(now[k]) < 0.003); },
+    get resting() { return mouthV < 0.003 && names.every((k) => want[k] === 0 && Math.abs(now[k]) < 0.003); },
+    // talking: how far the mouth is open on this syllable, 0..1 (src/engine/speak.js), over whatever look is held
+    mouth(v) { const n = Math.max(0, Math.min(1, v)); if (n === mouthV) return; mouthV = n; face.apply(); },
     // ease toward a look by name ('calm' or any unknown name is the face at rest), or a mix of looks { fear: 0.5, gasp: 0.5 },
     // over about 'seconds', with a tremble while it holds
     set(expr, amount = 1, seconds = 0.15) {
@@ -615,7 +623,7 @@ float mouthDark = max(mouthGap, max(mouthIn, mouthWide));`).replace('#include <o
     },
     apply() {
       const tremble = jitter ? 0.05 * Math.sin(t * 37) * Math.sin(t * 23) : 0;
-      const v = names.map((s) => Math.max(0, now[s] + (now[s] > 0.05 ? tremble : 0)));
+      const v = names.map((s) => s === 'talk' ? mouthV : Math.max(0, now[s] + (now[s] > 0.05 ? tremble : 0)));
       // a sealed face never goes past one whole look, however many are asked for at once
       const total = v.reduce((a, b) => a + b, 0), keep = sealed && total > 1 ? 1 / total : 1;
       let open = 0, shutL = 0, shutR = 0;

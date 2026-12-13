@@ -5,6 +5,7 @@ import { makeFeet } from './feet.js';
 import { makeRagdoll } from './ragdoll.js';
 import './react.js';   // faces and voices: listens for 'bat:react' on every page that has people
 import { footfall } from './footsteps.js';
+import { speakStep } from './speak.js';
 
 // A person in the room: a physics character for where they can go, a rigged model and clips for how they look.
 // Movement is made to look natural the way games usually do it:
@@ -342,6 +343,8 @@ export class Actor {
       L.model.position.y = -(L.floor.idle * stand + L.floor.stroll * amb + L.floor.walk * walk + L.floor.jog * jog) / Math.max(stand + amb + walk + jog, 1e-6);
       L.feet.fix(this.root, this.pos.y, dt);
     }
+    // talking with the body and mouth while a line is said (src/engine/speak.js), on top of the pose
+    speakStep(this, dt);
     // hair that swings (Tanu): after the pose, so it follows the head
     L.sway ||= new HairSway(L.model);
     L.sway.update(dt);
