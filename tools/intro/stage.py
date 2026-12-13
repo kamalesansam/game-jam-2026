@@ -5,9 +5,9 @@ The opening is one steady flight through five dense collages of cut-out pictures
 through in the middle of the one before (as in the intro it is modelled on):
 
   1 the skywalk    through the hole in the pane      Sam keeping people back, Tanu reading the floor by torch
-  2 the kitchen    through the lift                  pots off the rack, steam, the strip sparking
-  3 the gym        through a barbell collar's ring   the room's kit standing round it in pairs
-  4 the penthouse  through the terrace door          the clock over it at 11:11
+  2 the kitchen    through the lift                  pots off the rack, the strip sparking; Sam taking the water away, Tanu with the plug pulled
+  3 the gym        through a barbell collar's ring   Tanu lighting the loose rail with her torch, Sam holding a bar up overhead
+  4 the penthouse  through the terrace door          the clock at 11:11; Sam carrying the ice bucket, Tanu reading her phone
   5 the two leads, standing, as tall as the screen   where it comes to rest, before the rewind to the name
 
 A world is laid out mirrored about its middle: the way through in the centre, things in pairs either side, big
@@ -152,8 +152,12 @@ kit.put('fx-steam', X=-1.75, W=1.5, mid=2.0, depth=0.28, turn=-160, flip=True, w
 kit.put('fx-steam', X=1.75, W=1.5, mid=2.0, depth=0.281, turn=160)
 kit.put('copper-pot', X=-1.05, W=0.28, mid=2.2, depth=0.15, turn=-15, flip=True)
 kit.put('copper-pot', X=1.05, W=0.28, mid=2.2, depth=0.151, turn=15)
-kit.see('copper-pot', -45, -3, 30, depth=-0.1, turn=-24, why='two big pots off the rack, one each side')
-kit.see('copper-pot', 45, -3, 30, depth=-0.101, turn=24, flip=True)
+kit.see('copper-pot', -70, -27, 26, depth=-0.1, turn=-24, why='two big pots off the rack, one each side, over their heads')
+kit.see('copper-pot', 70, -27, 26, depth=-0.101, turn=24, flip=True)
+# the two of them behind the counter, either side of the lift: Sam taking the steel jug of water away from the strip,
+# Tanu with the strip's plug pulled out in her hand
+kit.put('sam-jug', X=-0.94, H=1.8, on=0.05, depth=-0.2, why='Sam, carrying the water away from the strip')
+kit.put('tanu-plug', X=1.0, H=1.72, on=0.1, depth=-0.201, why='Tanu, the plug pulled, its lead in her hand')
 kit.put('rack-falling', X=0.0, W=1.7, mid=2.28, depth=-0.04, why='the rack, coming down between them')
 kit.put('rack-peg', X=0.62, H=0.12, mid=2.15, depth=-0.3, turn=40, why='the peg that let go')
 kit.put('copper-pot', X=-0.5, W=0.26, mid=1.2, depth=-0.14, turn=-50, why='two pots already off the rack, one each side of the doors')
@@ -163,7 +167,7 @@ kit.put('steel-tray', X=1.55, W=0.45, mid=2.0, depth=-0.301, turn=35)
 # the counter across the front, and what stands on it
 kit.put('island', X=0, W=3.4, mid=0.263, depth=-0.3, why='the counter; its top is 0.93 m up')
 kit.put('espresso-machine', X=-1.3, W=0.62, on=0.88, depth=-0.31)
-kit.put('closed-roll', X=0.85, W=0.45, on=0.88, depth=-0.271)
+kit.put('closed-roll', X=0.98, W=0.45, on=0.88, depth=-0.271)
 kit.put('copper-pot', X=-0.85, W=0.26, on=0.88, depth=-0.27)
 # nearest the front edge of the counter, so largest: the strip, where it starts
 kit.put('power-strip', X=0.14, W=0.42, on=0.87, depth=-0.42, why='where it starts')
@@ -171,7 +175,7 @@ kit.put('iced-glass', X=-0.2, W=0.085, mid=0.915, depth=-0.41, turn=85, why='tip
 kit.put('fx-water', X=-0.05, W=0.42, mid=0.99, depth=-0.43, why='the water that reached it')
 kit.put('fx-sparks', X=0.27, W=0.55, mid=1.06, depth=-0.44)
 kit.put('spice-jar', X=-0.55, W=0.06, on=0.88, depth=-0.28)
-kit.put('toaster', X=1.3, W=0.32, on=0.88, depth=-0.309)
+kit.put('toaster', X=1.37, W=0.32, on=0.88, depth=-0.309)
 kit.put('tangle', X=0.9, W=0.3, mid=0.95, depth=-0.6, turn=-25, flip=True, why='the thread')
 
 # ------------------------------------------------------------------------------------------------
@@ -180,13 +184,12 @@ kit.put('tangle', X=0.9, W=0.3, mid=0.95, depth=-0.6, turn=-25, flip=True, why='
 gym = Scene('gym', U=44, cam=0.85, note='3. The gym: through the ring of a barbell collar')
 COLLAR_W = 56
 collar_h = COLLAR_W * aspect('collar')
-# the ring's hole is a little left of and below the picture's middle (measured on the cut-out)
-gym.raw('collar', 0.071 * COLLAR_W, 1 - 0.047 * collar_h, COLLAR_W, 0, why='the collar. Its ring is the way through')
+# the ring's hole is a little left of and below the picture's middle (measured on the cut-out). The collar is shown
+# mirrored, its lever out to the left, so the hole is a little right of the middle and the lever is clear of Sam's bar
+gym.raw('collar', -0.071 * COLLAR_W, 1 - 0.047 * collar_h, COLLAR_W, 0, flip=True, why='the collar. Its ring is the way through')
 gym.door = {'shape': 'ellipse', 'x': 0, 'y': 1, 'w': round(0.571 * COLLAR_W * 0.95, 1), 'h': round(0.53 * collar_h * 0.95, 1)}
 gym.see('spot-rail', -52, -41, 62, depth=0.25, turn=-4, why='the light rails, either side')
 gym.see('spot-rail', 52, -41, 62, depth=0.251, turn=4, flip=True)
-gym.see('ring-light', -40, -4, h=34, depth=0.5)
-gym.see('ring-light', 40, -4, h=34, depth=0.501, flip=True)
 gym.see('speaker', -78, -30, 15, depth=0.3)
 gym.see('speaker', 78, -30, 15, depth=0.301, flip=True)
 gym.see('weight-stack', -70, 4, 34, depth=0.15)
@@ -198,8 +201,11 @@ gym.see('medicine-ball', 30, 38, 15, depth=-0.14, turn=30)
 gym.see('shaker', 44, 38, 5, depth=-0.12)
 gym.see('flask', -24, 43, 9, depth=-0.16, turn=90, why="Joel's flask, rolling")
 gym.see('phone', 18, 45, 5, depth=-0.16, turn=80)
-gym.see('rail-falling', 62, -18, h=44, depth=-0.3, turn=12, why='one rail already loose, near us')
-gym.see('fx-sparks', 52, -40, 22, depth=-0.3, turn=40)
+gym.see('rail-falling', -70, -24, h=44, depth=-0.3, turn=-12, flip=True, why='one rail already loose, near us')
+gym.see('fx-sparks', -54, -41, 22, depth=-0.3, turn=-40, flip=True)
+# the two of them either side of the collar: Tanu lighting the loose rail with her torch, Sam holding a bar up over his head
+gym.see('tanu-torch', -44, 13, h=62, depth=-0.05, why='Tanu, her torch on the rail that has come loose')
+gym.see('sam-rail', 47, 8, h=72, depth=-0.051, why='Sam, holding a bar up over his head')
 gym.see('cotter-pin', -72, 40, 26, depth=-0.4, turn=35, why='what starts it here, nearest of all')
 gym.see('tangle', 76, 43, 24, depth=-0.45, turn=15, why='the thread')
 
@@ -216,11 +222,12 @@ pent.see('roof-bay', -62, -33, 40, depth=0.4)
 pent.see('roof-bay', 62, -33, 40, depth=0.401, flip=True)
 pent.see('winch', -80, -2, h=30, depth=0.2)
 pent.see('winch', 80, -2, h=30, depth=0.201, flip=True)
-pent.see('bar-stool', -50, 21, 21, depth=0.02)
-pent.see('bar-stool', 50, 21, 21, depth=0.021, flip=True)
+pent.see('bar-stool', 50, 21, 21, depth=0.021, flip=True, why='by the bar; the one on the other side would stand behind the bucket')
 pent.see('compact-steamer', -70, 20, 20, depth=-0.08)
 pent.see('glass-bar', 70, 26, 32, depth=-0.08)
-pent.see('ice-bucket', 68, 9, 13, depth=-0.09, why='on the bar')
+# the two of them behind the sofa, either side of the door: Sam carrying the ice bucket off the bar, Tanu reading her phone
+pent.see('sam-bucket', -40, 6, h=66, depth=-0.1, why='Sam, taking the ice bucket across the room')
+pent.see('tanu-phone', 40, 8, h=62, depth=-0.101, why='Tanu, reading her phone')
 pent.see('bottle', 78, 6, h=17, depth=-0.091)
 pent.see('sofa', 0, 45, 96, depth=-0.2, why='the sofa, near, across the bottom')
 pent.see('sprinkler', -62, -40, 30, depth=-0.3, turn=-8, why='what starts it here')
