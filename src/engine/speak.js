@@ -121,9 +121,9 @@ export function speakStep(actor, dt) {
   const open = sound ? s.sylPeak * Math.sin(Math.PI * Math.min(1, s.sylT / s.sylLen)) : 0;
   const stress = sound && s.sylPeak > 0.85 ? Math.sin(Math.PI * Math.min(1, s.sylT / s.sylLen)) : 0;
 
-  // the mouth (never Tanu's)
+  // the mouth
   s.mouth += (open - s.mouth) * Math.min(1, dt * 22);
-  if (actor.id !== 'tanu') {
+  {
     if (s.face === undefined) { const f = readyFace(actor); s.face = f && f.names.includes('talk') ? f : null; }
     if (s.face) s.face.mouth(Math.max(0, s.mouth));
   }

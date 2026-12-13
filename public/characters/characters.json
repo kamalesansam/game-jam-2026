@@ -15,10 +15,10 @@
   },
   "tanu": {
     "file": "tanu.glb",
-    "height": 1.72,
+    "height": 1.73,
     "clips": "tanu.glb",
-    "note": "t4nu's HAIRLINE Sky as Tanu (the team's own model from the Sky character sheet: long dark red hair, coat), built by t4nu with tools/avatar/hairline_leads.mjs on the stand-in skeleton, then given our Mixamo walk, stroll and jog, soles, shares and relaxed idle and reach by the avatar thread's pipeline. Clips: idle, walk, stroll, jog, reach. Since December 13 it is the home lobby's copy (public/home/lobby/avatars/tanu.glb: her sheet's face and eye, a smooth face window in the painted hair, no strand groom, the hems taken in, the printed hands painted out) with the sides of the hair painted from the back of her head (tools/glb/tanu_hair_sides.py); src/engine/people.js shows the painting by its _LOOK numbers, as bright as the room lights her. About 82k triangles. No hair bones, so the hair does not swing.",
-    "bytes": 6592728
+    "note": "Sky in the game since 13 Dec: the model from Tanu's tx4nu-dev branch (commit f190ceb): Microsoft Rocketbox Female_Adult_08 (MIT). Textures at 1024 (tools/avatar/shrink_textures.mjs), hair alpha-tested (tools/avatar/rocketbox_hair_mask.mjs). Red hair highlights painted on her hair textures by tools/avatar/tanu_baddie.mjs (baddie.py); her face and skin are the model's own (the make-up pass was removed). Clips inside the GLB: idle = f_idle_neutral_01, walk = f_walk_fast_01, jog = f_run_neutral from the same library, each with the capture's own hip motion (exported by tools/blender/export_character.py with WALK_CLIP=f_walk_fast_01 JOG_CLIP=f_run_neutral, carried onto this file by tools/avatar/lead_clips.mjs), plus reach and jump, keyed by hand in the same export. The true stride of the walk and jog is stored in the file (scene extras `stride`; the game reads it as userData.stride). She walks at 1.55 m/s and runs at the 3.2 m/s cap, like Sam. The home lobby keeps t4nu's HAIRLINE Sky (public/home/lobby/avatars/tanu.glb).",
+    "bytes": 2703892
   },
   "grace": {
     "file": "grace.glb",
