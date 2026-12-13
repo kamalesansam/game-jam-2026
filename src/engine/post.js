@@ -12,7 +12,7 @@ import { LensPass, makeFilm } from './lens.js';
 // picture breaks up (bands slide, colours part, static). The live camera flies out of the eye under it. Nothing turns:
 // the owner asked for no rotation (12 Dec). Off (and free) whenever no warp shot plays.
 const WARP_FRAG = /* glsl */`
-  uniform sampler2D tDiffuse; uniform sampler2D tVision; uniform float uK; uniform vec2 uC; uniform float uAspect; uniform float uAmt; uniform float uT; uniform float uIn;
+  uniform sampler2D tDiffuse; uniform sampler2D tVision; uniform float uK; uniform vec2 uC; uniform float uAspect; uniform float uAmt; uniform float uT;
   varying vec2 vUv;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   // one picture smeared along the straight rays from the eye (a radial motion blur, never a turn): 14 steps from the
@@ -52,25 +52,6 @@ const WARP_FRAG = /* glsl */`
     float dither = hash(gl_FragCoord.xy + gt);
     vec2 p = (uv - uC) * vec2(uAspect, 1.0);
     float r = length(p);
-    if (uIn > 0.5) {
-      // the way in (owner, 13 Dec: the zoom out is after the vision, never before): the camera flies on into the eye.
-      // The real world's last frame (held) swells round the eye, streaking out from it, while the vision opens out of
-      // the eye's middle and fills the frame.
-      float Ri = 2.4 * pow(e, 1.3);
-      Ri *= 1.0 + (hash(vec2(row, gt + 9.0)) - 0.5) * 0.5 * g * sel;
-      float sci = max(Ri / 2.4, 1e-3), edgei = 0.06 + 0.2 * Ri;
-      float ins = 1.0 - smoothstep(Ri - edgei, Ri, r);
-      float z = 1.0 + 6.0 * e * e;
-      vec3 seen = vec3(0.0), world = vec3(0.0);
-      if (ins > 0.001) seen = rays(tDiffuse, uC + (uv - uC) / sci, 0.3 * wind, 0.02 * wind, chroma, dither);
-      if (ins < 0.999) world = rays(tVision, uC + (uv - uC) / z, 0.6 * wind, 0.03 * wind, chroma, dither);
-      vec3 ci = mix(world, seen, ins);
-      float lni = step(0.994, hash(vec2(floor(vUv.y * 300.0), gt + 11.0)));
-      ci += lni * g * 0.16 * step(0.5, hash(vec2(floor(vUv.x * 140.0), floor(vUv.y * 300.0) + gt))) * vec3(0.8, 0.9, 1.0);
-      ci *= 1.0 - 0.1 * g * step(0.5, fract(vUv.y * 270.0));
-      gl_FragColor = vec4(ci, 1.0);
-      return;
-    }
     // the vision shrinks straight into the eye: its disc goes from beyond the corners to nothing
     float R = mix(2.2, 0.0, pow(e, 0.55));
     R *= 1.0 + (hash(vec2(row, gt + 9.0)) - 0.5) * 0.5 * g * sel;                      // its edge breaks along the bands
@@ -94,7 +75,7 @@ class WarpPass extends Pass {
     this.enabled = false; this.needsSwap = true; this.recording = false;
     this.held = null;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { tDiffuse: { value: null }, tVision: { value: null }, uK: { value: 0 }, uC: { value: new THREE.Vector2(0.5, 0.5) }, uAspect: { value: 1 }, uAmt: { value: 1 }, uT: { value: 0 }, uIn: { value: 0 } },
+      uniforms: { tDiffuse: { value: null }, tVision: { value: null }, uK: { value: 0 }, uC: { value: new THREE.Vector2(0.5, 0.5) }, uAspect: { value: 1 }, uAmt: { value: 1 }, uT: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: WARP_FRAG, depthTest: false, depthWrite: false,
     });
@@ -178,9 +159,8 @@ export function makePost(renderer, scene, camera, look = {}) {
   const warp = {
     arm() { warpPass.enabled = true; warpPass.recording = true; warpPass.mat.uniforms.uK.value = 0; warpPass.mat.uniforms.uAmt.value = 0; },
     hold() { warpPass.recording = false; },
-    // k 0..1 through the warp, (cx, cy) the eye on screen, amount 0 = no blur or glitch (reduced motion), t seconds into
-    // it; inward: the way into a vision (the held frame swells into the eye and the live vision opens out of it)
-    set(k, cx, cy, amount = 1, t = 0, inward = false) { warpPass.enabled = true; const u = warpPass.mat.uniforms; u.uK.value = k; u.uC.value.set(cx, cy); u.uAmt.value = amount; u.uT.value = t; u.uIn.value = inward ? 1 : 0; },
+    // k 0..1 through the warp, (cx, cy) the eye on screen, amount 0 = no blur or glitch (reduced motion), t seconds into it
+    set(k, cx, cy, amount = 1, t = 0) { warpPass.enabled = true; const u = warpPass.mat.uniforms; u.uK.value = k; u.uC.value.set(cx, cy); u.uAmt.value = amount; u.uT.value = t; },
     off() { warpPass.enabled = false; warpPass.recording = false; if (warpPass.held) { warpPass.held.dispose(); warpPass.held = null; } },
   };
   let last = null;

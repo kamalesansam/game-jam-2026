@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { eyePoint } from '../engine/face.js';
 import { portraitOf } from '../ui/deathcard.js';
 import { react } from '../engine/react.js';
-import { wayIn } from './hint-film.js';
 
 // Level 2's hint vision: Grace in the cafe kitchen, cut to the shot grammar (docs/cinema/shot-grammar.md).
 // Only level 1 has a full premonition. Every later level opens on a hint: the small things that will start it, shown
@@ -64,7 +63,7 @@ function build({ mission, seer = null }) {
 // The hint: how level 2 opens. It stops on the thing to watch and nobody is hurt.
 export function kitchenHint(opts) {
   const { T, lead, eye, bringLead, way, wayTo, opening } = build(opts);
-  const shots = [
+  return [
     ...opening,
     // 7. object first again: the peg that holds the rack over her mat, close, straining, slower and slower.
     //    It does not let go: the hint stops here, on the thing to watch.
@@ -74,15 +73,6 @@ export function kitchenHint(opts) {
     // 9. back: Grace alive, exactly as the hint began
     { start: () => { if (lead) react(lead, 'calm', { seconds: 1.2 }); }, caption: 'It has not happened yet. Small beginnings grow. Stop this one while it is small.', voice: 'It has not happened yet. Stop me, if you can.', dur: 1.0, lens: 50, chain: [0, 0], cam: { pos: [0.95, 1.6, 0.45], look: [0.35, 1.5, -0.87] }, to: { pos: [0.85, 1.6, 0.35], look: [0.35, 1.5, -0.87] } },
   ];
-  // the way in (owner, 13 Dec): the lead at the door, the camera rushing at their eyes, and that frame pulled into them
-  // with the same radial blur and glitch as the way out, while the kitchen streams in around it (src/cinema/hint-film.js)
-  if (lead && !(opts.mission && opts.mission.st && opts.mission.st.calm)) {
-    const w = wayIn({ lead, enter: () => { bringLead(); } });
-    shots[0] = w.into(shots[0]); shots.unshift(w.shot);
-    const end = shots[shots.length - 1], s0 = end.start;
-    end.start = () => { w.after(); if (s0) s0(); };
-  }
-  return shots;
 }
 
 // The death, for play only: what is shown when the save failed and nobody was there to see it (the tower's fail film).

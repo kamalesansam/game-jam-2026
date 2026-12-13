@@ -771,7 +771,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
   // ------------------------------------------------------------ phases
   function resetWorld() {
     st.dead = {}; st.doom = null; st.hold = null; st.jammed = false; st.doorK = 0; st.through = {}; st.west = {}; st.said = null; st.sent = false;
-    errand.to = null; errand.hold = false; errand.through = false; st.flashT = null; st.into = null; st.crackFrom = null; lastRun = -1; glint = 0; st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
+    errand.to = null; errand.hold = false; errand.through = false; st.flashT = null; st.crackFrom = null; lastRun = -1; glint = 0; st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
     for (const k of Object.keys(fallen)) fallen[k] = null;
     mood.clear(); gasped = -10;
     pose(-0.6);
@@ -871,11 +871,6 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
       const hard = typeof st.flashLen === 'number', full = hard ? 0.03 : 0.05, fade = hard ? st.flashLen : 0.3;
       st.flashT += dt; white.style.opacity = String((hard ? 0.85 : 1) * (st.flashT < full ? 1 : Math.max(0, 1 - (st.flashT - full) / fade)));
       if (st.flashT > full + fade) st.flashT = null;
-    }
-    if (st.into != null) {
-      st.into += dt;
-      const k = st.into / INTO;
-      if (k < 1) post.warp.set(k, st.intoAt[0], st.intoAt[1], 1, st.into, true); else { post.warp.off(); st.into = null; }
     }
     if (st.cardOn) {
       if (!card.tick(dt)) {
@@ -1029,27 +1024,11 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     nextShot();
     aim();
   }
-  // The way into the vision (owner, 13 Dec: "the exact same motion radial blur on the lead whenever they get a vision"):
-  // the last frame of the push in to your eyes is held and pulled straight into them with the way out's radial blur and
-  // glitch (src/engine/post.js), while the vision's first shot plays around it. Nothing turns, and it adds no time.
-  const INTO = 0.7, intoV = new THREE.Vector3();
-  function into() {
-    if (!post || !post.warp || reduced.matches) return false;
-    camera.updateMatrixWorld(); intoV.copy(eyePoint(player.root, player.id)).project(camera);   // still the push in's camera
-    st.into = 0; st.intoAt = [intoV.x * 0.5 + 0.5, intoV.y * 0.5 + 0.5];
-    post.warp.hold();
-    return true;
-  }
   function nextShot() {
     const shot = SHOTS[st.shot];
     if (st.t >= shot.to && !shot.cardFor && (!shot.slow || st.dead[shot.slow.a.id] || st.t > shot.to + 1.5)) {
       st.shot = Math.min(SHOTS.length - 1, st.shot + 1);
-      // into the vision through your eyes (flash: true marks that cut): the way in, or the white flash with less motion
-      if (SHOTS[st.shot].flash === true && into()) { /* the way in plays over the vision's first shot (realTime) */ }
-      else if (SHOTS[st.shot].flash && !reduced.matches) { st.flashT = 0; st.flashLen = SHOTS[st.shot].flash; }
-      // the push in to your eyes: its frames are kept, the last one is what goes into them
-      const after = SHOTS[st.shot + 1];
-      if (after && after.flash === true && post && post.warp && !reduced.matches) post.warp.arm();
+      if (SHOTS[st.shot].flash && !reduced.matches) { st.flashT = 0; st.flashLen = SHOTS[st.shot].flash; }
     }
   }
   // A shot's camera. In the freeze before a stranger's death the camera stays where the shot put it and the lens goes in
@@ -1095,7 +1074,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     if (camera.fov !== fv) { camera.fov = fv; camera.updateProjectionMatrix(); }
     st.roll = st.slowing && st.freezeCam ? 0 : c.roll || 0;
   }
-  function skip() { if (st.phase !== 'premo') return; card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.flashT = null; st.into = null; st.wake = null; if (post && post.warp) post.warp.off(); st.timeScale = 1; white.style.opacity = '0'; enter('title'); }
+  function skip() { if (st.phase !== 'premo') return; card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.flashT = null; st.wake = null; if (post && post.warp) post.warp.off(); st.timeScale = 1; white.style.opacity = '0'; enter('title'); }
   // The way out of the vision: it was the lead's. The last frame of it is pulled straight back into their eyes with a
   // radial motion blur and a glitch (src/engine/post.js warp; nothing turns), while the camera flies back out of those
   // eyes to their face: alive, at the crack, everyone still walking. Then the title.
