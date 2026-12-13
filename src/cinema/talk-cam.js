@@ -46,7 +46,10 @@ export function makeTalkCam({ camera, post, allow = () => true, boxes = null, li
   let shot = null, cutEx = null, lastInput = -1e9;
   const held = new Set();
   const now = () => performance.now() / 1000;
-  const end = () => { shot = null; talkCam.on = false; };
+  // while a front shot is up, what is pinned to the game's own view (the aim dot, the prompt, the labels on things)
+  // steps aside: src/story/story.css body.talkcam
+  const mark = (on) => { talkCam.on = on; document.body.classList.toggle('talkcam', on); };
+  const end = () => { shot = null; mark(false); };
   // the player did something: back to the game, and no more front shots in this exchange
   const touched = () => { lastInput = now(); if (shot) { cutEx = shot.ex; end(); } };
   addEventListener('keydown', (e) => { if (!e.repeat) held.add(e.code); touched(); });
@@ -114,7 +117,7 @@ export function makeTalkCam({ camera, post, allow = () => true, boxes = null, li
     try { spot = place(m.actor, m.other); } catch { spot = null; }
     if (!spot) { end(); return; }
     shot = { ...spot, actor: m.actor, text: m.text, talk: m.talk, secs: Math.max(1.5, m.secs || 3), ex: m.ex, t0: now() };
-    talkCam.on = true;
+    mark(true);
   });
 
   const keepPos = new THREE.Vector3(), keepQ = new THREE.Quaternion(), look = new THREE.Vector3(), side = new THREE.Vector3();

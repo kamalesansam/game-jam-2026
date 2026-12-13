@@ -60,3 +60,6 @@
   background: var(--play-row, rgba(20, 21, 26, 0.82)); border-left: 3px solid var(--accent); font-size: var(--play-t-row, 16px); font-weight: 400; line-height: 1.35; }
 
 @media (prefers-reduced-motion: reduce) { #talk .bubble.in, #talk .bubble.in p i, #premo-cap.in p, #premo-cap.in p i, #premo-cap.open .tag, #premo-cap.open .who { animation: none; } }
+
+/* a front shot while the leads talk (src/cinema/talk-cam.js): what is pinned to the game's own view steps aside */
+body.talkcam #m-labels, body.talkcam #m-prompt, body.talkcam #t-dot { visibility: hidden; }
