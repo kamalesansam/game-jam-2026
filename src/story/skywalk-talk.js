@@ -26,15 +26,18 @@ const opening = (T, b) => [
     [-0.7, 'One hard kick. It hits the glass by the floor bolt.'],
     [0.0, 'The pane settles onto it. Ping. A hairline crack.'],
   ]),
-  [T.bolt, 'The bolt shears. The light strip swings down.', 'Premonition'],
-  [T.power, 'The power cuts. The east door locks.'],
-  [T.brace, 'A cross brace springs loose.'],
-  [T.rail - 0.6, 'You two are trapped at the door.'],
-  [T.rail, 'The handrail tears out of its posts.'],
-  [T.rib, 'The roof rib splice gives.'],
-  [T.bearing, 'Then the bearing. The floor tilts. Everything slides.'],
-  [T.partner, 'Your partner.'],
-  [T.you, 'And you. All of it from one pebble.'],
+  // the vision: every line names its own tag, so a line that makes room for Death cannot leave the tag off
+  ...[
+    [T.bolt, 'The bolt shears. The light strip swings down.'],
+    [T.power, 'The power cuts. The east door locks.'],
+    [T.brace, 'A cross brace springs loose.'],
+    [T.rail - 0.6, 'You two are trapped at the door.'],
+    [T.rail, 'The handrail tears out of its posts.'],
+    [T.rib, 'The roof rib splice gives.'],
+    [T.bearing, 'Then the bearing. The floor tilts. Everything slides.'],
+    [T.partner, 'Your partner.'],
+    [T.you, 'And you. All of it from one pebble.'],
+  ].map((row) => (b ? [...row, 'Premonition'] : row)),
 ];
 // What Death whispers over the opening, in its own voice (death.js): the villain, sure of itself. The captions above stay
 // the narration. Few lines, short, at the moments the film gives them room. With the boy's opening, Death speaks only
