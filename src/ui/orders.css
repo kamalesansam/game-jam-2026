@@ -1,0 +1,23 @@
+/* your partner, playing alone (src/ui/orders.js): the lobby's panel, small, on the right so the middle stays clear.
+   A head strip with who and what they asked (or "Tell them"), then a row per answer with its key. An ask carries a
+   thin bar that runs out: left unanswered, it is a no. */
+#m-orders { position: absolute; right: var(--s4, 24px); bottom: max(128px, calc(var(--pu, 1px) * 128)); margin: 0; padding: 0; display: flex; flex-direction: column;
+  width: min(calc(var(--pu, 1px) * 380), 70vw); color: var(--page, #f2efe9); font-family: var(--play-font, inherit); font-size: var(--play-t-md, 15px); line-height: 1.35;
+  pointer-events: none; animation: o-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#m-orders[hidden] { display: none; }
+#m-orders .o-said { margin: 0; padding: calc(var(--pu, 1px) * 9) calc(var(--pu, 1px) * 14) calc(var(--pu, 1px) * 10); background: var(--play-strip, rgba(12, 12, 14, 0.82)); border-left: 3px solid var(--accent, #c8102e); }
+#m-orders .o-who { display: block; margin-bottom: calc(var(--pu, 1px) * 3); font-size: var(--play-t-xs, 12px); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--play-dim, #b9b4ab); }
+#m-orders .o-line { font-size: var(--play-t-row, 16px); }
+#m-orders ol { margin: calc(var(--pu, 1px) * 4) 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: calc(var(--pu, 1px) * 4); }
+#m-orders[data-kind="ask"] ol { flex-direction: row; }
+#m-orders[data-kind="ask"] li { flex: 1; }
+#m-orders li { position: relative; display: flex; align-items: center; gap: calc(var(--pu, 1px) * 12); min-height: calc(var(--pu, 1px) * 40); padding: calc(var(--pu, 1px) * 5) calc(var(--pu, 1px) * 14); box-sizing: border-box;
+  background: var(--play-row, rgba(12, 12, 14, 0.66)); font-size: var(--play-t-row, 16px); }
+#m-orders li::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent, #c8102e); opacity: 0.85; }
+#m-orders li b { font: 600 var(--play-t-xs, 12px)/1 var(--play-font, inherit); border: 1px solid var(--play-line, rgba(255, 255, 255, 0.4)); min-width: max(20px, calc(var(--pu, 1px) * 22));
+  height: max(20px, calc(var(--pu, 1px) * 22)); padding: 0 calc(var(--pu, 1px) * 5); box-sizing: border-box; display: inline-grid; place-items: center; flex: none; }
+#m-orders .o-time { display: block; height: 2px; margin-top: 2px; background: var(--accent, #c8102e); transform-origin: left; transition: transform 120ms linear; }
+#m-orders[data-kind="menu"] .o-time { display: none; }
+:root[data-safe="on"] #m-orders { --accent: #ffb000; }
+@keyframes o-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #m-orders { animation: none; } }
