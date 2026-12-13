@@ -38,7 +38,7 @@ function build({ mission, seer = null }) {
     const e = eye(), fwd = new THREE.Vector3(0.35 - door[0], 0, -0.87 - door[2]).normalize();
     const side = new THREE.Vector3(-fwd.z, 0, fwd.x);
     way.pos = e.clone().addScaledVector(fwd, 0.1).toArray(); way.look = e.toArray();
-    wayTo.pos = e.clone().addScaledVector(fwd, 0.85).addScaledVector(side, lead && lead.id === 'tanu' ? 0 : 0.12).add(new THREE.Vector3(0, 0.02, 0)).toArray(); wayTo.look = e.clone().add(new THREE.Vector3(0, -0.03, 0)).toArray();
+    wayTo.pos = e.clone().addScaledVector(fwd, 0.85).addScaledVector(side, 0.12).add(new THREE.Vector3(0, 0.02, 0)).toArray(); wayTo.look = e.clone().add(new THREE.Vector3(0, -0.03, 0)).toArray();
   };
   const opening = [
     // 0. the span lands in the street: the room jolts. White frame on the cut.

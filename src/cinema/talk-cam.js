@@ -25,9 +25,6 @@ const STILL = 0.7;    // seconds without a key, click or mouse look before a fro
 const DRIFT = 0.6;    // metres the speaker may walk off from where the shot found them before it lets them go
 // which way round from their face the camera tries first: a little to one side reads better than dead on
 const TURNS = [0.38, -0.38, 0, 0.75, -0.75, 1.1, -1.1];
-// Tanu is only ever framed from straight in front up close (owner, 13 Dec: "make sure only the front view of tanu is
-// visible"): no room dead ahead of her face means no front shot, the game's own camera stays
-const FRONT_ONLY = new Set(['tanu']);
 // The way from their eyes to the lens must be clear with a little room round it, not just along one thin line: the
 // floors draw every column, car and cabinet a little inside its real shape for walking (floor-main.js), so a line that
 // grazes a column's edge would see straight through the column. Rays from beside the eyes (metres to their right,
@@ -124,7 +121,7 @@ export function makeTalkCam({ camera, post, allow = () => true, boxes = null, li
       return Math.min(NEAR, free - 0.25);
     };
     let best = null;
-    for (const turn of FRONT_ONLY.has(actor.id) ? [0] : TURNS) {
+    for (const turn of TURNS) {
       dir.copy(f).applyAxisAngle(UP, turn);
       const d = reach();
       if (d >= NEAR - 0.01) return { dir: dir.clone(), d, at: eye.clone(), yaw: null };
