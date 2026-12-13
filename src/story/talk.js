@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { voiceKey } from './voice-key.js';
 import { typeOn } from './captions.js';
 import { talkCam } from '../cinema/talk-cam.js';
+import { speaking, silent } from '../engine/speak.js';
 import './story.css';
 
 // Speech bubbles over people's heads, with the spoken line. Made by teammate t4nu (branch tx4nu-voice); the voices are
@@ -50,9 +51,14 @@ export function makeTalk(camera) {
     voice.volume = Math.min(1, Math.max(0, volume * 0.95));
     voice.addEventListener('loadedmetadata', () => { if (now === item && Number.isFinite(voice.duration)) wait = Math.max(wait, voice.duration + 0.35); });
     if (!paused) voice.play().catch(() => { /* no file for this line, or no sound yet: the bubble alone */ });
+    // the speaker talks with their hands, head and mouth while the line plays (src/engine/speak.js)
+    const said = voice;
+    speaking(item.actor, { audio: said, secs: item.secs, text: item.text });
+    said.addEventListener('error', () => { if (now === item) speaking(item.actor, { audio: null, secs: item.secs, text: item.text }); });
   }
   function end() {
     if (voice) { voice.pause(); voice = null; }
+    if (now) silent(now.actor);
     if (now) { const b = bubbles.get(now.actor); if (b) b.hidden = true; }
     now = null;
   }

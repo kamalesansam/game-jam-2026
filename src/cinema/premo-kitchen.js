@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { eyePoint } from '../engine/face.js';
 import { portraitOf } from '../ui/deathcard.js';
+import { work } from '../engine/activity.js';
 import { react } from '../engine/react.js';
 
 // Level 2's hint vision: Grace in the cafe kitchen, cut to the shot grammar (docs/cinema/shot-grammar.md).
@@ -19,7 +20,7 @@ function build({ mission, seer = null }) {
   const T = mission.T, g = mission.grace;
   // Grace at her mat, facing the counter and wiping it down, whoever starts the film
   if (mission.faceCounter) mission.faceCounter(); else if (g.pos) { g.facing = Math.atan2(0.2 - g.pos.x, 0.3 - g.pos.z); g.root.rotation.y = g.facing; }
-  g.busy = true; g.play('reach'); if (g.current) g.current.timeScale = 0.45;
+  work(g, 'reach', 0.45);   // slicing at the counter (src/engine/activity.js)
   react(g, 'calm', { seconds: 0.02 });   // the film starts before anything is wrong, whatever her face was doing
   // the seer, for the way out of the vision: whoever is given, else the player, at the kitchen door looking in
   const lead = seer || mission.player;

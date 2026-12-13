@@ -13,6 +13,7 @@ import { makeOrders } from '../ui/orders.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
 import { makeSaveBeat } from '../ui/savebeat.js';
 import { mark } from '../ui/tally.js';
+import { work } from '../engine/activity.js';
 import { react, readyFace } from '../engine/react.js';
 
 // Mission 1, the cafe kitchen. Spec: docs/specs/mission-1-kitchen.md.
@@ -370,7 +371,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     const wiping = u < 4 && grace.moving < 0.2;
     if (wiping) {   // at the mat she faces the counter and wipes it down
       grace.face(counter()[0], counter()[1], dt);
-      if (!grace.busy) { grace.busy = true; grace.play('reach'); if (grace.current) grace.current.timeScale = 0.45; }
+      if (!grace.busy) work(grace, 'reach', 0.45);   // slicing at the counter (src/engine/activity.js)
     } else if (grace.busy) grace.busy = false;
   }
 

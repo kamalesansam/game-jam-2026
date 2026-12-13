@@ -80,10 +80,12 @@ scene.add(room.group);
 renderer.shadowMap.needsUpdate = true;
 // where the leads stand at the start: the level says
 room.data.spots = { ...(room.data.spots || {}), start_a: [cfg.start.a[0], 0, cfg.start.a[1]], start_b: [cfg.start.b[0], 0, cfg.start.b[1]] };
+if (cfg.arrange) cfg.arrange(room);   // a level's own furniture moves, and its own loose things are made, before they become solid
 // the things a lead can get their hands on (the level's `hands`, src/levels/hands.js): real bodies that are picked up,
 // set down, thrown and shoved. Everything else stays where the chain puts it.
 room.loose = Object.fromEntries(Object.entries(cfg.hands || {}).filter(([n]) => room.props && room.props[n]).map(([n, v]) => [n, { mass: v.mass, friction: v.friction, restitution: v.restitution, sound: v.sound }]));
 if (cfg.colliders) room.data.colliders.push(...cfg.colliders);
+if (!landing) room.data.stepUp = cfg.stepUp ?? 0.15;   // flat floors: no lead walks up onto a low table or cabinet (src/engine/physics.js)
 // Room to move: every piece of furniture is a box that stops a person, as wide as its widest part. Each is drawn in a
 // little on the floor, so the lanes between things are wider and a person brushes past a corner instead of stopping on it.
 {
@@ -190,9 +192,11 @@ async function walk(opts = {}) {
   if (hunted) level.st.hint = Math.max(level.st.hint, Math.min((loadHunt().seen || {})[cfg.floor] || 0, 99));
   if (mine !== walks) return;
 }
-play.input.onLockLost = () => { if (play.active && !level.filming) level.pause(true, true); };
-addEventListener('blur', () => { if (play.active) level.pause(true, true); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && play.active) level.pause(true, true); });
+// every pause opens the pause menu (src/ui/menu.js), the only pause screen (owner, 13 Dec)
+const pauseNow = (auto) => { level.pause(true, auto); if (level.st.paused || level.st.menu) window.__home?.pauseMenu?.(); };
+play.input.onLockLost = () => { if (play.active && !level.filming) pauseNow(!document.hasFocus()); };
+addEventListener('blur', () => { if (play.active) pauseNow(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && play.active) pauseNow(true); });
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); level.hud.show(true); level.hud.result('The picture was lost.', 'Press R to reload.'); addEventListener('keydown', (k) => { if (k.key === 'r' || k.key === 'R') location.reload(); }); });
 // a window too narrow to play in says so, and holds the night (as the kitchen's page does)
 const small = () => { const el = document.getElementById('small'), on = innerWidth < 900; if (el) el.hidden = !on; if (on && play.active) level.pause(true); };
