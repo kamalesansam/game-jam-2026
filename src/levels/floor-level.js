@@ -17,6 +17,7 @@ import { mark } from '../ui/tally.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
 import { makeBursts } from './bursts.js';
 import { FLOORS } from '../tower/floors.js';
+import { work } from '../engine/activity.js';
 
 // a line that names keys (W A S D, E, R): the same line with the keys the player chose (Settings, Keys)
 const keysOf = (text) => String(text).replace(/\b[WASDEQR]\b/g, (k) => access.show(k));
@@ -252,7 +253,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (!who || duo) return;
     if (away) { who.busy = false; who.current = null; who.teleport(W.away[0], W.away[1], faceOf(W.away, W.at)); return; }
     who.teleport(W.at[0], W.at[1], faceOf(W.at, W.face));
-    who.busy = true; who.play(W.clip || 'reach'); if (who.current) who.current.timeScale = W.pace ?? 0.4;
+    work(who, W.clip || 'reach', W.pace ?? 0.4);   // at their own job (src/engine/activity.js)
   }
 
   // ------------------------------------------------------------ films

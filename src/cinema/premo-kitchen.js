@@ -1,4 +1,5 @@
 import { portraitOf } from '../ui/deathcard.js';
+import { work } from '../engine/activity.js';
 
 // Level 2's premonition: Grace in the cafe kitchen. About 11 seconds, on the seer's screen as the lift doors close.
 // Shot list: design doc section 4.2, storyboard docs/superpowers/specs/boards/storyboard-level2-grace.jpg.
@@ -10,7 +11,7 @@ export function kitchenPremonition({ mission, renderer }) {
   const at = (x) => x;   // positions are the built kitchen's, in metres (game axes, Y up)
   // Grace at her mat, facing the counter and wiping it down, whoever starts the film
   if (mission.faceCounter) mission.faceCounter(); else if (g.pos) { g.facing = Math.atan2(0.2 - g.pos.x, 0.3 - g.pos.z); g.root.rotation.y = g.facing; }
-  g.busy = true; g.play('reach'); if (g.current) g.current.timeScale = 0.45;
+  work(g, 'reach', 0.45);   // slicing at the counter (src/engine/activity.js)
   return [
     // 0. the span lands in the street: the whole room jolts
     { caption: '11:14 PM. The cafe kitchen.', dur: 0.6, lens: 24, chain: [0, 0], cam: { pos: at([3.0, 1.7, 3.6]), look: [-0.5, 1.0, -0.5] }, shake: 0.03, sounds: ['bang'] },
