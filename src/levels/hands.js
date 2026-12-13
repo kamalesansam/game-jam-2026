@@ -106,7 +106,12 @@ export function makeHands({ play, room, specs, actorOf }) {
     const c = box.getCenter(new THREE.Vector3());
     ray.set(tmp.set(c.x, box.min.y + 0.02, c.z), down); ray.far = 3;
     let floorY = 0; h.on = 'floor';
-    for (const x of ray.intersectObject(room.group, true)) {
+    // plain meshes only: a sprite (rain, steam) needs a camera to be hit, and would throw
+    const solid = [];
+    room.group.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && o.visible) solid.push(o); });
+    let hits = [];
+    try { hits = ray.intersectObjects(solid, false); } catch (err) { console.warn('hands: set-down ray', err); }
+    for (const x of hits) {
       let mine = false; for (let o = x.object; o; o = o.parent) if (o === h.o) { mine = true; break; }
       if (mine || !x.object.visible || !x.face) continue;
       const n = x.face.normal.clone().transformDirection(x.object.matrixWorld);
