@@ -9,8 +9,7 @@ and through the gap shows the inside of the shell and the shaded head under it, 
 This moves the shell's front back toward her head, straight back (along -z), so from the front every point of it stays
 where it was on screen and only its depth changes: near the window the hair comes down to lie GAP over the head's own
 surface, and further from the window it keeps more and more of its depth (FADE), so the hair's volume round the sides
-and back of the head is as it was. Only the shell moves: the head, the face and every picture stay as they are. The head's own shading under the hair
-(COLOR_0, from the window tool) is taken off, as the hair now lies on it. Where
+and back of the head is as it was. Only the shell moves: the head, the face and every picture stay as they are. Where
 the head is not behind a point (past the cheeks, under the jaw at the neck's sides) the neck or nothing is there, and
 the point is moved only as far as something lies behind it.
 
@@ -26,7 +25,6 @@ from lobby_hand_prints import read, view, pieces, bary, box_of
 MARK = 'hair close, 1'
 GAP = 0.003                  # metres the hair lies over the head next to the window
 NEAR, FADE = 0.015, 0.08     # full move within NEAR of the window (front view), none past NEAR + FADE
-JAW = (1.455, 1.49)           # the move fades out downward over these heights, above the jaw
 HAIR_LOW, MOST = 1.40, 0.03  # nothing lower than this moves (the coat), and no point further than this
 S = 1000                     # front view of the head: a millimetre a pixel
 X0, X1, Y0, Y1 = -0.14, 0.14, 1.30, 1.76
@@ -69,7 +67,6 @@ def main(src, dst):
     from scipy.spatial import cKDTree
     d, _ = cKDTree(P[wv, :2]).query(P[sv, :2])
     w = 1 - np.clip((d - NEAR) / FADE, 0, 1); w = w * w * (3 - 2 * w)
-    lo = np.clip((P[sv, 1] - JAW[0]) / (JAW[1] - JAW[0]), 0, 1); w *= lo * lo * (3 - 2 * lo)   # by the jaw the hair stays where it hangs
     px = np.clip(((P[sv, 0] - X0) * S).astype(int), 0, W - 1); py = np.clip(((Y1 - P[sv, 1]) * S).astype(int), 0, H - 1)
     behind = zb[py, px]
     inside = (P[sv, 0] > X0) & (P[sv, 0] < X1) & (P[sv, 1] > Y0) & (P[sv, 1] < Y1)
@@ -78,11 +75,6 @@ def main(src, dst):
     move = np.where(can, np.minimum(P[sv, 2] - (behind + GAP), MOST) * w, 0.0)
     P2 = P.copy(); P2[sv, 2] -= move
     Pv[:] = P2.astype(np.float32)
-    # and the head under the hair at its full light again: the window tool shaded it (SHADE) for a shell that stood off
-    # it; lying close, the hair no longer throws that shade, and the shaded bits read as a dark band beside the face
-    Cv = view(b, j, bin0, pr['attributes']['COLOR_0'])
-    vl = np.zeros(len(P), int); vl[I.ravel()] = np.repeat(lab, 3)
-    hv = vl == head; Cv[hv, 0] = 255; Cv[hv, 1] = 255; Cv[hv, 2] = 255
     a = j['accessors'][pr['attributes']['POSITION']]
     a['min'] = P2.min(0).astype(np.float32).astype(float).tolist(); a['max'] = P2.max(0).astype(np.float32).astype(float).tolist()
     mesh['extras'] = {**(mesh.get('extras') or {}), 'tanuHairClose': MARK}
