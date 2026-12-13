@@ -9,6 +9,21 @@
 import { SUPABASE } from './config.js';
 
 const KEY = 'bat.player', OUT = 'bat.outbox', NAME_MAX = 12;
+
+// One clean start for the jury demo (owner, 13 Dec): the first time a browser opens this build, every save made before
+// it is cleared once, so the home screen offers only New game. After that it never runs again, so Continue comes back
+// as soon as anyone plays. Settings (sound, keys, subtitles) are kept.
+const PROGRESS = ['bat.saved', 'bat.people', 'bat.progress', 'bat.memory', 'bat.best', 'bat.player', 'bat.outbox', 'bat.hunt', 'bat.asked'];
+// Settings > Reset game: the whole game back to a first visit on this browser (settings and keys stay). Online saves
+// are not touched: a named player can still bring theirs back with their code.
+export function resetGame() {
+  try { for (const k of PROGRESS) localStorage.removeItem(k); } catch { /* storage off */ }
+  try { for (const k of ['intro:seen', 'bat.aboutNote']) sessionStorage.removeItem(k); } catch { /* storage off */ }
+  try { window.name = window.name.replace(/\s*intro:seen\b/g, ''); } catch { /* nothing */ }
+}
+try {
+  if (localStorage.getItem('bat.reset') !== '2026-12-13') { resetGame(); localStorage.setItem('bat.reset', '2026-12-13'); }
+} catch { /* storage off: nothing was kept anyway */ }
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no I, O, 0 or 1: a code is read out and typed by hand
 const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage off: this visit only */ } };
