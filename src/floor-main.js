@@ -75,7 +75,9 @@ scene.add(room.group);
 renderer.shadowMap.needsUpdate = true;
 // where the leads stand at the start: the level says
 room.data.spots = { ...(room.data.spots || {}), start_a: [cfg.start.a[0], 0, cfg.start.a[1]], start_b: [cfg.start.b[0], 0, cfg.start.b[1]] };
-room.loose = {};   // nothing here is shoved about: what moves is moved by the chain or carried
+// the things a lead can get their hands on (the level's `hands`, src/levels/hands.js): real bodies that are picked up,
+// set down, thrown and shoved. Everything else stays where the chain puts it.
+room.loose = Object.fromEntries(Object.entries(cfg.hands || {}).filter(([n]) => room.props && room.props[n]).map(([n, v]) => [n, { mass: v.mass, friction: v.friction, restitution: v.restitution, sound: v.sound }]));
 if (cfg.colliders) room.data.colliders.push(...cfg.colliders);
 // Room to move: every piece of furniture is a box that stops a person, as wide as its widest part. Each is drawn in a
 // little on the floor, so the lanes between things are wider and a person brushes past a corner instead of stopping on it.

@@ -34,7 +34,7 @@ const level = {
   next: '/?level=4',
   text: {
     goal: 'Something in this room kills Joel at 11:16. Find what starts it, and stop it.',
-    keys: 'W A S D to move. Mouse to look. E uses what you are looking at.',
+    keys: 'W A S D to move. Mouse to look. E uses or picks up what you are looking at. F throws.',
     run: 'T lets 11:16 come. Or keep looking: one small thing may not be enough.',
     back: 'It has not happened yet.',
     miss: 'The light rail came down on Joel. It is 11:14 again.',
@@ -48,10 +48,18 @@ const level = {
   // everything that can save him, each with the shared prompt (src/ui/prompt.js)
   saves: [
     { id: 'cord', kind: 'press', name: 'Treadmill', action: 'Pull the stop cord', at: [-2.6, 1.15, -2.9], reach: 1.6, cut: 'root', sound: 'locked', say: ['The treadmill is stopped. Nothing left for anything to jam.', 'Okay. The belt is dead. Nothing can jam it now.'] },
-    { id: 'flask', kind: 'carry', prop: 'flask', name: 'Steel flask', action: 'Take it', reach: 1.9, cut: 'a', to: [-0.47, 0.5, 2.5], toName: 'Bench', toAction: 'Set the flask down', toReach: 1.6, sound: 'tray', say: ['No flask on that console, no water on the floor.', 'Got the flask. No water, no short.'] },
+    // hands on (src/levels/hands.js): these count by where the thing ends up, not by a key
+    { id: 'ball', kind: 'hold', prop: 'medicine_ball', away: 0.9, cut: 'root', sound: 'tray', say: ['The ball is out of the way. Nothing to roll into that treadmill.', 'No ball, nothing to jam the belt.'] },
+    { id: 'flask', kind: 'hold', prop: 'flask', away: 0.5, cut: 'a', sound: 'tray', say: ['No flask on that console, no water on the floor.', 'Got the flask. No water, no short.'] },
     { id: 'plug', kind: 'press', name: 'Ring light plug', action: 'Pull it out', at: [4.92, 0.32, -2.55], reach: 1.5, cut: 'a', sound: 'locked', say: ['The ring light is unplugged. If it falls, it falls dark.', 'Plug is out. That light can fall all it wants.'] },
     { id: 'breaker', kind: 'press', name: 'Main breaker', action: 'Work it free', at: [4.98, 1.45, 1.7], reach: 1.5, cut: 'b', sound: 'switch', say: ['The breaker moves again. It will trip clean now.', 'It was stuck solid. It moves now. It will trip like it should.'] },
   ],
+  // what the leads can pick up, carry, set down anywhere, throw or shove (kg; sound when it hits something)
+  hands: {
+    flask: { name: 'Steel flask', mass: 0.7, sound: 'metal' },
+    medicine_ball: { name: 'Medicine ball', mass: 5, sound: 'card', high: 0.95 },
+    boombox: { name: 'Boombox', mass: 3, sound: 'plastic' },
+  },
   talk: {
     open: ['One more set. I am going for a new best.', 'Spotter? Nah, I do this every night.', 'Do not touch the music, it is my zone.', 'If my phone goes, ignore it.'],
     // a line can be a list of variants: the level says them in turn, and each has its own voice file
@@ -89,7 +97,7 @@ const level = {
       const flaskHere = !cut.moved.has('flask');
       const shake = t > T.stack && t < T.stack + 0.4 ? Math.sin(t * 90) * 0.01 : 0;
       const lp = reset('lat_pulldown'); if (lp) lp.position.x += shake;
-      const ball = reset('medicine_ball');
+      const ball = cut.moved.has('medicine_ball') ? null : reset('medicine_ball');   // taken away: it lies wherever it was put
       if (ball && t > T.ball) {
         const k = ease(span(t, T.ball, T.tread));
         ball.position.lerpVectors(rest.medicine_ball.p, cut.root ? V([-2.3, 0, -1.95]) : V([-2.6, 0, -1.8]), k);
@@ -142,9 +150,9 @@ const level = {
     function live(cut) {
       const F = falls(cut), flaskHere = !cut.moved.has('flask'), s = [];
       s.push({ dur: 1.4, lens: 35, chain: [-0.3, T.stack + 0.1], cam: { pos: [-2.6, 1.2, 1.9], look: [-4.0, 0.8, 0.6] }, caption: 'The pin drops. The stack slams.' });
-      s.push({ dur: 1.3, lens: 35, chain: [T.ball, T.tread + 0.1], cam: { pos: [-1.2, 0.7, -0.3], look: [-2.6, 0.3, -1.9] }, caption: 'The ball rolls for the treadmill.' });
+      s.push({ dur: 1.3, lens: 35, chain: [T.ball, T.tread + 0.1], cam: { pos: [-1.2, 0.7, -0.3], look: [-2.6, 0.3, -1.9] }, caption: cut.moved.has('medicine_ball') ? 'The stack slams. No ball there to roll.' : 'The ball rolls for the treadmill.' });
       if (cut.root) {
-        s.push({ dur: 2.2, lens: 35, chain: [T.tread + 0.1, T.tread + 1.6], cam: { pos: [-0.6, 0.9, -1.2], look: [-2.3, 0.4, -2.4] }, caption: 'It bumps a stopped treadmill. Nothing else moves.' });
+        s.push({ dur: 2.2, lens: 35, chain: [T.tread + 0.1, T.tread + 1.6], cam: { pos: [-0.6, 0.9, -1.2], look: [-2.3, 0.4, -2.4] }, caption: cut.moved.has('medicine_ball') ? 'The treadmill hums on, empty. Nothing jams it.' : 'It bumps a stopped treadmill. Nothing else moves.' });
         s.push({ dur: 2.6, lens: 50, chain: [T.tread + 1.6, T.tread + 1.8], cam: { pos: [1.9, 1.6, -1.6], look: [1.2, 1.45, -0.1] }, caption: 'Joel never looks up.' });
         return s;
       }
