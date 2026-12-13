@@ -22,10 +22,10 @@ const LEVELS = [
   { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '11:22 PM', built: true, page: '/?level=6', pageCheck: false, img: '/home/level-landing.jpg', text: 'The span is gone and the four are safe. That leaves the two of you, at the edge where it was. A steel bolt cap by the lift doors is about to start something.' },
 ];
 const doneLevels = () => { try { const v = JSON.parse(localStorage.getItem('bat.saved')); return Array.isArray(v) ? v : []; } catch { return []; } };
-const ALL_OPEN = new URLSearchParams(location.search).has('all');
 // the level select: level 1 is always open, and beating any level opens every built level and the ending, so a player
 // (or a judge) short on time can go straight to the one they want. A level that was beaten says so.
-const selectOpen = () => ALL_OPEN || doneLevels().length > 0;
+// every floor is open from the start (owner, 13 Dec: walk round the tower, find out what is going on with each of them)
+const selectOpen = () => true;
 for (const l of LEVELS) Object.defineProperty(l, 'open', { get: () => l.built && (l.id === 1 || selectOpen()) });
 for (const l of LEVELS) Object.defineProperty(l, 'done', { get: () => doneLevels().includes(l.id) });
 // the ending has its own page (ending.html, src/ending-main.js). It is listed under the levels once it is in the build.
@@ -504,7 +504,7 @@ function host() {
     ticker.textContent = on ? `${pn || 'Your partner'} is in.` : 'Waiting for your partner.';
     if (on) begin.focus();
   };
-  openRoom(code, 'host').then((r) => {
+  openRoom(code, 'host', { chat: false }).then((r) => {
     lobbyRoom = r; r.hello({ lead: state.lead, code });
     r.onPartner(setHere);
     r.on('hi', (h) => { if (r.here && h?.name) setHere(true); });   // their name can arrive a moment after they do
@@ -527,7 +527,7 @@ function join() {
     const code = input.value.trim().toUpperCase(), mine = ++trying;
     leaveRoom();
     msg.replaceChildren(el('b', { text: 'Looking for the room.' }));
-    openRoom(code, 'guest').then((r) => {
+    openRoom(code, 'guest', { chat: false }).then((r) => {
       if (mine !== trying) { r.close(); return; }
       lobbyRoom = r; r.hello({ joined: true });
       const lost = setTimeout(() => { if (!r.here) msg.replaceChildren(el('b', { text: 'No room with that code.' }), ' Check the four letters with your partner.'); }, 6000);
@@ -842,16 +842,15 @@ function start(id) {
   const here = pageUrl && pageUrl.pathname === location.pathname && pageUrl.searchParams.get('level') === new URLSearchParams(location.search).get('level');
   if (level?.page && !here) { hide(); location.assign(level.page); return; }
   hide();
-  // walk() captures the mouse, so it has to run inside a click or key press
-  const card = el('div', { id: 'begin' }, el('button', { type: 'button', text: 'Click to begin' }));
-  const btn = card.querySelector('button');
-  btn.addEventListener('click', () => {
+  // no "click to begin" card (owner, 13 Dec): the level starts the moment its page has built it. The browser only lets
+  // a click capture the mouse, so the lock asked for here may be refused: the first click in the level takes it, and
+  // until then the keys walk and a drag looks around (src/engine/input.js).
+  const go = () => {
     const game = window.__game;
-    if (!game) { btn.textContent = 'Still loading. Click again in a moment.'; return; }   // a level page can be faster than its level
-    card.remove(); game.walk();
-  });
-  document.body.append(card);
-  card.querySelector('button').focus();
+    if (!game?.walk || (game.menu && here)) { setTimeout(go, 100); return; }   // a level page can be faster than its level
+    game.walk();
+  };
+  go();
 }
 
 function show() {

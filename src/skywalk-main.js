@@ -4,6 +4,7 @@ import { makePost } from './engine/post.js';
 import { buildSkywalk, lampLights, SKY_TURN } from './rooms/skywalk.js';
 import { makePlay } from './play.js';
 import { makeSkywalkLevel } from './levels/skywalk1.js';
+import { makeTalkCam } from './cinema/talk-cam.js';
 import { addLobby, makeWayOn } from './levels/skywalk-lobby.js';
 import { sound } from './engine/sound.js';
 import { makeQuality } from './engine/quality.js';
@@ -88,6 +89,9 @@ loadStep(loadTotal - 2, 'Setting the chain');
 const level = await makeSkywalkLevel({ room, play, scene, camera, renderer, post });
 const way = makeWayOn({ room, play, camera, level });
 juice.attach({ play });   // the player's own steps and speed reach the camera too
+// after the premonition the two leads talk it over, the camera round in front of whoever is speaking
+// (src/cinema/talk-cam.js); only while they stand at the crack or walk the span, never in a film or a pause
+makeTalkCam({ camera, post, allow: () => play.active && !level.st.paused && !level.st.menu && (level.st.phase === 'before' || level.st.phase === 'live') });
 const feel = skywalkJuice(level);
 loadStep(loadTotal - 1, 'Almost there');
 
@@ -100,8 +104,8 @@ function begin() {
   hudView.textContent = ''; hudStats.hidden = !q.has('stats'); document.getElementById('hud-title').hidden = true;
   level.start();
 }
-// the night can be paused while it is yours to play: the 45 s at the crack, the chain itself, and the walk to the lift
-const walking = () => level.st.phase === 'live' || level.st.phase === 'before' || level.st.phase === 'lobby';
+// the night can be paused while it is yours to play: the 45 s at the crack, the chain itself, the tower door after it, and the walk to the lift
+const walking = () => level.st.phase === 'live' || level.st.phase === 'before' || level.st.phase === 'door' || level.st.phase === 'lobby';
 // the mouse let go: with the window still in front that was Esc, the player's own pause (on two laptops a pause that is
 // not their own is ignored); with the window left behind it is only a lost focus
 play.input.onLockLost = () => { if (play.active && walking()) level.pause(true, !document.hasFocus()); };

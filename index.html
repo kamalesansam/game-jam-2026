@@ -155,10 +155,10 @@
     <!-- The game arrives on its own, so the loading screen and the menu are up before it. If it cannot start, the loading screen says so. -->
     <!-- Each part comes down on its own, so the small ones never wait for the big ones. The opening first: its plan and
          engine are small, and it plays the moment they arrive (only when the gate above said it is due). Then the loading
-         screen's script, and with it the menu (and the lobby, three.js and all) and the game. -->
+         screen's script, the judges' note about the game (src/ui/about-note.js, before the menu so it hears keys first), and with it the menu (and the lobby, three.js and all) and the game. -->
     <script type="module">
       import('/src/intro/start.js');
-      import('/src/ui/loader.js').then(() => { import('/src/main.js'); import('/src/ui/menu.js'); });
+      import('/src/ui/loader.js').then(() => import('/src/ui/about-note.js')).catch(() => {}).then(() => { import('/src/main.js'); import('/src/ui/menu.js'); });
     </script>
   </body>
 </html>

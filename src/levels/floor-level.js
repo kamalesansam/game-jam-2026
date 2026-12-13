@@ -20,6 +20,9 @@ import { openRoom, roomFromAddress } from '../net/room.js';
 import { makeBursts } from './bursts.js';
 import { FLOORS } from '../tower/floors.js';
 import { hintFilm } from '../cinema/hint-film.js';
+import { FLOOR_TIME } from '../hunt/hunt.js';
+import { notebook } from '../ui/clues.js';
+import { makeHands } from './hands.js';
 
 // a line that names keys (W A S D, E, R): the same line with the keys the player chose (Settings, Keys)
 const keysOf = (text) => String(text).replace(/\b[WASDEQR]\b/g, (k) => access.show(k));
@@ -49,6 +52,9 @@ const SND = { crash: 'tray_crash', bang: 'brace_hit', spark: 'arc_1', surge: 'ar
 const pad = (n) => String(n).padStart(2, '0');
 
 export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer, cinema, post }) {
+  // at least five minutes on every floor's clock (owner, 13 Dec: breathing time to look round, ask and find clues)
+  if (cfg.who && cfg.read < FLOOR_TIME) cfg.read = FLOOR_TIME;
+  const hintGap = () => 30 + Math.random() * 20;   // seconds between the hints that cut in while nothing is done
   const hud = makeHud(camera);
   const prompts = makePrompts(camera);
   const chat = makeChoice();
@@ -101,7 +107,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   const kit = { room, bursts, scene, camera, reduced, prop, part, who, sound: { play: (n) => sound.play(SND[n] || n) } };
   const chain = cfg.make(room, kit);
   const T = chain.T;
-  const st = { phase: 'off', left: cfg.read, t: 0, cut: NONE(), n: 0, paused: false, menu: false, calm: false, carry: {}, set: {}, hint: 0, hintIn: 0, cardT: 0, missT: 0, doneT: 0, asked: 0, result: null };
+  const st = { phase: 'off', left: cfg.read, t: 0, cut: NONE(), n: 0, paused: false, menu: false, calm: false, carry: {}, set: {}, pressed: {}, done: {}, told: {}, hint: 0, hintIn: 0, cardT: 0, missT: 0, doneT: 0, asked: 0, asked2: new Set(), result: null };
   const dead = (cut) => chain.falls(cut) && !cut.away;
   let fired = -Infinity;
   // the world at chain time t, and whatever that moment sets off (each event once, as the clock passes it)
@@ -144,7 +150,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (!coop || now - coop.sentAt < 120) return;
     coop.sentAt = now;
     const m = { x: +player.pos.x.toFixed(3), z: +player.pos.z.toFixed(3), f: +player.facing.toFixed(3) };
-    if (coop.host) m.s = { n: st.n, ph: st.phase, left: +st.left.toFixed(2), cut: { root: st.cut.root, a: st.cut.a, b: st.cut.b, away: st.cut.away }, moved: [...st.cut.moved], carry: st.carry, set: st.set };
+    if (coop.host) m.s = { n: st.n, ph: st.phase, left: +st.left.toFixed(2), cut: { root: st.cut.root, a: st.cut.a, b: st.cut.b, away: st.cut.away }, moved: [...st.cut.moved], carry: st.carry, set: st.set, hp: hands.snap() };
     coop.room.send('p', m);
   }
   // the guest follows the host's level: its round, its clock and everything saved so far
@@ -155,6 +161,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     const was = st.cut.away;
     const before = JSON.stringify([st.cut.root, st.cut.a, st.cut.b, [...st.cut.moved]]);
     st.left = h.left; st.cut = { ...h.cut, moved: new Set(h.moved) }; st.carry = h.carry || {}; st.set = h.set || {};
+    hands.apply(h.hp);
     if (before !== JSON.stringify([st.cut.root, st.cut.a, st.cut.b, [...st.cut.moved]])) poseAt(0, st.cut, true);
     if (st.cut.away && !was) sendAway();
     for (const s of cfg.saves) if (s.apply) s.apply(room, !!isDone(s));
@@ -165,7 +172,40 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   const propOf = (s) => room.props[s.prop];
   const rest = new Map();
   for (const s of cfg.saves) if (s.prop && propOf(s)) rest.set(s.id, { p: propOf(s).position.clone(), q: propOf(s).quaternion.clone() });
-  const isDone = (s) => (s.kind === 'carry' ? st.cut.moved.has(s.prop) : !!st.cut[s.cut]);
+  const isDone = (s) => (s.kind === 'carry' ? st.cut.moved.has(s.prop) : s.kind === 'hold' || s.kind === 'block' ? !!st.done[s.id] : !!st.cut[s.cut]);
+  // ---- hands on (src/levels/hands.js): loose things picked up, set down anywhere, thrown, pushed. The saves of kind
+  // 'hold' ({ prop, away }: it counts while it is more than `away` metres from where it stood) and 'block' ({ at: [x, z],
+  // within, heavy }: anything of `heavy` kg or more lying within `within` metres of that spot) are read from where
+  // things really are, every step, so a thing put back undoes its save.
+  const hands = makeHands({ play, room, specs: cfg.hands || {}, actorOf: (by) => (by === me() ? player : partner) });
+  if (coop && !coop.host) hands.follow();
+  const hv = new THREE.Vector3();
+  function cutsFromSaves() {
+    for (const k of ['root', 'a', 'b']) st.cut[k] = cfg.saves.some((s) => s.cut === k && (s.kind === 'press' ? !!st.pressed[s.id] : s.kind === 'carry' ? st.cut.moved.has(s.prop) : !!st.done[s.id]));
+  }
+  function judge() {
+    let changed = false;
+    for (const s of cfg.saves) {
+      let now;
+      if (s.kind === 'hold') now = hands.away(s.prop) > (s.away ?? 0.5);
+      else if (s.kind === 'block') now = hands.items.some((h) => !h.by && (h.spec.mass ?? 1) >= (s.heavy ?? 4) && h.name !== s.not && (hands.centre(h.name, hv), hv.y < 0.9 && Math.hypot(hv.x - s.at[0], hv.z - s.at[1]) < (s.within ?? 0.5)));
+      else continue;
+      if (now === !!st.done[s.id]) continue;
+      st.done[s.id] = now; changed = true;
+      if (s.kind === 'hold') { if (now) st.cut.moved.add(s.prop); else st.cut.moved.delete(s.prop); }
+      if (s.moves && s.kind === 'block') { if (now) st.cut.moved.add(s.moves); else st.cut.moved.delete(s.moves); }
+      if (now && !st.told[s.id]) { st.told[s.id] = true; sound.play(SND[s.sound] || s.sound || 'strip_land'); said(s); }
+    }
+    if (changed) cutsFromSaves();
+  }
+  function doHand(name, by, how) {
+    if (how === 'grab') { if (hands.grab(name, by) && by === me() && !st.toldHands) { st.toldHands = true; hud.tip(keysOf(hands.byName[name].spec.push ? 'Walk to wheel it. E lets go, F gives it a shove.' : 'E sets it down right where you hold it: the floor, a bench, the bar. F throws it.'), 7); } }
+    else if (how === 'drop') hands.drop(by);
+    else if (how === 'throw') hands.toss(by);
+  }
+  function handUse(name, how) {
+    if (leads()) doHand(name, me(), how); else coop.room.send('use', { id: 'h:' + name, how });
+  }
   const actorOf = (by) => (by === me() ? player : partner);
   // a thing in someone's hands rides in front of their chest; set down, it stays where the level says
   function holdCarried() {
@@ -182,6 +222,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   }
   // by: 'host' or 'guest'. how: 'take' or 'set' for a thing that is carried.
   function doSave(id, by, how) {
+    if (id.startsWith('h:')) { doHand(id.slice(2), by, how); return; }
     if (id === 'who') { if (!st.cut.away) { st.cut.away = true; sendAway(); } return; }
     const s = cfg.saves.find((x) => x.id === id);
     if (!s) return;
@@ -191,7 +232,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
       return;
     }
     if (st.cut[s.cut]) return;
-    st.cut[s.cut] = true;
+    st.cut[s.cut] = true; st.pressed[s.id] = true;
     if (s.moves) st.cut.moved.add(s.moves);   // a thing taken out of the chain by name: the level's pose leaves it where it was put
     sound.play(SND[s.sound] || s.sound || 'locked');
     if (s.apply) s.apply(room, true);
@@ -211,7 +252,16 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
       if (s.kind === 'carry') {
         list.push({ id: s.id, name: s.name, action: s.action, reach: s.reach ?? 1.4, at: () => propOf(s).getWorldPosition(new THREE.Vector3()), when: () => st.phase === 'read' && !st.carry[s.id] && !st.set[s.id], use: () => useSave(s, 'take') });
         list.push({ id: s.id + ':set', name: s.toName, action: s.toAction, reach: s.toReach ?? 1.5, at: at3(s.to), when: () => st.phase === 'read' && st.carry[s.id] === me(), use: () => useSave(s, 'set') });
-      } else list.push({ id: s.id, name: s.name, action: s.action, reach: s.reach ?? 1.4, at: at3(s.at), when: () => st.phase === 'read' && !st.cut[s.cut], use: () => useSave(s) });
+      } else if (s.kind === 'hold' || s.kind === 'block') continue;   // read from where things are: their prompts are the things' own (below)
+      else list.push({ id: s.id, name: s.name, action: s.action, reach: s.reach ?? 1.4, at: at3(s.at), when: () => st.phase === 'read' && !st.cut[s.cut], use: () => useSave(s) });
+    }
+    // while something is in your hands, E only sets it down
+    const free = () => !hands.heldBy(me());
+    for (const it of list) { const w = it.when; it.when = () => free() && (!w || w()); }
+    for (const h of hands.items) {
+      const n = h.name, sp = h.spec, at = () => hands.centre(n, hv);
+      list.push({ id: 'h:' + n, name: sp.name || n, action: sp.push ? 'Take hold of it' : 'Pick up', reach: sp.reach ?? 1.4, at, when: () => st.phase === 'read' && free() && !hands.holder(n), use: () => handUse(n, 'grab') });
+      list.push({ id: 'h:' + n + ':held', name: sp.name || n, action: sp.push ? 'Let go · F Shove' : 'Set down · F Throw', reach: 3, at, when: () => st.phase === 'read' && hands.heldBy(me()) === n, use: () => handUse(n, 'drop') });
     }
     if (who && cfg.talk) list.push({ id: 'who', name: W.name, action: 'Talk', reach: 1.9, at: () => tmp.set(who.pos.x, 1.45, who.pos.z), when: () => st.phase === 'read' && !st.cut.away && !chat.isOpen, use: openTalk });
     if (lift && cfg.next) list.push({ id: 'lift', name: 'Lift', action: cfg.liftAction || 'Call it', reach: 1.9, at: at3(lift.door), when: () => st.phase === 'done', use: goNext });
@@ -225,8 +275,10 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (!met && recall) { try { const r = recall(W.id); line = typeof r === 'string' ? r : (r && r.text) || null; } catch { line = null; } }
     met = true;
     if (!line) line = turn(K.open[st.asked++ % K.open.length]);
-    const wrong = K.bad.map(([text, reply], i) => { const said = turn(text); return { text: said, reply: again(i, said, turn(reply)) }; }).sort(() => Math.random() - 0.5).slice(0, 2);
-    const options = [...wrong, { text: turn(K.good[0]), reply: turn(K.good[1]), good: true }].sort(() => Math.random() - 0.5);
+    // the questions not asked yet (up to two, in order) come first; then the wrong answers and the one that moves them
+    const asks = (K.ask || []).filter(([text]) => !st.asked2.has(text)).slice(0, 2).map(([text, reply]) => ({ text, reply, ask: true }));
+    const wrong = K.bad.map(([text, reply], i) => { const said = turn(text); return { text: said, reply: again(i, said, turn(reply)) }; }).sort(() => Math.random() - 0.5).slice(0, asks.length > 1 ? 1 : 2);
+    const options = [...asks, ...[...wrong, { text: turn(K.good[0]), reply: turn(K.good[1]), good: true }].sort(() => Math.random() - 0.5)];
     talk.say([[who, line, { secs: 30 }]], { interrupt: true });   // the voice; the words are in the answers' panel while it is open
     chat.open({ who: W.name, said: line, options });
     hud.tip('');
@@ -237,6 +289,12 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (far) { chat.close(); return; }
     const o = chat.step(play.input);
     if (!o) return;
+    if (o.ask) {   // a question: they answer, and what they said goes in the notebook (src/ui/clues.js)
+      st.asked2.add(o.text);
+      talk.say([[player, o.text], [who, o.reply, { secs: Math.min(9, 1.6 + o.reply.length * 0.06) }]], { interrupt: true });
+      notebook.add(`${W.name}, ${cfg.place}`, o.reply);
+      return;
+    }
     talk.say([[player, o.text], [who, o.reply]], { interrupt: true });
     if (o.good) { if (leads()) doSave('who', me()); else coop.room.send('use', { id: 'who' }); }
   }
@@ -432,7 +490,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     await film(shots, { pose: (t) => poseAt(t, NONE(), true) });
     shots.after();
     real();
-    st.hintIn = 16 + Math.random() * 14;
+    st.hintIn = hintGap();
     if (st.phase === 'off') return;
     backToPlay();
     // the lead who saw it says so, and the other one says where to look (src/story/banter.js), or one plain line
@@ -444,6 +502,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (st.phase === 'chain' || st.phase === 'off') return;
     st.phase = 'chain';
     hud.tip('');   // the minute has come: no tip from before it stays over what follows
+    if (leads()) { for (const by of ['host', 'guest']) hands.drop(by); judge(); }
     const cut = { ...st.cut, moved: new Set(st.cut.moved) };
     const fatal = dead(cut);
     for (const id of Object.keys(st.carry)) if (st.carry[id]) { st.carry[id] = null; st.set[id] = true; }   // nobody holds a thing through the film
@@ -483,7 +542,8 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
 
   // ------------------------------------------------------------ rounds
   function newRound(n = st.n + 1) {
-    st.n = n; st.left = cfg.read; st.cut = NONE(); st.carry = {}; st.set = {}; st.result = null; st.hintIn = 16 + Math.random() * 14; st.asked = 0;
+    st.n = n; st.left = cfg.read; st.cut = NONE(); st.carry = {}; st.set = {}; st.pressed = {}; st.done = {}; st.told = {}; st.result = null; st.hintIn = hintGap(); st.asked = 0;
+    hands.reset();
     fired = -Infinity; bursts.clear();
     for (const s of cfg.saves) { const o = s.prop && propOf(s), r = rest.get(s.id); if (o && r) { o.position.copy(r.p); o.quaternion.copy(r.q); } if (s.apply) s.apply(room, false); }
     poseAt(0, st.cut, true);
@@ -494,13 +554,49 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     const look = cfg.start.look || W.at;
     play.follow.yaw = Math.atan2(look[0] - mine[0], look[1] - mine[1]); play.follow.pitch = -0.08;
     player.facing = play.follow.yaw; partner.facing = play.follow.yaw;
+    out = null; player.locked = false;
+    if (lift && !walkedOut) { walkedOut = true; stepOutOfLift(mine, theirs, look); }
     for (const a of [player, partner, who]) if (a) a.root.visible = true;
     hud.result(null); hud.card(null); hud.tip(''); chat.close(); talk.stop(); beat.stop(); orders.close(); job.s = null; job.follow = false; offered.clear(); gaze.id = null;
-    st.phase = 'card'; st.cardT = 3.6;
+    st.phase = 'card'; st.cardT = out ? Math.max(3.6, out.T + 0.3) : 3.6;
     hud.card(cfg.card[0], cfg.card[1]);
     hud.clock(clock());
     music.floor(cfg.floor); sound.bed('rain', true); sound.bed('hum', true);
     backToPlay();
+  }
+  // The leads arrive on a floor by stepping out of its lift and looking round the room, under the level's title card,
+  // before the minute is theirs (owner, 13 Dec: no "click to begin"; "first the player walks out from the lift and
+  // looks around"). Only the first round on a page: a retry starts where the round did.
+  let out = null, walkedOut = false;
+  const smooth = (k) => k * k * (3 - 2 * k);
+  const turnBy = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+  function stepOutOfLift(mine, theirs, look) {
+    const z = lift.face - 0.42, side = Math.sign(mine[0] - theirs[0]) || 1;   // side by side in the doorway, as they stand in the room
+    const at = [lift.x + 0.3 * side, z], at2 = [lift.x - 0.3 * side, z];
+    const solo = !coop;
+    const doorYaw = Math.PI;   // every floor's doors look north (-z) from the south wall (src/tower/floors.js)
+    const endYaw = Math.atan2(look[0] - mine[0], look[1] - mine[1]);
+    const walk = Math.max(Math.hypot(mine[0] - at[0], mine[1] - at[1]), solo ? Math.hypot(theirs[0] - at2[0], theirs[1] - at2[1]) : 0) / 1.15;
+    const T = reduced() ? Math.max(1.4, walk) : Math.max(3.4, walk + 1.4);
+    player.teleport(at[0], at[1], doorYaw); if (solo) partner.teleport(at2[0], at2[1], doorYaw);
+    play.follow.yaw = doorYaw; play.follow.pitch = -0.05;
+    player.locked = true; play.input.release();
+    out = { t: 0, T, walk, solo, lookAt: look, path: [[player, at, mine], solo ? [partner, at2, theirs] : null].filter(Boolean),
+      // the camera: out of the doors, a look one way, then the other, then on to the room
+      keys: reduced() ? [[0, doorYaw], [1, endYaw]] : [[0, doorYaw], [0.3, doorYaw + 0.6], [0.62, doorYaw - 0.6], [1, endYaw]] };
+  }
+  function stepOut(dt) {
+    if (!out) return;
+    out.t += dt;
+    const k = Math.min(1, out.t / out.T), kw = Math.min(1, out.t / out.walk);
+    for (const [a, from, to] of out.path) {
+      if (kw < 1) { const e = smooth(kw); a.glide(from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e, dt); }
+      else { a.walk(0, 0, dt); a.face(out.lookAt[0], out.lookAt[1], dt); }
+    }
+    let i = 0; while (i < out.keys.length - 2 && k > out.keys[i + 1][0]) i++;
+    const [k0, y0] = out.keys[i], [k1, y1] = out.keys[i + 1];
+    play.follow.yaw = turnBy(y0, y1, smooth(Math.min(1, Math.max(0, (k - k0) / (k1 - k0)))));
+    if (k >= 1) { out = null; player.locked = false; play.input.release(); }
   }
   function miss() {
     st.phase = 'miss'; st.missT = 3.4;
@@ -540,19 +636,23 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (coop) { if (coop.room.here) driveRemote(dt); else partner.walk(0, 0, dt); } else stepPartner(dt);
     if (!beat.active) stepWho(dt);   // while the save moment plays they stand and look at what missed them
     holdCarried();
-    if (st.phase === 'card') { st.cardT -= dt; if (st.cardT <= 0) { hud.card(null); st.phase = 'read'; hud.tip(cfg.text.goal, 9); hud.keys(keysOf(cfg.text.keys + (coop ? '' : ' Q tells your partner what to do.')), 14); } }
+    if (st.phase === 'card') { stepOut(dt); st.cardT -= dt; if (st.cardT <= 0) { hud.card(null); st.phase = 'read'; hud.tip(cfg.text.goal, 9); hud.keys(keysOf(cfg.text.keys + (coop ? '' : ' Q tells your partner what to do.')), 14); } }
     if (st.phase === 'miss') { st.missT -= dt; if (st.missT <= 0 && leads()) newRound(); return; }
     if (beat.active) { beat.step(dt); return; }   // the save moment has the screen (Space or Enter skips to the reward)
     if (st.phase === 'done' && st.doneT > 0) { st.doneT -= dt; if (st.doneT <= 0) { hud.result(null); hud.tip(`${cfg.hunt ? (lift ? 'Call the lift, or press Enter. Someone else in the tower is next.' : 'Enter for the lift. Someone else in the tower is next.') : cfg.last ? (lift ? 'Call the lift, or press Enter, to see how the night ends.' : 'Enter to see how the night ends.') : cfg.next ? (lift ? 'Call the lift for the next floor, or press Enter.' : 'Enter for the next floor.') : cfg.text.end || ''} M for the menu.`, 3600); } }
     if (st.phase === 'done') { const it = st.menu ? null : prompts.update(player.pos); if (it && play.input.hit('KeyE')) it.use(); else if (play.input.hit('Enter')) goNext(); return; }
     if (st.phase !== 'read') return;
+    hands.step();
     if (!st.menu) {
       const it = prompts.update(player.pos);
       stepTalk(); stepOrders(dt);
       if (it && play.input.hit('KeyE')) it.use();
+      const mine = hands.heldBy(me());
+      if (mine && (play.input.hit('KeyF') || play.input.hit('Mouse0'))) handUse(mine, 'throw');
       if (play.input.hit('KeyT') && near()) runNow();
     }
     if (!leads()) return;
+    judge();
     st.left -= dt;
     if (st.left <= 0) { st.left = 0; runChain(); return; }
     // while nothing has been done, another hint cuts in at a moment nobody can count on (the clock holds for it)
@@ -561,7 +661,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   play.hooks.push(step);
 
   const level = {
-    st, T, hud, talk, prompts, chat, player, partner, who, chain, cfg, bursts, orders, partnerDo, job,
+    st, T, hud, talk, prompts, chat, player, partner, who, chain, cfg, bursts, hands, orders, partnerDo, job,
     get filming() { return filming; },
     pose: (t, cut = NONE()) => poseAt(t, cut, true),
     // once a frame, with real seconds

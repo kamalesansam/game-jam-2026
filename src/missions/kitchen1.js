@@ -19,7 +19,9 @@ import { react, readyFace } from '../engine/react.js';
 // The chain is real physics (kitchen1-physics.js), simulated from its first frame for each set of cuts, so every pose
 // is still a function of the chain clock: the same on every run, and it can run backwards.
 export const T = {
-  card: 2.5, read: 40, strip: 1.2, toaster: 1.35, skillet: 2.3, lever: 3.6, surge: 1.5, breaker: 3.7, peg: 4.8, freeze: 5.35,
+  // read: the seconds before 11:14. At least five minutes (owner, 13 Dec: breathing time to look round and talk to
+  // Grace), and 12 more than a whole number of her 14-second rounds, so she is where the night needs her when it comes
+  card: 2.5, read: 306, strip: 1.2, toaster: 1.35, skillet: 2.3, lever: 3.6, surge: 1.5, breaker: 3.7, peg: 4.8, freeze: 5.35,
   leverOpen: 2.9, breakerOpen: 3.0, together: 1.0, cutHold: 0.6, partnerDelay: 0.2, reach: 0.9, facing: Math.PI / 3,
 };
 const TEXT = {
@@ -27,10 +29,10 @@ const TEXT = {
   // one instruction at a time; the next appears when the last is done
   stepSend: 'Press Q to tell your partner which one to take: the breaker box or the steam lever.',
   stepWalk: (where) => `Now walk to the ${where} and face it.`,
-  stepWait: 'Stay here. When the ring pulses, press E.', stepNow: 'Press E when the ring pulses.', stepCut: 'Cut. Hold still.',
+  stepWait: 'Stay here. T lets 11:14 come. When the ring pulses, press E.', stepNow: 'Press E when the ring pulses.', stepCut: 'Cut. Hold still.',
   dead: 'The drop fell on a dead strip.', early: 'Too soon. The knot slipped.', one: 'One strand cut. The other held.',
   nobody: 'Nobody was at the knots.', again: 'Press R to try again.', lost: 'The thread reached Grace.', lostSmall: 'Press R to start the night again. M goes to the menu.',
-  rootTip: 'The drop has nowhere to go now. Wait for it.',
+  rootTip: 'The drop has nowhere to go now. T lets 11:14 come.',
   next: 'The thread has not stopped. Press Enter to follow it. M for the menu.', paused: 'Paused', pausedSmall: 'Click to carry on. Press Esc for the menu.',
   // two laptops
   wait: 'Waiting for your partner.', waitSmall: 'They are still loading the kitchen.', gone: 'Your partner dropped out.', goneSmall: 'Waiting for them to come back.',
@@ -40,6 +42,8 @@ const TEXT = {
   coopGo: (theirs, mine) => `Your partner is at the ${theirs}. Walk to the ${mine} and face it.`,
   coopWait: 'Stay here. When the ring pulses, both of you press E.', coopNow: 'Press E now. Your partner has to cut within a second of you.',
 };
+// the seconds left before the minute: minutes and seconds while there are minutes, tenths at the very end
+const clockOf = (left) => (left >= 60 ? `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : left.toFixed(1));
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const span = (t, a, b) => clamp01((t - a) / (b - a));
 const ease = (k) => k * k * (3 - 2 * k);
@@ -493,7 +497,10 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     if (st.phase === 'read') {
       stepGrace(dt, false); if (!together()) stepPartner(dt);
       if (tower) st.t = T.read - tower.left();   // the round's clock, not the level's forty seconds
-      else hud.clock((T.read - st.t).toFixed(1));
+      else hud.clock(clockOf(T.read - st.t));
+      // T: ready, let 11:14 come. The clock jumps to the next moment Grace is where the night finds her (her round is
+      // 14 seconds, and the minute is 12 seconds into one), so the last few seconds still count down on screen
+      if (!tower && leads() && hit('KeyT') && T.read - st.t > 3) { let rem = (((12 - st.t) % 14) + 14) % 14; if (rem < 3) rem += 14; st.t = Math.max(st.t, T.read - rem); }
       if (leads() && !tower && hit('KeyR')) { enter('read'); return; }
       if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR');
       stepOrders(dt, input);
