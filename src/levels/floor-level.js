@@ -705,6 +705,8 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
       if (withFilm && leads()) { music.floor(cfg.floor); await vision(0); }
       if (st.phase === 'off') return;
       if (leads()) newRound(st.n + 1); else { newRound(Math.max(1, st.n)); }
+      // the minute passed while the leads were still in the lift (src/lift-main.js late): it comes as they walk out
+      if (leads() && cfg.hunt && q.has('late')) st.left = 1.5;
     },
     stop() { if (cinema.active) cinema.skip(); beat.stop(); talk.stop(); chat.close(); prompts.hide(); for (const a of [player, partner, who]) if (a) a.root.visible = false; sound.quiet(); music.stop(); st.phase = 'off'; hud.show(false); },
     // co-op: pausing only takes your hands off; the night and your partner carry on

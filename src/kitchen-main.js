@@ -210,12 +210,14 @@ function dropQuality() { lowQuality = true; kitchen.mirror.visible = false; if (
 quality = makeQuality({ renderer, resize, onLow: dropQuality });
 applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.settings') || 'null'));
 renderer.info.autoReset = false;
+// the minute passed while the leads were still in the lift (src/lift-main.js late): 11:14 comes as they walk out
+let lateIn = hunted && new URLSearchParams(location.search).has('late');
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
   const t = clock.elapsedTime;
   kitchen.tick(t, camera);
   if (cinema && cinema.active) { cinema.tick(dt); mission.grace.update(dt); }
-  else if (play.active) { play.update(dt * juice.scale); mission.frame(dt, t); feel(); cornerFill.intensity = 1.4 * Math.min(1, play.follow.lift / 0.9); cornerFill.position.copy(camera.position).y += 0.2; } else controls.update();
+  else if (play.active) { if (lateIn && mission.st.phase === 'read') { lateIn = false; mission.st.t = Math.max(mission.st.t, mission.T.read - 1.5); } play.update(dt * juice.scale); mission.frame(dt, t); feel(); cornerFill.intensity = 1.4 * Math.min(1, play.follow.lift / 0.9); cornerFill.position.copy(camera.position).y += 0.2; } else controls.update();
   if (!kitchenDone && (mission.st.phase === 'saved' || mission.st.phase === 'done')) {
     // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
     kitchenDone = true;
