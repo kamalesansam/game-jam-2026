@@ -13,10 +13,12 @@ juice.attach({ play });                         // once the player exists: steps
 play.update(dt * juice.scale);                  // hit-stop and slow motion reach the world through this
 ```
 
-It is on the skywalk, the kitchen, levels 3 to 6 (`src/floor-main.js`) and the ending. A page that swaps its player
-or its scene (the tower) calls `juice.attach({ play, scene })` again; that costs nothing. It is not yet on the hunt's
-lift page (`src/lift-main.js`, which has three players: the car, the lobby and the film set) or on the old tower page;
-there the caption strip and the speech bubbles still open and type, because those live in `src/story`.
+It is on the skywalk, the kitchen, levels 3 to 6 (`src/floor-main.js`), the hunt's lift page (`src/lift-main.js`) and
+the ending. A page that swaps its player or its scene calls `juice.attach({ play, scene })` again; that costs nothing.
+The lift page does that each time it draws another place (the car, the lobby, a vision's film set), and passes
+`before: (t) => doorway(t)` so the floor seen through the open doors is drawn with the camera where the picture sees
+it. It is not on the old tower page; there the caption strip and the speech bubbles still open and type, because
+those live in `src/story`.
 
 ## Five levels, by how much the moment matters
 
@@ -68,8 +70,11 @@ From a file that should not import it:
 Each level keeps a small watcher that only reads the level's state: `src/levels/skywalk-juice.js` (the heartbeat on
 the glass, the door release filling under your finger, a beat for every person off the glass),
 `src/missions/kitchen-juice.js` (the heartbeat, the beat when the strip is made safe, the slow fall of the rack) and
-`src/levels/floor-juice.js` (levels 3 to 6: the heartbeat in the last twenty seconds, a beat for each thing done).
-Copy one for a new level.
+`src/levels/floor-juice.js` (levels 3 to 6: the heartbeat in the last twenty seconds, a beat for each thing done) and
+`src/tower/lift-juice.js` (the lift: a tick when the eye comes to rest on a button, a touch and a ring where a button
+is pressed, the doors meeting, the car setting off and settling, a low sway while it rides, a cold note at a wrong
+floor, a beat at the right one, the heartbeat in the last twenty seconds before the minute, the rewind when it is too
+late). Copy one for a new level.
 
 ## Cards
 
@@ -88,6 +93,11 @@ The tone is guessed when it is not given:
 
 `keycaps(el, text)` (same file) draws the keys in any line: after "press" or "hold", a lone capital or a key's name
 that starts a sentence ("R plays it again", "Enter for the next level"), and the four of "W A S D to move".
+
+The tower's own cards (`ui.say(big, small, dark, low, tone?)` in `src/tower/ui.js`, `#t-say`) are dressed the same
+way, and its tips (`#t-tip`) draw their keys. The tone is guessed there too: "Paused" is `calm`, "Too late" is `fail`,
+a card that says "Press Enter" or "dies at" is `title`, anything else `plain`. The heartbeat's tick and heat reach the
+lift's clock (`#t-clock`) as they reach a level's (`#m-clock`).
 
 ## Captions and Death
 
@@ -129,7 +139,7 @@ something is chosen. It has its own tiny player, because the menu page does not 
 - Realistic: a handheld camera in a real building. Full shake is about 2 degrees and 3.6 cm. No cartoon squash, no gore.
 - Bloom is not touched (one setting, `BLOOM` in `src/engine/post.js`). The vignette, colour split, flash, streak and
   grain surge live in the grade pass and are zero at rest.
-- Every sound is a recording (CREDITS.md, "Game feel"). Where there are several takes, the same one never plays twice
+- Every sound is a recording (CREDITS.md, "Game feel" and "The lift"). Where there are several takes, the same one never plays twice
   running, and each plays at a slightly different pitch.
 - Reduced motion (the menu setting or the system one): no shake, kicks, step bob, freeze, slow motion or streaks.
   Sound, light and the cards' words stay.
@@ -139,6 +149,9 @@ something is chosen. It has its own tiny player, because the menu page does not 
 - `juice.manual = true`, then `juice.step(dt)` each frame, for frame-by-frame checks (otherwise it runs on real time).
 - `window.__juice.state` shows what is on the camera now; `window.__game.feel()` is the level's watcher.
 - The key press on a prompt belongs to the level's answer for 8 frames, not for a time, so a slow test still sees it.
+- The camera's springs (the kick, the lens, the step's dip and roll) are stepped a 60th of a second at a time at most.
+  Stepped whole, a frame longer than about 40 ms (a hitch, a slow laptop, a software-drawn test page) blew them up and
+  the picture went black. Keep any new spring inside `springs(dt)`.
 
 ## Where it comes from
 

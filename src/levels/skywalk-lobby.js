@@ -311,7 +311,7 @@ export function makeWayOn({ room, play, camera, level }) {
         // a partner nobody plays is never left standing in the doors, or behind in the lobby
         const lost = !together() && here(partner) && !inCar(partner);
         if (lost && r.t > 4 && !inDoorway(player)) { const c = carSpot(); partner.teleport(c.x, c.z, partner.facing); }
-        if (ready && !inDoorway(player) && !inDoorway(partner)) { r.phase = 'shut'; want = 0; liftSound.doors(); }
+        if (ready && !inDoorway(player) && !inDoorway(partner)) { r.phase = 'shut'; want = 0; liftSound.doors('shut'); }
       } else if (r.phase === 'shut' && k === 0 && r.hunt) {
         r.phase = 'gone'; sound.bed('rain', false); go(r);
       } else if (r.phase === 'shut' && k === 0) {

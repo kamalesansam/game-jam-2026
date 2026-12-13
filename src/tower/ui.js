@@ -1,4 +1,5 @@
 import { FLOORS, PANEL, FRAGMENTS, clockText, label } from './floors.js';
+import { dress, keycaps } from '../ui/bigcard.js';
 import './tower.css';
 
 // Everything the tower hunt writes on screen: the clock, the dot you look with, one instruction at a time, the line
@@ -8,6 +9,10 @@ const el = (tag, attrs = {}, ...kids) => {
   for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v); }
   e.append(...kids); return e;
 };
+
+// how a line on its own looks (the game's big cards, src/ui/bigcard.js): a pause is quiet; a title, and the minute
+// someone dies at, come in between film bars; the minute coming too soon lands red; anything else (a save) is warm
+const toneOf = (big, small) => (/^paused$/i.test(big) ? 'calm' : /too late/i.test(big) ? 'fail' : /press enter/i.test(small || '') || /\bdies at\b/i.test(big) ? 'title' : 'plain');
 
 export function makeTowerUi() {
   const root = el('div', { id: 'tower', hidden: '' });
@@ -39,8 +44,8 @@ export function makeTowerUi() {
     clock(left, on = true) { clock.hidden = !on; clock.textContent = clockText(left); clock.classList.toggle('late', left < 20); },
     floor(id) { floor.textContent = id ? `${label(id)}  ${FLOORS[id].plate}` : ''; },
     dot(state) { dot.hidden = state === null; dot.classList.toggle('on', !!state); },
-    // one instruction: it stays until the thing is done (seconds = 0) or for a while
-    tip(text, seconds = 0) { tip.textContent = text || ''; tip.classList.toggle('on', !!text); tipUntil = text && seconds ? now + seconds : 0; },
+    // one instruction: it stays until the thing is done (seconds = 0) or for a while. The keys it names are drawn as keys.
+    tip(text, seconds = 0) { keycaps(tip, text || ''); tip.classList.toggle('on', !!text); tipUntil = text && seconds ? now + seconds : 0; },
     // looking closely at a thing
     see(text, keys = '') { bars.classList.toggle('on', !!text); see.hidden = !text; if (text) { see.textContent = text; if (keys) see.append(el('small', { text: keys })); } },
     // a film is playing: only the picture
@@ -49,8 +54,12 @@ export function makeTowerUi() {
     flash(url, seconds = 0.5) { if (!url) return; flash.style.backgroundImage = `url(${url})`; flash.hidden = false; flashFor = seconds; },
     // black for a moment
     cut(seconds) { cut.classList.add('on'); cutFor = seconds; },
-    // dark: on black. low: in the lower third, so the picture's subject stays clear of the words
-    say(big, small = '', dark = false, low = false) { say.hidden = !big; say.classList.toggle('dark', dark); say.classList.toggle('low', low); say.children[0].textContent = big || ''; say.children[1].textContent = small || ''; },
+    // dark: on black. low: in the lower third, so the picture's subject stays clear of the words. tone: as the game's
+    // big cards (src/ui/bigcard.js), guessed from the words if not given. It arrives and leaves the way they do.
+    say(big, small = '', dark = false, low = false, tone = null) {
+      if (big) { say.classList.toggle('dark', dark); say.classList.toggle('low', low); say.children[0].textContent = big; }
+      dress(say, big, small || '', tone || toneOf(big, small));
+    },
     notes: {
       get open() { return !notes.hidden; },
       // book: { shots: { fragId: dataUrl }, seen: { '15:pipe': true }, hint: bool }
