@@ -57,6 +57,13 @@ export const VISIONS = {
   'studio:steam': ['Boiling water, pouring over an ice bucket.', 'The boiling tap. Shut its lever off.'],
   'studio:hook': ['A chain hoist hook with no latch, jumping on its eye.', 'What is under that hoist? Look up, then down.'],
   'studio:room': ['It is Claire. At the low table, right under the hoist.', 'Then talk Claire away from that table.'],
+  // level 6: the west landing, the two of them, where the span was
+  'landing:cap': ['A bolt cap. Loose on the floor, right by the lift doors.', 'Something that small... find it. Pick it up before anything moves it.'],
+  'landing:drain': ['The drain along the edge. Everything the rain brings goes down it.', 'Then nothing can block that drain. Check what is lying near it.'],
+  'landing:feed': ['A cable from the arch. Torn, and the bare end is lying on the drain.', 'It is still live. Find the breaker panel and kill that feed.'],
+  'landing:sign': ['The wet floor sign. Sliding, with nothing holding it down.', 'If that floor floods, nothing will grip. Keep away from the edge.'],
+  'landing:stub': ['What is left of the handrail. It hangs low, and the sleeve is off the joint.', 'Slide that sleeve back home before anyone puts weight on it.'],
+  'landing:room': ['It is us. Both of us. Right here, at the edge.', 'Then this time we save each other. Stay with me.'],
 };
 
 // every line a lead can say here, for the voice maker (tools/banter-voice/make.py reads them with node)
