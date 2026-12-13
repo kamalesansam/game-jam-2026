@@ -52,7 +52,7 @@ const LEADS = [
   { id: 'tanu', name: 'Sky', role: 'Saw the skywalk fall', img: '/home/lead-tanu.jpg', figure: '/home/ref-tanu.jpg', sheet: '#9f9f9f' },
 ];
 const OTHERS = ['Grace', 'Joel', 'Frank', 'Claire'];
-const DEFAULTS = { master: 80, music: 60, effects: 80, sensitivity: 50, quality: 'auto', reducedMotion: false, font: 'barlow', subs: 'm', safe: false, keys: {}, v: 2 };
+const DEFAULTS = { master: 80, music: 60, effects: 80, sensitivity: 50, quality: 'auto', reducedMotion: false, font: 'barlow', subs: 'm', safe: false, sfxCaps: false, pace: 'normal', keys: {}, v: 2 };
 
 // storage that survives in-app browsers with storage switched off
 const store = {
@@ -650,9 +650,11 @@ const SETTINGS = [
   { group: 'Controls', key: 'sensitivity', label: 'Mouse speed', kind: 'num', desc: 'How far the view turns when you move the mouse.' },
   { group: 'Picture', key: 'quality', label: 'Picture', kind: 'pick', options: [['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], desc: 'Auto starts on High and steps down by itself if the game stutters on your laptop. Medium draws fewer pixels. Low also drops live shadows and mirror puddles.' },
   { group: 'Picture', key: 'fullscreen', label: 'Full screen', kind: 'pick', options: [[false, 'Off'], [true, 'On']], desc: 'Fills the whole screen. Press F at any time to switch. Hold Esc to leave full screen.' },
-  { group: 'Picture', key: 'reducedMotion', label: 'Less motion', kind: 'pick', options: [[false, 'Off'], [true, 'On']], desc: 'Stops the drifting backdrop and the trailing thread on the cursor.' },
+  { group: 'Picture', key: 'reducedMotion', label: 'Less motion', kind: 'pick', options: [[false, 'Off'], [true, 'On']], desc: 'Stops the drifting backdrop and the trailing thread on the cursor. On every floor it also stops the camera shake, the slow motion, the flashes and the streaks, and keeps the visions short.' },
   { group: 'Access', key: 'subs', label: 'Subtitle size', kind: 'pick', sample: true, options: [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Largest']], desc: 'The size of the words over play: what people say, the captions, your answers and the prompts.' },
   { group: 'Access', key: 'safe', label: 'Colour-safe prompts', kind: 'pick', sample: true, options: [[false, 'Off'], [true, 'On']], desc: 'Prompts in amber on dark with a wider bar and a mark in front, and a blue lamp where the game uses green. Nothing depends on telling red from green.' },
+  { group: 'Access', key: 'sfxCaps', label: 'Sound captions', kind: 'pick', options: [[false, 'Off'], [true, 'On']], desc: 'The sounds that matter written on screen as they happen, in the lower left: glass cracking, a spark, a scream, the lift arriving. For playing with the sound low or off.' },
+  { group: 'Access', key: 'pace', label: 'More time', kind: 'pick', options: [['normal', 'Off'], ['more', 'A little'], ['most', 'Lots']], desc: 'Every floor clock and the lift clock run slower: a little gives a third more time, lots gives twice the time. The people, the chain and the saves are the same.' },
 ];
 const saveSettings = () => { store.set('settings', settings); window.dispatchEvent(new CustomEvent('bat:settings', { detail: { ...settings } })); };
 // how the words over play look with the settings as they are now: a line of speech and a prompt

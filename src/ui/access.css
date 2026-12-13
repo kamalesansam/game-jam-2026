@@ -47,5 +47,12 @@
 #home .row.changed .val::after { content: " \2022"; }
 /* ---- Levels: a level that was beaten carries a tick, so the word is not the only sign */
 #home .tr[data-status="saved"] .status::before { content: "\2713\00A0"; }
-/* ---- Settings holds eleven rows now: a shorter row keeps them all on one screen */
-#home .wrap[data-screen="settings"] { --rowh: calc(var(--u) * 36); }
+/* ---- Settings holds thirteen rows now: a shorter row keeps them all on one screen */
+#home .wrap[data-screen="settings"] { --rowh: calc(var(--u) * 32); }
+
+/* ---- Sound captions (src/ui/sound-caps.js): the sounds that matter, on the left, clear of the talk and the prompts */
+#sfx-caps { position: fixed; left: calc(var(--pu, 1px) * 24); top: 38%; z-index: 40; display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--pu, 1px) * 6); pointer-events: none; font-family: var(--play-font, system-ui, sans-serif); }
+#sfx-caps p { margin: 0; padding: calc(var(--pu, 1px) * 4) calc(var(--pu, 1px) * 10); background: color-mix(in srgb, #0b0b0c 80%, transparent); border-left: 3px solid var(--accent, #c8102e); color: #f2efe9; font-size: var(--play-t-sm, 14px); font-weight: 600; letter-spacing: 0.02em; transition: opacity 600ms ease; }
+#sfx-caps p.going { opacity: 0; }
+:root[data-safe="on"] #sfx-caps p { border-left: 6px solid #ffb000; }
+:root[data-sfxcap="off"] #sfx-caps { display: none; }

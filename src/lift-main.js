@@ -647,7 +647,7 @@ renderer.setAnimationLoop(() => {
     tipHold = Math.max(0, tipHold - dt);
     if (mode === 'lobby') stepLobby(dt);
     else {
-    if (clock.on) { clock.left -= dt * car.clock; if (clock.left <= 0) { clock.left = 0; late(); } }
+    if (clock.on) { clock.left -= dt * car.clock * (window.__access?.pace?.() ?? 1); if (clock.left <= 0) { clock.left = 0; late(); } }
     const event = car.step(dt);
     if (event === 'arrived' && ride) arrived();
     if (look) { look.t -= dt; if (look.t <= 0) lookDone(); }
