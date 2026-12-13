@@ -323,7 +323,7 @@ function tag(text) { captions.show(''); const el = document.querySelector('#prem
 const roomBox = (f) => { const [W, H, D] = f.room.data.size, m = 0.15; return [{ lo: [-W / 2 + m, 0.3, -D / 2 + m], hi: [W / 2 - m, H - 0.2, D / 2 - m] }]; };
 // the talk after a vision, seen from in front of whoever is speaking (src/cinema/talk-cam.js): in the car, standing
 // still; the face lamp the way out uses lights them, and goes dark again after each frame
-makeTalkCam({ camera, post, boxes: () => roomBox(car), allow: () => mode === 'walk' && home === car && !paused && !cinema.active,
+makeTalkCam({ camera, post, boxes: () => roomBox(car), people: () => car.play.actors, allow: () => mode === 'walk' && home === car && !paused && !cinema.active,
   light: (c) => { const l = car.faceLamp; if (!l) return null; l.position.copy(c); l.position.y += 0.22; l.intensity = 0.6; return () => { l.intensity = 0; }; } });
 async function vision(fromHost = false) {
   if (guest() && !fromHost) { nextVision(); return; }   // the host's visions are the guest's
@@ -547,9 +547,11 @@ function keepCameraIn(f) {
   const x = RW / 2 - 0.25, z = RD / 2 - 0.25, y0 = 0.3, y1 = RH - 0.25, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   pivotIn.set(cl(p.x, -x, x), cl(p.y, y0, y1), cl(p.z, -z, z));
   let k = 1;
-  const lim = (a, b, lo, hi) => { if (b > hi) k = Math.min(k, (hi - a) / (b - a)); else if (b < lo) k = Math.min(k, (lo - a) / (b - a)); };
+  // an axis the lead is pressed against is clamped on its own (see src/floor-main.js), so the camera is not drawn into their head
+  const lim = (a, b, lo, hi) => { if (b > hi && a < hi) k = Math.min(k, (hi - a) / (b - a)); else if (b < lo && a > lo) k = Math.min(k, (lo - a) / (b - a)); };
   lim(pivotIn.x, c.x, -x, x); lim(pivotIn.y, c.y, y0, y1); lim(pivotIn.z, c.z, -z, z);
   c.set(pivotIn.x + (c.x - pivotIn.x) * k, pivotIn.y + (c.y - pivotIn.y) * k, pivotIn.z + (c.z - pivotIn.z) * k);
+  c.set(cl(c.x, -x, x), cl(c.y, y0, y1), cl(c.z, -z, z));
 }
 function stepLobby(dt) {
   const f = lobby, A = f.play.player, B = f.partner;
