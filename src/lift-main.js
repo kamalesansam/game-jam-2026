@@ -338,6 +338,7 @@ Object.assign(dark.style, { position: 'fixed', inset: '0', background: '#000', o
 document.body.appendChild(dark);
 let ride = null;     // { to }
 let look = null;     // a wrong floor seen through the doors: { f, t }
+let through = null;  // that floor still, while the doors shut on it after the look (the doorway goes on showing it)
 let tipHold = 0;
 let turnTo = null;   // the view swings here (a wrong floor's doors opening)
 const told = { button: false };
@@ -401,6 +402,7 @@ async function arrived() {
   chat.say([[car.play.player, line]], { interrupt: true });
 }
 function lookDone(quiet = false) {
+  through = look ? look.f : through;
   look = null;
   car.shut();
   mode = 'walk';
@@ -409,7 +411,7 @@ function lookDone(quiet = false) {
 // the minute came while the leads were still looking: it has not happened yet (nothing is shown dying here)
 function late() {
   clock.on = false;
-  car.halt(); ride = null; look = null; car.shut();
+  car.halt(); ride = null; through = look ? look.f : through; look = null; car.shut();
   chat.stop();
   say(`${minute}. Too late.`, 'It has not happened yet. The vision again.', 3.6, () => { clock.left = LEAD_TIME; clock.on = true; vision(); });
 }
@@ -418,8 +420,11 @@ function late() {
 const shift = new THREE.Vector3();
 function doorway(t) {
   car.gate.visible = false;
-  if (!look || !look.f || look.f.id === 15 || car.doors <= 0.002 || mode === 'film') return;
-  const f = look.f, L = FLOORS[f.id].lift;
+  if (car.doors <= 0.002) through = null;
+  // (once the look is over the doors take a second to shut: the floor stays in the doorway until they have)
+  const f = look ? look.f : through;
+  if (!f || f.id === 15 || car.doors <= 0.002 || mode === 'film') return;
+  const L = FLOORS[f.id].lift;
   shift.set(L.x, 0, L.face + 0.96);
   car.gate.visible = true;
   portal.render(camera, f.scene, shift, f.exposure / car.exposure, L.face - 0.004, (eye) => { f.tick(t, eye); if (f.fill) f.fill.position.copy(eye.position); });
