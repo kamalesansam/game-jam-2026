@@ -75,7 +75,7 @@ export class FollowCamera {
     const at = (tilt, swing, len, sides) => this.clear(this.line(this.tmp, this.yaw + swing, pitchAt(tilt)), len, sides);
     // the wide view starts once a wall would push the boom in closer than NEED, and holds until the shoulder view has
     // nearly its whole length free again ("enough range"), then zooms back in
-    const shoulder = at(0, 0, this.dist, false);
+    const shoulder = at(0, 0, this.dist, true);   // judged with the same three rays the camera is placed by
     const wide = this.want > 0 ? shoulder < Math.min(this.dist * 0.9, NEED + 0.6) : shoulder < NEED;
     let swing = 0;
     if (wide) {
