@@ -8,9 +8,12 @@ const until=(f,max=30)=>{let n=0; while(!f()&&n<max*60){tick();n++;} return n/60
 const key=(c)=>{inp.pressed.add(c); tick();};
 // the people you have to save are taken off the glass first, so these checks are about the leads alone
 const clearGlass=()=>L.escort.people.forEach((q,i)=>{q.mode='wait'; q.at=[-7.6,-0.8+0.4*i]; q.a.teleport(q.at[0],q.at[1],0);});
-const live=(t=0)=>{L.skipTo('live',-0.6); clearGlass(); inp.keys.clear(); if(t>-0.6) while(st.t<t-1e-6) tick();};
+// (and the partner kept where they stand: with everyone else off, a partner nobody has asked for steps off the glass on
+// their own, and two leads off the glass win the night; these checks are about the door)
+const pin=()=>L.send([Q.pos.x,Q.pos.z],false);
+const live=(t=0)=>{L.skipTo('live',-0.6); clearGlass(); pin(); inp.keys.clear(); if(t>-0.6) while(st.t<t-1e-6) tick();};
 const lookAt=(x,y,z)=>{const c=g.camera.position; pl.turn(Math.atan2(x-P.pos.x,z-P.pos.z),-0.12); tick(); const dx=x-c.x,dy=y-c.y,dz=z-c.z; pl.follow.pitch=Math.atan2(dy,Math.hypot(dx,dz)); tick();};
-const btn=d.button, doorX=d.door.x, stand=[btn[0]-0.45,btn[2]+0.32];
+const btn=d.button, doorX=d.door.x, x0=d.span.x0, x1=d.span.x1, stand=[btn[0]-0.45,btn[2]+0.32];
 const atButton=(a)=>a.teleport(stand[0],stand[1],Math.atan2(btn[0]-stand[0],btn[2]-stand[1]));
 const walkThrough=()=>{P.teleport(P.pos.x,0,Math.PI/2); pl.turn(Math.PI/2,-0.06); pl.push(0,1,3); return until(()=>st.through[P.id]||st.doom,4);};
 const tipNow=()=>{L.frame(0,0); return document.getElementById('m-tip').textContent;};
@@ -31,9 +34,10 @@ run(1.0); ok(6,'holding E at the button from 2.0 s opens the door',st.hold===P.i
 run(0.6); ok(7,'held through 3.0 s the door jams open and the partner goes through',st.jammed&&!st.hold&&until(()=>st.through[Q.id],2.5)<2.5,`jammed=${st.jammed} partner through at ${(st.through[Q.id]||0).toFixed(2)}`);
 inp.keys.clear(); walkThrough(); until(()=>st.phase!=='live',3); ok(8,'then you walk through: the level is won',st.phase==='won'||st.phase==='done',st.phase);
 live(1.5); atButton(P); inp.keys.add('KeyE'); run(1.0); inp.keys.clear(); run(0.6); ok(9,'letting go of E before 3.0 s: the door shuts and locks',!st.jammed&&st.doorK<0.2,`doorK=${st.doorK.toFixed(2)}`);
-const dm=until(()=>st.doom,5); ok(10,'locked in: a death comes before 5.4 s',!!st.doom&&st.t<T.railEnd,st.doom?`${st.doom.a.id} by ${st.doom.how} at ${st.t.toFixed(2)}`:'none');
+const dm=until(()=>st.doom,5); ok(10,'locked, with your partner still on the glass: their death comes before 5.4 s, and not yours (you are on the landing)',!!st.doom&&st.t<T.railEnd&&st.doom.a===Q,st.doom?`${st.doom.a.id} by ${st.doom.how} at ${st.t.toFixed(2)}`:'none');
 // (the button's reach overlaps the doorway: a holder standing in it used to be walked on at once, which let go of the release and shut the door)
-{ live(1.5); P.teleport(doorX-0.28,-0.45,Math.atan2(btn[0]-(doorX-0.28),btn[2]+0.45)); Q.teleport(5.6,0.35,Math.PI/2); inp.keys.add('KeyE'); run(1.3); const held=!st.through[P.id]&&st.hold===P.id&&st.doorK>0.9; run(0.4); const jam=st.jammed; inp.keys.clear(); until(()=>st.phase!=='live',4);
+// (the partner is left on the glass, so the night is not won before the door jams)
+{ live(1.5); P.teleport(doorX-0.28,-0.45,Math.atan2(btn[0]-(doorX-0.28),btn[2]+0.45)); inp.keys.add('KeyE'); run(1.3); const held=!st.through[P.id]&&st.hold===P.id&&st.doorK>0.9; run(0.4); const jam=st.jammed; inp.keys.clear(); until(()=>st.phase!=='live',4);
   ok(47,'holding the release from inside the doorway: you are walked on only once the door has jammed, and the level is won',held&&jam&&(st.phase==='won'||st.phase==='done'),`held=${held} jammed=${jam} ${st.phase}`); }
 
 // sending the partner
@@ -50,7 +54,10 @@ ok(18,'standing under the light strip',dies(-3.7,-0.95,T.strip,'strip'),st.doom?
 ok(19,'standing in the cross brace\'s path',dies(-2.3,0.75,T.brace,'brace'),st.doom?`${st.doom.how} at ${st.t.toFixed(2)}`:'lived');
 ok(20,'standing on the south side of the span when the handrail goes',dies(2.0,0.6,T.rail+0.3,'rail'),st.doom?`${st.doom.how} at ${st.t.toFixed(2)}`:'lived');
 { live(0.5); const s=T.strip; P.teleport(-3.7,0.9,Math.PI/2); Q.teleport(stand[0],stand[1],0); until(()=>st.t>=T.stripLet+0.6||st.doom,4); ok(21,'the south side under the strip is safe from it',!st.doom||st.doom.how!=='strip',st.doom?st.doom.how:'no death'); }
-{ live(5.1); P.teleport(doorX-0.9,-0.4,Math.PI/2); Q.teleport(doorX-0.9,0.45,Math.PI/2); const lived=!until(()=>st.doom,0.6); ok(22,'not through at 5.4 s with the door shut: the end of the rail reaches you',!lived&&st.doom.how==='door',st.doom?st.doom.how:'lived'); }
+{ live(5.1); P.teleport(x1-0.5,-0.4,Math.PI/2); Q.teleport(stand[0],stand[1],0); L.send(stand,false); const lived=!until(()=>st.doom,0.8); ok(22,'still on the glass at 5.4 s with the door shut: it takes you ("Still on the glass")',!lived&&st.doom.a===P&&st.doom.how==='door',st.doom?st.doom.a.id+' '+st.doom.how:'lived'); }
+// owner, 13 Dec: the landings are not glass. Nobody standing on one dies, the door shut or not
+{ live(5.1); P.teleport(doorX-0.9,-0.4,Math.PI/2); Q.teleport(doorX-0.9,0.45,Math.PI/2); L.send([doorX-0.9,0.45],false); const n=until(()=>st.doom||st.phase!=='live',0.8);
+  ok(49,'on the landing by the shut door at 5.4 s, everyone else off: nothing reaches you, the night is won',!st.doom&&(st.phase==='won'||st.phase==='done'),st.doom?st.doom.a.id+' '+st.doom.how:st.phase); }
 { live(0); const r0=st.doom; until(()=>st.doom,7); const at=st.t, sc=[]; for(let i=0;i<20;i++){tick(); sc.push(L.timeScale);} ok(23,'death: the world slows to 0.12 before the card',Math.min(...sc)<0.2&&Math.min(...sc)>=0.1-1e-9||L.card.active,`scale down to ${Math.min(...sc).toFixed(2)} from ${at.toFixed(2)}`);
   until(()=>L.card.active,2); ok(24,'then the red card, with your name',L.card.active&&/Sam|Tanu/.test(L.card.canvas.getAttribute('aria-label')),L.card.canvas.getAttribute('aria-label'));
   until(()=>!L.card.active,6); until(()=>!st.rewind,3); ok(25,'after the card the night winds back to the crack, 45 s on the clock, and goes again',st.phase==='before'&&st.t<T.bolt&&st.before>44&&!st.dead[P.id],`t=${st.t.toFixed(2)} before=${st.before.toFixed(1)}`); }
@@ -96,4 +103,29 @@ ok(20,'standing on the south side of the span when the handrail goes',dies(2.0,0
   // everyone off: the leads can win
   Ps.forEach((q,i)=>{q.mode='wait'; q.at=[-7.6,-0.8+0.4*i]; q.a.teleport(q.at[0],q.at[1],0);}); P.teleport(-6.8,0.5,0); Q.teleport(-6.9,-0.4,0); st.before=0.01; run(0.2);
   until(()=>st.phase!=='live',3); ok(46,'everyone in the west lobby: the level is won',st.phase==='won'||st.phase==='done',st.phase); }
+
+// after everyone is off the glass (owner, 13 Dec: a lead died after everyone was off, and nothing said what was left)
+{ const E=L.escort, Ps=E.people, by=(n)=>Ps.find(q=>q.name===n), east=(q,i)=>{q.mode='wait'; q.at=[x1+0.65+0.6*(i>>1),(i&1)?-1.02:1.02]; q.a.teleport(q.at[0],q.at[1],0);};
+  const before=()=>{L.skipTo('before',L.HELD); inp.keys.clear();};
+  // everyone, leads too, on the east landing, the door never opened: won with the clock still holding
+  before(); Ps.forEach(east); P.teleport(doorX-0.9,-0.4,Math.PI/2); Q.teleport(L.PARTNER_OFF.east[0],L.PARTNER_OFF.east[1],0); const b0=st.before; run(0.2);
+  ok(50,'everyone on the landing by the tower door: won at once, without waiting out the clock',st.phase==='won'&&b0>40,`${st.phase}, clock ${b0.toFixed(1)}`);
+  const dead0=Object.keys(st.dead).length; until(()=>st.phase==='done',14);
+  ok(51,'the night plays out with nobody hurt; the door opens and both leads walk in through it',st.phase==='done'&&!Object.keys(st.dead).length&&!dead0&&st.through[P.id]&&st.through[Q.id]&&P.pos.x>doorX&&Q.pos.x>doorX,`${st.phase} dead=${Object.keys(st.dead)} through P=${!!st.through[P.id]} Q=${!!st.through[Q.id]} at ${P.pos.x.toFixed(2)}, ${Q.pos.x.toFixed(2)}`);
+  ok(52,'the people stay on the landing, alive',Ps.every(q=>E.safe(q)&&!st.dead[q.a.id]),Ps.map(q=>q.name+' '+q.a.pos.x.toFixed(1)).join(', '));
+  // your partner, with nothing asked of them, gets off the glass by themselves once the five are off
+  before(); Ps.forEach((q,i)=>{q.mode='wait'; q.at=[x0-0.75-0.6*(i>>1),(i&1)?-1.02:1.02]; q.a.teleport(q.at[0],q.at[1],0);}); P.teleport(x0-1.3,0,-Math.PI/2); const q0=[Q.pos.x,Q.pos.z]; const sec=until(()=>st.phase!=='before',8);
+  ok(53,'you and everyone in the west, your partner still on the glass: they step off it by themselves, and the night is won',st.phase==='won'&&!st.dead[Q.id]&&!L.onGlass(Q.pos.x),`${st.phase} after ${sec.toFixed(1)} s, partner from ${q0.map(v=>v.toFixed(1))} to ${Q.pos.x.toFixed(2)}, ${Q.pos.z.toFixed(2)}`);
+  until(()=>st.phase==='done',14); ok(54,'and nobody dies to the end of the night',st.phase==='done'&&!Object.keys(st.dead).length,`${st.phase} dead=${Object.keys(st.dead)}`);
+  // the helper line: what is still to do
+  before(); Ps.forEach((q,i)=>{ if(q.name!=='Joel'){q.mode='wait'; q.at=[x0-0.75-0.6*(i>>1),(i&1)?-1.02:1.02]; q.a.teleport(q.at[0],q.at[1],0);} }); P.teleport(x0-1.3,0,-Math.PI/2); tick(); tick(); const h1=tipNow();
+  const j=by('Joel'); j.mode='wait'; j.at=[x0-1.95,1.02]; j.a.teleport(j.at[0],j.at[1],0); Q.teleport(0,0.4,0); L.send([0,0.4],false); P.teleport(-1,0,0); tick(); tick(); const h2=tipNow();
+  ok(55,'one line says what is left: who is still on the glass, then to step off it yourself',/Still on the glass: Joel/.test(h1)&&/step off it yourself/.test(h2)&&st.phase==='before',`${h1} > ${h2}`);
+  // nobody is left neither safe nor taken: a person at the very end of the glass when it goes, goes with it
+  live(); const c=by('Claire'); c.mode='wait'; c.at=[x1+0.1,1.0]; c.a.teleport(c.at[0],c.at[1],0); P.teleport(doorX-0.9,-0.4,0); Q.teleport(doorX-0.9,0.45,0); L.send([doorX-0.9,0.45],false); until(()=>st.doom,10);
+  ok(56,'someone left at the very end of the glass when the span goes: their card (the night never hangs)',!!st.doom&&st.doom.a===c.a,st.doom?st.doom.a.id+' '+st.doom.how+' at '+st.t.toFixed(2):'none');
+  // followed onto the east landing, people stand along its walls, clear of the lane into the doorway
+  // (the partner kept on the glass, so the night is not won and nobody walks on in through the door)
+  before(); Ps.forEach((q)=>{q.mode='follow'; q.leader=P; q.a.teleport(x1-1.5,0,0);}); P.teleport(doorX-0.5,-0.3,Math.PI/2); Q.teleport(0,0.4,0); L.send([0,0.4],false); const k0=st.phase; run(2.5);
+  ok(57,'taken onto the east landing, they stand along its walls, off the glass and out of the doorway',Ps.every(q=>E.safe(q)&&Math.abs(q.a.pos.z)>0.8),Ps.map(q=>q.name+' '+q.a.pos.x.toFixed(2)+','+q.a.pos.z.toFixed(2)).join('; ')+' '+k0+'>'+st.phase); }
 L.skipTo('live',-0.6); window.__edge=R; return R.length+' cases, '+R.filter(r=>r.includes('|FAIL|')).length+' failed';})()

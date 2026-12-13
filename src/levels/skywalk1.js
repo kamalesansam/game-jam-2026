@@ -32,11 +32,19 @@ const LEAD = 0.2;               // chain seconds between a death being certain a
 const SLOW = 0.12, RAMP = 0.25, HOLD = 0.5;   // design doc 5.1: ramp to 0.12 speed over 0.25 s, hold half a second
 const REACH = 0.95, FACING = Math.PI / 3;
 const BEFORE = 45;                // real seconds on the cracked glass before the bolt starts to go
+// Off the glass: the landing at either end, or through the tower door. Neither landing is glass and neither goes with the
+// span, so nobody standing on one dies: a lead dies only while still on the glass (owner, 13 Dec). A body's width (its
+// centre this far past the span's end) is off it.
+const OFF = 0.3;
 const HELD = 1.0;                 // the chain clock held there: the pebble is in the joint, the hairline is spreading
 const TEXT = {
   card1: '11:10:52 PM. The skywalk.', card2: 'The glass has cracked. Get everyone off it.',
   before: 'Walk up to someone and press E: they come with you. E again: they wait. Take them off the glass.',
-  beforeTip: 'Get them off the span: west into the lobby, or east through the door.',
+  beforeTip: 'Get them off the glass, onto the landing at either end.',
+  // what is left to do once you have people off (one at a time, as the tip)
+  left: (names) => `Still on the glass: ${names}. Bring them off.`,
+  allOff: 'Everyone is off the glass. Now step off it yourself.',
+  partnerOn: 'Wait for your partner to get off the glass.', partnerComing: 'Your partner is coming off the glass.',
   send: 'Look at the button by the door and press Q. Your partner will hold it.',
   near: 'Stay by the door. It opens when the floor moves.',
   holdWait: 'Stay here. When the floor moves, hold E.', holdNow: 'Hold E.',
@@ -49,7 +57,7 @@ const TEXT = {
   wait: 'Waiting for your partner.', waitSmall: 'They are still on the opening.', gone: 'Your partner dropped out.', goneSmall: 'Waiting for them to come back.',
   goneSolo: 'Waiting for them to come back. Press C to carry on alone.', theyPaused: 'Your partner paused. The night goes on.', coopPausedSmall: 'The night goes on without you. Click to carry on. M for the menu.',
   notIn: 'They are not in yet. Press C to carry on alone.', wentSolo: 'Your partner carried on alone.', wentSoloSmall: 'Press C to play alone too.',
-  dead: { strip: 'The light strip came down.', kid: 'He was still on the glass.', brace: 'The cross brace came in.', rail: 'The handrail tore loose.', door: 'The door stayed shut.', rib: 'The roof rib came down.', span: 'The span went.' },
+  dead: { strip: 'The light strip came down.', kid: 'He was still on the glass.', brace: 'The cross brace came in.', rail: 'The handrail tore loose.', door: 'Still on the glass.', rib: 'The roof rib came down.', span: 'The span went.' },
 };
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const span01 = (t, a, b) => clamp01((t - a) / (b - a));
@@ -65,6 +73,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const reduced = { get matches() { return media.matches || st.calm; } };
   const say = (e) => st.log.push([+st.t.toFixed(3), st.phase, e]);
   const x0 = d.span.x0, x1 = d.span.x1, doorX = d.door.x, btn = V(d.button);
+  const onGlass = (x) => x > x0 - OFF && x < x1 + OFF;
+  const offGlass = (a) => !!st.through[a.id] || !onGlass(a.pos.x);   // a lead: through the door, or on either landing
   const span = room.span, parts = room.parts;
 
   // ------------------------------------------------------------ the pieces, each on its own pivot
@@ -186,7 +196,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const controls = makeControlsIntro(play.input);
   const escort = makeEscort({
     people: [...strangers.map((s) => ({ a: s.a, name: s.name, home: (t, out) => strangerAt(s, t, out) })), { a: kid, name: 'The boy', home: (t, out) => kidAt(t, out) }],
-    player, partner, x0, doorX, prompts, tip: (text) => hud.tip(text, 2.5),
+    player, partner, x0, x1, off: OFF, doorX, prompts, tip: (text) => hud.tip(text, 2.5),
     // spoken, and on two laptops the host sends the same lines to the guest (room 'say' below)
     say: (l) => {
       story.talk.say(l, { interrupt: true });
@@ -411,6 +421,10 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     rail: (x, z, t) => t >= T.rail && x > BAY[0] - R && x < x1 && z > -0.25 && x < railFront(t) + R,
     // the west end drops: anyone still on the glass goes with it (only for the people; the leads have 'door')
     span: (x, z, t, a) => !a && t >= T.bearing && x > x0 + 0.05 && x < x1 - 0.3,
+    // on the night itself: anyone you have to save who is still on the glass at all when it goes, goes with it. (The film
+    // keeps 'span'. With the landings off the glass, a person left at either end of the span is neither safe nor taken:
+    // the night would never end.)
+    fall: (x, z, t, a) => !a && t >= T.bearing && onGlass(x),
     door: (x, z, t, a) => !!a && !st.through[a.id] && (t >= T.railEnd + LEAD + 0.05 || (t >= T.railEnd && !(st.doorK > 0.7 && x > doorX - 1.0 && Math.abs(z) < 0.7))),
   };
   function braceHits(b, name, t0, x, z, t) {
@@ -528,16 +542,51 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     return Math.abs(k) <= FACING;
   };
   const errand = { to: null, hold: false };
-  function send(to, hold) { errand.to = to; errand.hold = hold; }
+  function send(to, hold) { errand.to = to; errand.hold = hold; errand.off = false; }
+  // where the partner steps off the glass to, at either end: places of their own, clear of the people's (skywalk-saves.js)
+  // and, in the east, of the door release and your lane into the doorway
+  const PARTNER_OFF = { west: [x0 - 1.95, -1.02], east: [doorX - 0.7, 0.42] };
+  const everyoneOff = () => escort.people.every((q) => escort.safe(q));
   function stepPartner(dt, t) {
     if (st.dead[partner.id] || st.through[partner.id]) return;
     // when the way is open and nobody needs them at the button, they go
     const open = st.doorK > 0.6 && (st.jammed || st.hold !== partner.id);
     if (open && !errand.through) { errand.to = [doorX + 0.2, 0.0]; errand.hold = false; errand.through = true; }
+    // nothing asked of them, and everyone you had to save is off the glass: they get off it too, at the nearer end
+    if (!errand.to && onGlass(partner.pos.x) && everyoneOff()) {
+      errand.to = PARTNER_OFF[partner.pos.x > (x0 + x1) / 2 ? 'east' : 'west']; errand.hold = false; errand.off = true; say('partner off');
+    }
     if (!errand.to) { partner.walk(0, 0, dt); return; }
     const dx = errand.to[0] - partner.pos.x, dz = errand.to[1] - partner.pos.z, dd = Math.hypot(dx, dz);
-    if (dd < 0.08) { partner.walk(0, 0, dt); if (errand.hold) partner.face(btn.x, btn.z, dt); return; }
-    partner.walk(dx / dd, dz / dd, dt, { cap: errand.through ? Infinity : Math.max(0.4, dd * 2.6) });
+    if (dd < 0.08) { partner.walk(0, 0, dt); if (errand.hold) partner.face(btn.x, btn.z, dt); else if (errand.off) partner.face((x0 + x1) / 2, 0, dt); return; }
+    let ux = dx / dd, uz = dz / dd;
+    // they never walk into you (people are solid to one another): along your side, not at you (as in skywalk-lobby.js)
+    const lx = player.pos.x - partner.pos.x, lz = player.pos.z - partner.pos.z, ld = Math.hypot(lx, lz);
+    if (errand.off && ld < 0.8 && ld > 1e-3) {
+      const nx = lx / ld, nz = lz / ld, toward = ux * nx + uz * nz;
+      if (toward > 0) {
+        ux -= nx * toward; uz -= nz * toward;
+        let m = Math.hypot(ux, uz);
+        if (m < 0.2) { ux = -nz; uz = nx; m = 1; }
+        ux /= m; uz /= m;
+        if (ld < 0.58) { ux -= nx * 0.7; uz -= nz * 0.7; m = Math.hypot(ux, uz); ux /= m; uz /= m; }
+      }
+      if (Math.hypot(errand.to[0] - player.pos.x, errand.to[1] - player.pos.z) < 0.6 && dd < 0.95) { partner.walk(0, 0, dt); return; }   // you are on their spot: a step short
+    }
+    partner.walk(ux, uz, dt, { cap: errand.through ? Infinity : Math.max(0.4, dd * 2.6) });
+  }
+  // Won from a landing by the tower door: the door opens for whoever is still out there, and they walk in (as the
+  // leads do who held it open: stepThrough takes each on at the door line). Each laptop walks both; the host says who is through.
+  function walkIn(dt) {
+    const out = [player, partner].filter((a) => !st.through[a.id] && !st.dead[a.id] && a.pos.x > x1 + OFF);
+    if (!out.length) return;
+    st.doorK = Math.min(1, st.doorK + dt / 0.7);
+    for (const a of out) {
+      a.locked = true; a.busy = false;
+      const lane = (a === player) === leads() ? -0.45 : 0.45, tx = st.doorK > 0.7 ? doorX : doorX - 0.6;
+      const dx = tx - a.pos.x, dz = lane - a.pos.z, dd = Math.hypot(dx, dz), len = Math.min(dd, 1.3 * dt);
+      if (dd > 1e-3) a.glide(a.pos.x + (dx / dd) * len, a.pos.z + (dz / dd) * len, dt); else a.glide(a.pos.x, a.pos.z, dt);
+    }
   }
   function stepDoor(dt, t) {
     // a hold counts while someone is at the button with a hand on it
@@ -744,7 +793,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   // ------------------------------------------------------------ phases
   function resetWorld() {
     st.dead = {}; st.doom = null; st.hold = null; st.jammed = false; st.doorK = 0; st.through = {}; st.west = {}; st.said = null; st.sent = false;
-    errand.to = null; errand.hold = false; errand.through = false; st.flashT = null; st.crackFrom = null; lastRun = -1; glint = 0; st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
+    errand.to = null; errand.hold = false; errand.through = false; errand.off = false; st.flashT = null; st.crackFrom = null; lastRun = -1; glint = 0; st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
     for (const k of Object.keys(fallen)) fallen[k] = null;
     pose(-0.6);
     for (const a of [player, partner, ...crowd]) { a.busy = false; a.locked = false; a.root.quaternion.identity(); a.root.visible = true; }
@@ -787,6 +836,12 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('Q sends your partner to the door release. E: hold the release, or bring someone with you.', 6);
     }
     if (phase === 'wait') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; camera.position.set(-6.4, 1.5, 0.6); camera.lookAt(4.6, 1.25, 0); hud.card(TEXT.wait, TEXT.waitSmall); }
+    if (phase === 'won' && prev === 'before') {
+      // everyone got off while the clock was still holding: the night is not waited for, it plays out now, watched from
+      // off the glass, on from the crack as it was
+      controls.end(); hud.keys('', 0.01);
+      st.crackFrom = grow.length(BEFORE - st.before) / CRACK_LEN; st.night = (st.night || 0) + 1;
+    }
     if (phase === 'won') { sound.play('saved'); st.winT = 0; st.said = null; hud.tip('', 0.01); hud.unlabel('release'); }
     if (phase === 'done') {
       // the span has gone, seen from the doorway (that is this level's "what would have been"): then your lead's
@@ -906,6 +961,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       if (together()) driveRemote(dt); else stepPartner(dt, HELD);
       for (const f of four) { fourAt(f, HELD, tmp); f.a.glide(tmp.x, tmp.z, dt); }
       stepThrough(dt); stepCrowd(dt, HELD, false); useKey(input);
+      if (leads() && offGlass(player) && offGlass(partner) && everyoneOff()) { enter('won'); return; }
       if (leads() && hit('KeyR')) { enter('before'); return; }
       if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR');
       if (input.hit('KeyQ') && !together()) command();
@@ -935,27 +991,27 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       pose(t);
       // the leads: is anything about to reach them?
       if (!st.doom && leads()) for (const a of [player, partner]) {
-        if (st.through[a.id] || st.dead[a.id]) continue;
+        if (offGlass(a) || st.dead[a.id]) continue;   // off the glass (either landing, or through the door): nothing reaches them
         for (const [how, hits] of Object.entries(hazards)) if (hits(a.pos.x, a.pos.z, t + LEAD, a)) { doom(a, how); break; }
         if (st.doom) break;
       }
       // the people: still on the glass when something reaches them, slow into it and show who it was
       if (!st.doom && leads()) for (const q of escort.people) {
         if (st.dead[q.a.id] || escort.safe(q)) continue;
-        const hz = q.a === kid ? { span: hazards.span } : { [strangers.find((x) => x.a === q.a)?.hit]: hazards[strangers.find((x) => x.a === q.a)?.hit], span: hazards.span };
+        const hz = q.a === kid ? { span: hazards.fall } : { [strangers.find((x) => x.a === q.a)?.hit]: hazards[strangers.find((x) => x.a === q.a)?.hit], span: hazards.fall };
         for (const [how, hits] of Object.entries(hz)) if (hits && hits(q.a.pos.x, q.a.pos.z, t + LEAD)) { doom(q.a, q.a === kid ? 'kid' : how); break; }
         if (st.doom) break;
       }
       const allOff = escort.people.every((q) => escort.safe(q));
-      if (leads() && !st.doom && st.through[player.id] && st.through[partner.id] && allOff) enter('won');
+      if (leads() && !st.doom && offGlass(player) && offGlass(partner) && allOff) enter('won');
       return;
     }
     if (st.phase === 'won') {
-      st.t += dt; st.winT += dt; stepThrough(dt); stepCrowd(dt, st.t, false); cues(st.t - dt, st.t); pose(Math.min(st.t, T.end + 1.5));
+      st.t += dt; st.winT += dt; walkIn(dt); stepThrough(dt); stepCrowd(dt, st.t, false); cues(st.t - dt, st.t); pose(Math.min(st.t, T.end + 1.5));
       if (leads() && st.winT > 1.2 && st.t > T.end + 1.2) enter('done');
       return;
     }
-    if (st.phase === 'done') { beat.step(dt); stepThrough(dt); if (leads() && hit('KeyR')) enter('before'); else if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR'); }
+    if (st.phase === 'done') { beat.step(dt); walkIn(dt); stepThrough(dt); if (leads() && hit('KeyR')) enter('before'); else if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR'); }
   }
 
   function stepPremo(dt, input) {
@@ -1003,10 +1059,28 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (aim(btn) < 0.32 || aim(tmp.set(doorX, 1.2, 0)) < 0.3) { send(holdSpot, true); st.sent = true; say('send hold'); sound.play('send'); }
   }
 
+  // What is still to do once you are off the glass, said as one line (owner, 13 Dec: after everyone was off, nothing said
+  // what was left, and a lead left on the glass died for it). null: nothing, or not yet.
+  function stillToDo() {
+    if (onGlass(player.pos.x) && !st.through[player.id]) {
+      // you, last: everyone you had to get off is off
+      return everyoneOff() ? TEXT.allOff : null;
+    }
+    // off the glass yourself, with nobody behind you: who is still out on it
+    const left = escort.people.filter((q) => !escort.safe(q) && !st.dead[q.a.id]);
+    if (left.length) {
+      if (left.some((q) => q.mode === 'follow' && q.leader === player)) return null;
+      const names = left.map((q) => (q.a === kid ? 'the boy' : q.name));
+      return TEXT.left(names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]);
+    }
+    if (!offGlass(partner)) return together() ? TEXT.partnerOn : TEXT.partnerComing;
+    return null;
+  }
   // one instruction at a time
   function guide() {
     const t = st.t;
-    if (st.through[player.id]) return st.through[partner.id] ? null : TEXT.wait;
+    if (st.through[player.id] && !st.west[player.id]) return offGlass(partner) ? stillToDo() : TEXT.wait;
+    if (offGlass(player)) return stillToDo();   // on a landing you are safe: what matters now is who is still on the glass
     if (st.jammed || (st.doorK > 0.6 && st.hold !== player.id)) return TEXT.go;
     if (together() && coop.remote?.paused && !st.through[partner.id]) return TEXT.theyPaused;
     if (st.sent) return TEXT.near;
@@ -1041,9 +1115,10 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       const g = guide();
       if (g !== st.said) { st.said = g; hud.tip(g || '', g ? 1e9 : 0.01); if (g) sound.play('send'); }
     }
-    // two laptops, on the cracked glass: say so there too while your partner has their menu up
-    if (st.phase === 'before' && together()) {
-      const g = coop.remote?.paused ? TEXT.theyPaused : null;
+    // on the cracked glass: what is still to do once you have people off (and, on two laptops, that your partner has
+    // their menu up). Not while the keys are being taught: that is its own one line.
+    if (st.phase === 'before' && !st.rewind) {
+      const g = together() && coop.remote?.paused ? TEXT.theyPaused : controls.on ? null : stillToDo();
       if (g !== st.said) { st.said = g; if (g) { hud.tip(g, 1e9); sound.play('send'); } else hud.tip('', 0.01); }
     }
     // the wall clock: 11:10:52 when you are back at the crack, on through the time on the glass and the night itself
@@ -1063,6 +1138,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
   const level = {
     st, T, hud, card, beat, pose, fall, player, partner, four, strangers, hazards, send, kill, story, kitchenPage, escort, prompts, kid, HELD, BEFORE, get coop() { return coop; },
+    onGlass, offGlass, OFF, PARTNER_OFF,
     boy: { dribble, drib, doorCross, get hit() { return HIT; } },   // the boy's opening, for the checks
     // after the escape, Enter goes on to the kitchen: in co-op the host takes both laptops there
     next() { if (together() && !coop.host) return; if (together()) coop.room.send('next'); setTimeout(() => location.assign(kitchenPage()), together() ? 250 : 0); },
