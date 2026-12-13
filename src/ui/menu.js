@@ -337,11 +337,12 @@ function askNameOnce() {
   try { if (localStorage.getItem('bat.asked')) return; } catch { return; }
   const ask = () => {
     if (root.hidden || state.tab !== 'home') { dispatchEvent(new CustomEvent('bat:name-done')); return; }
-    try { localStorage.setItem('bat.asked', '1'); } catch { /* this visit only */ }
+    // 'bat.asked' is written only once it is answered: a refresh on this page brings it back, and the judges' note
+    // (about-note.js) keeps waiting while it is up
     // a blank page of its own (owner, 13 Dec): the question, the box, Continue and Play as guest, nothing else; then the lobby
     const input = el('input', { type: 'text', id: 'first-name', maxlength: String(player.NAME_MAX), autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Your name' });
     const msg = el('p', { class: 'fn-msg', 'aria-live': 'polite' });
-    const done = () => { page.hidden = true; page.replaceChildren(); drawHud(); home(); dispatchEvent(new CustomEvent('bat:name-done')); };   // the judges' note comes now (about-note.js)
+    const done = () => { try { localStorage.setItem('bat.asked', '1'); } catch { /* this visit only */ } page.hidden = true; page.replaceChildren(); drawHud(); home(); dispatchEvent(new CustomEvent('bat:name-done')); };   // the judges' note comes now (about-note.js)
     const go = (e) => { e?.preventDefault(); const n = cleanName(input.value); if (!n) { msg.textContent = 'Type a name, or play as a guest.'; input.focus(); return; } player.enter(n); done(); };
     const page = el('div', { id: 'first-name-page', role: 'dialog', 'aria-label': 'Your name' },
       el('form', { on: { submit: go }, novalidate: true },

@@ -49,6 +49,7 @@ const make = (tag, cls, text) => { const e = document.createElement(tag); if (cl
 function nameFirst() {
   let due = false;
   try { due = !localStorage.getItem('bat.asked') && !localStorage.getItem('bat.player') && !new URLSearchParams(location.search).has('noname'); } catch { due = false; }
+  if (document.querySelector('#first-name-page:not([hidden])')) due = true;   // the page is up: wait for its answer
   if (!due) return Promise.resolve();
   return new Promise((resolve) => {
     addEventListener('bat:name-done', () => resolve(), { once: true });
