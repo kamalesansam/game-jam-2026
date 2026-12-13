@@ -16,8 +16,8 @@ import { readyFace } from './react.js';
 // A question opens the hands wider; a shout ("!") makes everything bigger and quicker.
 //
 // The mouth: a jaw that opens and closes on made-up syllables while the voice is really playing (a 'talk' look on
-// the face, src/engine/face.js). Tanu's lips part only once her model has its real mouth (face.js
-// FIX tanu, PR 94); until then her face has no talk look and she talks with her body. Sam's lips part a little, inside his own cap. Everyone else has a real mouth behind the lips.
+// the face, src/engine/face.js). Tanu's face is sealed and her mouth never opens (it tears): she talks with her body
+// only. Sam's lips part a little, inside his own cap. Everyone else has a real mouth behind the lips.
 
 const S = new WeakMap();   // actor -> state
 const q = new THREE.Quaternion(), pq = new THREE.Quaternion(), rq = new THREE.Quaternion(), tq = new THREE.Quaternion();
@@ -123,7 +123,7 @@ export function speakStep(actor, dt) {
 
   // the mouth (never Tanu's)
   s.mouth += (open - s.mouth) * Math.min(1, dt * 22);
-  {
+  if (actor.id !== 'tanu') {
     if (s.face === undefined) { const f = readyFace(actor); s.face = f && f.names.includes('talk') ? f : null; }
     if (s.face) s.face.mouth(Math.max(0, s.mouth));
   }
