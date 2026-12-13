@@ -136,7 +136,6 @@ function look(mat) {
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\n\tgl_FragColor.rgb *= vColor.rgb;\n#endif');
   };
   mat.customProgramCacheKey = () => 'people_light_look';
-  mat.userData.look = true;   // a face built on this material (face.js) keeps this patch under its own
 }
 
 export async function loadPerson(id, tint = null) {
