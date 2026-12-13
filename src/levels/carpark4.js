@@ -33,7 +33,8 @@ const level = {
   clock: [23, 18, 0], clockText: '11:18 PM', read: 120,
   light: { fill: 5.5, reach: 8, ambient: 1.3, hint: 12 },   // enough light riding with the camera that the lead is not a black shape (t4nu's settings)
   look: { exposure: 1.35, fog: 0.6, bake: { walls: 1.25, columns: 1.25, dark: 1.25, ceiling: 1.25 } },   // bare tubes, lifted so the far bays show
-  slimKeep: ['van', 'booth', 'barrier'],
+  slimKeep: ['van', 'booth', 'barrier', 'extinguisher_2'],
+  colliders: [{ name: 'extinguisher_2', pos: [5.0, 0.3, 2.57], half: [0.13, 0.3, 0.13], rotY: 0 }],   // the one extinguisher you cannot pick up still stops you
   models: ['modified_thermos', PIPES],
   card: ['11:16 PM. The car park, basement.', 'Frank is writing up his log at the booth. Water drips somewhere in the dark.'],
   cardLine: 'B1, 11:18 PM',
