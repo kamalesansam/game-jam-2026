@@ -608,7 +608,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
       errand.to = end; errand.off = true;
       const there = Math.hypot(end[0] - partner.pos.x, end[1] - partner.pos.z) < 0.35;
       errand.wait = there ? (errand.wait || 0) + dt : 0;
-      if (there && (mine.every((q) => escort.safe(q)) || errand.wait > 2.5)) { escort.stay(partner); errand.wait = 0; }
+      // they leave them once all are at their places along the landing's walls (out of the way, in the middle the way back stays clear)
+      if (there && (mine.every((q) => q.a.pos.x > x1 + 0.55 || q.a.pos.x < x0 - 0.55) || errand.wait > 6)) { escort.stay(partner); errand.wait = 0; }
       return;
     }
     errand.gather = false; errand.to = null; errand.off = false; say('gathered');   // nobody left for them: they stay off (or step off) the glass
@@ -642,6 +643,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
       }
       if (errand.off && Math.hypot(errand.to[0] - player.pos.x, errand.to[1] - player.pos.z) < 0.6 && dd < 0.95) { partner.walk(0, 0, dt); return; }   // you are on their spot: a step short
     }
+    // held up by someone standing in the way (people are solid): a step to the side, then on
+    errand.slow = dd < (errand.lastD ?? Infinity) - 0.3 * dt ? 0 : (errand.slow || 0) + dt; errand.lastD = dd;
+    if (errand.slow > 0.8 && !errand.hold) { const sz = partner.pos.z > 0 ? -1 : 1; ux = 0.3 * ux; uz = sz; const m = Math.hypot(ux, uz); ux /= m; uz /= m; if (errand.slow > 1.6) errand.slow = 0; }
     partner.walk(ux, uz, dt, { cap: errand.through ? Infinity : Math.max(0.4, dd * 2.6) });
   }
   // Won from a landing by the tower door: the door opens for whoever is still out there, and they walk in (as the
