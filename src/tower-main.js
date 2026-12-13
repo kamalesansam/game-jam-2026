@@ -485,7 +485,7 @@ function enterFloor(id) {
   beds(id);
   ui.floor(id); ui.cut(0.12);
   mode = 'walk';
-  if (!told.look) ui.tip('Look at something and press F.');
+  if (!told.look) ui.tip('Look at something and press I.');
 }
 
 // ------------------------------------------------------------ looking, and looking closely
@@ -592,13 +592,13 @@ window.addEventListener('keydown', (e) => {
   if (mode === 'say') { if (c === 'Enter' || c === 'Space' || c === 'KeyE') sayDone(); return; }
   if (mode === 'end') { if (c === 'KeyM') location.assign('/'); else if (c === 'KeyR') { ui.say(null); newRound(); } return; }
   if (mode === 'notes') { if (c === 'Tab' || c === 'Escape' || c === 'KeyH') notes(false); return; }
-  if (mode === 'inspect') { if (c === 'KeyF' || c === 'Escape') endInspect(); else if (c === 'KeyE') use(insp.th); return; }
+  if (mode === 'inspect') { if (c === 'KeyI' || c === 'Escape') endInspect(); else if (c === 'KeyE') use(insp.th); return; }
   if (mode !== 'walk') return;
   if (c === 'Escape' || c === 'KeyP') { if (!round.over) pause(true); }
   else if (round.over) return;   // the chain is running: nothing to open now
   else if (cur.id === 15 && mission.story.open) return;   // talking to Grace: E and 1 to 3 are hers
   else if (c === 'Tab' || c === 'KeyH') notes(true);
-  else if (c === 'KeyF' && target && target.thing) inspect(target.thing);
+  else if (c === 'KeyI' && target && target.thing) inspect(target.thing);
   else if (c === 'KeyE' && cur.id === 15 && mission.st.prompt) return;   // a save in reach takes E (the kitchen's own prompt)
   else if (c === 'KeyE' && target && target.lift) callLift();
   else if (c === 'KeyE' && target && target.button) pressButton(target);

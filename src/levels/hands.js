@@ -3,7 +3,7 @@ import { sound } from '../engine/sound.js';
 
 // Hands on: the loose things in a floor's room (the level's `hands`, made into Jolt bodies by src/engine/loose.js) can
 // be picked up (E), carried, set down exactly where the player stands them (E again: on the floor, a bench, the bar,
-// on top of another thing), thrown (F, or a click while the mouse is captured), and pushed by walking into them.
+// on top of another thing), thrown (G, or a click while the mouse is captured), and pushed by walking into them.
 // Heavy things (push: true, a trolley) are not lifted: they are held at their own height and wheeled in front of you.
 // Nothing is a button: where a thing ends up is what the level reads (floor-level.js, saves of kind 'hold' and 'block').
 // After teammate t4nu's grab.js on tx4nu-dev, on main's loose bodies, with co-op held by the host.

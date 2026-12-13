@@ -197,7 +197,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (changed) cutsFromSaves();
   }
   function doHand(name, by, how) {
-    if (how === 'grab') { if (hands.grab(name, by) && by === me() && !st.toldHands) { st.toldHands = true; hud.tip(keysOf(hands.byName[name].spec.push ? 'Walk to wheel it. E lets go, F gives it a shove.' : 'E sets it down right where you hold it: the floor, a bench, the bar. F throws it.'), 7); } }
+    if (how === 'grab') { if (hands.grab(name, by) && by === me() && !st.toldHands) { st.toldHands = true; hud.tip(keysOf(hands.byName[name].spec.push ? 'Walk to wheel it. E lets go, G gives it a shove.' : 'E sets it down right where you hold it: the floor, a bench, the bar. G throws it.'), 7); } }
     else if (how === 'drop') hands.drop(by);
     else if (how === 'throw') hands.toss(by);
   }
@@ -538,7 +538,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
       stepTalk();
       if (it && play.input.hit('KeyE')) it.use();
       const mine = hands.heldBy(me());
-      if (mine && (play.input.hit('KeyF') || play.input.hit('Mouse0'))) handUse(mine, 'throw');
+      if (mine && (play.input.hit('KeyG') || play.input.hit('Mouse0'))) handUse(mine, 'throw');
       if (play.input.hit('KeyT') && near()) runNow();
     }
     if (!leads()) return;

@@ -47,7 +47,6 @@ async function run() {
 film.pose(-1);
 note.textContent = 'Click or press Enter to play the premonition. F for full screen.';
 addEventListener('keydown', (e) => {
-  if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); }
   if (e.key === 'Enter' && !cinema.active) run();
   if (e.key === 'Escape' && cinema.active) cinema.skip();
 });
