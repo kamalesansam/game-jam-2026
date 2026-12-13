@@ -22,6 +22,7 @@ const READ = 0.6;       // the share of its reading time after which a line coun
 const GAP = 0.3;        // seconds the strip stays empty between Death's words and the narration
 const LATE = 1.0;       // seconds past its own reading time that a line may still go up after waiting for Death
 let el = null, current = '', dueAt = 0, onStrip = '', shownAt = 0, voice = null, wanted = 0, gap = null;
+let tagNow;              // the word in the red box for the narration line that is due ('' for none; not given: as it is)
 
 function make() {
   el = document.createElement('div');
@@ -65,6 +66,7 @@ function draw(text, who = '', secs = 0) {
 function settle() {
   if (voice || gap !== null || current === onStrip) return;
   onStrip = current; shownAt = performance.now();
+  if (current && tagNow !== undefined) { const t = el.querySelector('.tag'); t.textContent = tagNow; t.hidden = !tagNow; }
   draw(current);
 }
 // a line that came due at `since` (performance.now) and has waited for Death since: is it too late to show it?
@@ -78,11 +80,12 @@ export const captions = {
   get pending() { return current !== onStrip; },
   // text: the line, or '' / null to clear. Repeats of the same line do nothing, so this can be called every frame.
   // since: when the line came due, if that was before now (a line the pacer held back while Death spoke)
-  show(text, since = 0) {
+  // tag: the word in the bar's red box ('' for none, as in the real world before a vision); left as it is if not given
+  show(text, since = 0, tag) {
     if (!el) make();
     text = text || '';
     if (text === current) return;
-    current = text; dueAt = since || performance.now();
+    current = text; dueAt = since || performance.now(); if (text) tagNow = tag;
     if (voice || gap !== null) return;   // it goes up when Death has finished
     // Death has been waiting for the line before this one to be read. It has been: Death goes first, this line after.
     if (wanted && onStrip) { onStrip = ''; draw(''); return; }
@@ -124,16 +127,16 @@ export const readFor = (text) => (text ? Math.min(2.8, 1.0 + text.length * 0.03)
 // Paces lines so each stays up until it has been read. A line that comes in sooner waits; a newer one replaces a line
 // still waiting, so the words never fall far behind the picture. A clear ('') waits for the line on screen to be read.
 export function captionPacer() {
-  let up = 0, waiting = null, waitingAt = 0, clear = false, timer = null, held = false;
-  const put = (text, since = 0) => { captions.show(text, since); up = 0; };
+  let up = 0, waiting = null, waitingAt = 0, waitTag, clear = false, timer = null, held = false;
+  const put = (text, since = 0, tag) => { captions.show(text, since, tag); up = 0; };
   const pacer = {
-    want(text) {
+    want(text, tag) {
       clearTimeout(timer); timer = null;
       text = text || '';
       if (!text) { clear = true; return; }   // a clear never drops a line still to be read: it comes after it
       clear = false;
       // (a line that never got onto the strip, because Death has it, is not waited for: the newer one takes its place)
-      if (!captions.text || captions.pending || up >= readFor(captions.text)) { put(text); waiting = null; } else { waiting = text; waitingAt = performance.now(); }
+      if (!captions.text || captions.pending || up >= readFor(captions.text)) { put(text, 0, tag); waiting = null; } else { waiting = text; waitingAt = performance.now(); waitTag = tag; }
     },
     // real seconds; covered: the line is out of sight, so its reading time does not run
     tick(dt, covered = false) {
@@ -143,12 +146,12 @@ export function captionPacer() {
         // the words are over: whatever goes up now starts its reading time. A line that was waiting here is newer than
         // one Death cut short, so it goes up in its place; one that has waited too long is over (captions.js: LATE)
         held = false; up = 0;
-        if (waiting !== null) { const text = waiting; waiting = null; if (!late(text, waitingAt)) put(text, waitingAt); }
+        if (waiting !== null) { const text = waiting; waiting = null; if (!late(text, waitingAt)) put(text, waitingAt, waitTag); }
       }
       if (covered) return;                           // out of sight: its reading time waits
       up += dt;
       if (up < readFor(captions.text)) return;
-      if (waiting !== null) { put(waiting); waiting = null; } else if (clear) { clear = false; put(''); }
+      if (waiting !== null) { put(waiting, 0, waitTag); waiting = null; } else if (clear) { clear = false; put(''); }
     },
     // the film is over: the line on screen, and one still waiting (for its turn, or for Death to finish), stay only
     // until they have been read. Nothing ticks the pacer after a film, so it ticks itself until the strip is clear.
@@ -168,7 +171,7 @@ export function captionPacer() {
   return pacer;
 }
 
-// A caption track for a film run on a chain clock: [chain time, line] pairs, in order, each wanted as the clock
+// A caption track for a film run on a chain clock: [chain time, line, tag?] rows, in order, each wanted as the clock
 // crosses its time and paced by captionPacer.
 export function captionTrack(lines) {
   const pace = captionPacer();
@@ -179,11 +182,11 @@ export function captionTrack(lines) {
       pace.stop();
       let k = 0;
       while (k + 1 < lines.length && lines[k + 1][0] <= t) k += 1;
-      pace.want(lines[k][1]); next = k + 1;
+      pace.want(lines[k][1], lines[k][2]); next = k + 1;
     },
     // once a frame while the film plays: t the chain time, dt real seconds
     tick(t, dt, covered = false) {
-      while (next < lines.length && lines[next][0] <= t) { pace.want(lines[next][1]); next += 1; }
+      while (next < lines.length && lines[next][0] <= t) { pace.want(lines[next][1], lines[next][2]); next += 1; }
       pace.tick(dt, covered);
     },
     stop() { pace.stop(); },
