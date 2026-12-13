@@ -446,10 +446,10 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
       if (st.phase === 'read' || st.phase === 'card') hud.clock(clock());
       coopSend();
       // two laptops: the night carries on with whoever is still here, and says so when the other one drops out or comes back
-      if (coop) {
+      if (coop && !filming) {   // a change during a film is said when the film is over
         const here = !!coop.room.here;
-        if (here) coop.met = true;
-        if (coop.met && coop.wasHere !== undefined && here !== coop.wasHere && !filming) hud.tip(here ? 'Your partner is back.' : 'Your partner dropped out. The night goes on: carry on alone until they are back.', here ? 4 : 8);
+        if (coop.met && here !== coop.wasHere) hud.tip(here ? 'Your partner is back.' : 'Your partner dropped out. The night goes on: carry on alone until they are back.', here ? 4 : 8);
+        if (here) coop.met = true;   // only after the check: the first time they arrive is not a return
         coop.wasHere = here;
       }
     },
