@@ -2,7 +2,7 @@
 ["/characters/claire.glb",12175752],
 ["/characters/tanu.glb",9817668],
 ["/characters/stranger_cleaner.glb",8947280],
-["/characters/sam.glb",8093488],
+["/characters/sam.glb",8083220],
 ["/characters/frank.glb",7279536],
 ["/characters/kid.glb",6823868],
 ["/characters/stranger_courier.glb",5929988],
@@ -31,6 +31,6 @@
 ["/portraits/grace.webp",12184],
 ["/portraits/claire.webp",8010],
 ["/rooms/skywalk/room.json",6341],
-["/characters/characters.json",4729],
+["/characters/characters.json",5134],
 ["/rooms/lift/room.json",2074],
 ["/rooms/lobby24/room.json",2000]]}

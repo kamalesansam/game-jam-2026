@@ -10,8 +10,8 @@
     "file": "sam.glb",
     "height": 1.77,
     "clips": "sam.glb",
-    "note": "t4nu's HAIRLINE Sam (the team's own model from the Sam character sheet: MakeHuman CC0 head and skin, curly hair, hoodie, headphones), built by t4nu with tools/avatar/hairline_leads.mjs (commit ffdefc1: lighter hair, whole strands kept) on the stand-in skeleton, then given our Mixamo walk, stroll and jog, soles, shares and relaxed idle and reach by the avatar thread's pipeline. Clips: idle, walk, stroll, jog, reach. About 120k triangles. The lighter hair was put on the walk files with tools/glb/light_hair.mjs (December 12).",
-    "bytes": 8093488
+    "note": "t4nu's HAIRLINE Sam (the team's own model from the Sam character sheet: MakeHuman CC0 head and skin, curly hair, hoodie, headphones), built by t4nu with tools/avatar/hairline_leads.mjs (commit ffdefc1: lighter hair, whole strands kept) on the stand-in skeleton, then given our Mixamo walk, stroll and jog, soles, shares and relaxed idle and reach by the avatar thread's pipeline. Clips: idle, walk, stroll, jog, reach. About 120k triangles. The lighter hair was put on the walk files with tools/glb/light_hair.mjs (December 12). His right eyebrow was put where the brow is (it sat 13 mm high over a black smear in the skin) with tools/glb/fix_sam_brows.py (December 13).",
+    "bytes": 8083220
   },
   "tanu": {
     "file": "tanu.glb",

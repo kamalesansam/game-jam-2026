@@ -85,7 +85,7 @@ room.data.colliders.push(
 loadStep(loadTotal - 3, 'Waking the people');
 const play = await makePlay({ canvas, camera, room, scene });
 loadStep(loadTotal - 2, 'Setting the chain');
-const level = await makeSkywalkLevel({ room, play, scene, camera, renderer });
+const level = await makeSkywalkLevel({ room, play, scene, camera, renderer, post });
 const way = makeWayOn({ room, play, camera, level });
 juice.attach({ play });   // the player's own steps and speed reach the camera too
 const feel = skywalkJuice(level);
