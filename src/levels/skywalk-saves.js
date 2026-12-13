@@ -109,6 +109,7 @@ export function makeEscort({ people, player, partner, x0, doorX, prompts, tip, s
         let i = 0;
         for (const q of line) {
           const n = i++;
+          let reach = 0.15;   // how close to their place counts as there
           // once their leader is off the glass they walk on past them, so nobody at the back of the line is left on it
           const out = lead.pos.x < x0 - 0.45 ? -1 : lead.pos.x > doorX + 0.15 ? 1 : 0;
           if (out < 0) wallSpot(q, tmp);   // west: to their place along the landing's walls
@@ -122,6 +123,7 @@ export function makeEscort({ people, player, partner, x0, doorX, prompts, tip, s
             const a = q.a.pos.x - lead.pos.x, b = tmp.x - lead.pos.x;
             const cross = a * b < 0, packed = (lead.pos.x - tmp.x) * side < 0.6;
             if (cross || packed) {
+              reach = 0.05;   // a lane is only clear of her once they are fully on it
               const way = Math.sign(b) || -side;
               // how far out a file must be to pass on the +z side and on the -z side, and whether the glass leaves room
               const sides = (too) => {
@@ -146,7 +148,7 @@ export function makeEscort({ people, player, partner, x0, doorX, prompts, tip, s
             }
           }
           const dd = Math.hypot(tmp.x - q.a.pos.x, tmp.z - q.a.pos.z);
-          if (dd > 0.15) stepTo(q, tmp.x, tmp.z, dd > 1.5 ? 3.4 : 2.2, dt);
+          if (dd > reach) stepTo(q, tmp.x, tmp.z, dd > 1.5 ? 3.4 : 2.2, dt);
           else { q.a.glide(q.a.pos.x, q.a.pos.z, dt); q.a.face(lead.pos.x, lead.pos.z, dt); }
         }
       }
