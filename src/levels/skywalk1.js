@@ -13,6 +13,7 @@ import { makeCollapse } from './skywalk1-physics.js';
 import { simulateDribble, dribbleTracks } from './skywalk1-dribble.js';
 import { makeSkywalkTalk } from '../story/skywalk-talk.js';
 import { makePrompts } from '../ui/prompt.js';
+import { makeOrders } from '../ui/orders.js';
 import { pageOf } from '../tower/floors.js';
 import { makeControlsIntro } from '../ui/controls-intro.js';
 import { makeEscort } from './skywalk-saves.js';
@@ -50,7 +51,8 @@ const TEXT = {
   left: (names) => `Still on the glass: ${names}. Bring them off.`,
   allOff: 'Everyone is off the glass. Now step off it yourself.',
   partnerOn: 'Wait for your partner to get off the glass.', partnerComing: 'Your partner is coming off the glass.',
-  send: 'Look at the button by the door and press Q. Your partner will hold it.',
+  send: 'Press Q to tell your partner what to do. They can hold the door release.',
+  keysLive: 'Q: tell your partner what to do. E: hold the release, or bring someone with you.',
   near: 'Stay by the door. It opens when the floor moves.',
   holdWait: 'Stay here. When the floor moves, hold E.', holdNow: 'Hold E.',
   go: 'Through the door. Now.', wait: 'Wait for your partner.',
@@ -548,18 +550,79 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     return Math.abs(k) <= FACING;
   };
   const errand = { to: null, hold: false };
-  function send(to, hold) { errand.to = to; errand.hold = hold; errand.off = false; }
+  function send(to, hold) { errand.to = to; errand.hold = hold; errand.off = false; errand.gather = false; }
   // where the partner steps off the glass to, at either end: places of their own, clear of the people's (skywalk-saves.js)
   // and, in the east, of the door release and your lane into the doorway
   const PARTNER_OFF = { west: [x0 - 1.95, -1.02], east: [doorX - 0.7, 0.42] };
   const everyoneOff = () => escort.people.every((q) => escort.safe(q));
+  // Playing alone, the partner is never yours to rescue: you tell them what to do (Q), or they ask you first and you
+  // answer Y or N (src/ui/orders.js; owner, 13 Dec). Left with nothing to do once the floor goes, they get off the glass.
+  const orders = makeOrders();
+  const pname = partner.id === 'tanu' ? 'Tanu' : 'Sam';
+  const pSay = (text) => story.talk.say([[partner, text]], { next: true });
+  const asked = new Set();   // what they have asked this night (each once)
+  let askIn = 2.5;           // real seconds before they may ask anything
+  const theirs = () => escort.people.filter((q) => q.mode === 'follow' && q.leader === partner && !st.dead[q.a.id]);
+  const toFetch = () => escort.people.filter((q) => !escort.safe(q) && !st.dead[q.a.id] && !q.dead && q.mode !== 'follow');
+  const nearEnd = (x) => (x > (x0 + x1) / 2 ? 'east' : 'west');
+  function order(what, quiet) {
+    orders.close();
+    if (what === 'hold') { send(holdSpot, true); st.sent = true; say('order hold'); if (!quiet) pSay('I have the door. Get ready to run.'); }
+    if (what === 'gather') { send(null, false); errand.gather = true; say('order gather'); if (!quiet) pSay('I will bring the ones nearest me.'); }
+    if (what === 'off') { send(PARTNER_OFF[nearEnd(partner.pos.x)], false); errand.off = true; st.sent = false; say('order off'); if (!quiet) pSay('Getting off the glass.'); }
+    if (what === 'stay') { if (theirs().length) escort.stay(partner); send(null, false); st.sent = false; errand.stayed = true; say('order stay'); if (!quiet) pSay('I will stay right here.'); }
+    sound.play('send', 0.5);
+  }
+  function openOrders() {
+    const onIt = errand.hold ? 'hold' : errand.gather ? 'gather' : errand.off ? 'off' : null;
+    orders.menu({ who: 'Tell ' + pname, said: 'What should they do?', options: [
+      onIt !== 'hold' && { text: 'Hold the door release', go: () => order('hold') },
+      onIt !== 'gather' && toFetch().length && { text: 'Bring people off the glass', go: () => order('gather') },
+      onIt !== 'off' && !offGlass(partner) && { text: 'Get off the glass', go: () => order('off') },
+      st.phase === 'before' && (onIt || theirs().length) && { text: 'Stay where you are', go: () => order('stay') },
+    ] });
+  }
+  // they ask, one question at a time and each once a night, while nothing else is up
+  function partnerAsks(dt) {
+    if (together() || st.dead[partner.id] || st.doom || orders.isOpen || controls.on) return;
+    if ((askIn -= dt) > 0) return;
+    const ask = (key, said, yes, no) => { asked.add(key); askIn = 4; orders.ask({ who: pname, said, yes, no, secs: st.phase === 'live' ? 4 : 9 }); };
+    if (st.phase === 'before' && !asked.has('gather') && !errand.gather && toFetch().length > 1) {
+      return ask('gather', 'Shall I bring people off as well? I will take the ones nearest me.', () => order('gather'), (late) => { if (!late) pSay('All right. I will stay with you.'); });
+    }
+    if (st.phase === 'before' && !asked.has('hold') && !errand.hold && !errand.gather && (st.before < 22 || toFetch().length === 0)) {
+      return ask('hold', 'Shall I hold the door release when the floor goes?', () => order('hold'), () => { if (onGlass(partner.pos.x)) order('off', true); pSay('Then I will get off the glass.'); });
+    }
+  }
+  function stepGather(dt) {
+    const mine = theirs(), left = toFetch();
+    if (st.phase === 'before' && mine.length < 2 && left.length) {   // fetch the nearest one still on the glass (not once the floor is going)
+      let q = left[0], best = Infinity;
+      for (const c of left) { const d = Math.hypot(c.a.pos.x - partner.pos.x, c.a.pos.z - partner.pos.z); if (d < best) { best = d; q = c; } }
+      if (best < 1.0) { escort.lead(q, partner); errand.to = null; return; }
+      errand.to = [q.a.pos.x, q.a.pos.z]; errand.off = false;
+      return;
+    }
+    if (mine.length) {   // take them off at the nearer end, then leave them there
+      const end = PARTNER_OFF[nearEnd(partner.pos.x)];
+      errand.to = end; errand.off = true;
+      const there = Math.hypot(end[0] - partner.pos.x, end[1] - partner.pos.z) < 0.35;
+      errand.wait = there ? (errand.wait || 0) + dt : 0;
+      if (there && (mine.every((q) => escort.safe(q)) || errand.wait > 2.5)) { escort.stay(partner); errand.wait = 0; }
+      return;
+    }
+    errand.gather = false; errand.to = null; errand.off = false; say('gathered');   // nobody left for them: they stay off (or step off) the glass
+  }
   function stepPartner(dt, t) {
     if (st.dead[partner.id] || st.through[partner.id]) return;
+    if (errand.gather) stepGather(dt);
+    // the night has started and nobody asked anything of them: they do not stand there for it
+    if (st.phase === 'live' && !errand.to && !errand.gather && onGlass(partner.pos.x)) { order('off', true); pSay('I am getting off the glass.'); }
     // when the way is open and nobody needs them at the button, they go
     const open = st.doorK > 0.6 && (st.jammed || st.hold !== partner.id);
     if (open && !errand.through) { errand.to = [doorX + 0.2, 0.0]; errand.hold = false; errand.through = true; }
     // nothing asked of them, and everyone you had to save is off the glass: they get off it too, at the nearer end
-    if (!errand.to && onGlass(partner.pos.x) && everyoneOff()) {
+    if (!errand.to && !errand.gather && onGlass(partner.pos.x) && everyoneOff()) {
       errand.to = PARTNER_OFF[partner.pos.x > (x0 + x1) / 2 ? 'east' : 'west']; errand.hold = false; errand.off = true; say('partner off');
     }
     if (!errand.to) { partner.walk(0, 0, dt); return; }
@@ -568,7 +631,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     let ux = dx / dd, uz = dz / dd;
     // they never walk into you (people are solid to one another): along your side, not at you (as in skywalk-lobby.js)
     const lx = player.pos.x - partner.pos.x, lz = player.pos.z - partner.pos.z, ld = Math.hypot(lx, lz);
-    if (errand.off && ld < 0.8 && ld > 1e-3) {
+    if (!errand.hold && ld < 0.8 && ld > 1e-3) {
       const nx = lx / ld, nz = lz / ld, toward = ux * nx + uz * nz;
       if (toward > 0) {
         ux -= nx * toward; uz -= nz * toward;
@@ -577,7 +640,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
         ux /= m; uz /= m;
         if (ld < 0.58) { ux -= nx * 0.7; uz -= nz * 0.7; m = Math.hypot(ux, uz); ux /= m; uz /= m; }
       }
-      if (Math.hypot(errand.to[0] - player.pos.x, errand.to[1] - player.pos.z) < 0.6 && dd < 0.95) { partner.walk(0, 0, dt); return; }   // you are on their spot: a step short
+      if (errand.off && Math.hypot(errand.to[0] - player.pos.x, errand.to[1] - player.pos.z) < 0.6 && dd < 0.95) { partner.walk(0, 0, dt); return; }   // you are on their spot: a step short
     }
     partner.walk(ux, uz, dt, { cap: errand.through ? Infinity : Math.max(0.4, dd * 2.6) });
   }
@@ -820,7 +883,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
   // ------------------------------------------------------------ phases
   function resetWorld() {
     st.dead = {}; st.doom = null; st.hold = null; st.jammed = false; st.doorK = 0; st.through = {}; st.west = {}; st.said = null; st.sent = false;
-    errand.to = null; errand.hold = false; errand.through = false; errand.off = false; st.flashT = null; st.crackFrom = null; lastRun = -1; glint = 0; st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
+    errand.to = null; errand.hold = false; errand.through = false; errand.off = false; errand.gather = false; errand.stayed = false; errand.wait = 0; orders.close(); asked.clear(); askIn = 2.5; st.flashT = null; st.crackFrom = null; lastRun = -1; glint = 0; st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
     for (const k of Object.keys(fallen)) fallen[k] = null;
     mood.clear(); gasped = -10;
     pose(-0.6);
@@ -842,6 +905,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
   function enter(phase) {
     const prev = st.phase;
     st.phase = phase; say('enter');
+    if (phase !== 'before' && phase !== 'live') orders.close();
     if (phase !== 'done') { beat.stop(); if (prev === 'done') hud.tip('', 0.01); }   // (the reward, the tally and the "Press Enter" line go with it)
     sound.hush('span', phase === 'premo' || phase === 'live' || phase === 'won');   // no rain over the span coming down
     if (phase === 'premo') { resetWorld(); place(true); st.t = premoFrom(); pose(st.t); st.shot = 0; player.locked = partner.locked = true; hud.clock(''); hud.tip('', 0.01); hud.keys('Space skips the opening.', 4); }
@@ -861,7 +925,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
       if (prev !== 'before') { resetWorld(); place(false); escort.reset(); }
       st.crackFrom = grown ?? ease(span01(HELD, 0.05, T.bolt));
       st.t = HELD; play.cinema = null; player.locked = false; partner.locked = false; st.night = (st.night || 0) + 1;
-      camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys('Q sends your partner to the door release. E: hold the release, or bring someone with you.', 6);
+      camera.fov = 55; camera.updateProjectionMatrix(); play.input.release(); hud.keys(together() ? 'E: hold the release, or bring someone with you.' : TEXT.keysLive, 6);
     }
     if (phase === 'wait') { resetWorld(); place(false); st.t = 0; play.cinema = { pos: [-6.4, 1.5, 0.6], look: [4.6, 1.25, 0] }; camera.position.set(-6.4, 1.5, 0.6); camera.lookAt(4.6, 1.25, 0); hud.card(TEXT.wait, TEXT.waitSmall); }
     if (phase === 'won' && prev === 'before') {
@@ -1002,7 +1066,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
       if (leads() && offGlass(player) && offGlass(partner) && everyoneOff()) { enter('won'); return; }
       if (leads() && hit('KeyR')) { enter('before'); return; }
       if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR');
-      if (input.hit('KeyQ') && !together()) command();
+      if (!together()) { orders.tick(dt); partnerAsks(dt); if (!orders.step(input) && input.hit('KeyQ')) openOrders(); }
       // Enter starts the night early, but not in the first second and a half: an Enter mashed to skip the opening
       // and the title card would otherwise run straight through the time you have to get people off the glass
       const early = leads() && hit('Enter') && age > 1.5 && (enterGap > 1500 || performance.now() - enterAt > 1500);   // (the second test: an Enter from the other laptop)
@@ -1021,8 +1085,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
       if (!st.doom) {
         if (leads() && hit('KeyR')) { enter('before'); return; }
         if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR');
-        if (input.hit('KeyQ') && !together()) command();
-      }
+        if (!together()) { orders.tick(dt); partnerAsks(dt); if (!orders.step(input) && input.hit('KeyQ')) openOrders(); }
+      } else orders.close();
       if (together()) driveRemote(dt);
       stepDoor(dt, t); if (!together()) stepPartner(dt, t); stepThrough(dt); stepCrowd(dt, t, false);
       if (!st.doom) useKey(input);
@@ -1159,12 +1223,6 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     if (u >= 1) { st.wake = null; post.warp.off(); react(player, 'calm', { seconds: 1.2 }); enter('title'); }
   }
 
-  // Q: send the partner to the door release when you are looking at it (or at the door)
-  function command() {
-    camera.getWorldDirection(tmp2);
-    const aim = (p) => Math.acos(Math.min(1, tmp.copy(p).sub(camera.position).normalize().dot(tmp2)));
-    if (aim(btn) < 0.32 || aim(tmp.set(doorX, 1.2, 0)) < 0.3) { send(holdSpot, true); st.sent = true; say('send hold'); sound.play('send'); }
-  }
 
   // What is still to do once you are off the glass, said as one line (owner, 13 Dec: after everyone was off, nothing said
   // what was left, and a lead left on the glass died for it). null: nothing, or not yet.
@@ -1245,7 +1303,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
   }
 
   const level = {
-    st, T, hud, card, beat, pose, fall, player, partner, four, strangers, hazards, send, kill, story, kitchenPage, escort, prompts, kid, HELD, BEFORE, get coop() { return coop; },
+    st, T, hud, card, beat, pose, fall, player, partner, four, strangers, hazards, send, order, orders, kill, story, kitchenPage, escort, prompts, kid, HELD, BEFORE, get coop() { return coop; },
     onGlass, offGlass, OFF, PARTNER_OFF,
     boy: { dribble, drib, doorCross, get hit() { return HIT; } },   // the boy's opening, for the checks
     // after the escape, Enter goes on to the kitchen: in co-op the host takes both laptops there

@@ -41,12 +41,12 @@ const dm=until(()=>st.doom,5); ok(10,'locked, with your partner still on the gla
   ok(47,'holding the release from inside the doorway: you are walked on only once the door has jammed, and the level is won',held&&jam&&(st.phase==='won'||st.phase==='done'),`held=${held} jammed=${jam} ${st.phase}`); }
 
 // sending the partner
-live(0.3); lookAt(btn[0],btn[1],btn[2]); key('KeyQ'); ok(11,'Q while looking at the button sends the partner',st.sent,`camera ${g.camera.position.toArray().map(v=>v.toFixed(2))}`);
+live(0.3); key('KeyQ'); const menu=L.orders.kind; key('Digit1'); ok(11,'Q opens the orders, 1 tells the partner to hold the door release',menu==='menu'&&st.sent,`menu=${menu} sent=${st.sent}`);
 run(T.holdFrom+0.2-st.t); ok(12,'the partner is at the button and holds it from 2.0 s',st.hold===Q.id,`hold=${st.hold} partner at ${Q.pos.x.toFixed(2)}, ${Q.pos.z.toFixed(2)}`);
 run(T.power+0.1-st.t); ok(13,'the door jams open at 3.0 s',st.jammed); const tw=walkThrough(); ok(14,'you walk through the open door',!!st.through[P.id],`${tw.toFixed(2)} s`);
 until(()=>st.phase!=='live',3); ok(15,'the partner follows and the level is won',st.phase==='won'||st.phase==='done',`${st.phase}, partner through=${!!st.through[Q.id]}`);
 until(()=>st.phase==='done',12); ok(16,'nothing reaches anyone past the door, to the end of the chain',!st.dead[P.id]&&!st.dead[Q.id]&&!st.doom&&st.phase==='done',st.phase);
-live(0.3); lookAt(-3,1.2,0); key('KeyQ'); ok(17,'Q looking west down the span sends nobody',!st.sent);
+live(0.3); key('KeyQ'); key('KeyQ'); ok(17,'Q twice shuts the orders and sends nobody',!st.sent&&!L.orders.isOpen);
 
 // what kills you
 const dies=(x,z,t,how)=>{live(Math.max(0,t-1.0)); P.teleport(x,z,Math.PI/2); Q.teleport(d.button[0]-0.45,d.button[2]+0.32,0); L.send([doorX-0.4,0],false); const w=until(()=>st.doom,2.5); return st.doom&&st.doom.how===how&&st.doom.a===P;};
