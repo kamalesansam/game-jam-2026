@@ -58,7 +58,6 @@ async function run() {
 }
 note.textContent = 'Click or press Enter to play Grace\'s hint vision. F for full screen.';
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); }
   if (e.key === 'Enter' && !cinema.active) run();
   if (e.key === 'Escape' && cinema.active) cinema.skip();
 });

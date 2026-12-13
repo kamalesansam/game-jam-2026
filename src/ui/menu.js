@@ -158,7 +158,7 @@ fetch(`${LOBBY.dir}lobby.json`).then((r) => (r.ok ? r.json() : Promise.reject(ne
   setLobby(state.lead); layoutLobby();
 }).catch(() => { /* the values above stand */ });
 
-const fsBtn = el('button', { class: 'fs', type: 'button', 'aria-pressed': 'false', tabindex: '-1', on: { click: () => setFull(!document.fullscreenElement) } }, el('kbd', { text: 'F' }), el('span', { text: 'Full screen' }));
+const fsBtn = el('button', { class: 'fs', type: 'button', 'aria-pressed': 'false', tabindex: '-1', on: { click: () => (window.__toggleFullscreen ? window.__toggleFullscreen() : setFull(!document.fullscreenElement)) } }, el('kbd', { text: 'F' }), el('span', { text: 'Full screen' }));
 const root = el('div', { id: 'home', 'data-font': settings.font, role: 'dialog', 'aria-label': 'By a Thread' });
 const meName = el('strong'); const meSub = el('span');
 const tabBtns = TABS.map(([id, label, fn]) => el('button', { class: 'tab', type: 'button', 'aria-label': label, 'data-tab': id, on: { click: fn } }, glyph(id === 'home' ? 'home' : id, 22)));
@@ -635,7 +635,7 @@ document.addEventListener('fullscreenchange', () => {
 });
 // a player who left full screen on stays in it: the first click or key of a new visit goes back in
 if (settings.fullscreen) {
-  const again = () => { setFull(true); window.removeEventListener('pointerdown', again, true); window.removeEventListener('keydown', again, true); };
+  const again = (e) => { if (e?.code === 'KeyF') return; setFull(true); window.removeEventListener('pointerdown', again, true); window.removeEventListener('keydown', again, true); };
   window.addEventListener('pointerdown', again, true); window.addEventListener('keydown', again, true);
 }
 function step(s, dir) {
@@ -686,7 +686,7 @@ function keysScreen(focusId = ACTIONS[0].id, note = '') {
   const desc = box('Description', { text: [note || ACTIONS.find((a) => a.id === focusId).desc] });
   const say = (t) => { desc.querySelector('.tx p').textContent = t; };
   let held = !!note;   // what just happened stays up until the selection moves
-  const fixed = [['Look', 'Mouse'], ['Walk', 'Arrows'], ['Answer', '1 2 3'], ['Pause', 'Esc'], ['Full screen', 'F']];
+  const fixed = [['Look', 'Mouse'], ['Walk', 'Arrows'], ['Answer', '1 2 3'], ['Pause', 'Esc'], ['Throw', 'G'], ['Full screen', 'F']];
   const rows = ACTIONS.map((a) => {
     const r = row(a.label, () => {
       r.querySelector('.val').textContent = 'Press a key'; r.classList.add('listening');
@@ -887,8 +887,7 @@ function moveFocus(dir) {
 }
 // while the menu or the begin card is up, the game's own keys (Enter walks, 1 2 3 change the shot) stay quiet.
 window.addEventListener('keydown', (e) => {
-  // F switches full screen anywhere: in the menus, in a level, on the pause screen (never while typing)
-  if ((e.key === 'f' || e.key === 'F') && !keyListen && !e.repeat && !e.metaKey && !e.ctrlKey && document.activeElement?.tagName !== 'INPUT') { setFull(!document.fullscreenElement); }
+  // F (full screen, at any moment) is public/fullscreen-key.js, loaded first by every page: it never reaches here
   if (document.getElementById('intro')) return;
   if (/^play/.test(document.documentElement.dataset.intro || '')) return;   // the opening (src/intro) is over the page: keys are its own
   if (root.hidden) {

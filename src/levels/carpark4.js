@@ -24,7 +24,7 @@ const V = (a) => new THREE.Vector3().fromArray(a);
 const PIPES = 'modular_industrial_pipes_01';
 
 // where things stand (public/rooms/carpark/room.json spots)
-const STAIR = [-16.0, 0.9286, -2.1], TROLLEY = [-9.4, 0, 0.9], CLEAR = [-10.55, 0, -3.35], VALVE = [-7.4, 0, 2.78];
+const STAIR = [-16.0, 0.9286, -2.1], TROLLEY = [-9.4, 0, 0.9], VALVE = [-7.4, 0, 2.78];
 
 const level = {
   id: 4, room: 'carpark', floor: 3, place: 'the car park',
@@ -40,7 +40,7 @@ const level = {
   next: '/?level=5',
   text: {
     goal: 'Something down here kills Frank at 11:18. Find what starts it, and stop it.',
-    keys: 'W A S D to move. Mouse to look. E uses what you are looking at.',
+    keys: 'W A S D to move. Mouse to look. E uses or picks up what you are looking at. G throws.',
     run: 'T lets 11:18 come. Or keep looking: one small thing may not be enough.',
     back: 'It has not happened yet.',
     miss: 'The PARK sign came down on Frank. It is 11:16 again.',
@@ -53,10 +53,21 @@ const level = {
   },
   // everything that can save him, each with the shared prompt (src/ui/prompt.js)
   saves: [
-    { id: 'trolley', kind: 'press', name: 'Trolley', action: 'Wheel it clear', at: [TROLLEY[0], 0.9, TROLLEY[2]], reach: 1.7, cut: 'root', moves: 'trolley', sound: 'slide', say: ['The trolley is out of the way. Nothing left at the foot of the ramp to knock loose.', 'Trolley is parked behind the barrier. Nothing for anything to knock loose.'] },
+    // hands on (src/levels/hands.js): wheel the trolley clear, or wedge something heavy in its path. Either counts by
+    // where things end up, not by a key.
+    { id: 'wedge', kind: 'block', at: [-8.8, 1.37], within: 0.55, heavy: 5, not: 'trolley', cut: 'root', sound: 'locked', say: ['That is wedged in front of the trolley. It is not rolling anywhere.', 'Something heavy in its way. That trolley stays put.'] },
+    { id: 'trolley', kind: 'hold', prop: 'trolley', away: 1.2, cut: 'root', sound: 'slide', say: ['The trolley is out of the way. Nothing left at the foot of the ramp to knock loose.', 'Trolley is parked behind the barrier. Nothing for anything to knock loose.'] },
     { id: 'chock', kind: 'press', name: 'Wheel chock', action: 'Kick it square', at: [-1.52, 0.2, -0.67], reach: 1.7, cut: 'a', sound: 'locked', say: ['The chock is square under the wheel. That van is not going anywhere.', 'There. The chock is tight on the tyre. The van stays put.'] },
     { id: 'lock', kind: 'press', name: 'Barrier', action: 'Throw the manual lock', at: [7.4, 1.0, 3.35], reach: 1.7, cut: 'b', sound: 'switch', say: ['The barrier arm is locked down.', 'Lock is thrown. That arm cannot fly up now.'] },
   ],
+  // what the leads can pick up, carry, set down anywhere, throw or shove (kg; sound when it hits something)
+  hands: {
+    trolley: { name: 'Trolley', mass: 18, sound: 'metal', push: true, reach: 1.7 },
+    extinguisher_0: { name: 'Fire extinguisher', mass: 9, sound: 'metal', high: 0.75 },
+    extinguisher_1: { name: 'Fire extinguisher', mass: 9, sound: 'metal', high: 0.75 },
+    tyre: { name: 'Old tyre', mass: 9, sound: 'card', high: 0.8 },
+    wet_sign: { name: 'Wet floor sign', mass: 1.5, sound: 'plastic' },
+  },
   talk: {
     open: ['Residents only after eleven. Oh, it is you two.', 'That van has been parked on a slope with one click of handbrake all week.', 'Barrier arm sticks. I keep telling them.', 'Somebody left a trolley at the bottom of the ramp again.'],
     // a line can be a list of variants: the level says them in turn, and each has its own voice file
@@ -155,17 +166,16 @@ const level = {
     const yawQ = (a) => q1.setFromAxisAngle(Y, a);
     const A0 = V(TROLLEY), A1 = V([-7.75, 0, 2.2]), A2 = V([6.85, 0, 2.2]);
     function pose(t, cut) {
-      const noTrolley = cut.moved.has('trolley');
+      const noTrolley = cut.root;   // wheeled away, or wedged where it stands
       // the flask: on the stair, or rolling down the ramp, or (wheeled-away trolley) on across the aisle to a stop
       if (t <= T.flask) standFlask();
       else {
         const k = span(t, T.flask, T.trolley), x = STAIR[0] + 6.2 * k, z = STAIR[2] + 2.7 * k;
-        if (noTrolley) { const j = 1 - (1 - span(t, T.trolley, T.trolley + 2.2)) ** 2; rollFlask(x + 3.4 * j, z + 1.5 * j, 6.2, 2.7, 6.76 * k + 3.7 * j); }
+        if (cut.moved.has('trolley')) { const j = 1 - (1 - span(t, T.trolley, T.trolley + 2.2)) ** 2; rollFlask(x + 3.4 * j, z + 1.5 * j, 6.2, 2.7, 6.76 * k + 3.7 * j); }
         else if (k < 1) rollFlask(x, z, 6.2, 2.7, 6.76 * k);
         else { const j = 1 - (1 - span(t, T.trolley, T.trolley + 0.9)) ** 2; rollFlask(x - 0.5 * j, z + 0.9 * j, -0.5, 0.9, 6.76 - 1.0 * j); }   // it glances off the wheel and rolls aside
       }
-      const tr = reset('trolley');
-      if (tr && noTrolley) { tr.position.fromArray(CLEAR); tr.quaternion.copy(yawQ(1.62)); }
+      const tr = cut.moved.has('trolley') ? P.trolley : reset('trolley');   // wheeled away: it stands wherever it was left
       const rolls = tr && !noTrolley;
       if (rolls && t > T.trolley) {
         const a = span(t, T.trolley, T.valve), b = span(t, T.valve, T.barrier);
@@ -193,7 +203,7 @@ const level = {
       const sg = reset('park_sign');
       if (sg && falls(cut) && t > T.sign) { const f = fall(span(t, T.sign, T.freeze)); sg.position.y -= 2.1 * f; tilt(sg, X, -0.9 * f); }   // it swings north as it goes, at Frank's back
     }
-    const at = V, live_ = (cut) => !cut.moved.has('trolley');
+    const at = V, live_ = (cut) => !cut.root;
     const events = [
       [T.flask + 0.05, () => kit.sound.play('tray')],
       [T.trolley, (cut) => { if (live_(cut)) kit.sound.play('slide'); }],
@@ -211,8 +221,8 @@ const level = {
     function live(cut) {
       const F = falls(cut), s = [];
       s.push({ dur: 2.4, lens: 35, chain: [0, T.trolley], cam: { pos: [-11.2, 0.5, -0.4], look: [-14.6, 0.7, -1.6] }, to: { pos: [-10.9, 0.6, -0.6], look: [-9.6, 0.2, 0.8] }, caption: 'The flask comes down the ramp.' });
-      if (cut.moved.has('trolley')) {
-        s.push({ dur: 2.4, lens: 28, chain: [T.trolley, T.trolley + 2.2], cam: { pos: [-5.4, 1.4, 0.4], look: [-8.6, 0.2, 1.4] }, caption: 'Nothing at the foot of the ramp. It rolls out and stops.' });
+      if (cut.root) {
+        s.push({ dur: 2.4, lens: 28, chain: [T.trolley, T.trolley + 2.2], cam: { pos: [-5.4, 1.4, 0.4], look: [-8.6, 0.2, 1.4] }, caption: cut.moved.has('trolley') ? 'Nothing at the foot of the ramp. It rolls out and stops.' : 'It knocks the trolley. The trolley is wedged. It does not move.' });
         s.push({ dur: 2.4, lens: 50, chain: [T.trolley + 2.2, T.trolley + 2.4], ...FRANK, caption: 'Frank turns a page.' });
         return s;
       }

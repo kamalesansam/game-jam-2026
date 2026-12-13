@@ -24,7 +24,7 @@ export class Input {
       this.locked = document.pointerLockElement === canvas;
       if (was && !this.locked && this.onLockLost && !window.__chatOpen) this.onLockLost();   // the co-op chat box lets the mouse go on purpose (src/net/chat.js)
     });
-    canvas.addEventListener('mousedown', () => { this.dragging = true; });
+    canvas.addEventListener('mousedown', (e) => { this.dragging = true; if (this.enabled && this.locked && e.button === 0) this.pressed.add('Mouse0'); });   // a click with the mouse captured: throw what you hold
     window.addEventListener('mouseup', () => { this.dragging = false; });
     window.addEventListener('mousemove', (e) => {
       if (!this.enabled) return;
