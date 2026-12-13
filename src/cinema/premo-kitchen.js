@@ -35,7 +35,7 @@ export function kitchenPremonition({ mission, renderer }) {
     // 8. its shadow crosses her face, at 25%. Cut before contact.
     { dur: 0.45, lens: 50, chain: [T.peg + 0.35, T.peg + 0.45], cam: { pos: [0.8, 1.5, -0.1], look: [0.3, 1.5, -0.9] } },
     // 9. the death card, with her name
-    { caption: '', card: { name: 'Grace', line: 'Level 2, 11:14 PM', len: 'level', seed: 19, portrait: () => portraitOf(renderer, g) } },
+    { caption: '', card: { name: 'Grace', line: 'Floor 15, 11:14 PM', len: 'level', seed: 19, portrait: () => portraitOf(renderer, g) } },
     // 10. snap back: beat 1 again, exactly
     { caption: 'It has not happened yet. Small beginnings grow. Stop this one while it is small.', voice: 'It has not happened yet. Stop me, if you can.', dur: 1.0, lens: 50, chain: [0, 0], cam: { pos: [0.95, 1.6, 0.45], look: [0.35, 1.5, -0.87] }, to: { pos: [0.85, 1.6, 0.35], look: [0.35, 1.5, -0.87] }, sounds: ['rewind'] },
   ];

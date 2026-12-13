@@ -337,7 +337,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const hit = (code) => play.input.hit(code) || (together() && coop.host && coop.keys.delete(code));
   const actorById = (id) => (id === player.id ? player : id === partner.id ? partner : crowd.find((a) => a.id === id) || partner);
   // (after a dropout and C you are on your own: the kitchen opens solo, not as half of a room nobody else is in)
-  function kitchenPage() { return together() ? `/?level=2&room=${coop.code}&as=${coop.role}&lead=${player.id}` : '/?level=2'; }
+  // off the skywalk, the hunt (src/hunt/hunt.js, owner 13 Dec): the lift, a vision of who is next, and the player picks the floor
+  function kitchenPage() { return together() ? `/lift.html?from=24&room=${coop.code}&as=${coop.role}&lead=${player.id}` : '/lift.html?from=24'; }
   function goSolo() { coop.solo = true; coop.goneAt = 0; if (st.menu) { st.menu = false; play.input.enabled = true; st.paused = true; } play.frozen = !!st.paused; hud.card(st.paused ? TEXT.paused : null, st.paused ? TEXT.pausedSmall : ''); say('solo');
     coop.room.hello({ solo: 1 });   // if they come back, their screen says so; it does not wait for a night that is no longer shared
     if (st.phase === 'wait') enter('before');   // alone from the waiting screen: the night starts, it does not wait for nobody
