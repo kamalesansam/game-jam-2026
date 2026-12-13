@@ -31,8 +31,8 @@
     "file": "joel.glb",
     "height": 1.8,
     "clips": "joel.glb",
-    "note": "Nathan Animated 003. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach. Its activity clip \"lift\" is a CMU motion capture carried onto its skeleton by tools/mocap/cmu_clip.py (recipe tools/mocap/recipes/joel.json).",
-    "bytes": 4111976
+    "note": "Nathan Animated 003. Renderpeople scan (Sketchfab, CC BY 4.0) with its own face and skin, carried onto the stand-in skeleton. Clips inside the GLB: idle, walk, jog, reach.",
+    "bytes": 3985068
   },
   "frank": {
     "file": "frank.glb",

@@ -23,12 +23,27 @@ const V = (a) => new THREE.Vector3().fromArray(a);
 
 const level = {
   id: 3, room: 'gym', floor: 21, place: 'the gym',
-  who: { id: 'joel', name: 'Joel', at: [1.2, -0.1], face: [1.0, -0.7], clip: 'reach', pace: 0.4, away: [2.6, 3.1], path: [[2.3, 1.2]], danger: [1.0, -0.6] },   // danger: where the light rail would have landed
+  // Joel benches on the platform, under the light rail (t4nu's bench press, src/engine/activity.js): his spot is beside the
+  // bench, where he stands up when he leaves; talkAt is over his chest. danger: where the light rail would have landed
+  who: { id: 'joel', name: 'Joel', at: [2.35, -0.5], face: [1.0, -0.5], talkAt: [1.0, 0.95, -0.5], away: [2.6, 3.1], path: [[2.4, 1.2]], danger: [1.0, -0.6] },
   start: { a: [-2.2, 1.8], b: [-2.9, 1.25], look: [0.5, -1.5] },   // out in the room, so the camera has space behind
   clock: [23, 16, 0], clockText: '11:16 PM', read: 120,
   light: { fill: 6.0, reach: 8, ambient: 1.7 },   // the gym is dark: more light rides with the camera (t4nu's settings)
   look: { exposure: 1.6, bake: { walls: 2.4, dark: 1.8 } },
   slimKeep: ['bench_press', 'platform', 'barbell'],
+  // before the room's furniture becomes solid: Joel's flat bench goes onto the lifting platform, under the light rail,
+  // its bar over his chest where the rail would land, and the loaded bar that lay on the platform goes where the bench was
+  arrange(room) {
+    const move = (name, x, y, z) => {
+      const o = room.props[name], c = room.data.colliders.find((k) => k.name === name);
+      if (!o) return;
+      const dx = x - o.position.x, dy = y - o.position.y, dz = z - o.position.z;
+      o.position.set(x, y, z); o.updateMatrixWorld(true);
+      if (c) c.pos = [c.pos[0] + dx, c.pos[1] + dy, c.pos[2] + dz];
+    };
+    move('barbell', -0.5, 0, 2.55);
+    move('bench_press', 1.0, 0.04, -0.29);
+  },
   card: ['11:14 PM. The gym.', 'Joel trains late, with his music up.'],
   cardLine: 'Floor 21, 11:16 PM',
   next: '/?level=4',
@@ -39,7 +54,7 @@ const level = {
     back: 'It has not happened yet.',
     miss: 'The light rail came down on Joel. It is 11:14 again.',
     saved: {
-      root: ['Joel never looked up.', 'The treadmill was already stopped. The ball just bumped it.'],
+      root: ['Joel finished his set.', 'The treadmill was already stopped. The ball just bumped it.'],
       strands: ['Joel blamed the tripod.', 'No short, no surge. The breaker held.'],
       away: ['Joel was at the door.', 'The rail came down on an empty platform.'],
     },
@@ -48,7 +63,7 @@ const level = {
   // everything that can save him, each with the shared prompt (src/ui/prompt.js)
   saves: [
     { id: 'cord', kind: 'press', name: 'Treadmill', action: 'Pull the stop cord', at: [-2.6, 1.15, -2.9], reach: 1.6, cut: 'root', sound: 'locked', say: ['The treadmill is stopped. Nothing left for anything to jam.', 'Okay. The belt is dead. Nothing can jam it now.'] },
-    { id: 'flask', kind: 'carry', prop: 'flask', name: 'Steel flask', action: 'Take it', reach: 1.9, cut: 'a', to: [-0.47, 0.5, 2.5], toName: 'Bench', toAction: 'Set the flask down', toReach: 1.6, sound: 'tray', say: ['No flask on that console, no water on the floor.', 'Got the flask. No water, no short.'] },
+    { id: 'flask', kind: 'carry', prop: 'flask', name: 'Steel flask', action: 'Take it', reach: 1.9, cut: 'a', to: [2.05, 0.04, 0.35], toName: 'Platform', toAction: 'Set the flask down', toReach: 1.6, sound: 'tray', say: ['No flask on that console, no water on the floor.', 'Got the flask. No water, no short.'] },
     { id: 'plug', kind: 'press', name: 'Ring light plug', action: 'Pull it out', at: [4.92, 0.32, -2.55], reach: 1.5, cut: 'a', sound: 'locked', say: ['The ring light is unplugged. If it falls, it falls dark.', 'Plug is out. That light can fall all it wants.'] },
     { id: 'breaker', kind: 'press', name: 'Main breaker', action: 'Work it free', at: [4.98, 1.45, 1.7], reach: 1.5, cut: 'b', sound: 'switch', say: ['The breaker moves again. It will trip clean now.', 'It was stuck solid. It moves now. It will trip like it should.'] },
   ],
@@ -71,7 +86,7 @@ const level = {
     { key: 'flask', caption: 'A steel flask, shaking. No cap.', say: 'A flask with no cap, walking off an edge.', dur: 1.8, lens: 50, fstop: 4, chain: [T.flask - 0.3, T.flask + 0.12], cam: { pos: [-1.6, 1.4, -2.5], look: [-2.3, 1.15, -3.37] } },
     { key: 'ring', caption: 'A ring of light on a thin tripod, leaning.', say: 'A ring light, starting to lean. Water under it.', dur: 1.8, lens: 35, fstop: 5.6, chain: [T.tripod - 0.1, T.tripod + 0.45], cam: { pos: [2.4, 1.3, -1.6], look: [3.7, 1.25, -2.75] } },
     { key: 'rail', caption: 'Dust, falling from a light rail.', say: 'The lights over the platform. Their fixings were moving.', dur: 1.8, lens: 24, fstop: 5.6, chain: [T.breaker - 0.6, T.breaker - 0.05], cam: { pos: [2.0, 0.6, 0.8], look: [1.0, 3.3, -0.6] }, to: { pos: [1.95, 0.6, 0.85], look: [1.0, 3.4, -0.6] }, before: (kit) => kit.bursts.dust(new THREE.Vector3(1.0, 3.5, -0.6), 40, 0.5) },
-    { key: 'room', who: true, caption: 'The gym. Joel, on the platform.', say: 'It is Joel. On the platform, under those lights.', dur: 2.4, lens: 35, fstop: 5.6, chain: [0, 0.2], cam: { pos: [-3.0, 1.6, 3.6], look: [0.6, 1.2, -1.2] }, to: { pos: [-2.9, 1.6, 3.5], look: [0.6, 1.2, -1.2] } },
+    { key: 'room', who: true, caption: 'The gym. Joel, benching under the lights.', say: 'It is Joel. On the bench, right under those lights.', dur: 2.4, lens: 35, fstop: 5.6, chain: [0, 0.2], cam: { pos: [-2.6, 1.7, 2.6], look: [1.0, 0.8, -0.5] }, to: { pos: [-2.5, 1.7, 2.5], look: [1.0, 0.8, -0.5] } },
   ],
 
   make(room, kit) {
@@ -145,7 +160,7 @@ const level = {
       s.push({ dur: 1.3, lens: 35, chain: [T.ball, T.tread + 0.1], cam: { pos: [-1.2, 0.7, -0.3], look: [-2.6, 0.3, -1.9] }, caption: 'The ball rolls for the treadmill.' });
       if (cut.root) {
         s.push({ dur: 2.2, lens: 35, chain: [T.tread + 0.1, T.tread + 1.6], cam: { pos: [-0.6, 0.9, -1.2], look: [-2.3, 0.4, -2.4] }, caption: 'It bumps a stopped treadmill. Nothing else moves.' });
-        s.push({ dur: 2.6, lens: 50, chain: [T.tread + 1.6, T.tread + 1.8], cam: { pos: [1.9, 1.6, -1.6], look: [1.2, 1.45, -0.1] }, caption: 'Joel never looks up.' });
+        s.push({ dur: 2.6, lens: 50, chain: [T.tread + 1.6, T.tread + 1.8], cam: { pos: [2.5, 1.45, -1.7], look: [1.0, 0.8, -0.45] }, caption: 'Joel racks the bar, and never knows.' });
         return s;
       }
       s.push({ dur: 1.3, lens: 50, chain: [T.tread + 0.1, T.flask + 0.3], cam: { pos: [-1.2, 1.3, -2.0], look: [-2.4, 1.0, -3.2] }, caption: flaskHere ? 'It jams. The flask walks off the console.' : 'It jams, but the flask is not on the console.' });
@@ -156,7 +171,7 @@ const level = {
       const why = !cut.a && !cut.b ? 'Short and overload hit the stuck breaker.' : !cut.a ? 'The short hits the stuck breaker.' : 'The motor overloads the stuck breaker.';
       if (!F) {
         s.push({ dur: 2.2, lens: 24, chain: [T.breaker - 0.1, T.rail], cam: { pos: [-3.5, 2.6, 3.3], look: [1.0, 1.5, -1.0] }, caption: 'The breaker trips clean. The rail stays where it is.' });
-        s.push({ dur: 2.6, lens: 50, chain: [T.rail, T.rail + 0.1], cam: { pos: [1.9, 1.6, -1.6], look: [1.2, 1.45, -0.1] }, caption: 'Joel never knows.' });
+        s.push({ dur: 2.6, lens: 50, chain: [T.rail, T.rail + 0.1], cam: { pos: [2.5, 1.45, -1.7], look: [1.0, 0.8, -0.45] }, caption: 'Joel never knows.' });
         return s;
       }
       s.push({ dur: 1.6, lens: 24, chain: [T.breaker - 0.1, T.rail - 0.1], cam: { pos: [-3.5, 2.6, 3.3], look: [1.0, 1.5, -1.0] }, shake: 0.02, caption: why + ' It slams.' });
@@ -167,7 +182,7 @@ const level = {
       }
       // nobody moved him: the rail lets go over him, slows, and the picture cuts while it is still in the air
       s.push({ dur: 1.9, lens: 24, chain: [T.rail - 0.1, T.rail + 0.24], ease: 'ramp', cam: { pos: [2.6, 0.7, 1.4], look: [1.0, 1.9, -0.6] }, to: { pos: [2.6, 0.7, 1.4], look: [1.0, 2.5, -0.6] }, shake: 0.01, caption: 'The light rail lets go, right over Joel.' });
-      s.push({ dur: 0.7, lens: 50, chain: [T.rail + 0.24, T.rail + 0.3], cam: { pos: [1.9, 1.6, -1.5], look: [1.2, 1.5, -0.1] }, caption: '' });
+      s.push({ dur: 0.7, lens: 50, chain: [T.rail + 0.24, T.rail + 0.3], cam: { pos: [2.5, 1.45, -1.6], look: [1.0, 0.8, -0.45] }, caption: '' });
       return s;
     }
     return { T, pose: (t, cut) => pose(Math.min(t, T.freeze), cut), live, events, falls };

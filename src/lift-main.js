@@ -105,6 +105,7 @@ async function floorSet(id, onProgress) {
   scene.add(room.group);
   room.data.spots = { ...(room.data.spots || {}), start_a: [cfg.start.a[0], 0, cfg.start.a[1]], start_b: [cfg.start.b[0], 0, cfg.start.b[1]] };
   room.loose = {};
+  if (cfg.arrange) cfg.arrange(room);   // a level's own furniture moves, before it becomes solid
   if (cfg.colliders) room.data.colliders.push(...cfg.colliders);
   const play = await makePlay({ canvas, camera, room, scene });
   for (const a of play.actors) a.root.visible = false;   // the leads are in the car

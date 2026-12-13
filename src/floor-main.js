@@ -76,6 +76,7 @@ renderer.shadowMap.needsUpdate = true;
 // where the leads stand at the start: the level says
 room.data.spots = { ...(room.data.spots || {}), start_a: [cfg.start.a[0], 0, cfg.start.a[1]], start_b: [cfg.start.b[0], 0, cfg.start.b[1]] };
 room.loose = {};   // nothing here is shoved about: what moves is moved by the chain or carried
+if (cfg.arrange) cfg.arrange(room);   // a level's own furniture moves, before it becomes solid
 if (cfg.colliders) room.data.colliders.push(...cfg.colliders);
 // Room to move: every piece of furniture is a box that stops a person, as wide as its widest part. Each is drawn in a
 // little on the floor, so the lanes between things are wider and a person brushes past a corner instead of stopping on it.

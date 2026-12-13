@@ -17,7 +17,9 @@ export const ACTIVITY = {
     // on the island in front of her (its top is 0.92 m): a board, and a croissant on it, under where her blade comes
     // down (measured from the clip: 1 to 6 cm over the croissant, x 0 to 0.29, z 0.33 to 0.39). Her frame: x to her left, z ahead.
     set: [{ model: 'utensils', node: 'Object_6', longest: 0.42, at: [0.12, 0.92, 0.42] }, { model: 'croissant', longest: 0.14, at: [0.17, 'board', 0.37], turn: 0.4 }] },
-  joel: { clip: 'lift', pace: 1, props: [{ kind: 'bar', model: 'barbell', longest: 2.1 }] },   // overhead presses with a bar
+  // Joel benches, as in teammate t4nu's gym (branch tx4nu-dev, src/levels/gym3.js): on his back on the room's flat bench,
+  // pressing a loaded bar off its hooks, his arms and legs set on the bar and the floor every frame (benchPress below)
+  joel: { kind: 'bench', bench: 'bench_press', bar: { model: 'barbell', longest: 2.2 } },
   frank: { clip: 'sip', pace: 1, props: [{ kind: 'hand', hand: 'R', how: 'mug', model: 'utensils', node: 'Object_56', height: 0.095 }] },   // a coffee at the booth
   claire: { clip: 'notes', pace: 1, props: [{ kind: 'hand', hand: 'L', how: 'pad', model: 'office_notepads', longest: 0.21 }] },   // her notes in her hand
 };
@@ -204,10 +206,149 @@ function inHand(h, p, item) {
   item.userData.inHand = M;
 }
 
+// ------------------------------------------------------------ the bench press
+// t4nu's bench (tx4nu-dev src/levels/gym3.js, layJoel): he is laid on his back on the bench and his arms and legs are
+// placed with two-bone IK in world terms every frame, over whatever the idle clip did, so any Bip01 rig works. Here the
+// bar is the barbell pack's, loaded, and it goes up off the hooks, down to his chest and back, set after set; he racks it
+// between sets. Measures are in the bench's own frame (its anchor at the origin, X across, Z along it, its uprights at -Z).
+const BENCH = {
+  hooks: [0, 0.88, -0.73],     // the bar on the uprights (where the bench's own bar sits)
+  top: [0, 1.1, -0.46],        // arms locked out, the bar over his shoulders (fitted to his own arms on the first frame)
+  chest: [0, 0.71, -0.27],     // the bar touching his chest, a hand under his shoulders
+  lie: [0.03, 0.59, 1.01],     // his root: on the pad (its top 0.47), his head under the hooks
+  grip: 0.42,                  // each hand this far out from the bar's middle
+  feet: [0.32, 0.09, 0.5],     // his feet flat on the floor either side of the bench, under his knees
+  rack: 1.2, rep: [1.2, 1.0, 0.25], reps: 6, rest: 4.0,   // seconds: off the hooks, a rep (down, up, hold), back, rest
+};
+const GC = { axis: 'z', sign: 1, twist: Math.PI, curl: 1, off: 0.11 };   // the grip, as t4nu tuned it for these rigs
+const AXIS = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+const ease3 = (k) => k * k * (3 - 2 * k);
+
+function aimBone(bone, child, target) {
+  const bp = bone.getWorldPosition(V()), cp = child.getWorldPosition(V());
+  const from = cp.sub(bp).normalize(), to = target.clone().sub(bp).normalize();
+  if (from.lengthSq() < 1e-8 || to.lengthSq() < 1e-8) return;
+  const r = new THREE.Quaternion().setFromUnitVectors(from, to), pq = bone.parent.getWorldQuaternion(new THREE.Quaternion());
+  bone.quaternion.premultiply(pq.clone().invert().multiply(r).multiply(pq));
+  bone.updateMatrixWorld(true);
+}
+function ik(upper, lower, end, target, pole) {
+  const s = upper.getWorldPosition(V()), e = lower.getWorldPosition(V()), h = end.getWorldPosition(V());
+  const L1 = s.distanceTo(e), L2 = e.distanceTo(h);
+  const d = target.clone().sub(s), dist = THREE.MathUtils.clamp(d.length(), 0.02, (L1 + L2) * 0.998), dir = d.normalize();
+  const a = (L1 * L1 - L2 * L2 + dist * dist) / (2 * dist), hgt = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  const p = pole.clone().sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
+  aimBone(upper, lower, s.clone().addScaledVector(dir, a).addScaledVector(p, hgt));
+  aimBone(lower, end, s.clone().addScaledVector(dir, dist));
+}
+
+// where the bar is, in the bench's frame, t seconds into his sets
+function barAt(t, out) {
+  const B = BENCH, [d, u, h] = B.rep, rep = d + u + h, set = B.rack * 2 + rep * B.reps + B.rest;
+  const lerp3 = (a, b, k) => out.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
+  const lifted = [B.hooks[0], B.hooks[1] + 0.06, B.hooks[2]];   // just clear of the hooks
+  let x = ((t % set) + set) % set;
+  if (x < B.rack) { const k = x / B.rack; return k < 0.3 ? lerp3(B.hooks, lifted, ease3(k / 0.3)) : lerp3(lifted, B.top, ease3((k - 0.3) / 0.7)); }   // off the hooks, out over his shoulders
+  x -= B.rack;
+  if (x < rep * B.reps) {
+    const r = x % rep;
+    if (r < d) return lerp3(B.top, B.chest, ease3(r / d));          // down under control
+    if (r < d + u) return lerp3(B.chest, B.top, ease3((r - d) / u));  // pressed back up
+    return lerp3(B.top, B.top, 0);
+  }
+  x -= rep * B.reps;
+  if (x < B.rack) { const k = x / B.rack; return k < 0.7 ? lerp3(B.top, lifted, ease3(k / 0.7)) : lerp3(lifted, B.hooks, ease3((k - 0.7) / 0.3)); }   // back, and down onto the hooks
+  return lerp3(B.hooks, B.hooks, 0);   // resting between sets, hands still on the bar
+}
+
+async function benchPress(actor, a) {
+  await loadModels([a.bar.model]);
+  const L = actor.look, model = L && L.model;
+  if (!model) return null;
+  const g = (n) => model.getObjectByName(`Bip01_${n}`) || model.getObjectByName(`Bip01 ${n.replace(/_/g, ' ')}`);
+  const bones = { head: g('Head') };
+  for (const s of ['L', 'R']) bones[s] = { upper: g(`${s}_UpperArm`), fore: g(`${s}_Forearm`), hand: g(`${s}_Hand`), thigh: g(`${s}_Thigh`), calf: g(`${s}_Calf`), foot: g(`${s}_Foot`), fingers: [0, 1, 2, 3, 4].map((i) => [g(`${s}_Finger${i}`), g(`${s}_Finger${i}1`), g(`${s}_Finger${i}2`)]) };
+  if (!(bones.L.upper && bones.L.hand && bones.R.thigh && bones.R.foot)) return null;
+  const bar = loadedBar(a.bar.longest);
+  bar.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+  let bench = null, parent = null;
+  actor.benchT = Math.random() * 20;   // seconds into his sets (each person starts somewhere else in them)
+  const F = new THREE.Matrix4(), yaw = new THREE.Quaternion(), P = V(), at = V(), sc = V(), q = new THREE.Quaternion();
+  const toWorld = (v, out = V()) => out.copy(v).applyMatrix4(F);
+  const dirWorld = (x, y, z) => V().set(x, y, z).applyQuaternion(yaw);
+  // the room's bench, found once it is in the scene: its own empty bar goes, the loaded one sits on its hooks
+  const findBench = () => {
+    if (bench) return bench;
+    let top = actor.root; while (top.parent) top = top.parent;
+    bench = top.getObjectByName(a.bench) || null;
+    if (!bench) return null;
+    bench.traverse((o) => { if (o.isMesh && /barbell/i.test(o.name)) o.visible = false; });
+    parent = bench.parent; parent.add(bar);
+    return bench;
+  };
+  const frame = () => {
+    bench.updateMatrixWorld(true);
+    bench.matrixWorld.decompose(P, q, sc);
+    const e = new THREE.Euler().setFromQuaternion(q, 'YXZ'); yaw.setFromAxisAngle(AXIS.y, e.y);
+    F.compose(P, yaw, V().set(1, 1, 1));
+  };
+  const place = (local) => {   // the bar at a point of the bench's frame, along the bench's X
+    toWorld(local, at);
+    parent.updateMatrixWorld(true);
+    bar.position.copy(at).applyMatrix4(new THREE.Matrix4().copy(parent.matrixWorld).invert());
+    bar.quaternion.copy(parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(yaw));
+    bar.updateMatrixWorld(true);
+  };
+  const local = V();
+  // the top of a rep is where his arms are all but straight, over his shoulder joints: his arms, not a number
+  let fitted = false;
+  const fit = () => {
+    fitted = true;
+    const inv = F.clone().invert(), b = bones.L;
+    const sh = b.upper.getWorldPosition(V()).applyMatrix4(inv);
+    const reach = 0.96 * (b.upper.getWorldPosition(V()).distanceTo(b.fore.getWorldPosition(V())) + b.fore.getWorldPosition(V()).distanceTo(b.hand.getWorldPosition(V())));
+    const dx = BENCH.grip - Math.abs(sh.x - BENCH.lie[0]);
+    BENCH.top = [0, sh.y + GC.off + Math.sqrt(Math.max(0.01, reach * reach - dx * dx)), sh.z];
+    BENCH.chest = [0, BENCH.chest[1], sh.z + 0.19];
+  };
+  actor.handProps = (dt = 0) => {
+    if (!findBench()) return;
+    frame();
+    const on = actor.task === 'bench' && actor.busy && !actor.down;
+    if (!on) { place(local.fromArray(BENCH.hooks)); return; }   // he got up: the bar stays racked
+    actor.benchT += dt;
+    place(barAt(actor.benchT, local));
+    // him, on his back on the pad
+    const r = actor.root;
+    toWorld(V().fromArray(BENCH.lie), r.position);
+    r.rotation.order = 'YXZ'; r.rotation.set(-Math.PI / 2, new THREE.Euler().setFromQuaternion(yaw, 'YXZ').y, 0);
+    r.updateMatrixWorld(true);
+    const down = dirWorld(0, -1, 0);
+    if (!fitted) fit();
+    for (const [s, side] of [['L', 1], ['R', -1]]) {
+      const b = bones[s];
+      // hands on the bar a shoulder-and-a-half apart, the wrist just under it; elbows out and down
+      const grip = V().set(side * BENCH.grip, 0, 0).applyMatrix4(bar.matrixWorld);
+      ik(b.upper, b.fore, b.hand, grip.clone().addScaledVector(down, GC.off), dirWorld(side * 0.7, -0.7, 0.1));
+      const f = b.fingers;
+      if (f[2][0]) {
+        aimBone(b.hand, f[2][0], grip.clone().addScaledVector(down, -0.05));   // fingers up, past the bar
+        if (GC.twist) { b.hand.rotateOnAxis(AXIS.x, GC.twist * side); b.hand.updateMatrixWorld(true); }
+        const amt = [[0.35, 0.5, 0.4], [1.0, 1.3, 0.9], [1.0, 1.3, 0.9], [1.0, 1.3, 0.9], [1.0, 1.3, 0.9]];
+        f.forEach((ch, i) => ch.forEach((bone, j) => { if (bone) { bone.rotateOnAxis(AXIS[GC.axis], GC.sign * GC.curl * amt[i][j]); bone.updateMatrixWorld(true); } }));
+      }
+      // feet planted either side of the bench
+      ik(b.thigh, b.calf, b.foot, toWorld(V().set(side * BENCH.feet[0], BENCH.feet[1], BENCH.feet[2])), dirWorld(side * 0.2, 1, 0.4));
+    }
+  };
+  return a;
+}
+
 // Give a person their activity's props. Returns the activity, or null if they have none (or their file has no clip).
 export async function holdProps(actor, id) {
   const a = ACTIVITY[id];
   const L = actor.look;
+  if (a && a.kind === 'bench') return benchPress(actor, a);
   if (!a || !L || L.dur[a.clip] === undefined) return null;
   await loadModels([...new Set([...a.props, ...(a.set || [])].map((p) => p.model))]);
   const sk = bonesOf(L.model);
@@ -300,6 +441,7 @@ export async function holdProps(actor, id) {
 // fallback clip at the fallback pace. Returns the clip playing.
 export function work(actor, fallback = 'reach', pace = 0.4) {
   const a = ACTIVITY[actor.id];
+  if (a && a.kind === 'bench') { actor.busy = true; actor.current = null; actor.task = 'bench'; return 'bench'; }   // the idle under the lifting
   const mine = a && actor.look && actor.look.dur[a.clip] !== undefined;
   const clip = mine ? a.clip : fallback;
   actor.busy = true; actor.play(clip);
