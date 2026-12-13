@@ -4,6 +4,7 @@ import { makePost } from './engine/post.js';
 import { buildSkywalk, lampLights, SKY_TURN } from './rooms/skywalk.js';
 import { makePlay } from './play.js';
 import { makeSkywalkLevel } from './levels/skywalk1.js';
+import { makeTalkCam } from './cinema/talk-cam.js';
 import { addLobby, makeWayOn } from './levels/skywalk-lobby.js';
 import { sound } from './engine/sound.js';
 import { makeQuality } from './engine/quality.js';
@@ -88,6 +89,9 @@ loadStep(loadTotal - 2, 'Setting the chain');
 const level = await makeSkywalkLevel({ room, play, scene, camera, renderer, post });
 const way = makeWayOn({ room, play, camera, level });
 juice.attach({ play });   // the player's own steps and speed reach the camera too
+// after the premonition the two leads talk it over, the camera round in front of whoever is speaking
+// (src/cinema/talk-cam.js); only while they stand at the crack or walk the span, never in a film or a pause
+makeTalkCam({ camera, post, allow: () => play.active && !level.st.paused && !level.st.menu && (level.st.phase === 'before' || level.st.phase === 'live') });
 const feel = skywalkJuice(level);
 loadStep(loadTotal - 1, 'Almost there');
 

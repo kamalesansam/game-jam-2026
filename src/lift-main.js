@@ -12,6 +12,7 @@ import { levelBoot } from './ui/level-boot.js';
 import { makeKitchenMission } from './missions/kitchen1.js';
 import { makeCinema } from './cinema/cinema.js';
 import { hintFilm } from './cinema/hint-film.js';
+import { makeTalkCam } from './cinema/talk-cam.js';
 import { readyFace } from './engine/react.js';
 import { sound } from './engine/sound.js';
 import { captions } from './story/captions.js';
@@ -28,6 +29,7 @@ import { makeBursts } from './levels/bursts.js';
 import { applyLook } from './levels/look.js';
 import { juice } from './engine/juice.js';
 import { liftJuice } from './tower/lift-juice.js';
+import './ui/clues.js';   // N: the notebook of what people said when asked
 import { ORDER, LEAD_TIME, load, store, reset, next, byFloor, floorPage } from './hunt/hunt.js';
 
 // The hunt's lift (src/hunt/hunt.js). The leads are in the car, its doors shut. A vision shows a little of what is
@@ -315,6 +317,10 @@ const seen = () => hunt.seen[target.floor] || 0;
 function tag(text) { captions.show(''); const el = document.querySelector('#premo-cap .tag'); if (el) { el.textContent = text; el.hidden = !text; } }
 // where a camera may be in the car or the lobby: inside its walls (the car's physics has no wall on its door side)
 const roomBox = (f) => { const [W, H, D] = f.room.data.size, m = 0.15; return [{ lo: [-W / 2 + m, 0.3, -D / 2 + m], hi: [W / 2 - m, H - 0.2, D / 2 - m] }]; };
+// the talk after a vision, seen from in front of whoever is speaking (src/cinema/talk-cam.js): in the car, standing
+// still; the face lamp the way in and out use lights them, and goes dark again after each frame
+makeTalkCam({ camera, post, boxes: () => roomBox(car), allow: () => mode === 'walk' && home === car && !paused && !cinema.active,
+  light: (c) => { const l = car.faceLamp; if (!l) return null; l.position.copy(c); l.position.y += 0.22; l.intensity = 0.6; return () => { l.intensity = 0; }; } });
 async function vision(fromHost = false) {
   if (guest() && !fromHost) { nextVision(); return; }   // the host's visions are the guest's
   tell('vision', { saved: hunt.saved });
@@ -323,16 +329,17 @@ async function vision(fromHost = false) {
   const was = mode, fov = camera.fov;
   mode = 'film'; chat.stop(); ui.tip(''); ui.dot(null); ui.film(true);
   home.play.active = false; home.play.input.enabled = false;
-  draw(set);
+  // the way in starts on the lead's face where they stand (src/cinema/hint-film.js wayIn); less motion: a plain cut
+  if (calm) { draw(set); ui.cut(0.085); }
   tag('Premonition');
-  ui.cut(0.085);
-  // the vision is cut the way the owner's reference is cut (src/cinema/hint-film.js): what was seen before comes back
-  // in bursts, the camera whips onto the new thing, the lens pushes in as time all but stops, and the way out is
-  // through the eyes of the lead who saw it (the host's lead, on both screens), back where the two of them stand
+  // the vision is cut the way the owner's reference is cut (src/cinema/hint-film.js): into the eyes of the lead who
+  // sees it (the host's lead, on both screens), what was seen before comes back in bursts, the camera whips onto the new
+  // thing, the lens pushes in as time all but stops, and the way out is through the same eyes, back where they stand
   const seer = guest() ? home.partner : home.play.player, other = guest() ? home.play.player : home.partner;
   const shots = hintFilm(shot, {
     n: i, calm, earlier: set.hints.slice(0, i),
     stage: (h) => { set.stage(h); set.light(h, true); },
+    into: { lead: seer, others: [other], lamp: home.faceLamp, boxes: roomBox(home), leave: () => draw(set) },
     out: { lead: seer, others: [other], lamp: home.faceLamp, boxes: roomBox(home), enter: () => { set.light(shot, false); set.unstage(); draw(home); } },
   });
   try { await post.film.play(cinema, shots, { pose: (t) => set.pose(t), reduced: () => calm }); } finally {
@@ -379,8 +386,7 @@ function pressButton(t, fromHost = false) {
   if (t.far) { tip('Too far to reach.', 2); return; }
   const floor = { B1: 3 }[t.button] ?? Number(t.button);
   if (FLOORS[floor] && FLOORS[floor].locked) { car.press(t.button); juice.level(2, { k: 0.7, glow: 'red', sound: false }); juice.shake(0.1); tip('24 does not light. The skywalk is behind you.', 4); return; }
-  const o = byFloor(floor);
-  if (o && hunt.saved.includes(floor)) { car.press(t.button); tip(`${o.name} is safe on ${label(floor)}. Not there.`, 4); return; }
+  // a saved floor stays open too (owner, 13 Dec: nothing locked, wander where you like)
   if (floor === car.at) { tip('The car is already here.', 3); return; }
   const did = car.press(t.button);
   told.button = true;
@@ -388,7 +394,7 @@ function pressButton(t, fromHost = false) {
   ride = { to: floor };
   tell('press', { floor });
   mode = 'ride'; ui.tip(''); ui.dot(null);
-  if (floor !== target.floor) readyOf(floor).catch((e) => console.warn('floor could not be built', e));   // its view through the doors
+  if (floor !== target.floor && !byFloor(floor)) readyOf(floor).catch((e) => console.warn('floor could not be built', e));   // its view through the doors
 }
 // out of the car onto a floor's own page, once (a guest's car and the host's word can both say so)
 let leaving = false;
@@ -410,8 +416,18 @@ async function arrived() {
     leave(target, 700);
     return;
   }
-  // the wrong floor: the doors open on it, quiet, its person at what they are doing; then the doors shut and the next
-  // vision shows a little more
+  // Every floor is open (owner, 13 Dec: walk round the tower, talk to each of them, ask what they have seen, get clues).
+  // Another floor with someone on it (saved or not): the leads step out on it, onto its own page, with its own
+  // clock. The vision here was only a clue to who is first.
+  const other = byFloor(to);
+  if (other) {
+    mode = 'go'; clock.on = false;
+    tell('go', { floor: to });
+    if (guest()) { setTimeout(() => leave(other), 2500); return; }
+    leave(other, 700);
+    return;
+  }
+  // a floor with nobody on it: the doors open on it, quiet; then the doors shut and the next vision shows a little more
   hunt.tries[target.floor] = (hunt.tries[target.floor] || 0) + 1; store(hunt);
   // (a room that is still on its way holds the doors shut, off the clock: on a real connection the car got there first,
   // the doors opened on a black doorway and the lead said the person there was fine)
@@ -635,7 +651,7 @@ renderer.setAnimationLoop(() => {
     if (mode === 'walk') {
       const aim = car.aim();
       ui.dot(aim ? 'on' : '');
-      if (!told.button && tipHold <= 0) ui.tip('Look at a floor button and press E.', 0.3);
+      if (!told.button && tipHold <= 0) ui.tip('Every floor is open. Look at a button and press E. N for the notebook.', 0.3);
       if (!car.busy && !chat.busy) { visionIn -= dt; if (visionIn <= 0) vision(); }
     }
     }

@@ -7,6 +7,7 @@ import { addRoomFx, roomLook } from './rooms/fx.js';
 import { buildSkywalk, SKY_TURN } from './rooms/skywalk.js';
 import { makePlay } from './play.js';
 import { makeCinema } from './cinema/cinema.js';
+import { makeTalkCam } from './cinema/talk-cam.js';
 import { sound } from './engine/sound.js';
 import { preloadPeople } from './engine/people.js';
 import { makeFloorLevel } from './levels/floor-level.js';
@@ -110,6 +111,7 @@ loadStep(loadTotal - 1, 'Almost there');
 // a soft fill riding with the camera, the way a crew lights faces in a dark room; it reaches only a few metres
 const lit = cfg.light || {};
 const fill = new THREE.PointLight(0xdfe6ff, lit.fill ?? 1.4, lit.reach ?? 4.5, 2); scene.add(fill);
+const up = new THREE.Vector3(0, 0.25, 0);
 if (lit.ambient) scene.add(new THREE.HemisphereLight(0xc8d4ff, 0x2a2622, lit.ambient));
 const look = cfg.look || {};
 if (!landing) applyLook({ renderer, scene, post, room }, look);   // the landing keeps the skywalk's own look
@@ -147,6 +149,11 @@ function keepCameraIn() {
   }
   if (cfg.cameraBoxes) camera.lookAt(ahead.copy(p).addScaledVector(f.fwd, 6));
 }
+
+// the talk after a hint, seen from in front of whoever is speaking (src/cinema/talk-cam.js); the fill and the face key
+// that ride with the camera go round with it
+makeTalkCam({ camera, post, boxes, allow: () => play.active && !cinema.active && !level.filming && !level.st.paused && !level.st.menu,
+  light: (c, at, side) => { fill.position.copy(c).add(up); crew.key.position.copy(c).addScaledVector(side, 1.0); crew.key.position.y += 0.9; crew.key.target.position.copy(at); crew.key.target.position.y -= 0.3; return null; } });
 
 // the waiting view, behind the begin card
 const wait = room.cameras.hero || Object.values(room.cameras)[0];
@@ -196,7 +203,6 @@ try { applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.se
 
 const clock = new THREE.Clock();
 let frames = 0, acc = 0, slow = 0, quick = 0;
-const up = new THREE.Vector3(0, 0.25, 0);
 renderer.info.autoReset = false;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;

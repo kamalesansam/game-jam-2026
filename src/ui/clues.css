@@ -1,0 +1,15 @@
+/* the leads' notebook (src/ui/clues.js): what the people of the tower said when asked. N shows it. */
+#clue-book { position: fixed; right: max(18px, calc(var(--pu, 1px) * 24)); top: 50%; transform: translateY(-50%); z-index: 40;
+  width: min(420px, 86vw); max-height: 70vh; overflow: auto; padding: 14px 18px 16px; box-sizing: border-box;
+  background: var(--play-strip, rgba(8, 9, 12, 0.82)); color: var(--page, #f1ede6); font-family: var(--play-font, system-ui, sans-serif);
+  font-size: var(--play-t-row, 16px); line-height: 1.4; border-left: 3px solid var(--accent, #c8102e); }
+#clue-book[hidden] { display: none; }
+#clue-book h3 { margin: 0 0 8px; font-size: var(--play-t-xs, 12px); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--play-dim, #a8a29a); }
+#clue-book ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+#clue-book li b { display: block; font-size: var(--play-t-xs, 12px); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--play-dim, #a8a29a); }
+#clue-book .none { margin: 0; color: var(--play-dim, #a8a29a); }
+#clue-book .k { margin: 10px 0 0; font-size: var(--play-t-xs, 12px); color: var(--play-dim, #a8a29a); }
+#clue-note { position: fixed; right: max(18px, calc(var(--pu, 1px) * 24)); top: max(18px, calc(var(--pu, 1px) * 24)); z-index: 40; padding: 8px 14px;
+  background: var(--play-strip, rgba(8, 9, 12, 0.82)); color: var(--page, #f1ede6); font-family: var(--play-font, system-ui, sans-serif);
+  font-size: var(--play-t-xs, 13px); letter-spacing: 0.04em; border-left: 3px solid var(--accent, #c8102e); opacity: 0; transition: opacity 0.4s; pointer-events: none; }
+#clue-note.on { opacity: 1; }

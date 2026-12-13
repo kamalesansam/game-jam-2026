@@ -73,6 +73,12 @@ const level = {
     // a line can be a list of variants: the level says them in turn, and each has its own voice file
     good: [['Frank, your phone is ringing upstairs at the lift. Sounded urgent.', 'Frank, there is a phone ringing by the lift. I think it is yours.', 'Frank! Your phone, up by the lift. It will not stop ringing.'],
       ['At this hour? Right, coming.', 'Mine? Who calls at this hour. Fine, I am coming.', 'Oh, for... all right, all right. Show me.']],
+    // asking what they have seen (owner, 13 Dec): each question once, the answer goes in the leads' notebook (src/ui/clues.js)
+    ask: [
+      ['Seen anything strange down here tonight, Frank?', 'The gym lad from 21 leaves his steel flask by the stair door at the top of the ramp. And someone left a trolley at the bottom again.'],
+      ['Has anything down here been playing up?', 'That van on the slope sits on one click of handbrake and a wheel chock. There is a red valve wheel low on the first column that leaks if you so much as touch it. And the barrier arm sticks, with its lock hanging open.'],
+      ['What is that over your booth?', 'The PARK sign. Hangs on two hooks off the main. The hooks have been opening a little more every winter.'],
+    ],
     bad: [
       [['Frank, the sign is going to fall on you!', 'Frank, move! That sign is coming down!', 'Frank, please, step away from that sign!'], ['That sign has hung there for twenty years.', 'It has outlasted three managers. It will outlast you.', 'It is hooked to the main. It is going nowhere.']],
       [['Nice booth.', 'Cosy booth you have got.'], ['It is a box with a heater. Thanks.', 'It keeps the rain off.']],
