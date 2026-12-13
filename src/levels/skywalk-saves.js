@@ -5,16 +5,17 @@ import { remember } from '../story/memory.js';
 
 // Getting people off the glass (teammate t4nu's way, src/levels/weigh.js on tx4nu-voice): walk up to someone and press
 // E, and they come with you, a step behind. Press E again and everyone with you waits where they are. Take them off the
-// span, west into the lift lobby or east through the door, and they are safe. The people are the ones the later levels
+// span, onto the landing at either end (or on through the tower door), and they are safe. The people are the ones the later levels
 // are about (Grace, Joel, Frank, Claire) and the boy who kicked the pebble.
 //
 // people: [{ a: Actor, name, home(t, out) => where they stand on their own at chain time t }]
 // Each has mode 'own' (stands where home() says), 'follow' (behind its leader) or 'wait' (where it was left).
 // say(lines): spoken, with the person's answer (src/story/escort-lines.js); lines are [[actor, text, opts?], ...]
-export function makeEscort({ people, player, partner, x0, doorX, prompts, tip, say = null }) {
+// x0, x1: the span's ends. off: how far past an end a body's centre must be to be off the glass (the landings are not glass).
+export function makeEscort({ people, player, partner, x0, x1 = -x0, off = 0.45, doorX, prompts, tip, say = null }) {
   const tmp = new THREE.Vector3(), p = new THREE.Vector3();
   for (const q of people) { q.mode = 'own'; q.leader = null; q.at = null; }
-  const safe = (q) => q.a.pos.x < x0 - 0.45 || q.a.pos.x > doorX + 0.15;
+  const safe = (q) => q.a.pos.x < x0 - off || q.a.pos.x > x1 + off;
   const followers = (lead) => people.filter((q) => q.mode === 'follow' && q.leader === lead);
   const lines = makeEscortLines();
   const speak = (who, q, [mine, theirs]) => {
@@ -55,8 +56,14 @@ export function makeEscort({ people, player, partner, x0, doorX, prompts, tip, s
   // So there they stand along its two walls, each in a place of their own, and the middle stays clear to walk.
   const WALL = [[-0.75, -1.02], [-0.75, 1.02], [-1.35, 1.02], [-1.35, -1.02], [-1.95, 1.02]];
   const west = (x) => x < x0 - 0.45;
+  // The east landing, before the tower door, is the same size and off the glass too (owner, 13 Dec). Its places keep
+  // clear of the door release's corner (north side, by the door), of the lane into the doorway, and of the spot where
+  // the partner waits (skywalk1.js PARTNER_OFF).
+  const EAST = [[0.65, 1.02], [0.65, -1.02], [1.25, 1.02], [1.25, -1.02], [1.85, 1.02]];
+  const east = (x) => x > x1 + 0.45 && x < doorX + 0.15;
   const trail = new Map();   // per leader: +1 when they last headed east (their line lies to the west), -1 for west
   const wallSpot = (q, out) => { const w = WALL[people.indexOf(q) % WALL.length]; return out.set(x0 + w[0], 0, w[1]); };
+  const eastSpot = (q, out) => { const w = EAST[people.indexOf(q) % EAST.length]; return out.set(x1 + w[0], 0, w[1]); };
   // Nobody walks through a lead. These people are set down where their step ends (Actor.glide), and a body set down
   // inside a lead shoves the lead out of the way: a line that turned round with its leader walked through her and
   // carried her backwards down the span, into the landing. So they go round her (see step), and no step of theirs
@@ -113,6 +120,7 @@ export function makeEscort({ people, player, partner, x0, doorX, prompts, tip, s
           // once their leader is off the glass they walk on past them, so nobody at the back of the line is left on it
           const out = lead.pos.x < x0 - 0.45 ? -1 : lead.pos.x > doorX + 0.15 ? 1 : 0;
           if (out < 0) wallSpot(q, tmp);   // west: to their place along the landing's walls
+          else if (!out && east(lead.pos.x)) eastSpot(q, tmp);   // the east landing: the same, along its walls
           else if (out) tmp.set(lead.pos.x + out * (0.6 + 0.6 * i), 0, lead.pos.z + 0.45 * ((i % 2) * 2 - 1));
           else {
             tmp.set(near - side * 0.75 * (n >> 1), 0, mid + (line.length === 1 ? 0 : (n & 1) ? 0.42 : -0.42));
@@ -157,6 +165,7 @@ export function makeEscort({ people, player, partner, x0, doorX, prompts, tip, s
         if (q.mode === 'wait') {
           // told to wait on the landing: they step back to the wall and watch the span from there
           if (west(q.at[0])) { wallSpot(q, tmp); if (walkTo(q, tmp.x, tmp.z, 1.6, dt)) q.a.face(x0 + 3, 0, dt); q.at[0] = q.a.pos.x; q.at[1] = q.a.pos.z; }
+          else if (east(q.at[0])) { eastSpot(q, tmp); if (walkTo(q, tmp.x, tmp.z, 1.6, dt)) q.a.face(x1 - 3, 0, dt); q.at[0] = q.a.pos.x; q.at[1] = q.a.pos.z; }
           else q.a.glide(q.at[0], q.at[1], dt);
           continue;
         }
