@@ -144,8 +144,8 @@ window.addEventListener('keydown', (e) => {
     else if (mission.st.paused && (e.key === 'r' || e.key === 'R')) { mission.restart(); play.input.lock(); }
     // to the menu: a fresh page, so the kitchen is freed (src/main.js)
     else if ((mission.st.paused || mission.st.menu || mission.st.phase === 'done' || mission.st.phase === 'lost') && (e.key === 'm' || e.key === 'M')) location.assign('/');
-    // Grace is saved: Enter goes on to level 3, the gym (src/floor-main.js), with the room code if two are playing
-    else if (mission.st.phase === 'done' && e.key === 'Enter' && !mission.st.paused) { const here = new URLSearchParams(location.search), to = new URLSearchParams({ level: '3' }); for (const k of ['room', 'as', 'lead', 'local']) if (here.has(k)) to.set(k, here.get(k)); location.assign('/?' + to); }
+    // Grace is saved: Enter goes on to level 3, the gym
+    else if (mission.st.phase === 'done' && e.key === 'Enter' && !mission.st.paused) toGym(true);
     return;
   }
   const i = '123'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);
@@ -165,6 +165,18 @@ function applySettings(v) {
   quality.use(v.quality);
   if (FONTS[v.font]) document.documentElement.style.setProperty('--font-ui', `${FONTS[v.font]}, "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif`);
 }
+// On to level 3, the gym (src/floor-main.js), with the room code if two are playing. Either lead's Enter takes both:
+// the one who pressed it tells the other laptop, which follows (as levels 3 to 6 do), so nobody is left behind.
+let going = false;
+function toGym(tell) {
+  if (going) return; going = true;
+  const here = new URLSearchParams(location.search), to = new URLSearchParams({ level: '3' });
+  for (const k of ['room', 'as', 'lead', 'local']) if (here.has(k)) to.set(k, here.get(k));
+  const c = mission.coop, two = tell && c && !c.solo && c.room.here;
+  if (two) c.room.send('next');
+  setTimeout(() => location.assign('/?' + to), two ? 250 : 0);
+}
+mission.coop?.room.on('next', () => { if (!mission.coop.solo && (mission.st.phase === 'done' || mission.st.phase === 'saved')) toGym(false); });
 window.addEventListener('bat:settings', (e) => applySettings(e.detail));
 const clock = new THREE.Clock();
 let frames = 0, acc = 0, warm = 0, slow = 0, lowQuality = false;
