@@ -15,10 +15,6 @@ import { readFor } from '../story/captions.js';
 //   3. the hold: the lens pushes in while the clock runs at its real speed, then all but stops (rules 5 and 6)
 //   4. the way out: the vision's last frame is pulled straight back into the lead's eyes with the radial blur and
 //      glitch, while the camera flies out of those eyes in the real world (rule 9). Nothing turns.
-// and before all of it, the way in (owner, 13 Dec: "the exact same motion radial blur on the lead whenever they get a
-// vision"; "the zoom out happens after seeing the vision, not before"): their face in the real world, the camera
-// rushing at their eyes and on into one, that frame swelling past the lens with the same blur and glitch while the
-// vision opens out of the eye.
 //
 // A hint never shows what the thing leads to: every stretch of clock played here is inside the one the level wrote for
 // that hint, or before it. The camera never leaves the spot the level chose for a look (it only turns and zooms), so
@@ -28,8 +24,6 @@ const UP = new THREE.Vector3(0, 1, 0);
 const WHIP = 0.3;     // seconds: the whip onto the new thing
 const BURST = 0.28;   // seconds: one look back at an earlier thing
 const OUT = 1.1;      // seconds: the way out through the lead's eyes
-const IN = 0.55;      // seconds: the way in, the lead's face rushing at the lens as the vision takes them
-const INTO = 0.7;     // seconds: on into their eye, that last real frame swelling past while the vision opens out of it
 const PUSH = 1.3;     // the hold ends on a lens this much longer than it began
 const FAR = 1.5;      // metres from the lead's eyes where the way out ends, when there is room
 const FACE = 0.45;    // metres of them, top to bottom, in the last frame of the way out: a close up, whatever the room
@@ -53,11 +47,9 @@ const whip = (h, way) => ({ lens: h.lens, fstop: h.fstop, cam: { pos: h.cam.pos,
 // out      { lead, others, enter, lamp }: the way out. lead is whose vision it was, others whoever stands near them,
 //          enter() puts the picture back in the real world (called as the way out starts), lamp as in wayOut below.
 //          Leave it out for no way out.
-// into     { lead, others, enter, leave, lamp, boxes }: the way in (wayIn below). enter() puts the real world in the
-//          picture for it, leave() the vision's world, as the vision's first look starts. Leave it out for a plain cut.
-// calm     less motion was asked for: the level's own look, and a plain way out (no way in)
+// calm     less motion was asked for: the level's own look, and a plain way out
 // The list it returns has after(): call it when the film is over (played or skipped), to let the lead's face settle.
-export function hintFilm(hint, { n = 0, earlier = [], stage = () => {}, out = null, into = null, calm = false } = {}) {
+export function hintFilm(hint, { n = 0, earlier = [], stage = () => {}, out = null, calm = false } = {}) {
   const [c0, c1] = hint.chain || [0, 0];
   const shots = [];
   let way = null;
@@ -73,51 +65,9 @@ export function hintFilm(hint, { n = 0, earlier = [], stage = () => {}, out = nu
     const real = THREE.MathUtils.clamp((0.85 * (c1 - c0)) / dur, 0.1, 0.45);
     shots.push({ ...hint, caption: undefined, sounds: undefined, dur, zoom: Math.round(hint.lens * PUSH), speed: [[0, 0], [real, 0.85], [real + 0.1, 0.93], [1, 1]] });
   }
-  let wayin = null;
-  if (into && into.lead && !calm && shots.length) { wayin = wayIn(into); shots[0] = wayin.into(shots[0]); shots.unshift(wayin.shot); }
   if (out && out.lead) { way = wayOut({ ...out, calm }); shots.push(way); }
-  shots.after = () => { if (wayin) wayin.after(); if (way) way.after(); };
+  shots.after = () => { if (way) way.after(); };
   return shots;
-}
-
-// The way into a vision, as one shot for src/cinema/cinema.js plus what the vision's first shot needs: the way out
-// played the other way round. A close up of the lead's face in the real world (where the way out ends: in front of
-// them, a little to the other side), the camera rushing at their eyes as the vision takes them, with a start on their
-// face. into(first) gives the vision's first shot warpIn: that last real frame is held and pulled straight into their
-// eye with the same radial blur and glitch (src/engine/post.js) while the vision plays around it; as it starts, the
-// lead is put back as they stood and leave() puts the vision's world in the picture. Same arguments as wayOut, plus
-// leave. after(): put them back if the film was skipped before the vision began.
-export function wayIn({ lead, others = [], enter = null, leave = null, dur = IN, lamp = null, lampK = 0.8, boxes = null }) {
-  const from = { pos: [0, 0, 0], look: [0, 0, 0] }, to = { pos: [0, 0, 0], look: [0, 0, 0] };
-  let shot = null, turned = null, shown = null;
-  const eye = () => eyePoint(lead.root, lead.id);
-  const back = () => {
-    if (turned !== null) { lead.facing = turned; lead.root.rotation.y = turned; turned = null; }
-    if (shown !== null) { lead.root.visible = shown; shown = null; }
-    if (lamp) lamp.intensity = 0;
-  };
-  const start = () => {
-    if (enter) enter();
-    shown = lead.root.visible; lead.root.visible = true;
-    lead.root.updateMatrixWorld(true);
-    const clear = clearWay(lead, eye(), others, boxes);
-    if (clear.turn) { turned = lead.facing; lead.facing += clear.turn; lead.root.rotation.y = lead.facing; lead.root.updateMatrixWorld(true); }
-    const e = eye(), a = lead.facing, f = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), side = new THREE.Vector3(-f.z, 0, f.x);
-    const far = Math.min(clear.far, 1.0);
-    const begin = fit(e, e.clone().addScaledVector(f, far).addScaledVector(side, -0.14 * far).add(new THREE.Vector3(0, 0.02, 0)), boxes);
-    from.pos = begin.toArray(); from.look = e.clone().add(new THREE.Vector3(0, -0.03, 0)).toArray();
-    // into the eyes: 12 cm from them at the cut, their eyes filling the frame
-    to.pos = e.clone().addScaledVector(f, 0.12).toArray(); to.look = e.toArray();
-    shot.lens = THREE.MathUtils.clamp(Math.round((7.5 * begin.distanceTo(e)) / (FACE / 2)), 24, 50);
-    if (lamp) { lamp.position.fromArray(from.pos).addScaledVector(f, 0.25).add(new THREE.Vector3(0, 0.22, 0)); lamp.intensity = lampK; }
-    react(lead, 'gasp', { voice: false });   // the vision takes them with a start (src/engine/react.js)
-  };
-  shot = { dur, lens: 35, fstop: 2.8, start, cam: from, to, move: 'in' };
-  const into = (first) => {
-    const s0 = first.start;
-    return { ...first, flash: undefined, warpIn: { eye, dur: INTO }, start: () => { back(); if (leave) leave(); if (s0) s0(); } };
-  };
-  return { shot, into, after: back };
 }
 
 // The way out of a vision, as one shot for src/cinema/cinema.js: an extreme close up on the lead's eyes that flies back
