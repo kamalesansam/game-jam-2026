@@ -4,8 +4,8 @@
   The engine (intro.js, from the cinematic-intro skill in kamalesansam/gta-6-intro) is fetched
   only when the gate in index.html has decided the intro is due, so a visitor who has seen
   it, or who asks for less motion, never downloads it or its pictures. On the home page it
-  plays when the loading screen has finished, over the menu that is ready underneath: played
-  while the game was still arriving, the game's own work froze it for seconds at a time.
+  is the loading screen: it plays at once, while the lobby loads behind it. The lobby draws
+  nothing while it plays (its first frame is the heavy one), so the flight stays smooth.
 
   One steady flight through five dense collages of cut-out pictures, each seen first through
   a way through in the middle of the one before, as in the intro it is modelled on:
@@ -60,15 +60,15 @@ const play = () =>
     });
 
 if (root.dataset.intro === 'play') {
-  play(); // a page that plays it at once (tools/intro/preview.html)
-} else if ('introDue' in root.dataset) {
-  // The home page: the loading screen says when (src/ui/loader.js, as it leaves). Until then the pictures are
-  // fetched quietly behind the game's own files, so the flight never waits for one.
-  window.addEventListener('bat:intro', play, { once: true });
+  // The home page (the gate in index.html) and tools/intro/preview.html: it plays at once. It is the loading screen:
+  // the lobby loads behind it, and holds its own files back until these pictures are in (window.__introPictures), so
+  // the flight never waits for one on a slow line.
   const names = new Set(plan.worlds.flatMap((world) => [world.image, ...world.layers.map((layer) => layer.image)]));
-  for (const src of names) {
+  Promise.all([...names].map((src) => new Promise((done) => {
     const img = new Image();
-    img.fetchPriority = 'low';
+    img.fetchPriority = 'high';
+    img.onload = img.onerror = done;
     img.src = src;
-  }
+  }))).then(() => window.__introPicturesIn?.());
+  play();
 }

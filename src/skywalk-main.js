@@ -172,3 +172,8 @@ loadStep(loadTotal, 'Ready');
 if (q.has('view')) show(q.get('view') || 'hero'); else show('hero');
 // the waiting view says how to start; the menu's Begin skips it (?play)
 if (q.has('play')) begin(); else document.getElementById('press').hidden = false;
+
+// What comes next, the lift (lift.html, the lobby on floor 24 and the first vision), comes down while the skywalk plays,
+// with the ring in the corner (src/ui/next-ring.js). Nothing of it is built here: this page and all it holds are freed
+// when the lift's page opens, and that page finds its files in the cache.
+if (q.has('play')) setTimeout(() => { import('./ui/next-ring.js').then(({ loadNext }) => loadNext('lift', { label: 'The lift' })); }, 3000);
