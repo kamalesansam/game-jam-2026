@@ -250,7 +250,7 @@ export class Actor {
       this.down.step(dt);
       this.down.pose();
       if (this.look && this.look.sway) this.look.sway.update(dt);
-      if (this.held) this.held();   // what they were holding (src/engine/activity.js) goes with the activity
+      if (this.handProps) this.handProps();   // what they were holding (src/engine/activity.js) goes with the activity
       return;
     }
     this.physics.feet(this.ch, this.pos);
@@ -347,6 +347,6 @@ export class Actor {
     L.sway ||= new HairSway(L.model);
     L.sway.update(dt);
     // the things in their hands for their activity (src/engine/activity.js): shown only while it plays
-    if (this.held) this.held();
+    if (this.handProps) this.handProps();
   }
 }

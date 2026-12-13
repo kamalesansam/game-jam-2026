@@ -247,7 +247,7 @@ export async function holdProps(actor, id) {
   // a hand's direction (in its own frame) in the person's frame
   const dir = (h, d) => d.clone().transformDirection(h.bone.matrixWorld).transformDirection(inv);
   let placed = false;
-  actor.held = () => {
+  actor.handProps = () => {
     const on = actor.current && actor.current.name === a.clip && L.w.over > 0.5 && !actor.down;
     if (on && !setDown) putDown();
     for (const { p, item } of items) {
