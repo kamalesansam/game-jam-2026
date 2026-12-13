@@ -842,16 +842,15 @@ function start(id) {
   const here = pageUrl && pageUrl.pathname === location.pathname && pageUrl.searchParams.get('level') === new URLSearchParams(location.search).get('level');
   if (level?.page && !here) { hide(); location.assign(level.page); return; }
   hide();
-  // walk() captures the mouse, so it has to run inside a click or key press
-  const card = el('div', { id: 'begin' }, el('button', { type: 'button', text: 'Click to begin' }));
-  const btn = card.querySelector('button');
-  btn.addEventListener('click', () => {
+  // no "click to begin" card (owner, 13 Dec): the level starts the moment its page has built it. The browser only lets
+  // a click capture the mouse, so the lock asked for here may be refused: the first click in the level takes it, and
+  // until then the keys walk and a drag looks around (src/engine/input.js).
+  const go = () => {
     const game = window.__game;
-    if (!game) { btn.textContent = 'Still loading. Click again in a moment.'; return; }   // a level page can be faster than its level
-    card.remove(); game.walk();
-  });
-  document.body.append(card);
-  card.querySelector('button').focus();
+    if (!game?.walk || (game.menu && here)) { setTimeout(go, 100); return; }   // a level page can be faster than its level
+    game.walk();
+  };
+  go();
 }
 
 function show() {

@@ -397,13 +397,49 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     const look = cfg.start.look || W.at;
     play.follow.yaw = Math.atan2(look[0] - mine[0], look[1] - mine[1]); play.follow.pitch = -0.08;
     player.facing = play.follow.yaw; partner.facing = play.follow.yaw;
+    out = null; player.locked = false;
+    if (lift && !walkedOut) { walkedOut = true; stepOutOfLift(mine, theirs, look); }
     for (const a of [player, partner, who]) if (a) a.root.visible = true;
     hud.result(null); hud.card(null); hud.tip(''); chat.close(); talk.stop(); beat.stop();
-    st.phase = 'card'; st.cardT = 3.6;
+    st.phase = 'card'; st.cardT = out ? Math.max(3.6, out.T + 0.3) : 3.6;
     hud.card(cfg.card[0], cfg.card[1]);
     hud.clock(clock());
     music.floor(cfg.floor); sound.bed('rain', true); sound.bed('hum', true);
     backToPlay();
+  }
+  // The leads arrive on a floor by stepping out of its lift and looking round the room, under the level's title card,
+  // before the minute is theirs (owner, 13 Dec: no "click to begin"; "first the player walks out from the lift and
+  // looks around"). Only the first round on a page: a retry starts where the round did.
+  let out = null, walkedOut = false;
+  const smooth = (k) => k * k * (3 - 2 * k);
+  const turnBy = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+  function stepOutOfLift(mine, theirs, look) {
+    const z = lift.face - 0.42, side = Math.sign(mine[0] - theirs[0]) || 1;   // side by side in the doorway, as they stand in the room
+    const at = [lift.x + 0.3 * side, z], at2 = [lift.x - 0.3 * side, z];
+    const solo = !coop;
+    const doorYaw = Math.PI;   // every floor's doors look north (-z) from the south wall (src/tower/floors.js)
+    const endYaw = Math.atan2(look[0] - mine[0], look[1] - mine[1]);
+    const walk = Math.max(Math.hypot(mine[0] - at[0], mine[1] - at[1]), solo ? Math.hypot(theirs[0] - at2[0], theirs[1] - at2[1]) : 0) / 1.15;
+    const T = reduced() ? Math.max(1.4, walk) : Math.max(3.4, walk + 1.4);
+    player.teleport(at[0], at[1], doorYaw); if (solo) partner.teleport(at2[0], at2[1], doorYaw);
+    play.follow.yaw = doorYaw; play.follow.pitch = -0.05;
+    player.locked = true; play.input.release();
+    out = { t: 0, T, walk, solo, lookAt: look, path: [[player, at, mine], solo ? [partner, at2, theirs] : null].filter(Boolean),
+      // the camera: out of the doors, a look one way, then the other, then on to the room
+      keys: reduced() ? [[0, doorYaw], [1, endYaw]] : [[0, doorYaw], [0.3, doorYaw + 0.6], [0.62, doorYaw - 0.6], [1, endYaw]] };
+  }
+  function stepOut(dt) {
+    if (!out) return;
+    out.t += dt;
+    const k = Math.min(1, out.t / out.T), kw = Math.min(1, out.t / out.walk);
+    for (const [a, from, to] of out.path) {
+      if (kw < 1) { const e = smooth(kw); a.glide(from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e, dt); }
+      else { a.walk(0, 0, dt); a.face(out.lookAt[0], out.lookAt[1], dt); }
+    }
+    let i = 0; while (i < out.keys.length - 2 && k > out.keys[i + 1][0]) i++;
+    const [k0, y0] = out.keys[i], [k1, y1] = out.keys[i + 1];
+    play.follow.yaw = turnBy(y0, y1, smooth(Math.min(1, Math.max(0, (k - k0) / (k1 - k0)))));
+    if (k >= 1) { out = null; player.locked = false; play.input.release(); }
   }
   function miss() {
     st.phase = 'miss'; st.missT = 3.4;
@@ -443,7 +479,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (coop) { if (coop.room.here) driveRemote(dt); else partner.walk(0, 0, dt); } else partner.walk(0, 0, dt);
     if (!beat.active) stepWho(dt);   // while the save moment plays they stand and look at what missed them
     holdCarried();
-    if (st.phase === 'card') { st.cardT -= dt; if (st.cardT <= 0) { hud.card(null); st.phase = 'read'; hud.tip(cfg.text.goal, 9); hud.keys(keysOf(cfg.text.keys), 14); } }
+    if (st.phase === 'card') { stepOut(dt); st.cardT -= dt; if (st.cardT <= 0) { hud.card(null); st.phase = 'read'; hud.tip(cfg.text.goal, 9); hud.keys(keysOf(cfg.text.keys), 14); } }
     if (st.phase === 'miss') { st.missT -= dt; if (st.missT <= 0 && leads()) newRound(); return; }
     if (beat.active) { beat.step(dt); return; }   // the save moment has the screen (Space or Enter skips to the reward)
     if (st.phase === 'done' && st.doneT > 0) { st.doneT -= dt; if (st.doneT <= 0) { hud.result(null); hud.tip(`${cfg.hunt ? (lift ? 'Call the lift, or press Enter. Someone else in the tower is next.' : 'Enter for the lift. Someone else in the tower is next.') : cfg.last ? (lift ? 'Call the lift, or press Enter, to see how the night ends.' : 'Enter to see how the night ends.') : cfg.next ? (lift ? 'Call the lift for the next floor, or press Enter.' : 'Enter for the next floor.') : cfg.text.end || ''} M for the menu.`, 3600); } }
