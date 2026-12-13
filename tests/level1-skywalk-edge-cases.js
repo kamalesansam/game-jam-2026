@@ -17,7 +17,10 @@ const tipNow=()=>{L.frame(0,0); return document.getElementById('m-tip').textCont
 
 // the opening
 L.start(); run(1.0); const p0=st.phase; L.skip(); ok(1,'Space skips the opening',p0==='premo'&&st.phase==='title',p0+' > '+st.phase);
-run(0.2); key('Space'); ok(2,'Space on the title card starts the 45 s before the stone drops',st.phase==='before'&&st.t<0&&st.before>44,`t=${st.t.toFixed(2)}`);
+run(0.6); key('Space'); ok(2,'Space on the title card starts the 45 s before the stone drops',st.phase==='before'&&st.t<0&&st.before>44,`t=${st.t.toFixed(2)}`);
+// (the page skips the film on the key event itself, so the same press is still a hit on the next step: it used to take the goal card too)
+{ L.start(); run(1.0); inp.pressed.add('Space'); L.skip(); tick(); run(0.2); const kept=st.phase==='title'; run(0.3); key('Space');
+  ok(48,'the Space that skips the film leaves the goal card up; a second Space takes it',kept&&st.phase==='before',`card kept=${kept}, then ${st.phase}`); }
 { L.start(); let shows=0, names=[]; const s0=L.card.show; L.card.show=(o)=>{shows++; names.push(o.name||'-'); return s0.call(L.card,o);}; const sec=until(()=>st.phase==='title',90); L.card.show=s0;
   ok(3,'the opening cuts away for the four strangers, then the partner, then you',shows===6&&names.slice(0,4).every(n=>n==='-')&&names[5]===(P.id==='tanu'?'Tanu':'Sam'),`${shows} cards: ${names.join(', ')}, ${sec.toFixed(1)} s`);
   ok(4,'the opening lasts under 40 s',sec<40,`${sec.toFixed(1)} s`); }

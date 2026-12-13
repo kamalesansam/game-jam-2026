@@ -883,7 +883,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (st.phase === 'premo') return stepPremo(dt, input);
     if (st.phase === 'title') {
       st.t += dt; pose(-0.6);
-      if (st.t > (reduced.matches ? 1.5 : 3.0) || input.hit('Space') || input.hit('Enter')) { hud.card(null); enter(together() ? 'wait' : 'before'); }
+      // (not in the card's first moment: the key that skipped the film is still a hit on the step after it, and took the
+      // goal card with it, so a player who skipped the film never read what the level asks)
+      if (st.t > (reduced.matches ? 1.5 : 3.0) || (age > 0.4 && (input.hit('Space') || input.hit('Enter')))) { hud.card(null); enter(together() ? 'wait' : 'before'); }
       return;
     }
     if (st.phase === 'wait') {
