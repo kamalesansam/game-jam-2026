@@ -413,6 +413,9 @@ const AFTER = (shot) => [
 let talkStep = 'off';   // off, before, vision, after, call, gone
 let lobbyIt = null;
 const lobbyPrompts = lobby ? makePrompts(camera) : null;
+// (a prompt is put in the level's own HUD when the page has one, and the cafe's film set keeps that HUD hidden: here it
+// stands on the page itself, or "E Call it" is never seen at the lift)
+if (lobbyPrompts) { document.body.appendChild(lobbyPrompts.el); Object.assign(lobbyPrompts.el.style, { position: 'fixed', zIndex: '11' }); }
 const react = (actor, expression, secs) => window.dispatchEvent(new CustomEvent('bat:react', { detail: { actor, expression, secs } }));
 function talkLines(lines) {
   const A = lobby.play.player, B = lobby.partner;
@@ -477,6 +480,7 @@ function stepLobby(dt) {
   if (talkStep === 'before' && !chat.busy) lobbyVision();
   else if (talkStep === 'after' && !chat.busy) { talkStep = 'call'; tip('Call the lift.', 6); }
   lobbyIt = talkStep === 'call' ? lobbyPrompts.update(A.pos) : (lobbyPrompts.hide(), null);
+  if (talkStep === 'call' && !lobbyIt && tipHold <= 0) ui.tip('Call the lift.', 0.3);   // it stays until they do: away from the plate nothing else says what is next
 }
 
 // ------------------------------------------------------------ two laptops (src/net/room.js)
