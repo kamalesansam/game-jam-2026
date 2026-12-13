@@ -323,16 +323,17 @@ async function vision(fromHost = false) {
   const was = mode, fov = camera.fov;
   mode = 'film'; chat.stop(); ui.tip(''); ui.dot(null); ui.film(true);
   home.play.active = false; home.play.input.enabled = false;
-  draw(set);
+  // the way in starts on the lead's face where they stand (src/cinema/hint-film.js wayIn); less motion: a plain cut
+  if (calm) { draw(set); ui.cut(0.085); }
   tag('Premonition');
-  ui.cut(0.085);
-  // the vision is cut the way the owner's reference is cut (src/cinema/hint-film.js): what was seen before comes back
-  // in bursts, the camera whips onto the new thing, the lens pushes in as time all but stops, and the way out is
-  // through the eyes of the lead who saw it (the host's lead, on both screens), back where the two of them stand
+  // the vision is cut the way the owner's reference is cut (src/cinema/hint-film.js): into the eyes of the lead who
+  // sees it (the host's lead, on both screens), what was seen before comes back in bursts, the camera whips onto the new
+  // thing, the lens pushes in as time all but stops, and the way out is through the same eyes, back where they stand
   const seer = guest() ? home.partner : home.play.player, other = guest() ? home.play.player : home.partner;
   const shots = hintFilm(shot, {
     n: i, calm, earlier: set.hints.slice(0, i),
     stage: (h) => { set.stage(h); set.light(h, true); },
+    into: { lead: seer, others: [other], lamp: home.faceLamp, boxes: roomBox(home), leave: () => draw(set) },
     out: { lead: seer, others: [other], lamp: home.faceLamp, boxes: roomBox(home), enter: () => { set.light(shot, false); set.unstage(); draw(home); } },
   });
   try { await post.film.play(cinema, shots, { pose: (t) => set.pose(t), reduced: () => calm }); } finally {
