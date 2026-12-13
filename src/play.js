@@ -70,6 +70,25 @@ export async function makePlay({ canvas, camera, room, scene }) {
     }
   }
 
+  // the camera never sits inside a person: the lead's own head (where a wall pulled the boom right in) lifts it over
+  // them, looking down; anyone else it would be inside pushes it out sideways
+  const camAt = new THREE.Vector3();
+  function keepOutOfPeople() {
+    const c = camera.position;
+    let moved = false;
+    for (const a of actors) {
+      if (!a.root || a.root.visible === false) continue;
+      const p = a.pos, h = (a.height || 1.75) + 0.2, r = 0.4;
+      if (c.y < p.y - 0.1 || c.y > p.y + h) continue;
+      const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz);
+      if (d >= r) continue;
+      if (a === player) c.y = p.y + h + 0.05;
+      else if (d > 1e-4) { c.x = p.x + (dx / d) * r; c.z = p.z + (dz / d) * r; }
+      else c.y = p.y + h + 0.05;
+      moved = true;
+    }
+    if (moved) camera.lookAt(camAt.set(player.pos.x, player.pos.y + 1.1, player.pos.z));
+  }
   const fwd = new THREE.Vector3();
   let acc = 0;
   let script = null;   // { x, z, until }: a scripted push, for automated tests
@@ -101,7 +120,7 @@ export async function makePlay({ canvas, camera, room, scene }) {
       }
       if (this.cinema) {   // a fixed shot, for the card and the premonition
         camera.position.fromArray(this.cinema.pos); camera.lookAt(this.cinema.look[0], this.cinema.look[1], this.cinema.look[2]);
-      } else follow.update(dt, player.pos, player.ch);
+      } else { follow.update(dt, player.pos, player.ch); keepOutOfPeople(); }
       return n;
     },
     // test hooks
