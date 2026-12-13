@@ -54,6 +54,7 @@ const onLoad = (n, total) => { hudStats.textContent = `${n} of ${total} models`;
 const room = landing ? await buildSkywalk(renderer, onLoad) : await loadRoom(cfg.room, renderer, onLoad);
 if (cfg.models) await loadModels(cfg.models);   // real models a level adds to its room (the flask, the valve)
 let fx = { tick() {} };
+const air = [];   // walls that only stop people: a front shot's lens may stand past them (src/cinema/talk-cam.js)
 if (landing) {
   scene.background = room.sky; SKY_TURN.value = Number(room.look.skyTurn || 0); scene.backgroundRotation.y = SKY_TURN.value;
   scene.environment = room.env; scene.environmentIntensity = room.look.env ?? 0.7;
@@ -65,7 +66,9 @@ if (landing) {
   const warm = new THREE.PointLight(0xffc58a, 12, 8, 2); warm.position.set(-6.1, 2.75, 0); room.group.add(warm);
   for (const z of [-1.55, 1.55]) { const l = new THREE.PointLight(0xffd6a8, 4.5, 4.5, 2); l.position.set(-5.25, 2.1, z); room.group.add(l); }
   const city = new THREE.PointLight(0x9fc0ff, 7, 9, 2); city.position.set(-3.6, 2.2, 0.4); room.group.add(city);
-  room.data.colliders.push({ name: 'edge', half: [0.06, 1.4, 1.9], pos: [-4.93, 1.4, 0], rotY: 0 });   // a rail of air at the edge keeps everyone off the drop
+  const edge = { name: 'edge', half: [0.06, 1.4, 1.9], pos: [-4.93, 1.4, 0], rotY: 0 };
+  room.data.colliders.push(edge);   // a rail of air at the edge keeps everyone off the drop
+  air.push({ lo: edge.pos.map((v, i) => v - edge.half[i]), hi: edge.pos.map((v, i) => v + edge.half[i]) });
   room.cameras.hero = { pos: [-6.75, 1.6, 0.9], look: [-4.6, 1.0, -0.3], fov: 55 };
   fx = { tick: (t) => room.tick(t) };
 } else {
@@ -159,7 +162,7 @@ function keepCameraIn() {
 // that ride with the camera go round to that side of the face, as far off it as the game's own camera keeps them (at
 // the front shot's own distance they wash the face out)
 const toCam = new THREE.Vector3();
-makeTalkCam({ camera, post, boxes, people: () => play.actors, allow: () => play.active && !cinema.active && !level.filming && !level.st.paused && !level.st.menu,
+makeTalkCam({ camera, post, boxes, air, people: () => play.actors, allow: () => play.active && !cinema.active && !level.filming && !level.st.paused && !level.st.menu,
   light: (c, at, side) => {
     toCam.copy(c).sub(at).setY(0).normalize();
     fill.position.copy(at).addScaledVector(toCam, 2.8).add(up);
