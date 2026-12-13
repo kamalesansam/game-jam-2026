@@ -18,7 +18,8 @@ export const talkCam = { on: false };
 
 const UP = new THREE.Vector3(0, 1, 0);
 const NEAR = 1.15;    // metres from their eyes: a medium close up
-const TALL = 0.6;     // metres of them, top to bottom, in the frame: head and shoulders
+const MIN = 0.6;      // the nearest a front shot stands (a close up, in a lift car)
+const TALL = 0.6;     // metres of them, top to bottom, in the frame: head and shoulders (0.45 at the nearest)
 const CREEP = 0.12;   // metres the camera eases in over a line
 const STILL = 0.7;    // seconds without a key, click or mouse look before a front shot may cut in
 const DRIFT = 0.6;    // metres the speaker may walk off from where the shot found them before it lets them go
@@ -58,18 +59,23 @@ export function makeTalkCam({ camera, post, allow = () => true, boxes = null, li
   const busy = () => held.size > 0 || now() - lastInput < STILL;
 
   const eye = new THREE.Vector3(), f = new THREE.Vector3(), dir = new THREE.Vector3(), q = new THREE.Quaternion(), o = new THREE.Vector3();
+  const heads = new WeakMap();
+  const headOf = (root) => { if (!heads.has(root)) heads.set(root, root.getObjectByName('Bip01_Head') || root.getObjectByName('Bip01 Head') || null); return heads.get(root); };
   // where to stand in front of them: { dir, d } or null when there is no room for a front shot here
   function place(actor, other) {
     const root = actor.root;
     root.updateMatrixWorld(true);
     eye.copy(eyePoint(root, actor.id));
-    f.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(q)); f.y = 0;
+    // which way the face looks, from the head to the eyes as the body is drawn (in the lift the lead is the camera
+    // and the body's own facing can be left behind); the body's facing only if there is no head to ask
+    const h = headOf(root);
+    if (h) { h.getWorldPosition(o); f.copy(eye).sub(o); f.y = 0; }
+    if (!h || f.lengthSq() < 0.0004) { f.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(q)); f.y = 0; }
     if (f.lengthSq() < 1e-6) return null;
     f.normalize();
     const room = typeof boxes === 'function' ? boxes() : boxes;
-    let best = null;
-    for (const turn of TURNS) {
-      dir.copy(f).applyAxisAngle(UP, turn);
+    // how far the camera can stand from their eyes along dir: walls (physics rays), the room's boxes, the other lead
+    const reach = () => {
       let free = Math.min(NEAR + 0.35, out(eye, dir, room));
       try { const hit = actor.physics && actor.physics.ray ? actor.physics.ray(eye, dir, free) : null; if (hit != null) free = Math.min(free, hit); } catch { /* no room to ask */ }
       // the other lead stays out of the shot's way (physics rays never see people)
@@ -78,9 +84,25 @@ export function makeTalkCam({ camera, post, allow = () => true, boxes = null, li
         const dx = o.x - eye.x, dz = o.z - eye.z, along = dx * dir.x + dz * dir.z, off = Math.abs(dz * dir.x - dx * dir.z);
         if (along > 0.05 && off < 0.45) free = Math.min(free, along - 0.35);
       }
-      const d = Math.min(NEAR, free - 0.25);
-      if (d >= NEAR - 0.01) return { dir: dir.clone(), d, at: eye.clone() };
-      if (d >= 0.7 && (!best || d > best.d + 0.05)) best = { dir: dir.clone(), d, at: eye.clone() };
+      return Math.min(NEAR, free - 0.25);
+    };
+    let best = null;
+    for (const turn of TURNS) {
+      dir.copy(f).applyAxisAngle(UP, turn);
+      const d = reach();
+      if (d >= NEAR - 0.01) return { dir: dir.clone(), d, at: eye.clone(), yaw: null };
+      if (d >= MIN && (!best || d > best.d + 0.05)) best = { dir: dir.clone(), d, at: eye.clone(), yaw: null };
+    }
+    // The lead the camera is (first person, in the lift car) faces the buttons, a wall's breadth away. Nobody sees
+    // their body, so for the shot it turns to where the car has room, and is turned back after each frame.
+    if (!best && !root.visible) {
+      const offset = Math.atan2(f.x, f.z) - root.rotation.y;   // where the face points against the body's own turn
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI) / 6;
+        dir.set(Math.sin(a), 0, Math.cos(a));
+        const d = reach();
+        if (d >= MIN && (!best || d > best.d + 0.05)) best = { dir: dir.clone(), d, at: eye.clone(), yaw: a - offset };
+      }
     }
     return best;
   }
@@ -102,23 +124,28 @@ export function makeTalkCam({ camera, post, allow = () => true, boxes = null, li
     if (!s) return base.apply(this, args);
     // the line is over, the talk stopped, a film or a pause took the screen, or they walked off: back to the game
     if ((s.talk && s.talk.line !== s.text) || !allow()) { end(); return base.apply(this, args); }
+    const root = s.actor.root, shown = root.visible, yaw = root.rotation.y;
+    // the lead whose eyes the camera was (the lift car) is seen from the front, turned to where the shot has room
+    root.visible = true;
+    if (s.yaw != null) { root.rotation.y = s.yaw; root.updateMatrixWorld(true); }
+    const back = () => { root.visible = shown; if (s.yaw != null) { root.rotation.y = yaw; root.updateMatrixWorld(true); } };
     let e;
-    try { e = eyePoint(s.actor.root, s.actor.id); } catch { end(); return base.apply(this, args); }
-    if (e.distanceTo(s.at) > DRIFT) { end(); return base.apply(this, args); }
+    try { e = eyePoint(root, s.actor.id); } catch { back(); end(); return base.apply(this, args); }
+    if (e.distanceTo(s.at) > DRIFT) { back(); end(); return base.apply(this, args); }
     const u = Math.min(1, (now() - s.t0) / s.secs), k = u * u * (3 - 2 * u), d = s.d - CREEP * k;
+    const tall = TALL - 0.15 * THREE.MathUtils.clamp((1.0 - d) / 0.4, 0, 1);
     keepPos.copy(camera.position); keepQ.copy(camera.quaternion);
-    const fov = camera.fov, shown = s.actor.root.visible;
+    const fov = camera.fov;
     camera.position.copy(e).addScaledVector(s.dir, d); camera.position.y -= 0.04;
     look.copy(e); look.y -= 0.08;
     camera.lookAt(look);
-    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(TALL / 2 / d));
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tall / 2 / d));
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-    s.actor.root.visible = true;   // the lead whose eyes the camera was (the lift car) is seen from the front
     let undo = null;
     if (light) { side.set(-s.dir.z, 0, s.dir.x); try { undo = light(camera.position, look, side); } catch { undo = null; } }
     try { return base.apply(this, args); } finally {
       if (typeof undo === 'function') undo();
-      s.actor.root.visible = shown;
+      back();
       camera.position.copy(keepPos); camera.quaternion.copy(keepQ); camera.fov = fov;
       camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     }
