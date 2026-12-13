@@ -472,7 +472,9 @@ def write_json(out, backdrop, parts=None):
             strip=g((STRIP[0], STRIP[1], T + 0.03)), toaster=g((TOASTER[0], TOASTER[1], T + 0.12)),
             tray=g(TRAY), skillet=g((SKILLET[0], SKILLET[1], T + 0.03)), board=g((XW0 + 0.6, YS + 0.42, T + 0.03)),
             skillet_end=g((LEVER_PIVOT[0] - 0.24, YS + 0.36, T)),
-            round=[g(p) for p in [(XW0 - 0.6, YS - 0.6, 0), (XW0 + ISL['w'] + 0.6, YS - 0.6, 0), (XW0 + ISL['w'] + 0.6, YS + ISL['d'] + 0.6, 0), (XW0 - 0.6, YS + ISL['d'] + 0.6, 0)]])))
+            # Grace's round, the four corners of the lane round the island. It starts and ends on the mat's side (north), so
+            # every leg runs along a side of the island and none cuts across it
+            round=[g(p) for p in [(XW0 - 0.6, YS + ISL['d'] + 0.6, 0), (XW0 - 0.6, YS - 0.6, 0), (XW0 + ISL['w'] + 0.6, YS - 0.6, 0), (XW0 + ISL['w'] + 0.6, YS + ISL['d'] + 0.6, 0)]])))
 
 
 BD_W = 2 * STREET['dist'] * math.tan(math.radians(STREET['fov']) / 2)

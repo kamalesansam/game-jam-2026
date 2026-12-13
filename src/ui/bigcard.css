@@ -6,15 +6,21 @@
      plain  warm white; the thread is drawn and still
      calm   no slam, the letters rise quickly and the room dims behind (a pause must feel instant)
      wait   as calm, with a pulse that keeps running along the thread while you wait for someone */
-#m-card.bc, #m-result.bc {
+#m-card.bc, #m-result.bc, #t-say.bc {
   --bc-a: #ffffff; --bc-b: #f6efe4; --bc-c: #e3c9a6; --bc-glow: rgba(255, 196, 140, 0.34); --bc-rule: #ffc98a;
   isolation: isolate; top: 0; bottom: 0; box-sizing: border-box; justify-content: center; gap: 0; padding-bottom: 7svh;
   font-family: var(--play-font, var(--font-ui)); color: #fbf4e8;
 }
-#m-card.bc[data-tone="title"], #m-result.bc[data-tone="title"] { --bc-b: #f1f4f8; --bc-c: #b9c6d8; --bc-glow: rgba(150, 185, 235, 0.36); --bc-rule: #c6d3e6; }
-#m-card.bc[data-tone="fail"], #m-result.bc[data-tone="fail"] { --bc-b: #ffe4dc; --bc-c: #ff6a52; --bc-glow: rgba(226, 58, 46, 0.6); --bc-rule: #ff8a76; }
-.bc > .m-big { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#m-card.bc[data-tone="title"], #m-result.bc[data-tone="title"], #t-say.bc[data-tone="title"] { --bc-b: #f1f4f8; --bc-c: #b9c6d8; --bc-glow: rgba(150, 185, 235, 0.36); --bc-rule: #c6d3e6; }
+#m-card.bc[data-tone="fail"], #m-result.bc[data-tone="fail"], #t-say.bc[data-tone="fail"] { --bc-b: #ffe4dc; --bc-c: #ff6a52; --bc-glow: rgba(226, 58, 46, 0.6); --bc-rule: #ff8a76; }
+.bc > .m-big, #t-say.bc > .big { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .bc-fx { display: contents; }
+/* the tower's line on its own (src/tower/ui.js, the hunt's lift): the same card, on black when it is dark, low in the
+   picture when it is low */
+#t-say.bc { display: flex; flex-direction: column; align-items: center; text-align: center; background: none; }
+#t-say.bc.dark { background: #060607; }
+#t-say.bc.low { justify-content: flex-end; padding-bottom: 13svh; background: linear-gradient(to top, rgba(6, 6, 7, 0.88) 0%, rgba(6, 6, 7, 0.6) 28%, rgba(6, 6, 7, 0) 58%); }
+#t-say.bc.low .bc-veil { display: none; }
 
 /* what sits behind the words */
 .bc-veil { position: fixed; inset: 0; z-index: -2; opacity: 0;
@@ -77,14 +83,14 @@
 .bc[data-tone="wait"].on .bc-thread .pu { animation: bcPulse 2.4s linear 0.4s infinite; }
 
 /* the line under it, with its keys as keys */
-.bc > .m-small { order: 4; margin-top: calc(var(--pu, 1px) * 12); max-width: 46rem; font: 600 max(14px, calc(var(--pu, 1px) * 17)) / 1.6 var(--play-font, var(--font-ui)); letter-spacing: 0.02em;
+.bc > .m-small, #t-say.bc > .small { order: 4; margin-top: calc(var(--pu, 1px) * 12); max-width: 46rem; font: 600 max(14px, calc(var(--pu, 1px) * 17)) / 1.6 var(--play-font, var(--font-ui)); letter-spacing: 0.02em;
   color: color-mix(in srgb, #fbf4e8 92%, transparent); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); text-wrap: balance; }
-.bc.on > .m-small { animation: bcSmall 0.45s ease var(--after, 1s) both; }
-.bc[data-tone="calm"].on > .m-small, .bc[data-tone="wait"].on > .m-small { animation-duration: 0.22s; }
+.bc.on > .m-small, #t-say.bc.on > .small { animation: bcSmall 0.45s ease var(--after, 1s) both; }
+.bc[data-tone="calm"].on > .m-small, .bc[data-tone="wait"].on > .m-small, #t-say.bc[data-tone="calm"].on > .small { animation-duration: 0.22s; }
 kbd.play-kbd { font-family: var(--play-font, var(--font-ui)); margin: 0 0.34em; vertical-align: baseline; }   /* the letter in the key sits on the line's own baseline */
 kbd.play-kbd:first-child { margin-left: 0; }
 kbd.play-kbd.tight { margin-right: 0.1em; }
-.bc.on > .m-small kbd.play-kbd:first-of-type { animation: bcKey 1.7s ease-in-out calc(var(--after, 1s) + 0.5s) infinite; }
+.bc.on > .m-small kbd.play-kbd:first-of-type, #t-say.bc.on > .small kbd.play-kbd:first-of-type { animation: bcKey 1.7s ease-in-out calc(var(--after, 1s) + 0.5s) infinite; }
 
 /* going: the whole card lets go at once, the big line lifting a little as it does */
 .bc.on.out { animation: bcOut 0.32s cubic-bezier(0.4, 0, 1, 1) both; }

@@ -549,7 +549,9 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
     }
     if (st.phase === 'saved') {
       st.t += dt * (beat.step(dt) - 1);   // the save moment runs the room slow, then lets it back up to speed
-      if (!beat.active) stepGrace(dt, true);   // while it plays she stands and looks at what missed her
+      // while it plays she stands and looks at what missed her; then she is back on her round, and waits for anyone in
+      // her way as she does before the chain (walked on regardless, she pushed a lead standing at the lever round the island)
+      if (!beat.active) stepGrace(dt, false);
       if (!together()) stepPartner(dt);
       if (st.fix.off) pose(T.strip - 0.001, { lever: null, breaker: null }); else pose((st.graceSaved ? T.peg + 0.4 : T.peg) + st.t, st.cut);
       saves.hold(); if (leads() && !beat.active && st.t >= st.doneAt) enter('done'); return;
@@ -568,7 +570,7 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       return;
     }
     if (st.phase === 'lost') { player.locked = true; if (input.hit('KeyR')) { st.tries = 2; st.arrows = false; player.locked = false; enter('card'); } return; }
-    if (st.phase === 'done') { stepGrace(dt, true); if (!together()) stepPartner(dt); }
+    if (st.phase === 'done') { stepGrace(dt, false); if (!together()) stepPartner(dt); }
   }
   st.partnerAt = null; st.rewind = false;
 
@@ -603,6 +605,14 @@ export async function makeKitchenMission({ room, play, scene, camera, renderer, 
       const theirs = knotFor(partner);
       if (theirs) { const mine = theirs === 'lever' ? 'breaker' : 'lever'; return { text: TEXT.coopGo(knots[theirs].where, knots[mine].where), mine }; }
       return { text: TEXT.coopSplit, mine: 'both' };
+    }
+    // the skillet is back from the edge, so the lever cannot go: the one knot left is the breaker, and it is yours to cut
+    // (the partner only cuts after you do, and the lever is no longer a cut: sent to the breaker they stood by as it blew)
+    if (saves.skilletOut) {
+      const mine = 'breaker';
+      if (live && st.cut[mine] !== null) return { text: TEXT.stepCut, mine };
+      if (!inReach(player, mine)) return { text: TEXT.stepWalk(knots[mine].where), mine };
+      return { text: live ? TEXT.stepNow : TEXT.stepWait, mine };
     }
     const sent = errand.knot;
     if (!sent) return { text: TEXT.stepSend, mine: null };

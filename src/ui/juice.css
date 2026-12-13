@@ -16,10 +16,10 @@
 #m-prompt .p-key { background-image: linear-gradient(0deg, color-mix(in srgb, var(--page, #fff) 82%, transparent) var(--j-hold, 0%), transparent var(--j-hold, 0%)); }
 #m-prompt .p-key.j-press { animation: j-press 190ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 /* ---- a tip, the clock, a label over a place */
-#m-tip.j-in { animation: j-tip 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-#m-clock { transform-origin: 0 0; transition: color 500ms ease, text-shadow 500ms ease; }
-#m-clock.j-tick { animation: j-tick 300ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-#m-clock.j-hot { color: #ffc2b4; text-shadow: 0 0 14px rgba(226, 58, 46, 0.7); }
+#m-tip.j-in, #t-tip.j-in { animation: j-tip 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#m-clock, #t-clock { transform-origin: 0 0; transition: color 500ms ease, text-shadow 500ms ease; }
+#m-clock.j-tick, #t-clock.j-tick { animation: j-tick 300ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+#m-clock.j-hot, #t-clock.j-hot, #t-clock.late.j-hot { color: #ffc2b4; text-shadow: 0 0 14px rgba(226, 58, 46, 0.7); }
 #m-labels .m-label:not([hidden]) { animation: j-label 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 /* ---- answers: what they said opens left to right, then each answer in turn */
 #m-choice:not([hidden]) .c-said { animation: j-wipe 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -57,7 +57,7 @@
 @keyframes j-picked { 0% { opacity: 1; clip-path: inset(0 0 0 0); filter: brightness(1.8); } 100% { opacity: 0; clip-path: inset(0 0 0 100%); filter: brightness(1); } }
 
 @media (prefers-reduced-motion: reduce) {
-  #m-prompt.j-pop, #m-prompt.j-pop > span, #m-prompt .p-key.j-press, #m-tip.j-in, #m-clock.j-tick, #m-labels .m-label:not([hidden]),
+  #m-prompt.j-pop, #m-prompt.j-pop > span, #m-prompt .p-key.j-press, #m-tip.j-in, #t-tip.j-in, #m-clock.j-tick, #t-clock.j-tick, #m-labels .m-label:not([hidden]),
   #m-choice:not([hidden]) .c-said, #m-choice:not([hidden]) li, #choice:not([hidden]) p, #juice-fx .j-glow.on { animation: none; }
   #juice-fx .j-bar { display: none; }
 }
