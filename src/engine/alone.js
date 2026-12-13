@@ -31,6 +31,9 @@ function switchOff(a) {
   a.__off = true;
   try { Object.defineProperty(a.root, 'visible', { get: () => false, set: () => {}, configurable: true }); } catch { /* drawn after all */ }
   a.ghost = true;
+  // not just hidden: the model comes out of the world altogether, so nothing of them is drawn, animated or cast
+  try { if (a.look && a.look.model) a.root.remove(a.look.model); } catch { /* left in */ }
+  a.update = () => {};
   try { a.physics.versus.Remove(a.ch.body); } catch { /* still solid to others */ }
 }
 const top = (o) => { let r = o; while (r && r.parent) r = r.parent; return r; };
