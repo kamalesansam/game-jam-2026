@@ -33,6 +33,7 @@ import { juice } from './engine/juice.js';
 import { liftJuice } from './tower/lift-juice.js';
 import './ui/clues.js';   // N: the notebook of what people said when asked
 import { ORDER, LEAD_TIME, load, store, reset, next, byFloor, floorPage } from './hunt/hunt.js';
+import { work } from './engine/activity.js';
 
 // The hunt's lift (src/hunt/hunt.js). The leads are in the car, its doors shut. A vision shows a little of what is
 // coming for whoever dies next in this tower: a small thing in their room, never who, never where. The player looks at
@@ -133,6 +134,7 @@ async function floorSet(id, onProgress) {
   scene.add(room.group);
   room.data.spots = { ...(room.data.spots || {}), start_a: [cfg.start.a[0], 0, cfg.start.a[1]], start_b: [cfg.start.b[0], 0, cfg.start.b[1]] };
   room.loose = {};
+  if (cfg.arrange) cfg.arrange(room);   // a level's own furniture moves, before it becomes solid
   if (cfg.colliders) room.data.colliders.push(...cfg.colliders);
   const play = await makePlay({ canvas, camera, room, scene });
   for (const a of play.actors) a.root.visible = false;   // the leads are in the car
@@ -155,11 +157,11 @@ async function floorSet(id, onProgress) {
   const W = cfg.who;
   if (W && W.id !== 'partner') {
     f.who = await person(f, W.id, W.at[0], W.at[1], Math.atan2(W.face[0] - W.at[0], W.face[1] - W.at[1]));
-    f.who.ghost = true; f.who.busy = true; f.who.play(W.clip || 'reach'); if (f.who.current) f.who.current.timeScale = W.pace ?? 0.4;
+    f.who.ghost = true; work(f.who, W.clip || 'reach', W.pace ?? 0.4);   // at their own job (src/engine/activity.js)
   }
   // its chain, set at the start: the vision poses it along its own clock, and nothing it does makes a sound or breaks
   const bursts = makeBursts(room.group);
-  const kit = { room, bursts, scene, camera, reduced: () => calm, prop, part, sound: { play: () => {} } };
+  const kit = { room, bursts, scene, camera, reduced: () => calm, prop, part, who: f.who || null, sound: { play: () => {} } };
   const chain = cfg.make(room, kit);
   chain.pose(0, NO_CUT());
   f.kit = kit; f.chain = chain;

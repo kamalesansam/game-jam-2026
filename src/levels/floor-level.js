@@ -19,6 +19,7 @@ import { mark } from '../ui/tally.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
 import { makeBursts } from './bursts.js';
 import { FLOORS } from '../tower/floors.js';
+import { work } from '../engine/activity.js';
 import { hintFilm } from '../cinema/hint-film.js';
 import { FLOOR_TIME } from '../hunt/hunt.js';
 import { notebook } from '../ui/clues.js';
@@ -221,7 +222,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
         const a = actorOf(by);
         o.position.set(a.pos.x + Math.sin(a.facing) * 0.32, 1.02, a.pos.z + Math.cos(a.facing) * 0.32);
         o.quaternion.copy(rest.get(s.id).q);
-      } else if (st.set[s.id]) { o.position.fromArray(s.to); o.quaternion.copy(rest.get(s.id).q); }
+      } else if (st.set[s.id] && !(s.place && s.place(o))) { o.position.fromArray(s.to); o.quaternion.copy(rest.get(s.id).q); }   // place(o): the level puts it (a collar on a moving bar)
     }
   }
   // by: 'host' or 'guest'. how: 'take' or 'set' for a thing that is carried.
@@ -267,7 +268,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
       list.push({ id: 'h:' + n, name: sp.name || n, action: sp.push ? 'Take hold of it' : 'Pick up', reach: sp.reach ?? 1.4, at, when: () => st.phase === 'read' && free() && !hands.holder(n), use: () => handUse(n, 'grab') });
       list.push({ id: 'h:' + n + ':held', name: sp.name || n, action: sp.push ? 'Let go · G Shove' : 'Set down · G Throw', reach: 3, at, when: () => st.phase === 'read' && hands.heldBy(me()) === n, use: () => handUse(n, 'drop') });
     }
-    if (who && cfg.talk) list.push({ id: 'who', name: W.name, action: 'Talk', reach: 1.9, at: () => tmp.set(who.pos.x, 1.45, who.pos.z), when: () => st.phase === 'read' && !st.cut.away && !chat.isOpen, use: openTalk });
+    if (who && cfg.talk) list.push({ id: 'who', name: W.name, action: 'Talk', reach: 1.9, at: () => (W.talkAt ? tmp.fromArray(W.talkAt) : tmp.set(who.pos.x, 1.45, who.pos.z)), when: () => st.phase === 'read' && !st.cut.away && !chat.isOpen, use: openTalk });
     if (lift && cfg.next) list.push({ id: 'lift', name: 'Lift', action: cfg.liftAction || 'Call it', reach: 1.9, at: at3(lift.door), when: () => st.phase === 'done', use: goNext });
     prompts.set(list);
   }
@@ -317,7 +318,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (!who || duo) return;
     if (away) { who.busy = false; who.current = null; who.teleport(W.away[0], W.away[1], faceOf(W.away, W.at)); return; }
     who.teleport(W.at[0], W.at[1], faceOf(W.at, W.face));
-    who.busy = true; who.play(W.clip || 'reach'); if (who.current) who.current.timeScale = W.pace ?? 0.4;
+    work(who, W.clip || 'reach', W.pace ?? 0.4);   // at their own job (src/engine/activity.js)
   }
 
   // ------------------------------------------------------------ your partner, playing alone

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { activityOf, holdProps } from './activity.js';
 import { makeRig } from './ozz.js';
 import { HairSway } from './hairsway.js';
 import { makeFeet } from './feet.js';
@@ -75,7 +76,7 @@ export class Actor {
   }
 
   get id() { return this.look ? this.look.id : undefined; }
-  set id(v) { if (this.look) this.look.id = v; }
+  set id(v) { if (this.look) { this.look.id = v; if (activityOf(v)) holdProps(this, v).catch((e) => console.warn('props for', v, e)); } }   // their job's props in hand
   get model() { return this.look ? this.look.model : null; }
   get height() { return this.look ? this.look.height : 1.75; }
   get w() { return this.look ? this.look.w : null; }
@@ -251,6 +252,7 @@ export class Actor {
       this.down.step(dt);
       this.down.pose();
       if (this.look && this.look.sway) this.look.sway.update(dt);
+      if (this.handProps) this.handProps(dt);   // what they were holding (src/engine/activity.js) goes with the activity
       return;
     }
     this.physics.feet(this.ch, this.pos);
@@ -348,5 +350,7 @@ export class Actor {
     // hair that swings (Tanu): after the pose, so it follows the head
     L.sway ||= new HairSway(L.model);
     L.sway.update(dt);
+    // the things in their hands for their activity (src/engine/activity.js): shown only while it plays
+    if (this.handProps) this.handProps(dt);
   }
 }

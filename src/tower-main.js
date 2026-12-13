@@ -20,6 +20,7 @@ import { ROUND, FLOORS, label } from './tower/floors.js';
 import { makeTowerUi, makeLiftSound } from './tower/ui.js';
 import { makePortal } from './tower/portal.js';
 import { makeLift } from './tower/lift.js';
+import { work } from './engine/activity.js';
 
 // The tower hunt (handoff file 10, "The tower: hints, floors, and the full chain when you fail"), Grace's round.
 // A hint of four fragments, then the lift. Four floors, each a room already built: the studio on 29, the gym on 21, the
@@ -110,7 +111,7 @@ for (const [i, id] of ORDER.entries()) {
     f.partner = await person(f, play.player.id === 'tanu' ? 'sam' : 'tanu', L.partner[0], L.partner[2], yaw);
     const w = cfg.person;
     f.who = await person(f, w.id, w.at[0], w.at[1], Math.atan2(w.face[0] - w.at[0], w.face[1] - w.at[1]));
-    f.who.busy = true; f.who.play(w.clip); if (f.who.current) f.who.current.timeScale = w.pace;
+    work(f.who, w.clip, w.pace);   // at their own job (src/engine/activity.js)
     // its lift doors are part of its baked walls: when the car is here, a sheet over them shows the car, doors and all
     f.gate = portal.sheet(L.w, L.h); f.gate.rotation.y = Math.PI; f.gate.position.set(L.x, L.h / 2, L.face - 0.006);
     scene.add(f.gate);
@@ -303,7 +304,7 @@ async function savedFilm() {
   tag('11:14 PM');
   const T = mission.T, g = mission.grace, bead = cur.room.props.bead, dead = T.strip - 0.001;
   g.facing = Math.atan2(0.2 - g.pos.x, 0.3 - g.pos.z); g.root.rotation.y = g.facing;
-  g.busy = true; g.play('reach'); if (g.current) g.current.timeScale = 0.45;
+  work(g, 'reach', 0.45);   // slicing at the counter (src/engine/activity.js)
   const shots = [
     { caption: 'Floor 15, the cafe kitchen.', dur: 1.1, lens: 50, chain: [0.1, 0.45], cam: { pos: [-0.2, 2.85, 1.4], look: [-0.85, 3.3, 0.47] }, to: { pos: [-0.25, 2.88, 1.32], look: [-0.85, 3.3, 0.47] } },
     { caption: '', dur: 1.3, lens: 24, chain: [T.strip - 0.7, dead], cam: { pos: [-0.15, 1.12, 1.4], look: [-0.85, 2.0, 0.45] }, to: { pos: [-0.15, 1.1, 1.4], look: [-0.85, 1.4, 0.45] }, sounds: ['drop'] },
