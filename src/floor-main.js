@@ -144,10 +144,13 @@ function keepCameraIn() {
   for (const b of boxes) {
     if (b.past !== undefined && c.x <= b.past) continue;
     pivotIn.set(clampTo(p.x, b.lo[0], b.hi[0]), clampTo(p.y, b.lo[1], b.hi[1]), clampTo(p.z, b.lo[2], b.hi[2]));
+    // an axis the lead is already pressed against (their pivot beyond the box's face) is clamped on its own, not used to
+    // shorten the line: else a lead against a wall drew the camera all the way into their head
     let k = 1;
-    const lim = (a, v, lo, hi) => { if (v > hi) k = Math.min(k, (hi - a) / (v - a)); else if (v < lo) k = Math.min(k, (lo - a) / (v - a)); };
+    const lim = (a, v, lo, hi) => { if (v > hi && a < hi) k = Math.min(k, (hi - a) / (v - a)); else if (v < lo && a > lo) k = Math.min(k, (lo - a) / (v - a)); };
     lim(pivotIn.x, c.x, b.lo[0], b.hi[0]); lim(pivotIn.y, c.y, b.lo[1], b.hi[1]); lim(pivotIn.z, c.z, b.lo[2], b.hi[2]);
     if (k < 1 || !pivotIn.equals(p)) c.set(pivotIn.x + (c.x - pivotIn.x) * k, pivotIn.y + (c.y - pivotIn.y) * k, pivotIn.z + (c.z - pivotIn.z) * k);
+    c.set(clampTo(c.x, b.lo[0], b.hi[0]), clampTo(c.y, b.lo[1], b.hi[1]), clampTo(c.z, b.lo[2], b.hi[2]));
   }
   if (cfg.cameraBoxes) camera.lookAt(ahead.copy(p).addScaledVector(f.fwd, 6));
 }
@@ -156,7 +159,7 @@ function keepCameraIn() {
 // that ride with the camera go round to that side of the face, as far off it as the game's own camera keeps them (at
 // the front shot's own distance they wash the face out)
 const toCam = new THREE.Vector3();
-makeTalkCam({ camera, post, boxes, allow: () => play.active && !cinema.active && !level.filming && !level.st.paused && !level.st.menu,
+makeTalkCam({ camera, post, boxes, people: () => play.actors, allow: () => play.active && !cinema.active && !level.filming && !level.st.paused && !level.st.menu,
   light: (c, at, side) => {
     toCam.copy(c).sub(at).setY(0).normalize();
     fill.position.copy(at).addScaledVector(toCam, 2.8).add(up);

@@ -21,7 +21,9 @@ export const ACTIVITY = {
   // rack, pressing a loaded bar off its hooks, his arms and legs set on the bar and the floor every frame (benchPress below)
   joel: { kind: 'bench', bench: 'power_rack', rack: true, at: null, bar: { model: 'barbell', longest: 2.2 } },
   frank: { clip: 'sip', pace: 1, props: [{ kind: 'hand', hand: 'R', how: 'mug', model: 'utensils', node: 'Object_56', height: 0.095 }] },   // a coffee at the booth
-  claire: { clip: 'notes', pace: 1, props: [{ kind: 'hand', hand: 'L', how: 'pad', model: 'office_notepads', longest: 0.21 }] },   // her notes in her hand
+  // her notes in her hand: one legal pad out of the pack (it lays out several pads and loose sheets; region: x0, x1, z0, z1 in the
+  // pack's own metres, the yellow pad at top left), so it reads as a notepad and not a handful of scraps
+  claire: { clip: 'notes', pace: 1, props: [{ kind: 'hand', hand: 'L', how: 'pad', model: 'office_notepads', region: [0.03, 0.27, -0.335, -0.015], longest: 0.21 }] },
 };
 
 export const activityOf = (id) => ACTIVITY[id] || null;
@@ -221,9 +223,29 @@ export function springCollar() {
 
 // the prop's mesh re-centred so its own axes are: X its length, Y its height (up out of the hand), origin where the hand
 // holds it. Box sizes are in metres.
+// one piece of a pack laid out flat: the triangles whose middles lie in region [x0, x1, z0, z1] (the pack's own metres),
+// scaled so its longest side is `longest`
+function regionOf(model, [x0, x1, z0, z1], longest) {
+  const src = prop(model); src.updateMatrixWorld(true);
+  const out = new THREE.Group(), c = V();
+  src.traverse((m) => {
+    if (!m.isMesh) return;
+    const g = floats(m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()); g.applyMatrix4(m.matrixWorld);
+    const p = g.attributes.position, keep = [];
+    for (let t = 0; t < p.count / 3; t++) {
+      c.set(0, 0, 0); for (let j = 0; j < 3; j++) c.add(V().fromBufferAttribute(p, 3 * t + j)); c.multiplyScalar(1 / 3);
+      if (c.x >= x0 && c.x <= x1 && c.z >= z0 && c.z <= z1) keep.push(t);
+    }
+    if (keep.length) out.add(new THREE.Mesh(trisOf(g, keep), m.material));
+  });
+  const size = new THREE.Box3().setFromObject(out).getSize(V());
+  out.scale.setScalar(longest / Math.max(size.x, size.y, size.z, 1e-6));
+  return out;
+}
+
 function shape(p) {
   if (p.kind === 'bar') { const b = loadedBar(p.longest); b.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return b; }
-  const g = p.node ? part(p.model, p.node, { longest: p.longest, height: p.height }) : prop(p.model, { longest: p.longest, height: p.height });
+  const g = p.region ? regionOf(p.model, p.region, p.longest) : p.node ? part(p.model, p.node, { longest: p.longest, height: p.height }) : prop(p.model, { longest: p.longest, height: p.height });
   g.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(g), size = box.getSize(V()), c = box.getCenter(V());
   const holder = new THREE.Group();
