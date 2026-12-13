@@ -156,7 +156,7 @@ function keepCameraIn() {
 // that ride with the camera go round to that side of the face, as far off it as the game's own camera keeps them (at
 // the front shot's own distance they wash the face out)
 const toCam = new THREE.Vector3();
-makeTalkCam({ camera, post, boxes, allow: () => play.active && !cinema.active && !level.filming && !level.st.paused && !level.st.menu,
+makeTalkCam({ camera, post, boxes, people: () => play.actors, allow: () => play.active && !cinema.active && !level.filming && !level.st.paused && !level.st.menu,
   light: (c, at, side) => {
     toCam.copy(c).sub(at).setY(0).normalize();
     fill.position.copy(at).addScaledVector(toCam, 2.8).add(up);

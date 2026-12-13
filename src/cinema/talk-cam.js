@@ -25,6 +25,11 @@ const STILL = 0.7;    // seconds without a key, click or mouse look before a fro
 const DRIFT = 0.6;    // metres the speaker may walk off from where the shot found them before it lets them go
 // which way round from their face the camera tries first: a little to one side reads better than dead on
 const TURNS = [0.38, -0.38, 0, 0.75, -0.75, 1.1, -1.1];
+// The way from their eyes to the lens must be clear with a little room round it, not just along one thin line: the
+// floors draw every column, car and cabinet a little inside its real shape for walking (floor-main.js), so a line that
+// grazes a column's edge would see straight through the column. Rays from beside the eyes (metres to their right,
+// metres up) find it.
+const LINES = [[0, 0], [0.16, 0], [-0.16, 0], [0, 0.12], [0, -0.14]];
 
 // How far from p along d before leaving the boxes p is in (Infinity with no boxes); the same rule as hint-film.js.
 function out(p, d, boxes) {
@@ -41,8 +46,9 @@ function out(p, d, boxes) {
 // no pause, the player's own view). boxes: the camera's room, an array or a function giving one (the lift car's has no
 // wall on its door side for physics rays to find). light(cam, at, side): the page's lights that ride with its camera
 // go round with the shot (cam where it stands, at the face, side a level unit vector to its right); it may return a
-// function that puts them back after the frame is drawn.
-export function makeTalkCam({ camera, post, allow = () => true, boxes = null, light = null }) {
+// function that puts them back after the frame is drawn. people(): everyone on the page (actors with a root), kept out
+// of the way between the lens and the face as the other lead is.
+export function makeTalkCam({ camera, post, allow = () => true, boxes = null, light = null, people = null }) {
   let shot = null, cutEx = null, lastInput = -1e9;
   const held = new Set();
   const now = () => performance.now() / 1000;
@@ -62,6 +68,7 @@ export function makeTalkCam({ camera, post, allow = () => true, boxes = null, li
   const busy = () => held.size > 0 || now() - lastInput < STILL;
 
   const eye = new THREE.Vector3(), f = new THREE.Vector3(), dir = new THREE.Vector3(), q = new THREE.Quaternion(), o = new THREE.Vector3();
+  const lat = new THREE.Vector3(), from = new THREE.Vector3();
   const heads = new WeakMap();
   const headOf = (root) => { if (!heads.has(root)) heads.set(root, root.getObjectByName('Bip01_Head') || root.getObjectByName('Bip01 Head') || null); return heads.get(root); };
   // where to stand in front of them: { dir, d } or null when there is no room for a front shot here
@@ -80,10 +87,19 @@ export function makeTalkCam({ camera, post, allow = () => true, boxes = null, li
     // how far the camera can stand from their eyes along dir: walls (physics rays), the room's boxes, the other lead
     const reach = () => {
       let free = Math.min(NEAR + 0.35, out(eye, dir, room));
-      try { const hit = actor.physics && actor.physics.ray ? actor.physics.ray(eye, dir, free) : null; if (hit != null) free = Math.min(free, hit); } catch { /* no room to ask */ }
-      // the other lead stays out of the shot's way (physics rays never see people)
-      if (other && other.root) {
-        other.root.getWorldPosition(o);
+      if (actor.physics && actor.physics.ray) {
+        lat.set(-dir.z, 0, dir.x);
+        for (const [r, u] of LINES) {
+          from.copy(eye).addScaledVector(lat, r); from.y += u;
+          // a ray from beside the eyes that starts inside a wall they stand against meets it at once: it says nothing
+          try { const hit = actor.physics.ray(from, dir, free); if (hit != null && (hit > 0.03 || (r === 0 && u === 0))) free = Math.min(free, hit); } catch { /* no room to ask */ }
+        }
+      }
+      // the other lead, and anyone else about, stays out of the shot's way (physics rays never see people)
+      const by = people ? people() || [] : [];
+      for (const p of other ? [other, ...by] : by) {
+        if (!p || !p.root || p === actor || p.root === actor.root || (p !== other && !p.root.visible)) continue;
+        p.root.getWorldPosition(o);
         const dx = o.x - eye.x, dz = o.z - eye.z, along = dx * dir.x + dz * dir.z, off = Math.abs(dz * dir.x - dx * dir.z);
         if (along > 0.05 && off < 0.45) free = Math.min(free, along - 0.35);
       }
