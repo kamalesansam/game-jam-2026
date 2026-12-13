@@ -131,6 +131,7 @@ export const sound = {
   // call from a key press or click: browsers only start audio after one
   unlock() { const c = ensure(); if (c && c.state === 'suspended') c.resume(); },
   play(name) {
+    window.__sfxCap?.(name);   // Sound captions (src/ui/sound-caps.js) writes the ones that matter on screen
     // the game feel hears every cue, heard or not (src/engine/juice.js); it answers false when it has played the
     // recording of the thing itself in the cue's place
     if (sound.onPlay && sound.onPlay(name) === false) return;
@@ -162,6 +163,7 @@ export const sound = {
   },
   // one recording, at a level and a speed of the caller's choosing (a heartbeat that quickens, a whoosh slowed down)
   shot(name, { gain = 1, rate = 1 } = {}) {
+    window.__sfxCap?.(name);
     if (!ctx || ctx.state !== 'running' || !samples[name]) return;
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = samples[name]; src.playbackRate.value = rate; g.gain.value = (GAIN[name] ?? 0.7) * gain; src.connect(g).connect(master); src.start();

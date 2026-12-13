@@ -688,7 +688,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     // finish the level there itself and give the saved message"): once nothing left can kill them, and it has held for
     // a moment (the lead's line about it starts; a thing set down by mistake can be picked up again), the floor is done
     if (!dead(st.cut)) { st.safeT = (st.safeT || 0) + dt; if (st.safeT >= (st.cut.away ? 2.6 : 1.6)) { savedNow(); return; } } else st.safeT = 0;
-    st.left -= dt;
+    st.left -= dt * access.pace();   // More time in Settings runs the clock slower
     if (st.left <= 0) { st.left = 0; runChain(); return; }
     // while nothing has been done, another hint cuts in at a moment nobody can count on (the clock holds for it)
     if (!near() && st.hint < hints.length && !chat.isOpen) { st.hintIn -= dt; if (st.hintIn <= 0) vision(st.hint); }

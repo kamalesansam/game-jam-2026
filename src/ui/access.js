@@ -17,6 +17,8 @@ export const ACTIONS = [
   { id: 'retry', label: 'Try again', code: 'KeyR', desc: 'After a miss, one more try.' },
 ];
 export const SUBS = { s: 0.88, m: 1, l: 1.25, xl: 1.5 };
+// More time: how fast a floor's clock and the lift's clock run down. 1 is the game as designed.
+export const PACE = { normal: 1, more: 0.75, most: 0.5 };
 const DEFAULT = Object.fromEntries(ACTIONS.map((a) => [a.id, a.code]));
 const byDefault = Object.fromEntries(ACTIONS.map((a) => [a.code, a.id]));
 // a key that can be given to an action: a letter the game does not keep for itself (F full screen, M menu), Space or Shift
@@ -25,6 +27,7 @@ export const keyName = (code) => (code.startsWith('Key') ? code.slice(3) : code.
 const keyOf = (code) => (code.startsWith('Key') ? code.slice(3).toLowerCase() : code === 'Space' ? ' ' : 'Shift');
 
 let bind = { ...DEFAULT };
+let pace = 1;
 function read(v) {
   const k = v && typeof v.keys === 'object' && v.keys ? v.keys : {};
   bind = { ...DEFAULT };
@@ -32,11 +35,15 @@ function read(v) {
   const root = document.documentElement;
   root.dataset.subs = SUBS[v?.subs] ? v.subs : 'm';
   root.dataset.safe = v?.safe ? 'on' : 'off';
+  root.dataset.sfxcap = v?.sfxCaps ? 'on' : 'off';
+  pace = PACE[v?.pace] || 1;
   window.dispatchEvent(new CustomEvent('bat:access'));
 }
 export const access = {
   get keys() { return { ...bind }; },
   safe: () => document.documentElement.dataset.safe === 'on',
+  // how fast the clocks run down (More time in Settings): a level takes dt * access.pace() off its clock
+  pace: () => pace,
   // the key that does `id` now, as it is written on screen ("E", "Space")
   name: (id) => keyName(bind[id] || DEFAULT[id] || ''),
   // what to write where the game says a default key: show('E') is the player's own Use key
@@ -52,6 +59,7 @@ export const access = {
   },
 };
 window.__access = access;
+import('./sound-caps.js');   // the sounds that matter, written on screen when Sound captions is on
 
 // Picture used to be saved as "high" for everyone; Auto is the default now, so a setting saved before Auto existed
 // becomes Auto once (the mark `v` says it has been done)

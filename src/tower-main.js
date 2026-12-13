@@ -631,7 +631,7 @@ renderer.setAnimationLoop(() => {
   if (cinema.active) { cinema.tick(dt); mission.grace.update(dt); }
   else if (mode === 'say') { sayT -= dt; if (sayT <= 0) sayDone(); }
   else if (!paused && mode !== 'load' && mode !== 'ready' && mode !== 'film') {
-    if (!round.over && mode !== 'end') round.left -= dt * car.clock;   // a ride costs more of the clock than it takes
+    if (!round.over && mode !== 'end') round.left -= dt * car.clock * (window.__access?.pace?.() ?? 1);   // a ride costs more of the clock than it takes
     if (!round.over && round.left <= 0) { round.left = 0; round.over = true; zero(); }
     if (mode !== 'end' && mode !== 'film') stepLift(dt, t);
     if (cur.play.active) {
