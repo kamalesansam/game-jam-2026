@@ -404,7 +404,9 @@ let leaving = false;
 function leave(o, after = 0) {
   if (leaving) return;
   leaving = true; dark.style.opacity = '1';
-  setTimeout(() => location.assign(floorPage(o, coParams())), after);
+  const p = coParams();
+  if (lateNow && o.floor === target.floor) p.set('late', '1');   // their minute passed on the way: it happens as they walk out
+  setTimeout(() => location.assign(floorPage(o, p)), after);
 }
 // the car stops at the floor asked for
 async function arrived() {
@@ -460,11 +462,11 @@ function lookDone(quiet = false) {
 }
 // the minute came while the leads were still looking: it has not happened yet (nothing is shown dying here)
 function late() {
-  clock.on = false;
-  car.halt(); ride = null; through = look ? look.f : through; look = null; car.shut();
-  chat.stop();
-  say(`${minute}. Too late.`, 'It has not happened yet. The vision again.', 3.6, () => { clock.left = LEAD_TIME; clock.on = true; vision(); });
+  // Owner (13 Dec): nothing is said when the minute passes in the lift. The ride goes on; when the leads step out on
+  // that person's floor, it has already come, and the floor plays it (the death, then the floor starts again).
+  clock.on = false; clock.left = 0; lateNow = true;
 }
+let lateNow = false;
 
 // ------------------------------------------------------------ the doorway: the floor the car stands at, seen through it
 const shift = new THREE.Vector3();
