@@ -86,6 +86,8 @@ export async function makeLift({ renderer, canvas, camera, portal, sound, person
     get open() { return st.want === 1; },
     get moving() { return !!st.ride && st.ride.phase === 'move'; },
     get busy() { return !!st.ride; },
+    get hot() { return hot ? hot.id : null; },             // the button the eye is on
+    pressed: null,                                         // the last button pressed: { id, at (where it is), n }
     get clock() { return this.moving ? st.ride.rate : 1; },   // how fast the round's clock runs: a ride costs more than it takes
     // the car stands at a floor, doors as they are
     place(at) { st.at = at; show(levelText(LEVEL[at])); },
@@ -94,8 +96,8 @@ export async function makeLift({ renderer, canvas, camera, portal, sound, person
       this.halt(); setDoors(0); st.want = 0; this.place(at);
       for (const b of Object.values(buttons)) { b.lit = false; b.glow = 0; b.cap.emissiveIntensity = 0; }
     },
-    openDoors(now = false) { if (st.ride) return; if (st.want !== 1 && !now) sound.doors(); st.want = 1; if (now) setDoors(1); },
-    shut() { if (st.want !== 0) { st.want = 0; if (st.k > 0) sound.doors(); } },
+    openDoors(now = false) { if (st.ride) return; if (st.want !== 1 && !now) sound.doors('open', st.k); st.want = 1; if (now) setDoors(1); },
+    shut() { if (st.want !== 0) { st.want = 0; if (st.k > 0) sound.doors('shut', st.k); } },
     // whatever it was doing, it stops (a film takes over, or the clock ran out)
     halt() { if (st.ride) { sound.hum(false); for (const b of Object.values(buttons)) b.lit = false; st.ride = null; } feel = 0; },
     // the lead stands in the car at x, z looking along yaw
@@ -127,6 +129,7 @@ export async function makeLift({ renderer, canvas, camera, portal, sound, person
     press(id) {
       const b = buttons[id], floor = BUTTON[id];
       b.push = 0.16; sound.button();
+      this.pressed = { id, at: b.at, n: (this.pressed ? this.pressed.n : 0) + 1 };
       if (FLOORS[floor].locked) return 'locked';
       if (st.ride) return 'busy';
       if (floor === st.at) { this.openDoors(); return 'open'; }
@@ -155,7 +158,7 @@ export async function makeLift({ renderer, canvas, camera, portal, sound, person
           st.ride = null; st.at = r.to;
           for (const b of Object.values(buttons)) b.lit = false;
           sound.hum(false); sound.chime(); show(levelText(LEVEL[st.at]));
-          st.want = 1; sound.doors();
+          st.want = 1; sound.doors('open', st.k);
           event = 'arrived';
         }
       }

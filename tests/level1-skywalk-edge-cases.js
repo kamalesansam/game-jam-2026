@@ -17,7 +17,10 @@ const tipNow=()=>{L.frame(0,0); return document.getElementById('m-tip').textCont
 
 // the opening
 L.start(); run(1.0); const p0=st.phase; L.skip(); ok(1,'Space skips the opening',p0==='premo'&&st.phase==='title',p0+' > '+st.phase);
-run(0.2); key('Space'); ok(2,'Space on the title card starts the 45 s before the stone drops',st.phase==='before'&&st.t<0&&st.before>44,`t=${st.t.toFixed(2)}`);
+run(0.6); key('Space'); ok(2,'Space on the title card starts the 45 s before the stone drops',st.phase==='before'&&st.t<T.bolt&&st.before>44,`t=${st.t.toFixed(2)} before=${st.before.toFixed(1)}`);
+// (the page skips the film on the key event itself, so the same press is still a hit on the next step: it used to take the goal card too)
+{ L.start(); run(1.0); inp.pressed.add('Space'); L.skip(); tick(); run(0.2); const kept=st.phase==='title'; run(0.3); key('Space');
+  ok(48,'the Space that skips the film leaves the goal card up; a second Space takes it',kept&&st.phase==='before',`card kept=${kept}, then ${st.phase}`); }
 { L.start(); let shows=0, names=[]; const s0=L.card.show; L.card.show=(o)=>{shows++; names.push(o.name||'-'); return s0.call(L.card,o);}; const sec=until(()=>st.phase==='title',90); L.card.show=s0;
   ok(3,'the opening cuts away for the four strangers, then the partner, then you',shows===6&&names.slice(0,4).every(n=>n==='-')&&names[5]===(P.id==='tanu'?'Tanu':'Sam'),`${shows} cards: ${names.join(', ')}, ${sec.toFixed(1)} s`);
   ok(4,'the opening lasts under 40 s',sec<40,`${sec.toFixed(1)} s`); }
@@ -29,6 +32,9 @@ run(0.6); ok(7,'held through 3.0 s the door jams open and the partner goes throu
 inp.keys.clear(); walkThrough(); until(()=>st.phase!=='live',3); ok(8,'then you walk through: the level is won',st.phase==='won'||st.phase==='done',st.phase);
 live(1.5); atButton(P); inp.keys.add('KeyE'); run(1.0); inp.keys.clear(); run(0.6); ok(9,'letting go of E before 3.0 s: the door shuts and locks',!st.jammed&&st.doorK<0.2,`doorK=${st.doorK.toFixed(2)}`);
 const dm=until(()=>st.doom,5); ok(10,'locked in: a death comes before 5.4 s',!!st.doom&&st.t<T.railEnd,st.doom?`${st.doom.a.id} by ${st.doom.how} at ${st.t.toFixed(2)}`:'none');
+// (the button's reach overlaps the doorway: a holder standing in it used to be walked on at once, which let go of the release and shut the door)
+{ live(1.5); P.teleport(doorX-0.28,-0.45,Math.atan2(btn[0]-(doorX-0.28),btn[2]+0.45)); Q.teleport(5.6,0.35,Math.PI/2); inp.keys.add('KeyE'); run(1.3); const held=!st.through[P.id]&&st.hold===P.id&&st.doorK>0.9; run(0.4); const jam=st.jammed; inp.keys.clear(); until(()=>st.phase!=='live',4);
+  ok(47,'holding the release from inside the doorway: you are walked on only once the door has jammed, and the level is won',held&&jam&&(st.phase==='won'||st.phase==='done'),`held=${held} jammed=${jam} ${st.phase}`); }
 
 // sending the partner
 live(0.3); lookAt(btn[0],btn[1],btn[2]); key('KeyQ'); ok(11,'Q while looking at the button sends the partner',st.sent,`camera ${g.camera.position.toArray().map(v=>v.toFixed(2))}`);
@@ -47,13 +53,15 @@ ok(20,'standing on the south side of the span when the handrail goes',dies(2.0,0
 { live(5.1); P.teleport(doorX-0.9,-0.4,Math.PI/2); Q.teleport(doorX-0.9,0.45,Math.PI/2); const lived=!until(()=>st.doom,0.6); ok(22,'not through at 5.4 s with the door shut: the end of the rail reaches you',!lived&&st.doom.how==='door',st.doom?st.doom.how:'lived'); }
 { live(0); const r0=st.doom; until(()=>st.doom,7); const at=st.t, sc=[]; for(let i=0;i<20;i++){tick(); sc.push(L.timeScale);} ok(23,'death: the world slows to 0.12 before the card',Math.min(...sc)<0.2&&Math.min(...sc)>=0.1-1e-9||L.card.active,`scale down to ${Math.min(...sc).toFixed(2)} from ${at.toFixed(2)}`);
   until(()=>L.card.active,2); ok(24,'then the red card, with your name',L.card.active&&/Sam|Tanu/.test(L.card.canvas.getAttribute('aria-label')),L.card.canvas.getAttribute('aria-label'));
-  until(()=>!L.card.active,6); until(()=>!st.rewind,3); ok(25,'after the card the night winds back to 11:10:06 and goes again',st.phase==='before'&&st.t<0.2&&!st.dead[P.id],`t=${st.t.toFixed(2)}`); }
+  until(()=>!L.card.active,6); until(()=>!st.rewind,3); ok(25,'after the card the night winds back to the crack, 45 s on the clock, and goes again',st.phase==='before'&&st.t<T.bolt&&st.before>44&&!st.dead[P.id],`t=${st.t.toFixed(2)} before=${st.before.toFixed(1)}`); }
 { g.level.st.calm=true; live(4.9); P.teleport(1.0,0.6,0); const n=until(()=>L.card.active,1.5); ok(26,'reduced motion: no slow motion, the card at once',n<0.4,`${n.toFixed(2)} s`); g.level.st.calm=false; }
 
 // the others
+// (the people on the glass are yours to save now: one left there dies at their own link, and that death stops the night)
+{ L.skipTo('live',-0.6); inp.keys.clear(); P.teleport(doorX-0.35,-0.3,Math.PI/2); Q.teleport(doorX-0.35,0.3,Math.PI/2); st.jammed=true; st.doorK=1; until(()=>st.doom,8); const who=st.doom&&st.doom.a.id;
+  ok(27,'left on the glass, someone you did not get off dies at their link (and the night stops there)',!!st.doom&&L.strangers.some(s=>s.a.id===who),who||'nobody'); }
 { live(0); P.teleport(doorX-0.35,-0.3,Math.PI/2); Q.teleport(doorX-0.35,0.3,Math.PI/2); st.jammed=true; st.doorK=1; until(()=>st.phase!=='live',3); run(Math.max(0,T.rib+1.0-st.t));
-  const dead=L.strangers.filter(s=>st.dead[s.a.id]).map(s=>s.a.id.replace('stranger_','')); ok(27,'every stranger dies at their own link',dead.length===4,dead.join(', '));
-  const out=L.four.every(f=>f.a.pos.x<-7.2&&!st.dead[f.a.id]); ok(28,'Grace, Joel, Frank and Claire get off the glass on their own',out,L.four.map(f=>f.a.id+' '+f.a.pos.x.toFixed(1)).join(', '));
+  const out=L.four.every(f=>f.a.pos.x<-7.2&&!st.dead[f.a.id]); ok(28,'the four strangers from the lobby get off the glass on their own',out,L.four.map(f=>f.a.id+' '+f.a.pos.x.toFixed(1)).join(', '));
   run(Math.max(0,T.end-st.t)); ok(29,'the span goes: west end hangs down by the end',g.room.span.rotation.z>0.9,`${g.room.span.rotation.z.toFixed(2)} rad`); }
 { live(0); const sig=()=>{L.skipTo('live',-0.6); const a=[]; for(let i=0;i<620;i++){pl.update(1/60); if(i%60===0)a.push(g.room.span.rotation.z.toFixed(5)+g.room.parts.brace_s.parent.rotation.x.toFixed(4)+g.room.parts.rail_3.parent.rotation.y.toFixed(4));} return a.join();}; ok(30,'the chain is the same on every run',sig()===sig()); }
 { live(0); P.teleport(doorX-1.0,0,Math.PI/2); pl.turn(Math.PI/2,-0.06); pl.push(0,1,2); run(2); ok(31,'walking into the shut door stops at it',!st.through[P.id]&&P.pos.x<doorX-0.2,`x=${P.pos.x.toFixed(2)}`); }
@@ -61,7 +69,7 @@ ok(20,'standing on the south side of the span when the handrail goes',dies(2.0,0
 { live(-0.6); tick(); const i1=tipNow(); L.send([stand[0],stand[1]],true); st.sent=true; const i2=tipNow(); run(T.power+0.1-st.t); const i3=tipNow(); ok(33,'one instruction at a time: send, wait, go',/press Q/.test(i1)&&/Stay by the door/.test(i2)&&/Through the door/.test(i3),[i1,i2,i3].map(x=>x.slice(0,24)).join(' > ')); }
 { live(0.5); L.pause(true); const t0=st.t; for(let i=0;i<120;i++){pl.update(1/60);} ok(34,'paused: the clock does not move',st.t===t0&&st.paused); L.pause(false); }
 { live(0.5); const t0=st.t; pl.update(0.25); ok(35,'a 250 ms frame moves the clock at most 50 ms',st.t-t0<=0.0501,`${((st.t-t0)*1000).toFixed(0)} ms`); }
-{ live(1.0); key('KeyR'); ok(36,'R restarts the level',st.phase==='before'&&st.t<-0.5); }
+{ live(1.0); key('KeyR'); ok(36,'R restarts the level: back at the crack, 45 s on the clock',st.phase==='before'&&st.t<T.bolt&&st.before>44,`${st.phase} t=${st.t.toFixed(2)} before=${st.before.toFixed(1)}`); }
 { live(0.2); P.teleport(4.0,0,Math.PI/2); pl.turn(Math.PI/2,-0.06); const x0=P.pos.x, y0=window.scrollY; const ev=new KeyboardEvent('keydown',{code:'ArrowUp',key:'ArrowUp',cancelable:true}); window.dispatchEvent(ev); run(0.6); window.dispatchEvent(new KeyboardEvent('keyup',{code:'ArrowUp',key:'ArrowUp'})); const moved=P.pos.x-x0; run(0.3); const x1=P.pos.x; run(0.3);
   ok(37,'the up arrow walks forward like W, and stops on release',moved>0.3&&Math.abs(P.pos.x-x1)<0.05&&ev.defaultPrevented&&window.scrollY===y0,`moved ${moved.toFixed(2)} m, page kept still=${ev.defaultPrevented}`); }
 { localStorage.removeItem('bat.saved'); live(0); P.teleport(doorX-0.35,-0.3,Math.PI/2); Q.teleport(doorX-0.35,0.3,Math.PI/2); st.jammed=true; st.doorK=1; until(()=>st.phase==='done',14); let v=null; try{v=JSON.parse(localStorage.getItem('bat.saved'));}catch{} ok(38,'escaping marks level 1 done, so the menu opens the kitchen',Array.isArray(v)&&v.includes(1),JSON.stringify(v)); }

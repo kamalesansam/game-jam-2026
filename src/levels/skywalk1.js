@@ -563,9 +563,13 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
         else if (!out && st.west[a.id]) { delete st.through[a.id]; delete st.west[a.id]; }
       }
       if (st.west[a.id]) continue;
-      if (leads() && !st.through[a.id] && a.pos.x > doorX - 0.42 && Math.abs(a.pos.z) < 0.62 && st.doorK > 0.7) { st.through[a.id] = st.t; say('through ' + a.id); a.locked = true; }
+      // (not whoever has a hand on the release: the button is inside the doorway's reach, and a holder standing there was
+      // walked on the moment the door was open, which let go of it and shut the door on the other lead)
+      if (leads() && !st.through[a.id] && st.hold !== a.id && a.pos.x > doorX - 0.42 && Math.abs(a.pos.z) < 0.62 && st.doorK > 0.7) { st.through[a.id] = st.t; say('through ' + a.id); a.locked = true; }
       if (st.through[a.id]) {
-        const k = Math.min(1, (st.t - st.through[a.id]) / 1.1), z = a === player ? -0.45 : 0.45;
+        // the host's lead to one side, the guest's to the other, on both laptops: with each laptop's own lead on the same
+        // side the two stood in one place, and when the lobby walk began the partner's figure shoved yours a metre aside
+        const k = Math.min(1, (st.t - st.through[a.id]) / 1.1), z = (a === player) === leads() ? -0.45 : 0.45;
         a.glide(doorX + 0.25 + 1.3 * ease(k), a.pos.z + (z - a.pos.z) * Math.min(1, dt * 3), dt);
         if (k >= 1) a.face(x0, 0, dt);
       }
@@ -868,6 +872,10 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
 
   // how long the phase has been running, in steps of the world: the 45 s clock cannot say, it holds while the keys are taught
   let agePhase = null, age = 0;
+  // Enter starts the night early only as a press of its own: one in a run of presses (Enter mashed through the opening
+  // and its title card) is not asking for that, and it used to skip the 45 s and the lesson in the keys with them
+  let enterAt = -Infinity, enterGap = Infinity;
+  window.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.repeat) { const now = performance.now(); enterGap = now - enterAt; enterAt = now; } }, true);
   function step(dt) {
     if (st.phase === 'off' || st.paused) return;
     if (st.phase !== agePhase) { agePhase = st.phase; age = 0; } else age += dt;
@@ -875,7 +883,9 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     if (st.phase === 'premo') return stepPremo(dt, input);
     if (st.phase === 'title') {
       st.t += dt; pose(-0.6);
-      if (st.t > (reduced.matches ? 1.5 : 3.0) || input.hit('Space') || input.hit('Enter')) { hud.card(null); enter(together() ? 'wait' : 'before'); }
+      // (not in the card's first moment: the key that skipped the film is still a hit on the step after it, and took the
+      // goal card with it, so a player who skipped the film never read what the level asks)
+      if (st.t > (reduced.matches ? 1.5 : 3.0) || (age > 0.4 && (input.hit('Space') || input.hit('Enter')))) { hud.card(null); enter(together() ? 'wait' : 'before'); }
       return;
     }
     if (st.phase === 'wait') {
@@ -901,7 +911,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       if (input.hit('KeyQ') && !together()) command();
       // Enter starts the night early, but not in the first second and a half: an Enter mashed to skip the opening
       // and the title card would otherwise run straight through the time you have to get people off the glass
-      const early = leads() && hit('Enter') && age > 1.5;
+      const early = leads() && hit('Enter') && age > 1.5 && (enterGap > 1500 || performance.now() - enterAt > 1500);   // (the second test: an Enter from the other laptop)
       if (leads() && (st.before <= 0 || early)) enter('live');
       else if (!leads() && input.hit('Enter')) coop.room.send('key', 'Enter');
       return;
