@@ -17,8 +17,10 @@ function make() {
 export const captions = {
   get text() { return current; },
   // text: the line, or '' / null to clear. Repeats of the same line do nothing, so this can be called every frame.
-  show(text) {
+  // tag: the word in the bar's red box ('' for none, as in the real world before a vision); left as it is if not given
+  show(text, tag) {
     if (!el) make();
+    if (tag !== undefined) { const t = el.querySelector('.tag'); t.textContent = tag; t.hidden = !tag; }
     text = text || '';
     if (text === current) return;
     current = text;
@@ -38,15 +40,15 @@ export const readFor = (text) => (text ? Math.min(2.8, 1.0 + text.length * 0.03)
 // Paces lines so each stays up until it has been read. A line that comes in sooner waits; a newer one replaces a line
 // still waiting, so the words never fall far behind the picture. A clear ('') waits for the line on screen to be read.
 export function captionPacer() {
-  let up = 0, waiting = null, clear = false, timer = null;
-  const put = (text) => { captions.show(text); up = 0; };
+  let up = 0, waiting = null, waitTag, clear = false, timer = null;
+  const put = (text, tag) => { captions.show(text, tag); up = 0; };
   const pacer = {
-    want(text) {
+    want(text, tag) {
       clearTimeout(timer);
       text = text || '';
       if (!text) { clear = true; return; }   // a clear never drops a line still to be read: it comes after it
       clear = false;
-      if (!captions.text || up >= readFor(captions.text)) { put(text); waiting = null; } else waiting = text;
+      if (!captions.text || up >= readFor(captions.text)) { put(text, tag); waiting = null; } else { waiting = text; waitTag = tag; }
     },
     // real seconds; covered: the line is out of sight, so its reading time does not run
     tick(dt, covered = false) {
@@ -54,15 +56,15 @@ export function captionPacer() {
       if (covered) return;
       up += dt;
       if (up < readFor(captions.text)) return;
-      if (waiting !== null) { put(waiting); waiting = null; } else if (clear) { clear = false; put(''); }
+      if (waiting !== null) { put(waiting, waitTag); waiting = null; } else if (clear) { clear = false; put(''); }
     },
     // the film is over: the line on screen, and one still waiting, stay only until they have been read
     linger() {
-      const rest = waiting; waiting = null; clear = false;
+      const rest = waiting, restTag = waitTag; waiting = null; clear = false;
       clearTimeout(timer); captions.cover(false);
       const then = () => {
         if (!rest) { captions.hide(); return; }
-        put(rest); timer = setTimeout(() => captions.hide(), readFor(rest) * 1000);
+        put(rest, restTag); timer = setTimeout(() => captions.hide(), readFor(rest) * 1000);
       };
       const left = Math.max(0, readFor(captions.text) - up);
       if (left > 0) timer = setTimeout(then, left * 1000); else then();
@@ -72,7 +74,7 @@ export function captionPacer() {
   return pacer;
 }
 
-// A caption track for a film run on a chain clock: [chain time, line] pairs, in order, each wanted as the clock
+// A caption track for a film run on a chain clock: [chain time, line, tag?] (tag as in captions.show), in order, each wanted as the clock
 // crosses its time and paced by captionPacer.
 export function captionTrack(lines) {
   const pace = captionPacer();
@@ -83,11 +85,11 @@ export function captionTrack(lines) {
       pace.stop();
       let k = 0;
       while (k + 1 < lines.length && lines[k + 1][0] <= t) k += 1;
-      pace.want(lines[k][1]); next = k + 1;
+      pace.want(lines[k][1], lines[k][2]); next = k + 1;
     },
     // once a frame while the film plays: t the chain time, dt real seconds
     tick(t, dt, covered = false) {
-      while (next < lines.length && lines[next][0] <= t) { pace.want(lines[next][1]); next += 1; }
+      while (next < lines.length && lines[next][0] <= t) { pace.want(lines[next][1], lines[next][2]); next += 1; }
       pace.tick(dt, covered);
     },
     stop() { pace.stop(); },

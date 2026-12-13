@@ -10,20 +10,22 @@ import { Physics, joltApi } from '../engine/physics.js';
 // pose(t) reads it back for any chain time, forwards or backwards, at any speed.
 const STEP = 1 / 60;
 
-// The pebble's launch from the tread: tried on a bare deck of the same glass until it comes to rest at the chip.
-function calibratePebble(J, from, to, half) {
+// A kick's launch: the speed the pebble must leave the foot with to come to rest at `to`, found by kicking it on a bare
+// deck of the same glass and correcting the aim until it stops there. vy is how much the kick lifts it (m/s up): a hard
+// kick under the pebble sends it up, and gravity brings it down onto the glass. points: the pebble's own shape (a hull).
+export function calibratePebble(J, from, to, half, { vy = 0.55, points = null, spin = [4, 1, 6] } = {}) {
   const tryIt = (v) => {
     // the same glass as the deck (friction 0.45), and the same pebble
     const w = new Physics({ size: [30, 4, 8], colliders: [] }, { walls: false, floor: false });
     w.fixed(15, 0.25, 4, 0, -0.25, 0, 0, 0.45);
-    const b = w.addBody([Math.max(half.x, 0.012), Math.max(half.y, 0.012), Math.max(half.z, 0.012)], [from.x, Math.max(from.y, 0.03), from.z], [0, 0, 0, 1], { mass: 0.05, friction: 0.35, restitution: 0.5, damping: 0.05, spin: 0.3 });
-    w.release(b, v, [4, 1, 6]);
-    for (let i = 0; i < 150; i++) w.step(STEP);
+    const b = w.addBody([Math.max(half.x, 0.012), Math.max(half.y, 0.012), Math.max(half.z, 0.012)], [from.x, Math.max(from.y, 0.03), from.z], [0, 0, 0, 1], { mass: 0.05, friction: 0.35, restitution: 0.5, damping: 0.05, spin: 0.3, points });
+    w.release(b, v, spin);
+    for (let i = 0; i < 240; i++) w.step(STEP);
     const p = new THREE.Vector3(), q = new THREE.Quaternion(); w.pose(b, p, q); w.free();
     return p;
   };
-  let v = [(to.x - from.x) * 2.2, 0.55, (to.z - from.z) * 2.2];
-  for (let n = 0; n < 8; n++) {
+  let v = [(to.x - from.x) * 2.2, vy, (to.z - from.z) * 2.2];
+  for (let n = 0; n < 10; n++) {
     const p = tryIt(v), ex = to.x - p.x, ez = to.z - p.z;
     if (Math.hypot(ex, ez) < 0.01) break;
     v = [v[0] + ex * 2.2, v[1], v[2] + ez * 2.2];
@@ -53,6 +55,8 @@ export function makeCollapse({ d, T, span, pieces, extra = {}, debrisParent, gla
     return body;
   };
   const box = (h) => new J.BoxShapeSettings(v3(h[0], h[1], h[2]), Math.min(0.01, Math.min(...h) * 0.3));
+  // a stone is not a box: its own convex shape, so it rolls and tumbles the way it is cut (points about the box centre)
+  const hullOf = (pts) => { const s = new J.ConvexHullShapeSettings(), v = v3(0, 0, 0); for (let i = 0; i < pts.length; i += 3) { v.Set(pts[i], pts[i + 1], pts[i + 2]); s.mPoints.push_back(v); } s.mMaxConvexRadius = 0.003; J.destroy(v); return s; };
 
   // ---- the fixed world: the two landings, and the anchor the east bearing turns on
   world.fixed(1.2, 0.25, 1.5, x0 - 1.2 - 0.02, -0.25, 0);   // west landing floor
@@ -100,7 +104,7 @@ export function makeCollapse({ d, T, span, pieces, extra = {}, debrisParent, gla
   const items = [];
   const piece = (name, p, opts) => {
     const c = p.box.getCenter(new THREE.Vector3()), h = p.box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-    const body = make(box([Math.max(h.x, 0.012), Math.max(h.y, 0.012), Math.max(h.z, 0.012)]), c.clone().setY(c.y + (p.lift || 0)), DYNAMIC, J.EMotionType_Dynamic, opts);
+    const body = make(p.points ? hullOf(p.points) : box([Math.max(h.x, 0.012), Math.max(h.y, 0.012), Math.max(h.z, 0.012)]), c.clone().setY(c.y + (p.lift || 0)), DYNAMIC, J.EMotionType_Dynamic, opts);
     // the pivot's place relative to the body at rest: pivot world = body world x rel
     p.pivot.updateMatrixWorld(true);
     const rel = new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z).multiply(p.pivot.matrixWorld);
@@ -135,7 +139,9 @@ export function makeCollapse({ d, T, span, pieces, extra = {}, debrisParent, gla
   if (pebble && extra.tread) { const p0 = extra.tread(tStart); BI.SetPosition(pebble.id, r3(p0.x, p0.y, p0.z), J.EActivation_Activate); }
   const popAt = extra.pop ?? -3, chipAt = extra.chip ? new THREE.Vector3(...extra.chip) : null;
   const tread = (t) => (extra.tread ? extra.tread(t) : pebble.centre.clone());
-  const launch = pebble && chipAt ? calibratePebble(J, tread(popAt), chipAt, pebble.half) : [0.2, 0.5, 0];
+  const treadQ = (t, out) => (extra.treadQ ? extra.treadQ(t, out) : out.set(0, 0, 0, 1));
+  const launch = extra.launch || (pebble && chipAt ? calibratePebble(J, tread(popAt), chipAt, pebble.half) : [0.2, 0.5, 0]);
+  const kq = new THREE.Quaternion(), kQ = new J.Quat(0, 0, 0, 1);
 
   // ---- grit, glass and hardware: made here. Loose things are hidden until they fall; fittings are on show from the
   // start, held to the span until their moment.
@@ -246,8 +252,10 @@ export function makeCollapse({ d, T, span, pieces, extra = {}, debrisParent, gla
   const ends = [0, 0, 0, 0];
   for (let i = 0; i < N; i++) {
     const t = tStart + i * STEP, t1 = tStart + (i + 1) * STEP, at = (x) => t <= x && x < t1;   // t1 is the next step's t, so no moment falls between steps
-    if (pebble && t < popAt) { const p = tread(t1); rv.Set(p.x, p.y, p.z); BI.MoveKinematic(pebble.id, rv, qI, STEP); }
-    if (pebble && at(popAt)) { BI.SetMotionType(pebble.id, J.EMotionType_Dynamic, J.EActivation_Activate); shove(pebble.id, launch, [4, 1, 6]); }
+    // until the last kick the pebble plays back the dribble (skywalk1-dribble.js, itself a physics run: every tap a kick
+    // it flies and rolls from); 2 mm up, so the played-back stone never leans on the span's deck
+    if (pebble && t < popAt) { const p = tread(t1), q = treadQ(t1, kq); rv.Set(p.x, p.y + 0.002, p.z); kQ.Set(q.x, q.y, q.z, q.w); BI.MoveKinematic(pebble.id, rv, kQ, STEP); }
+    if (pebble && at(popAt)) { BI.SetMotionType(pebble.id, J.EMotionType_Dynamic, J.EActivation_Activate); shove(pebble.id, launch, extra.launchSpin || [4, 1, 6]); }
     // the gust: the span rocks a centimetre down on its seat and back; the pane edge closes on the pebble
     if (t >= 0 && t < 0.42) { rv.Set(x0 + 0.18, seatY - 0.01 * Math.sin(Math.PI * Math.min(1, t1 / 0.4)), 0); BI.MoveKinematic(seatId, rv, qI, STEP); }
     if (at(T.bolt)) { rv.Set(x0 + 0.18, seatY - 0.05, 0); BI.SetPosition(seatId, rv, J.EActivation_Activate); BI.ActivateBody(spanId); }

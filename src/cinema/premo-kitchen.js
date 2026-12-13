@@ -89,7 +89,7 @@ export function kitchenDeath(opts) {
     // 9. the instant before it lands, held at 4%: push into her face as the shadow covers it. Cut before contact.
     { dur: 1.4, lens: 50, zoom: 85, zoomIn: true, flash: 0.08, chain: [T.peg + 0.33, T.peg + 0.385], cam: { pos: [0.85, 1.55, -0.15], look: [0.33, 1.52, -0.9] }, to: { pos: [0.72, 1.55, -0.33], look: [0.33, 1.52, -0.9] }, move: 'linear', sounds: ['freeze'] },
     // 10. the death card, with her name
-    { caption: '', card: { name: 'Grace', line: 'Level 2, 11:14 PM', len: 'level', seed: 19, portrait: () => portraitOf(opts.renderer, g) } },
+    { caption: '', card: { name: 'Grace', line: 'Floor 15, 11:14 PM', len: 'level', seed: 19, portrait: () => portraitOf(opts.renderer, g) } },
   ];
 }
 

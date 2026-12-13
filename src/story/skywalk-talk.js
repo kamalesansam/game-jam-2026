@@ -11,26 +11,40 @@ import { forgetSkywalk } from './memory.js';
 // Two voice lines were cut to their first or last sentence to match this level: on this span the strangers are not
 // saved, so "Then we get everyone off the glass." and "All of us." are left out. The level starts with the danger two
 // seconds away, so the only line then is the one that helps: send your partner to the door button.
-const opening = (T) => [
-  [-99, '11:10 PM. The glass skywalk, 24 floors up.'],
-  [-2.4, 'A boy runs out of the lift lobby, kicking a pebble along.'],
-  [-0.7, 'One hard kick. It hits the glass by the floor bolt.'],
-  [0.0, 'The pane settles onto it. Ping. A hairline crack.'],
-  [T.bolt, 'The bolt shears. The light strip swings down.'],
-  [T.power, 'The power cuts. The east door locks.'],
-  [T.brace, 'A cross brace springs loose.'],
-  [T.rail - 0.6, 'You two are trapped at the door.'],
-  [T.rail, 'The handrail tears out of its posts.'],
-  [T.rib, 'The roof rib splice gives.'],
-  [T.bearing, 'Then the bearing. The floor tilts. Everything slides.'],
-  [T.partner, 'Your partner.'],
-  [T.you, 'And you. All of it from one pebble.'],
+// b: the boy's beats on the chain clock (src/levels/skywalk1.js): his dribble starts, he goes through the tower door,
+// the stone comes down on the glass, and your eyes go in (the vision). Without them, the old walk-on.
+const opening = (T, b) => [
+  ...(b ? [
+    // the real world: no Premonition tag over these
+    [-99, '11:10 PM. Floor 24. A boy kicks a pebble round the lift lobby.', ''],
+    [b.door - 1.2, 'He takes it out onto the glass skywalk.', ''],
+    [-0.7, 'One hard kick. It comes down on the glass.', ''],
+    [T.crack, 'A hairline crack. Nobody sees it but you.', ''],
+  ] : [
+    [-99, '11:10 PM. The glass skywalk, 24 floors up.'],
+    [-2.4, 'A boy runs out of the lift lobby, kicking a pebble along.'],
+    [-0.7, 'One hard kick. It hits the glass by the floor bolt.'],
+    [0.0, 'The pane settles onto it. Ping. A hairline crack.'],
+  ]),
+  // the vision: every line names its own tag, so a line that makes room for Death cannot leave the tag off
+  ...[
+    [T.bolt, 'The bolt shears. The light strip swings down.'],
+    [T.power, 'The power cuts. The east door locks.'],
+    [T.brace, 'A cross brace springs loose.'],
+    [T.rail - 0.6, 'You two are trapped at the door.'],
+    [T.rail, 'The handrail tears out of its posts.'],
+    [T.rib, 'The roof rib splice gives.'],
+    [T.bearing, 'Then the bearing. The floor tilts. Everything slides.'],
+    [T.partner, 'Your partner.'],
+    [T.you, 'And you. All of it from one pebble.'],
+  ].map((row) => (b ? [...row, 'Premonition'] : row)),
 ];
 // What Death whispers over the opening, in its own voice (death.js): the villain, sure of itself. The captions above stay
-// the narration. Few lines, short, at the moments the film gives them room.
-const deathLines = (T) => [
-  [-99, 'Ten past eleven. I am already here.'],
-  [-2.4, 'One pebble. That is all I ever need.'],
+// the narration. Few lines, short, at the moments the film gives them room. With the boy's opening, Death speaks only
+// once the vision has begun: the lobby, the run and the crack are the real world.
+const deathLines = (T, b) => [
+  [b ? b.vision : -99, 'Ten past eleven. I am already here.'],
+  [b ? b.vision + 0.1 : -2.4, 'One pebble. That is all I ever need.'],
   [T.rail - 0.6, 'No one leaves.'],
   [T.partner - 0.3, 'Your partner first.'],
   [T.you, 'Then you.'],
@@ -41,14 +55,14 @@ const LINES = {
   won: (p, q) => [[q, 'We made it.'], [p, 'Because we saw the pebble first.']],
 };
 
-export function makeSkywalkTalk({ camera, st, T, player, partner, seerIsMe = () => true }) {
+export function makeSkywalkTalk({ camera, st, T, player, partner, seerIsMe = () => true, boy = null }) {
   const talk = makeTalk(camera);
   talk.show(false);
-  const track = captionTrack(opening(T)), deathSays = deathTrack(deathLines(T));
+  const track = captionTrack(opening(T, boy)), deathSays = deathTrack(deathLines(T, boy));
   let film = false, spoke = false, sent = false, held = false, was = 'off';
   return {
     talk,
-    lines: opening(T),
+    lines: opening(T, boy),
     start() { talk.show(true); spoke = false; },
     stop() { if (film) { track.stop(); deathSays.stop(); } film = false; talk.show(false); },
     // a phase of the level begins (after the level has set it up)

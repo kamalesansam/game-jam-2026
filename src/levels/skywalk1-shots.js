@@ -1,4 +1,5 @@
-// The skywalk opening's shot list: the 36-shot film (design doc section 7.1, storyboard
+// The skywalk opening's shot list. It opens on the boy and his pebble, in the real world (shots 1 to 10), and the
+// premonition starts on your eyes with a flash (flash: true). After that, the 36-shot film (design doc section 7.1, storyboard
 // docs/superpowers/specs/boards/storyboard-opening.jpg), cut to the chain clock the level plays.
 // The level only reads what makeShots returns; contract in the previous header:
 //   { to, cam(t) => { pos, look, fov }, slow?, cardFor? }, chain time in seconds from 11:10:51, +x east, +y up, north -z.
@@ -6,24 +7,53 @@
 const fov = (mm) => (2 * Math.atan(Math.tan(Math.atan(18 / mm)) / (16 / 9)) * 180) / Math.PI;
 
 export function makeShots(k) {
-  const { T, d, doorX, strangers, span01, railFront, crackX, strangerX: wsx, P, kidAt, POP } = k;
+  const { T, d, doorX, strangers, span01, railFront, crackX, strangerX: wsx, P, kidAt, POP, boy, eyes, facing, CHIP } = k;
   const kv = (t) => (kidAt ? kidAt(t) : [d.bolt[0] - 1, 0, 0]);
   const s = strangers, ease = (t, a, b) => { const u = span01(t, a, b); return u * u * (3 - 2 * u); };
-  return [
-    // 2. inside, the line walking east: long lens from the east door, everyone stacked. Slow pull back. Calm: nothing can fail yet.
+  const pop = POP ?? -0.7;
+  // The boy first (owner, 12 Dec): the story starts with him, in the real world, and only the crack starts the vision.
+  const opening = boy ? (() => {
+    const L = boy.lobby, at = (L.x0 + L.x1) / 2, kick = kv(pop), hit = boy.hit;
+    const eyeCam = (t, from, to) => {   // in front of your face, pushing in to your eyes as you stare down the span
+      const e = eyes(), f = facing(), fx = Math.sin(f), fz = Math.cos(f), u = ease(t, from, to), dist = 1.1 - 0.45 * u;
+      return { pos: P(e[0] + fx * dist - fz * 0.18 * (1 - u), e[1] - 0.03, e[2] + fz * dist + fx * 0.18 * (1 - u)), look: P(e[0], e[1] - 0.02, e[2]), fov: fov(50 + 20 * u) };
+    };
+    return [
+      // 1. floor 24, the lift lobby, 11:10 at night. Wide and low from by the glass doors: a boy dribbling a pebble round
+      //    the lobby on his own, the lifts behind him. The camera only turns to keep him.
+      //    From the corner by the lifts, so the glass doors to the skywalk are behind him.
+      { from: boy.from + 1.4, to: boy.from + 3.4, cam: (t) => { const v = kv(t); return { pos: P(L.x1 - 0.25, 1.25, -2.2), look: P(v[0] * 0.7 + (at - 0.4) * 0.3, 0.7, v[2] * 0.7 + 0.3), fov: fov(24) }; } },
+      // 2. down at the floor from the bench end: the stone skitters and hops on the granite, his trainers after it
+      { to: boy.from + 5.5, cam: (t) => { const p = boy.peb(t), v = kv(t); return { pos: P(L.x0 + 0.3, 0.3, 1.8), look: P((p[0] + v[0]) / 2, 0.16, (p[2] + v[2]) / 2), fov: fov(50) }; } },
+      // 3. from behind him as he turns for the glass doors; they slide open onto the skywalk
+      { to: boy.door - 0.35, cam: (t) => { const v = kv(t); return { pos: P(L.x1 - 0.3, 1.2, 0.25), look: P(Math.min(v[0], doorX + 1.2) - 0.4, 0.85, v[2] * 0.5), fov: fov(35) }; } },
+      // 4. on the skywalk, looking back at the doors: he bursts out with it at his feet, between the two of you
+      { to: boy.door + 1.0, cam: (t) => { const v = kv(t); return { pos: P(doorX - 3.4, 0.75, 1.0), look: P(Math.max(v[0], doorX - 2.2), 0.7, v[2] * 0.4), fov: fov(35) }; } },
+      // 5. running ahead of him down the glass, from above head height so it rides over the people walking toward him
+      { to: pop - 0.55, cam: (t) => { const v = kv(t); return { pos: P(v[0] - 2.6, 2.25, v[2] + 0.35), look: P(v[0], 0.55, v[2]), fov: fov(35) }; } },
+      // 6. side on, from the north rail: the last kick. He comes in, plants and drives through it; the stone lifts off
+      //    the glass. Slowed; the camera turns with him.
+      { to: pop + 0.12, cam: (t) => { const v = kv(t); return { pos: P(kick[0] - 0.3, 0.5, -1.15), look: P(Math.min(v[0], kick[0] + 0.6) - 0.35, 0.45, kick[2]), fov: fov(24) }; }, speed: 0.5 },
+      // 7. low at the bolt, looking back the way it came: it drops out of the air onto the glass, hard. Ping.
+      { to: hit + 0.25, cam: () => ({ pos: P(CHIP[0] - 0.42, 0.13, CHIP[2] - 0.5), look: P(CHIP[0] + 0.25, 0.04, CHIP[2] + 0.12), fov: fov(50) }), speed: 0.4 },
+      // 8. the pane edge settles onto the stone. The first hairline, running away from it along the glass.
+      //    From a crouch, a metre off: close enough to see it start, far enough that it is a hairline.
+      { to: T.crack + 0.2, cam: (t) => ({ pos: P(CHIP[0] + 1.05 - 0.1 * span01(t, 0, T.crack + 0.2), 0.85, CHIP[2] + 0.55), look: P(CHIP[0] + 0.2, 0.0, CHIP[2] + 0.02), fov: fov(50) }) },
+      // 9. nobody sees it: from the west end, down the span, the strangers walk on, the boy looks about for his stone
+      { to: 0.95, cam: () => ({ pos: P(d.bolt[0] - 1.1, 1.25, -0.95), look: P(2.0, 0.9, 0.35), fov: fov(35) }) },
+      // 10. except you. Your face, your eyes on the floor by the bolt; the camera goes in to them. Then the vision.
+      { to: 1.45, cam: (t) => eyeCam(t, 0.95, 1.45), speed: 0.6 },
+    ];
+  })() : [
+    // (no dribble: the old walk-on)
     { from: -6, to: -4.6, cam: (t) => ({ pos: P(doorX - 0.6 + 0.3 * span01(t, -6, -4.6), 1.6, 0.25), look: P(-3.0, 1.45, 0), fov: fov(85) }) },
-    // 3. the east door, its lock light green
-    { to: -3.6, cam: () => ({ pos: P(doorX - 0.35, 1.55, 0.55), look: P(doorX - 4.0, 1.5, -0.1), fov: fov(50) }) },
-    // 4. plants: the light strip's clips overhead, a slow drift
-    { to: -2.4, cam: (t) => ({ pos: P(wsx(s[0]) + 0.9 - 0.2 * span01(t, -3.6, -2.4), 2.2, 0.6), look: P(wsx(s[0]), 3.3, 1.3), fov: fov(85) }) },
-    // 5. low on the threshold, looking back into the lobby: a boy runs out at us with a pebble at his feet, tapping it on
-    { to: (POP ?? -0.7) + 0.08, cam: (t) => { const v = kv(t); return { pos: P(d.bolt[0] + 1.4, 0.42, d.bolt[2] - 0.95), look: P(v[0] - 0.2, 0.3, v[2]), fov: fov(35) }; } },
-    // 6. macro: his last kick drives it into the glass joint by the floor bolt, hard. Ping.
     { to: 0.0, cam: () => ({ pos: P(d.bolt[0] + 0.38, 0.1, d.bolt[2] + 0.32), look: P(d.bolt[0] + 0.05, 0.02, d.bolt[2]), fov: fov(85) }), speed: 0.4 },
-    // 7. the pane edge settles onto it. The first hairline.
     { to: T.crack, cam: () => ({ pos: P(d.bolt[0] + 0.32, 0.09, d.bolt[2] + 0.3), look: P(d.bolt[0], 0.02, d.bolt[2]), fov: fov(100) }) },
-    // 8. floor level, looking west: the hairline creeps under the four's feet while they walk on. Slow push.
-    { to: T.bolt - 0.25, cam: (t) => { const x = crackX(); return { pos: P(x + 1.6 - 0.4 * span01(t, T.crack, T.bolt), 0.18, -0.8), look: P(x - 0.6, 0.35, -0.05), fov: fov(50) }; } },   // from the south side: the boy is on the north side, looking down
+  ];
+  return [
+    ...opening,
+    // the vision. 11. floor level, looking west: the hairline creeps under the four's feet while they walk on. Slow push.
+    { to: T.bolt - 0.25, flash: !!boy, cam: (t) => { const x = crackX(); return { pos: P(x + 1.6 - 0.4 * span01(t, T.crack, T.bolt), 0.18, -0.8), look: P(x - 0.6, 0.35, -0.05), fov: fov(50) }; } },   // from the south side: the boy is on the north side, looking down
     // 9. Claire on the threshold looks down
     { to: T.bolt, cam: () => ({ pos: P(d.bolt[0] + 1.1, 1.6, 0.9), look: P(d.bolt[0] - 0.4, 1.45, 0.2), fov: fov(50) }) },
     // 10-11. the bolt shears; handheld from the west landing as the four scramble back toward camera
