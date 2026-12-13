@@ -706,4 +706,4 @@ window.__game = {
   set left(s) { clock.left = s; },
 };
 progress(1, 'Ready');
-if (q.has('play')) begin();
+begin();   // no "press Enter" card (owner, 13 Dec): the lift starts as soon as it is built; the first click takes the mouse
