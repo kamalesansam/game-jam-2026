@@ -184,16 +184,26 @@ export function makeDeathCard() {
   }
   function words(t, P, k, name, line) {
     if (k <= 0 || t < P.text || (!name && !line)) return;
-    const x0 = 56, y0 = 624;
-    ctx.font = `600 52px ${F}`; ctx.textBaseline = 'alphabetic';
-    let x = x0; const each = 0.06, rise = 0.28;
+    // the canvas is 16:9 scaled to cover: on a taller screen (a Mac in full screen is 16:10) the sides are cut off,
+    // on a wider one the top and bottom are. Keep the words inside the part that shows.
+    const vw = innerWidth || W, vh = innerHeight || H, a = vw / vh, A = W / H;
+    const cutX = a < A ? (W - H * a) / 2 : 0, cutY = a > A ? (H - W / a) / 2 : 0;
+    const x0 = 64 + cutX, y0 = 624 - cutY;
+    ctx.font = `700 64px ${F}`; ctx.textBaseline = 'alphabetic';
+    let x = x0; const each = 0.07, rise = 0.34;
+    // each letter slams in: big and red, overshoots, settles; a red glow pulses on the whole name once it lands
+    const landed = P.text + (name.length - 1) * each + rise, glowU = t > landed ? Math.exp(-3 * (t - landed)) : 0;
+    const back = (u) => { const c = 2.2; return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); };
     for (let i = 0; i < name.length; i++) {
       const ch = name[i], w = ctx.measureText(ch).width, u = clamp((t - P.text - i * each) / rise);
       if (u > 0) {
-        const e = 1 - Math.pow(1 - u, 3), red = 1 - sstep(0.35, 1, u);
-        ctx.globalAlpha = e * k; ctx.filter = red > 0.02 ? `blur(${(6 * red).toFixed(2)}px)` : 'none';
+        const e = 1 - Math.pow(1 - u, 3), red = 1 - sstep(0.35, 1, u), sc = 2.1 - 1.1 * back(u);
+        const shake = red > 0.05 ? (Math.sin(t * 90 + i * 7) * 3 * red) : 0;
+        ctx.save(); ctx.translate(x + w / 2 + shake, y0 + 10 * (1 - e)); ctx.scale(sc, sc);
+        ctx.globalAlpha = e * k; ctx.filter = red > 0.02 ? `blur(${(5 * red).toFixed(2)}px)` : 'none';
+        ctx.shadowColor = 'rgba(255,40,24,0.95)'; ctx.shadowBlur = 26 * red + 34 * glowU + 8;
         ctx.fillStyle = `rgb(${236 + 19 * red | 0},${231 - 190 * red | 0},${221 - 195 * red | 0})`;
-        ctx.fillText(ch, x, y0 + 18 * (1 - e)); ctx.filter = 'none';
+        ctx.fillText(ch, -w / 2, 0); ctx.restore();
       }
       x += w;
     }
@@ -204,7 +214,7 @@ export function makeDeathCard() {
       ctx.fillStyle = g; ctx.fillRect(x0, y0 + 14, lw, 3);
     }
     const su = sstep(lineStart + 0.2, lineStart + 0.45, t);
-    if (su > 0 && line) { ctx.globalAlpha = su * k; ctx.fillStyle = '#ece7dd'; ctx.font = `400 17px ${F}`; ctx.fillText(line, x0, (name ? y0 + 46 : y0) + 6 * (1 - su)); }
+    if (su > 0 && line) { ctx.globalAlpha = su * k; ctx.fillStyle = '#ece7dd'; ctx.font = `400 20px ${F}`; ctx.fillText(line, x0, (name ? y0 + 52 : y0) + 6 * (1 - su)); }
     ctx.globalAlpha = 1;
   }
   function draw(t) {
