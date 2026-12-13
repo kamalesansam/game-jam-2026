@@ -507,7 +507,8 @@ function stepLobby(dt) {
   if (talkStep === 'before' && !chat.busy) lobbyVision();
   else if (talkStep === 'after' && !chat.busy) { talkStep = 'call'; tip('Call the lift.', 6); }
   lobbyIt = talkStep === 'call' ? lobbyPrompts.update(A.pos) : (lobbyPrompts.hide(), null);
-  if (talkStep === 'call' && !lobbyIt && tipHold <= 0) ui.tip('Call the lift.', 0.3);   // it stays until they do: away from the plate nothing else says what is next
+  // the line stays until they do, whenever the plate's own prompt is not up (one line at a time): nothing else says what is next
+  if (talkStep === 'call' && lobbyPrompts.el.hidden && tipHold <= 0) ui.tip('Call the lift.', 0.3);
 }
 
 // ------------------------------------------------------------ two laptops (src/net/room.js)
