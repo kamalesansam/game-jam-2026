@@ -418,13 +418,15 @@ function playerScreen(note = '') {
 // ------------------------------------------------------------------ new game: mode, then who you are
 function modePick() {
   const d = { solo: ['Solo', 'You play one lead. The other follows your call: press Q to send them to a knot.', '/home/tile-story.jpg'],
+    alone: ['Solo, one lead', 'Only your lead. The other one stays out of the night, and your lead talks to you instead.', '/home/tile-story.jpg'],
     together: ['Together', 'Two laptops and one room code. One of you sees the thread. The other walks the room with a map.', '/home/tile-together.jpg'] };
   const desc = box('Description', { text: [''], pic: d.solo[2], alt: '' });
   const showD = (k) => () => { desc.querySelector('.tx p').textContent = d[k][1]; desc.querySelector('.pic img').src = d[k][2]; };
   screen('newgame', [el('div', { class: 'cols' },
     listCol([['Home', home], ['New game', newGame]], 'New game', [
-      row('Solo', () => { state.mode = 'solo'; leadPick(); }, { first: true, onFocus: showD('solo') }),
-      row('Together', () => { state.mode = 'together'; together(); }, { onFocus: showD('together') }),
+      row('Solo', () => { state.mode = 'solo'; store.set('alone', false); leadPick(); }, { first: true, onFocus: showD('solo') }),
+      row('Solo, one lead', () => { state.mode = 'solo'; store.set('alone', true); leadPick(); }, { onFocus: showD('alone') }),
+      row('Together', () => { state.mode = 'together'; store.set('alone', false); together(); }, { onFocus: showD('together') }),
     ]),
     desc,
     box('Your game', { kids: [subStrip('Story'), kv('Opens on', 'The skywalk'), kv('First floor', (openLevels()[0] || LEVELS[0]).name), subStrip('Progress'), kv('Saved', `${savedCount()} of ${MISSIONS.length}`), kv('Floors open', `${openLevels().length} of ${MISSIONS.length}`)] }),
@@ -460,7 +462,7 @@ function leadPick(from) {
     el('section', { class: 'detail' },
       el('div', { class: 'figure', style: `background-color: ${lead.sheet}` }, el('img', { src: lead.figure, alt: `${lead.name}, from the character sheet: front three-quarter view.` })),
       el('div', { class: 'top' }, el('strong', { text: lead.name }), el('span', { text: 'Lead' })),
-      el('div', { class: 'body' }, el('p', { text: `${lead.role}.` }), el('p', { text: 'In solo, the other lead goes where you send them.' }),
+      el('div', { class: 'body' }, el('p', { text: `${lead.role}.` }), el('p', { text: store.get('alone', false) && state.mode === 'solo' ? 'Only you tonight. Your lead talks you through it.' : 'In solo, the other lead goes where you send them.' }),
         el('button', { class: 'primary', type: 'button', text: from.label, on: { click: from.begin } })),
       el('div', { class: 'cond' }, el('span', { text: 'The other four' }), el('span', { text: 'Grace, Joel, Frank and Claire are the people you save.' }))),
   )], { backTo: from.backTo(), tab: 'home', hints: [['Arrows', 'Choose'], ['Enter', 'OK']], say: 'Choose your lead. Each is shown from their character sheet.' });

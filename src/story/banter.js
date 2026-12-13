@@ -69,6 +69,8 @@ export const VISIONS = {
 // every line a lead can say here, for the voice maker (tools/banter-voice/make.py reads them with node)
 export const ALL_LINES = [OPEN.seer, OPEN.partner, ...AGAIN.flatMap((a) => [a.seer, a.partner]), ...Object.values(VISIONS).flat()];
 
+import { alone, isAbsent } from '../engine/alone.js';
+
 const shown = new Map();   // level -> visions this page has shown
 let exchanges = 0;
 
@@ -79,6 +81,9 @@ const react = (actor, expression, secs) => window.dispatchEvent(new CustomEvent(
 // into another floor's scene mid-sentence, or is the camera in the lift). Returns false when there is nobody to say it.
 export function afterVision(talk, { seer, partner, key, pin = false }) {
   if (!talk || !seer || !partner) return false;
+  // solo, one lead (src/engine/alone.js): your lead saw it, and tells you what it was and where to look
+  if (alone() && isAbsent(seer)) [seer, partner] = [partner, seer];
+  const solo1 = alone() && isAbsent(partner);
   const level = String(key).split(':')[0], n = shown.get(level) || 0;
   shown.set(level, n + 1);
   const o = n === 0 ? OPEN : AGAIN[(n - 1) % AGAIN.length], v = VISIONS[key];
@@ -89,11 +94,11 @@ export function afterVision(talk, { seer, partner, key, pin = false }) {
   // (owner, 13 Dec; src/cinema/talk-cam.js does it on pages that made one): every line after the premonition, the first
   // three after a hint, the last one (where to look) back in the game. ex tells one exchange from the next.
   const ex = (exchanges += 1), every = /:premo$/.test(String(key));
-  const line = (actor, text, expression, i) => [actor === seer ? S : P, text, { on: (secs) => {
+  const line = (actor0, text, expression, i) => { const actor = solo1 ? seer : actor0; return [actor === seer ? S : P, text, { on: (secs) => {
     react(actor, expression, secs);
     window.dispatchEvent(new CustomEvent('bat:talkcam', { detail: { actor, other: actor === seer ? partner : seer, text, talk, secs, front: every || i < 3, ex } }));
-  } }];
-  const lines = [line(seer, o.seer, 'gasp', 0), line(partner, o.partner, 'fear', 1)];
+  } }]; };
+  const lines = solo1 ? [line(seer, o.seer, 'gasp', 0)] : [line(seer, o.seer, 'gasp', 0), line(partner, o.partner, 'fear', 1)];
   if (v) lines.push(line(seer, v[0], 'fear', 2), line(partner, v[1], 'calm', 3));
   talk.say(lines, { interrupt: true });
   return true;

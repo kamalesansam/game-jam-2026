@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { noteActor } from './alone.js';
 import { activityOf, holdProps } from './activity.js';
 import { makeRig } from './ozz.js';
 import { HairSway } from './hairsway.js';
@@ -246,6 +247,7 @@ export class Actor {
 
   // call after the physics step
   update(dt) {
+    if (this.__noted !== this.id) { this.__noted = this.id; noteActor(this); }   // solo, one lead: the other is switched off (alone.js)
     if (this.down) {   // lying where they fell: the bodies pose the bones, and the root keeps over the body so it is drawn
       this.down.where(this.pos); this.pos.y = 0;
       this.root.position.copy(this.pos); this.root.rotation.set(0, this.facing, 0);

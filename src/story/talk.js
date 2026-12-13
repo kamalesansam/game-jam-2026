@@ -3,6 +3,7 @@ import { voiceKey } from './voice-key.js';
 import { typeOn } from './captions.js';
 import { talkCam } from '../cinema/talk-cam.js';
 import { speaking, silent } from '../engine/speak.js';
+import { alone, isAbsent, speakerFor } from '../engine/alone.js';
 import './story.css';
 
 // Speech bubbles over people's heads, with the spoken line. Made by teammate t4nu (branch tx4nu-voice); the voices are
@@ -85,7 +86,18 @@ export function makeTalk(camera) {
     say(lines, { interrupt = false, next = false } = {}) {
       if (interrupt || next) queue = [];
       if (interrupt) end();
-      for (const [actor, text, o = {}] of lines) if (actor && text) queue.push({ actor, text, secs: o.secs || secsFor(text), name: o.name, on: o.on });
+      for (let [actor, text, o = {}] of lines) {
+        if (!actor || !text) continue;
+        // solo, one lead: the switched-off lead's lines are your lead's, said to you; their questions back are dropped
+        if (alone() && isAbsent(actor)) {
+          if (/\?\s*$/.test(text) && lines.length > 1) continue;
+          const me = speakerFor(actor);
+          if (!me) continue;
+          actor = actor.isGroup || actor.root?.isObject3D ? me : { id: me.id, root: { visible: false, position: me.root.position } };
+          o = { ...o, name: undefined };
+        }
+        queue.push({ actor, text, secs: o.secs || secsFor(text), name: o.name, on: o.on });
+      }
     },
     stop() { queue = []; end(); },
     // The line being said ends once it has been heard and read, instead of a long hold (a question left up for an
