@@ -33,6 +33,10 @@ import { death } from '../story/death.js';
 //   warp    { eye: () => Vector3 }: the vision ends. The last vision frame is held and pulled straight back into the
 //           seer's eye with a radial motion blur and a glitch, never a turn, while the camera flies out of it (needs
 //           the post chain's warp, given to makeCinema as post). No roll on a warp shot.
+//   warpIn  { eye: () => Vector3, dur }: the vision begins (owner, 13 Dec: the same radial blur whenever a lead gets a
+//           vision). The shot before it is the real world, the lead's face rushing at the lens; its last frame is held
+//           and pulled straight into their eye with the same radial blur and glitch, for dur seconds, while this shot
+//           (the vision) plays around it. The eye is where it was in that last real frame.
 const SCOPE = 2.39;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (k) => k * k * (3 - 2 * k);
@@ -77,6 +81,8 @@ export function makeCinema({ camera, canvas, post = null }) {
   function begin(i) {
     const s = run.shots[i]; run.i = i; run.local = 0;
     if (!s) return finish();
+    // the way in: where the lead's eye is in the last real frame, read before this shot moves anything
+    if (s.warpIn && post && post.warp) { camera.updateMatrixWorld(); eyeV.copy(s.warpIn.eye()).project(camera); run.inAt = [eyeV.x * 0.5 + 0.5, eyeV.y * 0.5 + 0.5]; }
     for (const n of s.sounds || []) sound.play(n);
     if (s.caption !== undefined) pace.want(s.caption);
     if (s.voice) death.say(s.voice);
@@ -89,8 +95,8 @@ export function makeCinema({ camera, canvas, post = null }) {
     card.hide();
     if (s.lens) lens(s.lens);
     if (post && post.warp) {
-      if (s.warp) post.warp.hold();
-      else if (run.shots[i + 1] && run.shots[i + 1].warp) post.warp.arm();
+      if (s.warp || (s.warpIn && run.inAt)) post.warp.hold();
+      else if (run.shots[i + 1] && (run.shots[i + 1].warp || run.shots[i + 1].warpIn)) post.warp.arm();
       else post.warp.off();
     }
   }
@@ -148,6 +154,12 @@ export function makeCinema({ camera, canvas, post = null }) {
       if (s.warp && post && post.warp) {
         camera.updateMatrixWorld(); eyeV.copy(s.warp.eye()).project(camera);
         post.warp.set(u, eyeV.x * 0.5 + 0.5, eyeV.y * 0.5 + 0.5, reduced.matches ? 0 : 1, run.local);
+      }
+      if (s.warpIn && run.inAt && post && post.warp) {
+        // the real world's last frame goes into the lead's eye; then it is gone and the vision plays on its own
+        const k = run.local / (s.warpIn.dur || 0.7);
+        if (k < 1) post.warp.set(k, run.inAt[0], run.inAt[1], reduced.matches ? 0 : 1, run.local);
+        else { post.warp.off(); run.inAt = null; }
       }
       run.onFrame(run.local, s);
       if (run.local >= s.dur) begin(run.i + 1);
