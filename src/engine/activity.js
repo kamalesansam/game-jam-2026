@@ -480,6 +480,12 @@ async function benchPress(actor, a) {
     B, bar, get rig() { return rig; }, state: null,
     drive(s) { api.state = s ? { ...s } : null; },
     arms(dy) { armsDy = dy; if (rig) rig.arms(dy); },
+    // where a collar clips on: the +X end of the bar, against the loose plates, in the world (a level snaps one there)
+    endAt(out = V()) {
+      if (!parent) return null;
+      bar.updateMatrixWorld(true);
+      return out.set(loose.outer + (api.state ? api.state.out || 0 : 0), 0, 0).applyMatrix4(bar.matrixWorld);
+    },
     // a collar clipped on the +X end, against the loose plates: the object goes there, along the bar
     collarOn(o, thick = 0.047) {
       if (!parent || !o.parent) return;

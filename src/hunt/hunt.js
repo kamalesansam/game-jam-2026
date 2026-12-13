@@ -17,8 +17,8 @@ export const ORDER = [
 ];
 // seconds on the lift's clock from the vision to the minute it happens. At least five minutes (owner, 13 Dec: keep the
 // clocks, but give the player breathing time to walk the floors, talk to people and collect clues)
-export const LEAD_TIME = 300;
-export const FLOOR_TIME = 300;   // the least any floor's own clock gives, once the leads step out on it
+export const LEAD_TIME = 120;   // owner, 13 Dec 08:30 UTC: "a little less, like around 2 minutes"
+export const FLOOR_TIME = 120;   // the least any floor's own clock gives, once the leads step out on it
 
 const KEY = 'bat.hunt';
 const blank = () => ({ saved: [], seen: {}, tries: {}, told: false, clues: [] });
