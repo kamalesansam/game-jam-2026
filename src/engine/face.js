@@ -122,9 +122,7 @@ export const LOOKS = {
   },
 };
 // The mouth while talking (speak.js drives it 0..1 with the syllables). Small: words, not a scream.
-// Tanu talks like Sam once her model has a real cut between the lips (FIX tanu sealed as an object, PR 94); while
-// her FIX says sealed: true she gets no talk look at all and talks with her body only.
-const TALK = { default: { jaw: 0.3, part: 0.22 }, sam: { jaw: 0.22, lower: 0.15 }, tanu: { jaw: 0.22, lower: 0.15 }, kid: { jaw: 0.26, part: 0.2 } };
+const TALK = { default: { jaw: 0.3, part: 0.22 }, sam: { jaw: 0.2, lower: 0.1 }, kid: { jaw: 0.26, part: 0.2 } };
 
 // A sealed face is one skin with the features drawn on it: nothing behind the lips, no lid that can come down over the
 // eye (the two leads; FIX sealed). Opening that mouth tears a ragged hole in it and shutting those eyes smears them
