@@ -57,6 +57,12 @@ const level = {
     // a line can be a list of variants: the level says them in turn, and each has its own voice file
     good: [['Joel, the night desk is calling for you. Something about your car.', 'Joel, the desk downstairs wants you. They said it is about your car.', 'Joel! Night desk on the phone for you. Your car, they said.'],
       ['My car? Ugh. Fine, I will go see.', 'My car? Now? All right, all right, I am going.', 'Seriously? Fine. Do not touch my bar.']],
+    // asking what they have seen (owner, 13 Dec): each question once, the answer goes in the leads' notebook (src/ui/clues.js)
+    ask: [
+      ['Seen anything strange in here tonight, Joel?', 'The treadmill by the back wall keeps starting on its own. And somebody left my steel flask on its console, no cap on it.'],
+      ['Has anything in here been playing up?', 'The main breaker by the door has been stuck solid for weeks. And that ring light on its skinny tripod is plugged in right by the treadmill.'],
+      ['What is that over the platform?', 'The light rail? Its fixings rattle every time the weight stack drops. The pin in that machine is loose too, but I am not your caretaker.'],
+    ],
     bad: [
       [['Joel, that bar is going to kill you!', 'Joel, please, get out from under that bar!', 'Joel, stop! Something in here is going to kill you!'], ['It is a hundred kilos, I have done it a hundred times.', 'Relax. I lift this every night.', 'You are in my light. Move.']],
       [['Nice form.', 'Looking strong, Joel.'], ['Thanks. Now let me finish.', 'I know. One more set.']],
