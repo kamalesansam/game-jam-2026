@@ -29,6 +29,9 @@ run(0.6); ok(7,'held through 3.0 s the door jams open and the partner goes throu
 inp.keys.clear(); walkThrough(); until(()=>st.phase!=='live',3); ok(8,'then you walk through: the level is won',st.phase==='won'||st.phase==='done',st.phase);
 live(1.5); atButton(P); inp.keys.add('KeyE'); run(1.0); inp.keys.clear(); run(0.6); ok(9,'letting go of E before 3.0 s: the door shuts and locks',!st.jammed&&st.doorK<0.2,`doorK=${st.doorK.toFixed(2)}`);
 const dm=until(()=>st.doom,5); ok(10,'locked in: a death comes before 5.4 s',!!st.doom&&st.t<T.railEnd,st.doom?`${st.doom.a.id} by ${st.doom.how} at ${st.t.toFixed(2)}`:'none');
+// (the button's reach overlaps the doorway: a holder standing in it used to be walked on at once, which let go of the release and shut the door)
+{ live(1.5); P.teleport(doorX-0.28,-0.45,Math.atan2(btn[0]-(doorX-0.28),btn[2]+0.45)); Q.teleport(5.6,0.35,Math.PI/2); inp.keys.add('KeyE'); run(1.3); const held=!st.through[P.id]&&st.hold===P.id&&st.doorK>0.9; run(0.4); const jam=st.jammed; inp.keys.clear(); until(()=>st.phase!=='live',4);
+  ok(47,'holding the release from inside the doorway: you are walked on only once the door has jammed, and the level is won',held&&jam&&(st.phase==='won'||st.phase==='done'),`held=${held} jammed=${jam} ${st.phase}`); }
 
 // sending the partner
 live(0.3); lookAt(btn[0],btn[1],btn[2]); key('KeyQ'); ok(11,'Q while looking at the button sends the partner',st.sent,`camera ${g.camera.position.toArray().map(v=>v.toFixed(2))}`);
