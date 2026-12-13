@@ -17,6 +17,8 @@ import { pageOf } from '../tower/floors.js';
 import { makeControlsIntro } from '../ui/controls-intro.js';
 import { makeEscort } from './skywalk-saves.js';
 import { openRoom, roomFromAddress } from '../net/room.js';
+import { react, readyFace } from '../engine/react.js';
+import { eyePoint } from '../engine/face.js';
 
 // Level 1, the glass skywalk, 24 floors up. Design: docs/superpowers/specs (draft 5), section "Level 1".
 // The collapse is one continuous chain on real physics (skywalk1-physics.js): the span, the strip, the braces, the rails,
@@ -30,6 +32,9 @@ export const T = {
 const EMERGENCY = 1.1;           // candela of each amber battery lamp after the power cut
 const LEAD = 0.2;               // chain seconds between a death being certain and the contact
 const SLOW = 0.12, RAMP = 0.25, HOLD = 0.5;   // design doc 5.1: ramp to 0.12 speed over 0.25 s, hold half a second
+// The premonition's own freeze (docs/cinema/shot-grammar.md, rule 3): what kills comes at its real speed until an
+// instant before it lands, then the clock drops to 4% in a frame or two and holds while the lens goes in on the face
+const FREEZE_AT = 0.09, FREEZE_SNAP = 0.05, FROZEN = 0.04, FREEZE_HOLD = 0.72;
 const REACH = 0.95, FACING = Math.PI / 3;
 const BEFORE = 45;                // real seconds on the cracked glass before the bolt starts to go
 // Off the glass: the landing at either end, or through the tower door. Neither landing is glass and neither goes with the
@@ -64,7 +69,7 @@ const span01 = (t, a, b) => clamp01((t - a) / (b - a));
 const ease = (k) => k * k * (3 - 2 * k);
 const V = (a) => new THREE.Vector3().fromArray(a);
 
-export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) {
+export async function makeSkywalkLevel({ room, play, scene, camera, renderer, post = null }) {
   const d = room.data, hud = makeHud(camera), card = makeDeathCard();
   const beat = makeSaveBeat({ play, camera });   // the save moment (src/ui/savebeat.js): here it follows the span going down
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -190,6 +195,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   const kid = await mk('kid', -8.4, 0.2);
   kid.speed = 0.85;   // a boy's walking pace: anything quicker, chasing his pebble, is a run (the jog clip)
   const crowd = [...four.map((f) => f.a), ...strangers.map((s) => s.a), kid];
+  for (const a of [player, partner, ...crowd]) readyFace(a);   // everyone can show fear (src/engine/react.js): built now, behind the loading screen
   // E on a person: they come with you (src/levels/skywalk-saves.js); every save has a prompt over it (src/ui/prompt.js)
   const prompts = makePrompts(camera);
   // the controls, one at a time, the first time you are on the cracked glass (src/ui/controls-intro.js)
@@ -669,6 +675,8 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     const onSpan = a.pos.x < x1 && a.pos.x > x0;
     st.dead[a.id] = { how, t, onSpan, world: a.pos.clone(), local: span.worldToLocal(a.pos.clone()), facing: a.facing };
     a.locked = true; a.busy = false; say('dead ' + a.id + ' ' + how);
+    // the face and the cry. In the vision a stranger has already cried out as it came for them (the slow-down below).
+    react(a, 'scream', { voice: !premo || a === player || a === partner });
     if (!premo && a !== player && a !== partner) sound.play('freeze');
   }
   // Claire hears the tick under her feet and looks down at about 1.6 s, until she turns to run. Turned on the head and
@@ -790,13 +798,33 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   Object.assign(white.style, { position: 'fixed', inset: '0', background: '#f3f1ec', opacity: '0', pointerEvents: 'none', zIndex: 31, transition: 'none' });
   document.body.appendChild(white);
 
+  // How people look once the bolt has gone (src/engine/react.js). In the vision everyone alive is afraid from the bang.
+  // In play it is whoever is still on the glass; the moment they are off it, a gasp (the escape), then their face settles.
+  const mood = new Map(); let gasped = -10;
+  function moods() {
+    if (st.t < T.bolt || st.rewind) return;
+    for (const a of [player, partner, ...crowd]) {
+      if (st.dead[a.id]) continue;
+      const was = mood.get(a) || '', on = st.phase === 'premo' || (a.pos.x > x0 && a.pos.x < x1);
+      if (on && was !== 'fear') { mood.set(a, 'fear'); react(a, 'fear'); }
+      else if (!on && was === 'fear') {
+        mood.set(a, 'gasp');
+        const loud = st.t > T.strip && st.t - gasped > 0.8;   // only a late escape is heard, and never a chorus
+        if (loud) gasped = st.t;
+        react(a, 'gasp', { voice: loud });
+        setTimeout(() => { if (mood.get(a) === 'gasp') { mood.set(a, ''); react(a, 'calm', { seconds: 1 }); } }, 1800);
+      }
+    }
+  }
+
   // ------------------------------------------------------------ phases
   function resetWorld() {
     st.dead = {}; st.doom = null; st.hold = null; st.jammed = false; st.doorK = 0; st.through = {}; st.west = {}; st.said = null; st.sent = false;
     errand.to = null; errand.hold = false; errand.through = false; errand.off = false; st.flashT = null; st.crackFrom = null; lastRun = -1; glint = 0; st.timeScale = 1; st.slowing = null; st.cardOn = false; st.cardFor = null; st.whiteT = null; st.rewind = 0; card.hide();
     for (const k of Object.keys(fallen)) fallen[k] = null;
+    mood.clear(); gasped = -10;
     pose(-0.6);
-    for (const a of [player, partner, ...crowd]) { a.busy = false; a.locked = false; a.root.quaternion.identity(); a.root.visible = true; }
+    for (const a of [player, partner, ...crowd]) { a.busy = false; a.locked = false; a.root.quaternion.identity(); a.root.visible = true; react(a, 'calm', { seconds: 0.02 }); }
     hud.result(null); hud.card(null); white.style.opacity = '0';
   }
   // the opening may start before the bolt (a calm walk-on): the first shot's `from`, in chain seconds; nothing fails before 0
@@ -893,29 +921,39 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     }
     if (st.phase !== 'premo') return;
     // into the vision: a white flash off the lead's eyes, gone in a third of a second
-    if (st.flashT != null) { st.flashT += dt; white.style.opacity = String(st.flashT < 0.05 ? 1 : Math.max(0, 1 - (st.flashT - 0.05) / 0.3)); if (st.flashT > 0.35) st.flashT = null; }
+    // (a shot's flash: true is that one; flash: seconds is the white frame on a hard cut inside the vision, shorter and not full white)
+    if (st.flashT != null) {
+      const hard = typeof st.flashLen === 'number', full = hard ? 0.03 : 0.05, fade = hard ? st.flashLen : 0.3;
+      st.flashT += dt; white.style.opacity = String((hard ? 0.85 : 1) * (st.flashT < full ? 1 : Math.max(0, 1 - (st.flashT - full) / fade)));
+      if (st.flashT > full + fade) st.flashT = null;
+    }
     if (st.cardOn) {
       if (!card.tick(dt)) {
         // the frame the card goes must already be the next picture: the white for the player, else the next shot's camera
+        if (st.cardFor === 'player' && post && post.warp) { card.hide(); st.cardOn = false; wake(); return; }
         if (st.cardFor === 'player') { st.whiteT = 0.08; white.style.opacity = '1'; card.hide(); st.cardOn = false; st.timeScale = 0; return; }
         card.hide(); st.cardOn = false; st.timeScale = 1; nextShot(); aim(); camera.position.fromArray(play.cinema.pos); camera.lookAt(...play.cinema.look);
       }
       return;
     }
+    if (st.wake != null) { stepWake(dt); return; }
     if (st.whiteT !== null && st.whiteT !== undefined) {
       st.whiteT += dt; white.style.opacity = String(clamp01(st.whiteT / 0.08));
       if (st.whiteT > 0.9) { st.whiteT = null; st.timeScale = 1; enter('title'); }
       return;
     }
-    if (st.slowing) {   // slow into a stranger's death; the card cuts in a few frames before the contact
+    if (st.slowing) {   // into a stranger's death: real speed, then all but stopped; the card cuts in an instant before the contact
       st.slowReal += dt;
       const from = st.slowFrom ?? 1;
-      st.timeScale = reduced.matches ? 1 : from + (SLOW - from) * ease(clamp01(st.slowReal / RAMP));
-      if (reduced.matches || st.slowReal > RAMP + HOLD) {
+      st.timeScale = reduced.matches ? 1 : st.slowReal < FREEZE_AT ? from : from + (FROZEN - from) * clamp01((st.slowReal - FREEZE_AT) / FREEZE_SNAP);
+      if (reduced.matches || st.slowReal > FREEZE_AT + FREEZE_SNAP + FREEZE_HOLD) {
         const s = st.slowing; st.slowing = null; st.slowReal = 0; kill(s.a, s.hit, st.t, true);
         st.cardOn = true; st.timeScale = 0;
         card.show({ portrait: portrait(s.a), name: '', len: 'film', reduced: reduced.matches, seed: st.shot * 17 + 3 });
       }
+      // the lens goes in on their face every frame of the freeze: the chain's own step (a play hook) comes only once
+      // in a dozen frames when the clock runs at 4%, and the camera would turn in jumps
+      if (st.slowing) { aim(); camera.position.fromArray(play.cinema.pos); camera.lookAt(...play.cinema.look); }
     }
     // a shot may ask the chain clock to run slow (speed: 0.4) so a small cause reads; ramped in and out over RAMP
     if (st.slowing || st.cardOn) return;
@@ -979,6 +1017,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
         return;
       }
       const t0 = st.t; st.t += dt; const t = st.t;
+      moods();
       if (!st.doom) {
         if (leads() && hit('KeyR')) { enter('before'); return; }
         if (!leads() && input.hit('KeyR')) coop.room.send('key', 'KeyR');
@@ -1017,16 +1056,18 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
   function stepPremo(dt, input) {
     if (input.hit('Space') || input.hit('Enter')) { skip(); return; }
     const shot = SHOTS[st.shot];
+    if (st.wake != null) return;
     if (st.cardOn || st.slowing || st.whiteT != null) { if (st.slowing) { const t0 = st.t; st.t += dt; stepCrowd(dt, st.t, true, st.slowing); cues(t0, st.t); pose(st.t); aim(); } return; }
     if (shot.slow && !st.dead[shot.slow.a.id]) {
       strangerAt(shot.slow, st.t + LEAD, tmp);
-      if (hazards[shot.slow.hit](tmp.x, tmp.z, st.t + LEAD)) { st.slowing = shot.slow; st.slowReal = 0; st.slowFrom = st.timeScale; }
+      if (hazards[shot.slow.hit](tmp.x, tmp.z, st.t + LEAD)) { st.slowing = shot.slow; st.slowReal = 0; st.slowFrom = st.timeScale; st.freezeCam = undefined; react(shot.slow.a, 'scream'); }
     }
     if (shot.cardFor) {
       const a = shot.cardFor === 'player' ? player : partner;
       if (st.t > shot.to - 0.35) st.timeScale = reduced.matches ? 1 : SLOW;
       if (st.t > shot.to - 0.3) {
         st.cardFor = shot.cardFor; st.cardOn = true; st.timeScale = 0; kill(a, 'span', st.t, true);
+        if (shot.cardFor === 'player' && post && post.warp) post.warp.arm();   // keep the vision's last frame for the way out of it
         if (shot.cardFor === 'partner') st.shot += 1;
         card.show({ portrait: portrait(a), name: a.id === 'tanu' ? 'Tanu' : 'Sam', line: '', len: 'film', reduced: reduced.matches, seed: a.id.length * 7 + 1 });
         return;
@@ -1034,6 +1075,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     }
     if (st.t > T.end + 1.5 && !SHOTS.some((x) => x.cardFor === 'player')) { st.whiteT = 0; st.timeScale = 0; return; }   // a cut without the leads' cards still ends
     const t0 = st.t; st.t += dt;
+    moods();
     stepCrowd(dt, st.t, true, shot.slow); cues(t0, st.t); pose(st.t);
     nextShot();
     aim();
@@ -1042,15 +1084,80 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
     const shot = SHOTS[st.shot];
     if (st.t >= shot.to && !shot.cardFor && (!shot.slow || st.dead[shot.slow.a.id] || st.t > shot.to + 1.5)) {
       st.shot = Math.min(SHOTS.length - 1, st.shot + 1);
-      if (SHOTS[st.shot].flash && !reduced.matches) st.flashT = 0;
+      if (SHOTS[st.shot].flash && !reduced.matches) { st.flashT = 0; st.flashLen = SHOTS[st.shot].flash; }
     }
+  }
+  // A shot's camera. In the freeze before a stranger's death the camera stays where the shot put it and the lens goes in
+  // on their face: it turns to their eyes and zooms until head and shoulders fill the frame (rules 3 and 10). A shot
+  // may also give roll, in degrees: the frame knocked over on a burst.
+  const freezeEye = new THREE.Vector3(), freezeLook = new THREE.Vector3(), freezeAt = new THREE.Vector3();
+  const fcF = new THREE.Vector3(), fcD = new THREE.Vector3(), fcS = new THREE.Vector3(), fcDir = new THREE.Vector3();
+  const across = (h, d) => THREE.MathUtils.radToDeg(2 * Math.atan(h / 2 / Math.max(0.3, d)));   // the fov that shows h metres at d
+  // The shot's camera cannot see their face (it is behind them, or a wall is in the way): the freeze cuts round to the
+  // front of their face, a little to one side, where the room has space (the physics' ray). null: the shot sees it.
+  function faceCam(a, from) {
+    const eye = eyePoint(a.root, a.id);
+    a.root.getWorldDirection(fcF); fcF.y = 0; fcF.normalize();
+    fcD.copy(eye).sub(from); const far = fcD.length(); fcD.y = 0; fcD.normalize();
+    let blocked = false;
+    try { const hit = play.physics.ray(from, fcDir.copy(eye).sub(from).normalize(), far); blocked = hit != null && hit < far - 0.25; } catch { /* no physics to ask */ }
+    if (fcF.dot(fcD) < 0.25 && !blocked) return null;
+    fcS.set(-fcF.z, 0, fcF.x);
+    for (const side of [0.45, -0.45, 0]) {
+      fcDir.copy(fcF).addScaledVector(fcS, side).normalize();
+      let d = 1.35;
+      try { const hit = play.physics.ray(eye, fcDir, d + 0.3); if (hit != null) d = Math.min(d, hit - 0.3); } catch { /* no physics */ }
+      if (d >= 0.7) return { pos: eye.clone().addScaledVector(fcDir, d).add(new THREE.Vector3(0, 0.03, 0)).toArray(), wide: across(0.9, d), tight: across(0.6, d) };
+    }
+    return null;
   }
   function aim() {
     const c = SHOTS[st.shot].cam(st.t);
-    play.cinema = { pos: c.pos, look: c.look };
-    if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
+    let pos = c.pos, look = c.look, fv = c.fov;
+    if (st.slowing && !reduced.matches) {
+      const k = ease(clamp01((st.slowReal - FREEZE_AT) / (FREEZE_SNAP + FREEZE_HOLD)));
+      freezeEye.copy(eyePoint(st.slowing.a.root, st.slowing.a.id));
+      // the snap: if this shot cannot see their face, cut round to it as time all but stops
+      if (st.freezeCam === undefined && st.slowReal >= FREEZE_AT) st.freezeCam = faceCam(st.slowing.a, freezeAt.fromArray(c.pos));
+      if (st.freezeCam) { pos = st.freezeCam.pos; look = freezeEye.toArray(); fv = st.freezeCam.wide + (st.freezeCam.tight - st.freezeCam.wide) * k; }
+      else {
+        look = freezeLook.fromArray(c.look).lerp(freezeEye, k).toArray();
+        const tight = across(0.6, freezeEye.distanceTo(freezeAt.fromArray(c.pos)));   // 60 cm of them, top to bottom: head and shoulders
+        fv = c.fov + (Math.min(c.fov, tight) - c.fov) * k;
+      }
+    }
+    play.cinema = { pos, look };
+    if (camera.fov !== fv) { camera.fov = fv; camera.updateProjectionMatrix(); }
+    st.roll = st.slowing && st.freezeCam ? 0 : c.roll || 0;
   }
-  function skip() { if (st.phase !== 'premo') return; card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.flashT = null; st.timeScale = 1; white.style.opacity = '0'; enter('title'); }
+  function skip() { if (st.phase !== 'premo') return; card.hide(); st.cardOn = false; st.slowing = null; st.whiteT = null; st.flashT = null; st.wake = null; if (post && post.warp) post.warp.off(); st.timeScale = 1; white.style.opacity = '0'; enter('title'); }
+  // The way out of the vision: it was the lead's. The last frame of it is pulled straight back into their eyes with a
+  // radial motion blur and a glitch (src/engine/post.js warp; nothing turns), while the camera flies back out of those
+  // eyes to their face: alive, at the crack, everyone still walking. Then the title.
+  const WAKE = 1.1, wakeFrom = new THREE.Vector3(), wakeTo = new THREE.Vector3(), wakeEye = new THREE.Vector3(), wakeV = new THREE.Vector3();
+  function wake() {
+    post.warp.hold();
+    resetWorld(); place(false); st.t = 0; pose(0);
+    player.locked = partner.locked = true;
+    react(player, 'gasp', { voice: false });   // they come out of it with a start
+    st.wake = 0; stepWake(0);
+  }
+  function stepWake(dt) {
+    st.wake += dt;
+    const u = clamp01(st.wake / WAKE), m = 1 - (1 - u) * (1 - u);
+    wakeEye.copy(eyePoint(player.root, player.id));
+    const f = player.facing, fx = Math.sin(f), fz = Math.cos(f);
+    wakeFrom.set(wakeEye.x + fx * 0.1, wakeEye.y, wakeEye.z + fz * 0.1);
+    wakeTo.set(wakeEye.x + fx * 0.85 - fz * 0.12, wakeEye.y + 0.02, wakeEye.z + fz * 0.85 + fx * 0.12);
+    wakeV.lerpVectors(wakeFrom, wakeTo, m);
+    play.cinema = { pos: wakeV.toArray(), look: [wakeEye.x, wakeEye.y - 0.03 * m, wakeEye.z] };
+    camera.position.copy(wakeV); camera.lookAt(wakeEye.x, wakeEye.y - 0.03 * m, wakeEye.z);
+    const fv = (2 * Math.atan(Math.tan(Math.atan(18 / 35)) / (16 / 9)) * 180) / Math.PI;   // a 35 mm lens
+    if (camera.fov !== fv) { camera.fov = fv; camera.updateProjectionMatrix(); }
+    camera.updateMatrixWorld(); wakeV.copy(wakeEye).project(camera);
+    post.warp.set(u, wakeV.x * 0.5 + 0.5, wakeV.y * 0.5 + 0.5, reduced.matches ? 0 : 1, st.wake);
+    if (u >= 1) { st.wake = null; post.warp.off(); react(player, 'calm', { seconds: 1.2 }); enter('title'); }
+  }
 
   // Q: send the partner to the door release when you are looking at it (or at the door)
   function command() {
@@ -1130,6 +1237,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer }) 
       const a = reduced.matches ? 0 : shake(st.t);
       if (a > 0) { camera.position.x += Math.sin(time * 71) * a; camera.position.y += Math.cos(time * 83) * a * 0.7; camera.rotation.z += Math.sin(time * 47) * a * 0.15; }
     }
+    if (st.phase === 'premo' && st.roll && st.wake == null && !reduced.matches) camera.rotateZ(THREE.MathUtils.degToRad(st.roll));   // a burst's knocked frame (aim)
     if (st.phase === 'won' || st.phase === 'done') {   // from the doorway, the span goes
       play.cinema = { pos: [doorX + 0.9, 1.62, 0.55], look: [-1.5, 0.6 - 0.3 * span01(st.t, T.bearing, T.end), 0] };
       if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }

@@ -1,6 +1,6 @@
 {"part":"lift","page":"/lift.html?from=24","recorded":"2026-12-13","files":[["/characters/grace.glb",12741196],
 ["/characters/tanu.glb",9817668],
-["/characters/sam.glb",8093488],
+["/characters/sam.glb",8083220],
 ["/rooms/kitchen/shell.glb",4308748],
 ["/rooms/kitchen/rain_runs.png",2123144],
 ["/rooms/kitchen/env.hdr",1543809],
@@ -51,6 +51,6 @@
 ["/portraits/frank.webp",12944],
 ["/portraits/grace.webp",12184],
 ["/portraits/claire.webp",8010],
-["/characters/characters.json",4729],
+["/characters/characters.json",5134],
 ["/rooms/lift/room.json",2074],
 ["/rooms/lobby24/room.json",2000]]}

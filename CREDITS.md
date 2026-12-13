@@ -109,7 +109,8 @@ Tools used: Claude (Anthropic), through Claude Code.
 | Level 6, the west landing: the chain (bolt cap, drain, torn lamp feed, wet floor sign, handrail stub), its three saves, the hint visions and the leads' lines (src/levels/landing6.js) | Designed in the levels spec (docs/superpowers/specs/2026-12-12-levels-deaths-and-chains.md) and built by Claude (Anthropic) under Sam's direction, on the skywalk's own west landing with the span gone. The bolt cap and the handrail are the skywalk's own parts; the breaker panel and the wet floor sign are the models listed above. |
 | Spoken lines, the talk with Grace and the premonition captions (src/story) | Written by t4nu with Claude (Anthropic) in t4nu's own session, then fitted to the skywalk and kitchen levels by Claude under Sam's direction. |
 
-| Music and sound | Third-party tracks and recordings from Pixabay (credited below), chosen, cut, looped and layered by Claude under Sam's direction. No AI audio model was used by us. |
+| Music and sound | Third-party tracks and recordings from Pixabay and Freesound (credited below), chosen, cut, looped and layered by Claude under Sam's direction. No AI audio model was used by us to make sound. |
+| Faces | The expressions (each character's own fear, scream, gasp and wince) are shapes computed by code Claude wrote (`src/engine/face.js`) on the existing character models, under Sam's direction. No AI image or face model. |
 
 This table is updated as the game grows.
 
@@ -188,6 +189,23 @@ One small set of single steps for each kind of floor (`public/sfx/step_<floor><n
 The concrete, tile and metal steps were cut into single steps by the C-Dogs SDL project ("Footsteps on different surfaces", https://opengameart.org/content/footsteps-on-different-surfaces, CC BY 3.0). Files converted to mp3, levelled and renamed for the game.
 
 The smaller sounds (clicks, hum) are made live in the browser by `src/engine/sound.js`.
+
+## Voices from Freesound (Creative Commons 0, no credit required, credited anyway)
+
+Licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+The screams and gasps in `public/sfx` are real recordings, each marked Creative Commons 0 on its own Freesound page (checked 12 December 2026). `tools/sfx/voices.py` fetches each one, trims the silence and sets the level; `src/engine/react.js` plays them. Each was checked by a sound classifier (the AST AudioSet model, used only as a checking tool) and by its waveform, because Claude cannot listen.
+
+| File | Sound | Author | Source |
+|---|---|---|---|
+| `scream_f_1.mp3` | Girl Screaming_01.wav | tomattka | https://freesound.org/s/400183/ |
+| `scream_f_2.mp3` | scream_female_dry | perspektywa_tn | https://freesound.org/s/844112/ |
+| `scream_f_3.mp3` | woman scream.wav | starnezio | https://freesound.org/s/609973/ |
+| `scream_m_1.mp3` | SCREAM.wav | vmgraw | https://freesound.org/s/257691/ |
+| `scream_m_2.mp3` | Scream.wav | FngerSounds | https://freesound.org/s/249791/ |
+| `gasp_f_1.mp3` | big gasp.wav | Reitanna | https://freesound.org/s/343878/ |
+| `gasp_m_1.mp3` | Man gasp of breath | ckvoiceover | https://freesound.org/s/401333/ |
+| `gasp_m_2.mp3` | Male Gasp 2.wav | jawbutch | https://freesound.org/s/344417/ |
 
 ## Game feel (recordings from Freesound, CC0, public domain)
 

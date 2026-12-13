@@ -11,6 +11,8 @@ import { loadPerson, preloadPeople } from './engine/people.js';
 import { levelBoot } from './ui/level-boot.js';
 import { makeKitchenMission } from './missions/kitchen1.js';
 import { makeCinema } from './cinema/cinema.js';
+import { hintFilm } from './cinema/hint-film.js';
+import { readyFace } from './engine/react.js';
 import { sound } from './engine/sound.js';
 import { captions } from './story/captions.js';
 import { makeTalk } from './story/talk.js';
@@ -276,6 +278,11 @@ post.warm?.();
 // the talk in the lobby comes once a night, straight off the skywalk
 const intro = from === 24 && !hunt.told && !q.has('nolobby');
 const lobby = intro ? await lobbySet() : null;
+// the leads' faces are built now, behind the loading screen: the way out of a vision ends on one (src/engine/react.js)
+for (const a of [car.play.player, car.partner, lobby && lobby.play.player, lobby && lobby.partner]) if (a) try { readyFace(a); } catch { /* no face to build */ }
+// and a soft lamp for that face: the car and the lobby are dim, and nobody has looked at the lead from the front until
+// now. It is in each scene from the start, dark, so lighting it compiles nothing.
+for (const f of [car, lobby]) if (f) { f.faceLamp = new THREE.PointLight(0xe8eeff, 0, 3, 2); f.scene.add(f.faceLamp); }
 progress(0.4, `Somewhere in the tower`);
 const set = await setOf(target.floor, (n, total) => progress(0.4 + 0.45 * n / total, 'Somewhere in the tower'));
 progress(0.9, 'Switching the lights on');
@@ -306,6 +313,8 @@ let visionIn = 0;
 const nextVision = () => { visionIn = 22 + Math.random() * 10; };
 const seen = () => hunt.seen[target.floor] || 0;
 function tag(text) { captions.show(''); const el = document.querySelector('#premo-cap .tag'); if (el) { el.textContent = text; el.hidden = !text; } }
+// where a camera may be in the car or the lobby: inside its walls (the car's physics has no wall on its door side)
+const roomBox = (f) => { const [W, H, D] = f.room.data.size, m = 0.15; return [{ lo: [-W / 2 + m, 0.3, -D / 2 + m], hi: [W / 2 - m, H - 0.2, D / 2 - m] }]; };
 async function vision(fromHost = false) {
   if (guest() && !fromHost) { nextVision(); return; }   // the host's visions are the guest's
   tell('vision', { saved: hunt.saved });
@@ -315,10 +324,19 @@ async function vision(fromHost = false) {
   mode = 'film'; chat.stop(); ui.tip(''); ui.dot(null); ui.film(true);
   home.play.active = false; home.play.input.enabled = false;
   draw(set);
-  set.stage(shot); set.light(shot, true);
   tag('Premonition');
   ui.cut(0.085);
-  try { await post.film.play(cinema, [shot], { pose: (t) => set.pose(t), reduced: () => calm }); } finally {
+  // the vision is cut the way the owner's reference is cut (src/cinema/hint-film.js): what was seen before comes back
+  // in bursts, the camera whips onto the new thing, the lens pushes in as time all but stops, and the way out is
+  // through the eyes of the lead who saw it (the host's lead, on both screens), back where the two of them stand
+  const seer = guest() ? home.partner : home.play.player, other = guest() ? home.play.player : home.partner;
+  const shots = hintFilm(shot, {
+    n: i, calm, earlier: set.hints.slice(0, i),
+    stage: (h) => { set.stage(h); set.light(h, true); },
+    out: { lead: seer, others: [other], lamp: home.faceLamp, boxes: roomBox(home), enter: () => { set.light(shot, false); set.unstage(); draw(home); } },
+  });
+  try { await post.film.play(cinema, shots, { pose: (t) => set.pose(t), reduced: () => calm }); } finally {
+    shots.after();
     set.light(shot, false); set.unstage(); captions.show('');
     draw(home);
     camera.fov = fov; camera.updateProjectionMatrix();
