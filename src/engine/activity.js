@@ -17,9 +17,9 @@ export const ACTIVITY = {
     // on the island in front of her (its top is 0.92 m): a board, and a croissant on it, under where her blade comes
     // down (measured from the clip: 1 to 6 cm over the croissant, x 0 to 0.29, z 0.33 to 0.39). Her frame: x to her left, z ahead.
     set: [{ model: 'utensils', node: 'Object_6', longest: 0.42, at: [0.12, 0.92, 0.42] }, { model: 'croissant', longest: 0.14, at: [0.17, 'board', 0.37], turn: 0.4 }] },
-  // Joel benches, as in teammate t4nu's gym (branch tx4nu-dev, src/levels/gym3.js): on his back on the room's flat bench,
-  // pressing a loaded bar off its hooks, his arms and legs set on the bar and the floor every frame (benchPress below)
-  joel: { kind: 'bench', bench: 'bench_press', bar: { model: 'barbell', longest: 2.2 } },
+  // Joel benches, as in teammate t4nu's gym (branch tx4nu-dev, src/levels/gym3.js): on his back on the bench in the power
+  // rack, pressing a loaded bar off its hooks, his arms and legs set on the bar and the floor every frame (benchPress below)
+  joel: { kind: 'bench', bench: 'power_rack', rack: true, at: null, bar: { model: 'barbell', longest: 2.2 } },
   frank: { clip: 'sip', pace: 1, props: [{ kind: 'hand', hand: 'R', how: 'mug', model: 'utensils', node: 'Object_56', height: 0.095 }] },   // a coffee at the booth
   claire: { clip: 'notes', pace: 1, props: [{ kind: 'hand', hand: 'L', how: 'pad', model: 'office_notepads', longest: 0.21 }] },   // her notes in her hand
 };
@@ -76,6 +76,21 @@ function floats(g) {
 
 // A loaded barbell from the barbell pack, which holds an empty bar and its plates laid out in a row beside it: the
 // plates (each a slice of the pack's plate meshes along the row) go two a side on the sleeves, biggest inside.
+// a geometry of some of a geometry's triangles (it has none of its own index: one vertex per corner)
+function trisOf(g, list) {
+  const out = new THREE.BufferGeometry();
+  for (const [name, at] of Object.entries(g.attributes)) {
+    const arr = new Float32Array(list.length * 3 * at.itemSize);
+    list.forEach((t, i) => { for (let v = 0; v < 3; v++) for (let c = 0; c < at.itemSize; c++) arr[(i * 3 + v) * at.itemSize + c] = at.getComponent(3 * t + v, c); });
+    out.setAttribute(name, new THREE.BufferAttribute(arr, at.itemSize));
+  }
+  return out;
+}
+// the pack's spring collar, in metres for a bar `longest` long: its ring's middle at the origin, its bore along X, its
+// handles hanging down -Y. Made bigger so its ring closes round the bar's sleeve.
+let CLIP = null;
+const CLIP_FIT = 1.45;
+
 function loadedBar(longest) {
   const src = prop('barbell');
   src.updateMatrixWorld(true);
@@ -86,13 +101,41 @@ function loadedBar(longest) {
   const bar = meshes.reduce((a, b) => (len(b) > len(a) ? b : a));
   const bb = boxOf(bar), bs = bb.getSize(V()), along = bs.x >= bs.y && bs.x >= bs.z ? 'x' : bs.z >= bs.y ? 'z' : 'y';
   const ax = { x: 0, y: 1, z: 2 }[along], centre = bb.getCenter(V()), L = bs[along];
-  {   // the bar mesh also holds a collar clip off to one side: its axis is where the middle of its vertices lie across
-    const g = bar.geometry, p = g.attributes.position, w = V(), xs = [[], [], []];
-    for (let i = 0; i < p.count; i += 7) { w.fromBufferAttribute(p, i).applyMatrix4(bar.matrixWorld); for (let c = 0; c < 3; c++) xs[c].push(w.getComponent(c)); }
-    for (let c = 0; c < 3; c++) if (c !== ax) { xs[c].sort((a, b) => a - b); centre.setComponent(c, xs[c][xs[c].length >> 1]); }
+  {   // the bar mesh also holds a collar clip off to one side, by one end (at 0.91 to 0.93 of the bar's length): the
+    // bar's axis is where the middle of the vertices lie across, among those along its first 85 per cent only
+    const g = bar.geometry, p = g.attributes.position, w = V(), xs = [[], [], []], lo = bb.min.getComponent(ax);
+    for (let i = 0; i < p.count; i += 3) {
+      w.fromBufferAttribute(p, i).applyMatrix4(bar.matrixWorld);
+      if (w.getComponent(ax) - lo > 0.85 * L) continue;
+      for (let c = 0; c < 3; c++) xs[c].push(w.getComponent(c));
+    }
+    for (let c = 0; c < 3; c++) if (c !== ax) { xs[c].sort((a, b) => a - b); centre.setComponent(c, (xs[c][0] + xs[c][xs[c].length - 1]) / 2); }
   }
-  const out = new THREE.Group();
-  const barCopy = bar.clone(); bar.matrixWorld.decompose(barCopy.position, barCopy.quaternion, barCopy.scale); barCopy.position.sub(centre); out.add(barCopy);
+  // the bar and that clip apart: a triangle with a corner far from the bar's axis is the clip's
+  const all = floats(bar.geometry.index ? bar.geometry.toNonIndexed() : bar.geometry.clone());
+  all.applyMatrix4(bar.matrixWorld);
+  const near = [], far = [];
+  {
+    const p = all.attributes.position, w = V();
+    for (let t = 0; t < p.count / 3; t++) {
+      let out = false;
+      for (let j = 0; j < 3; j++) { w.fromBufferAttribute(p, 3 * t + j).sub(centre); w.setComponent(ax, 0); if (w.length() > L * 0.03) out = true; }
+      (out ? far : near).push(t);
+    }
+  }
+  const unitsToM = longest / L;
+  const out = new THREE.Group(), outL = new THREE.Group();
+  const barGeo = trisOf(all, near); barGeo.translate(-centre.x, -centre.y, -centre.z);
+  out.add(new THREE.Mesh(barGeo, bar.material));
+  // the clip's ring (measured in the pack: its middle sits 0.007 and 0.139 bar-lengths off the bar's axis, across)
+  let clipGeo = null, clipThick = 0;
+  if (far.length && along === 'x') {
+    clipGeo = trisOf(all, far); clipGeo.computeBoundingBox();
+    const bx = clipGeo.boundingBox;
+    clipGeo.translate(-(bx.min.x + bx.max.x) / 2, -(centre.y + 0.00707 * L), -(centre.z + 0.13917 * L));
+    clipThick = (bx.max.x - bx.min.x) * CLIP_FIT;
+    if (!CLIP) { const m = clipGeo.clone(); m.scale(unitsToM * CLIP_FIT, unitsToM * CLIP_FIT, unitsToM * CLIP_FIT); CLIP = { geo: m, mat: bar.material, thick: clipThick * unitsToM }; }
+  }
   // every plate: the pack's plates stand in one row along the bar's axis, each in several meshes (rim, faces, hub:
   // one material each). Every triangle covers a stretch of the row; stretches that overlap are one plate.
   const tris = [];
@@ -115,12 +158,7 @@ function loadedBar(longest) {
   const plates = rows.map((r) => {
     const parts = [], box = new THREE.Box3();
     for (const m of new Set(r.tris.map((x) => x.m))) {
-      const mine = r.tris.filter((x) => x.m === m), g = mine[0].g, geo = new THREE.BufferGeometry();
-      for (const [name, at] of Object.entries(g.attributes)) {
-        const arr = new Float32Array(mine.length * 3 * at.itemSize);
-        mine.forEach((x, i) => { for (let v = 0; v < 3; v++) for (let c = 0; c < at.itemSize; c++) arr[(i * 3 + v) * at.itemSize + c] = at.getComponent(3 * x.t + v, c); });
-        geo.setAttribute(name, new THREE.BufferAttribute(arr, at.itemSize));
-      }
+      const mine = r.tris.filter((x) => x.m === m), geo = trisOf(mine[0].g, mine.map((x) => x.t));
       geo.computeBoundingBox(); box.union(geo.boundingBox);
       parts.push({ geo, mat: m.material });
     }
@@ -137,7 +175,9 @@ function loadedBar(longest) {
   const unit = V().setComponent(ax, 1);
   // the pack's plates are small for its bar: the biggest is made a full 45 cm plate (on a 2.2 m bar), the next
   // keeps its size against it. The sleeves start 0.3 of the bar's length out from the middle each side.
+  // The plates on +X are their own group (`loose`), so they can creep out along the sleeve and slide off its end.
   const k = plates.length ? (L * 0.45 / 2.2) / plates[0].across : 1;
+  let outer = L * 0.3;
   for (const side of [-1, 1]) {
     let at = L * 0.3;
     for (const p of plates.slice(0, 2)) {
@@ -145,17 +185,38 @@ function loadedBar(longest) {
       for (const part of p.parts) { const m = new THREE.Mesh(part.geo, part.mat); m.position.copy(p.centre).negate(); plate.add(m); }
       plate.scale.setScalar(k);
       plate.position.copy(unit).multiplyScalar(side * (at + p.thick * k / 2));
-      out.add(plate); at += p.thick * k + L * 0.003;
+      (side > 0 ? outL : out).add(plate); at += p.thick * k + L * 0.003;
+    }
+    outer = at;
+    if (side < 0 && clipGeo) {   // the -X end has its collar on, snug against the outer plate
+      const c = new THREE.Mesh(clipGeo, bar.material); c.scale.setScalar(CLIP_FIT);
+      c.position.copy(unit).multiplyScalar(-(at + clipThick / 2 + L * 0.002)); out.add(c);
     }
   }
   // its length along X, in metres
-  const holder = new THREE.Group(), turn = new THREE.Group();
-  turn.add(out);
-  if (along === 'y') turn.rotation.z = Math.PI / 2;
-  if (along === 'z') turn.rotation.y = Math.PI / 2;
-  turn.scale.setScalar(longest / L);
-  holder.add(turn);
+  const turned = (o) => {
+    const t = new THREE.Group(); t.add(o);
+    if (along === 'y') t.rotation.z = Math.PI / 2;
+    if (along === 'z') t.rotation.y = Math.PI / 2;
+    t.scale.setScalar(unitsToM);
+    return t;
+  };
+  const holder = new THREE.Group();
+  holder.add(turned(out));
+  // the loose plates' group has its origin in the middle of their stack, so they can tip off the end as one
+  const mid = (L * 0.3 + outer) / 2 * unitsToM, loose = new THREE.Group(), inner = turned(outL);
+  inner.position.x = -mid; loose.add(inner); loose.position.x = mid; holder.add(loose);
+  holder.userData.loose = { group: loose, mid, outer: outer * unitsToM, radius: 0.225 };
   return holder;
+}
+// the pack's spring collar, as a thing of its own (the one that fell off the bar): its ring's middle at its origin
+export function springCollar() {
+  if (!CLIP) loadedBar(2.2);
+  if (!CLIP) return null;
+  const g = new THREE.Group(), m = new THREE.Mesh(CLIP.geo, CLIP.mat);
+  m.castShadow = true; m.receiveShadow = true; g.add(m);
+  g.userData.thick = CLIP.thick;
+  return g;
 }
 
 // the prop's mesh re-centred so its own axes are: X its length, Y its height (up out of the hand), origin where the hand
@@ -220,6 +281,15 @@ const BENCH = {
   feet: [0.32, 0.09, 0.5],     // his feet flat on the floor either side of the bench, under his knees
   rack: 1.2, rep: [1.2, 1.0, 0.25], reps: 6, rest: 4.0,   // seconds: off the hooks, a rep (down, up, hold), back, rest
 };
+// The gym's power rack (weight_room_set): its own flat bench slid in between the uprights, its J-hooks brought down from
+// squat height to where his arms reach, its safety arms free to move. Measured on the model (tools: a parts probe):
+// the hooks' saddles hold the bar at 1.532 m, 0.295 m in front of the uprights; the arms' tops are at 0.646 m; the
+// bench's pad is 0.447 m high and runs from 0.147 m in front of the uprights. In the rack's own frame, like BENCH's.
+export const RACK = {
+  hooks: [0, 0.98, -0.295], top: [0, 1.12, -0.05], chest: [0, 0.68, 0.15], lie: [0, 0.567, 1.44], grip: 0.42, feet: [0.32, 0.09, 0.93],
+  rig: { hooks: 0.98 - 1.532, bench: -0.15, armTop: 0.646 },
+};
+ACTIVITY.joel.at = RACK;
 const GC = { axis: 'z', sign: 1, twist: Math.PI, curl: 1, off: 0.11 };   // the grip, as t4nu tuned it for these rigs
 const AXIS = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
 const ease3 = (k) => k * k * (3 - 2 * k);
@@ -243,8 +313,8 @@ function ik(upper, lower, end, target, pole) {
 }
 
 // where the bar is, in the bench's frame, t seconds into his sets
-function barAt(t, out) {
-  const B = BENCH, [d, u, h] = B.rep, rep = d + u + h, set = B.rack * 2 + rep * B.reps + B.rest;
+function barAt(t, out, B = BENCH) {
+  const [d, u, h] = B.rep, rep = d + u + h, set = B.rack * 2 + rep * B.reps + B.rest;
   const lerp3 = (a, b, k) => out.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
   const lifted = [B.hooks[0], B.hooks[1] + 0.06, B.hooks[2]];   // just clear of the hooks
   let x = ((t % set) + set) % set;
@@ -261,6 +331,57 @@ function barAt(t, out) {
   return lerp3(B.hooks, B.hooks, 0);   // resting between sets, hands still on the bar
 }
 
+// The power rack's moving parts, split out of its one steel mesh once: every loose part (triangles joined through shared
+// corners) whose box lies where the J-hooks or the safety arms are becomes part of a hooks mesh or an arms mesh, with
+// the rack's own material. The hooks go down to R.hooks, the bench slides in; the arms move with rig.arms(dy).
+function rigRack(rack, R) {
+  if (rack.userData.rig) return rack.userData.rig;
+  rack.updateMatrixWorld(true);
+  const P = rack.getWorldPosition(V()), qi = rack.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const meshes = []; rack.traverse((m) => { if (m.isMesh) meshes.push(m); });
+  const tri = (m) => (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
+  const steel = meshes.reduce((a, b) => (tri(b) > tri(a) ? b : a));
+  const w = V();
+  const inFrame = (m, i) => w.fromBufferAttribute(m.geometry.attributes.position, i).applyMatrix4(m.matrixWorld).sub(P).applyQuaternion(qi);
+  const bench = meshes.find((m) => m !== steel && new THREE.Box3().setFromObject(m).max.y - P.y < 0.6);
+  const g = steel.geometry, pos = g.attributes.position, n = pos.count, idx = g.index, I = (k) => (idx ? idx.getX(k) : k), T = tri(steel);
+  // weld corners by place, then join triangles that share one
+  const seen = new Map(), weld = new Int32Array(n), par = new Int32Array(n);
+  for (let i = 0; i < n; i++) { const k = `${Math.round(pos.getX(i) * 4000)},${Math.round(pos.getY(i) * 4000)},${Math.round(pos.getZ(i) * 4000)}`; if (!seen.has(k)) seen.set(k, i); weld[i] = seen.get(k); par[i] = i; }
+  const root = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+  for (let t = 0; t < T; t++) { const a = root(weld[I(3 * t)]); for (let j = 1; j < 3; j++) { const b = root(weld[I(3 * t + j)]); if (b !== a) par[b] = a; } }
+  const boxes = new Map();
+  for (let t = 0; t < T; t++) {
+    const r = root(weld[I(3 * t)]);
+    let b = boxes.get(r); if (!b) boxes.set(r, b = new THREE.Box3());
+    for (let j = 0; j < 3; j++) b.expandByPoint(inFrame(steel, I(3 * t + j)));
+  }
+  const side = (b) => Math.min(Math.abs(b.min.x), Math.abs(b.max.x)) > 0.5 && Math.max(Math.abs(b.min.x), Math.abs(b.max.x)) < 0.65 && b.min.x * b.max.x > 0 && b.min.z > -0.46;
+  const kind = (b) => (!side(b) ? 0 : b.min.y > 1.42 && b.max.y < 1.66 ? 1 : b.min.y > 0.43 && b.max.y < 0.78 && b.max.z < 0.3 ? 2 : 0);
+  const lists = [[], [], []];
+  for (let t = 0; t < T; t++) { const k = kind(boxes.get(root(weld[I(3 * t)]))); lists[k].push(I(3 * t), I(3 * t + 1), I(3 * t + 2)); }
+  const geoOf = (list) => { const o = new THREE.BufferGeometry(); for (const [nm, at] of Object.entries(g.attributes)) o.setAttribute(nm, at); o.setIndex(list); o.boundingBox = g.boundingBox; o.boundingSphere = g.boundingSphere; return o; };
+  const fixed = steel.geometry;
+  steel.geometry = geoOf(lists[0]);
+  const piece = (list) => {
+    const m = new THREE.Mesh(geoOf(list), steel.material);
+    m.position.copy(steel.position); m.quaternion.copy(steel.quaternion); m.scale.copy(steel.scale);
+    m.castShadow = steel.castShadow; m.receiveShadow = steel.receiveShadow; steel.parent.add(m);
+    return { m, at: m.position.clone() };
+  };
+  const hooks = piece(lists[1]), arms = piece(lists[2]);
+  // a move in the rack's frame, in the moved mesh's parent's terms
+  const toParent = (m, x, y, z) => V().set(x, y, z).applyQuaternion(qi.clone().invert()).applyMatrix3(new THREE.Matrix3().setFromMatrix4(m.parent.matrixWorld).invert());
+  hooks.m.position.copy(hooks.at).add(toParent(hooks.m, 0, R.rig.hooks, 0));
+  if (bench) bench.position.add(toParent(bench, 0, 0, R.rig.bench));
+  const rig = {
+    found: [lists[1].length / 3, lists[2].length / 3], fixed,
+    arms(dy) { arms.m.position.copy(arms.at).add(toParent(arms.m, 0, dy, 0)); },
+  };
+  rack.userData.rig = rig;
+  return rig;
+}
+
 async function benchPress(actor, a) {
   await loadModels([a.bar.model]);
   const L = actor.look, model = L && L.model;
@@ -269,9 +390,10 @@ async function benchPress(actor, a) {
   const bones = { head: g('Head') };
   for (const s of ['L', 'R']) bones[s] = { upper: g(`${s}_UpperArm`), fore: g(`${s}_Forearm`), hand: g(`${s}_Hand`), thigh: g(`${s}_Thigh`), calf: g(`${s}_Calf`), foot: g(`${s}_Foot`), fingers: [0, 1, 2, 3, 4].map((i) => [g(`${s}_Finger${i}`), g(`${s}_Finger${i}1`), g(`${s}_Finger${i}2`)]) };
   if (!(bones.L.upper && bones.L.hand && bones.R.thigh && bones.R.foot)) return null;
-  const bar = loadedBar(a.bar.longest);
+  const B = JSON.parse(JSON.stringify({ ...BENCH, ...(a.at || {}) }));   // his own copy: fitted to his arms below
+  const bar = loadedBar(a.bar.longest), loose = bar.userData.loose;
   bar.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
-  let bench = null, parent = null;
+  let bench = null, parent = null, rig = null, armsDy = 0;
   actor.benchT = Math.random() * 20;   // seconds into his sets (each person starts somewhere else in them)
   const F = new THREE.Matrix4(), yaw = new THREE.Quaternion(), P = V(), at = V(), sc = V(), q = new THREE.Quaternion();
   const toWorld = (v, out = V()) => out.copy(v).applyMatrix4(F);
@@ -283,6 +405,7 @@ async function benchPress(actor, a) {
     bench = top.getObjectByName(a.bench) || null;
     if (!bench) return null;
     bench.traverse((o) => { if (o.isMesh && /barbell/i.test(o.name)) o.visible = false; });
+    if (a.rack) { rig = rigRack(bench, B); rig.arms(armsDy); }
     parent = bench.parent; parent.add(bar);
     return bench;
   };
@@ -292,12 +415,28 @@ async function benchPress(actor, a) {
     const e = new THREE.Euler().setFromQuaternion(q, 'YXZ'); yaw.setFromAxisAngle(AXIS.y, e.y);
     F.compose(P, yaw, V().set(1, 1, 1));
   };
-  const place = (local) => {   // the bar at a point of the bench's frame, along the bench's X
+  const roll = new THREE.Quaternion();
+  const place = (local, tilt = 0) => {   // the bar at a point of the bench's frame, along the bench's X, rolled by tilt
     toWorld(local, at);
     parent.updateMatrixWorld(true);
     bar.position.copy(at).applyMatrix4(new THREE.Matrix4().copy(parent.matrixWorld).invert());
-    bar.quaternion.copy(parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(yaw));
+    roll.setFromAxisAngle(AXIS.z, tilt);
+    bar.quaternion.copy(parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(yaw).multiply(roll));
     bar.updateMatrixWorld(true);
+  };
+  // the loose plates: on the sleeve, `out` metres further out than they belong; `drop` 0..1 off the end, down to the floor
+  const M = new THREE.Matrix4(), wq = new THREE.Quaternion(), tip = new THREE.Quaternion();
+  const plates = (out = 0, drop = 0) => {
+    const gr = loose.group;
+    gr.position.set(loose.mid + out, 0, 0); gr.quaternion.identity();
+    if (drop <= 0) return;
+    bar.updateMatrixWorld(true);
+    const p = V().set(loose.mid + out, 0, 0).applyMatrix4(bar.matrixWorld);
+    const floorY = P.y + loose.radius * 0.8;
+    p.y = THREE.MathUtils.lerp(p.y, floorY, drop); p.addScaledVector(dirWorld(1, 0, 0), 0.15 * drop);
+    bar.getWorldQuaternion(wq); tip.setFromAxisAngle(dirWorld(0, 0, 1), -1.2 * drop); wq.premultiply(tip);
+    M.compose(p, wq, V().set(1, 1, 1)).premultiply(new THREE.Matrix4().copy(bar.matrixWorld).invert());
+    M.decompose(gr.position, gr.quaternion, sc);
   };
   const local = V();
   // the top of a rep is where his arms are all but straight, over his shoulder joints: his arms, not a number
@@ -307,28 +446,50 @@ async function benchPress(actor, a) {
     const inv = F.clone().invert(), b = bones.L;
     const sh = b.upper.getWorldPosition(V()).applyMatrix4(inv);
     const reach = 0.96 * (b.upper.getWorldPosition(V()).distanceTo(b.fore.getWorldPosition(V())) + b.fore.getWorldPosition(V()).distanceTo(b.hand.getWorldPosition(V())));
-    const dx = BENCH.grip - Math.abs(sh.x - BENCH.lie[0]);
-    BENCH.top = [0, sh.y + GC.off + Math.sqrt(Math.max(0.01, reach * reach - dx * dx)), sh.z];
-    BENCH.chest = [0, BENCH.chest[1], sh.z + 0.19];
+    const dx = B.grip - Math.abs(sh.x - B.lie[0]);
+    B.top = [0, sh.y + GC.off + Math.sqrt(Math.max(0.01, reach * reach - dx * dx)), sh.z];
+    B.chest = [0, B.chest[1], sh.z + 0.19];
+  };
+  // What a level's film asks of him (src/levels/gym3.js): drive(s) holds him there until drive(null), when his own sets
+  // go on.
+  //   s.p [x,y,z] the bar's middle in the bench's frame; s.tilt its roll (+ lifts its +X end); s.out, s.drop the loose
+  //   plates; s.grab 0..1 his hands closing in to shove it; s.head his face turned (+ to his left, +X)
+  const api = actor.bench = {
+    B, bar, get rig() { return rig; }, state: null,
+    drive(s) { api.state = s ? { ...s } : null; },
+    arms(dy) { armsDy = dy; if (rig) rig.arms(dy); },
+    // a collar clipped on the +X end, against the loose plates: the object goes there, along the bar
+    collarOn(o, thick = 0.047) {
+      if (!parent || !o.parent) return;
+      bar.updateMatrixWorld(true);
+      const x = loose.outer + (api.state ? api.state.out || 0 : 0) + thick / 2 + 0.003;
+      const p = V().set(x, 0, 0).applyMatrix4(bar.matrixWorld);
+      o.parent.updateMatrixWorld(true);
+      o.position.copy(p).applyMatrix4(new THREE.Matrix4().copy(o.parent.matrixWorld).invert());
+      o.quaternion.copy(o.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(bar.getWorldQuaternion(new THREE.Quaternion())));
+    },
   };
   actor.handProps = (dt = 0) => {
     if (!findBench()) return;
     frame();
     const on = actor.task === 'bench' && actor.busy && !actor.down;
-    if (!on) { place(local.fromArray(BENCH.hooks)); return; }   // he got up: the bar stays racked
-    actor.benchT += dt;
-    place(barAt(actor.benchT, local));
+    const d = api.state;
+    if (!on) { place(local.fromArray(B.hooks)); plates(0, 0); return; }   // he got up: the bar stays racked
+    if (d) place(local.fromArray(d.p), d.tilt || 0);
+    else { actor.benchT += dt; place(barAt(actor.benchT, local, B)); }
+    plates(d ? d.out || 0 : 0, d ? d.drop || 0 : 0);
     // him, on his back on the pad
     const r = actor.root;
-    toWorld(V().fromArray(BENCH.lie), r.position);
+    toWorld(V().fromArray(B.lie), r.position);
     r.rotation.order = 'YXZ'; r.rotation.set(-Math.PI / 2, new THREE.Euler().setFromQuaternion(yaw, 'YXZ').y, 0);
     r.updateMatrixWorld(true);
-    const down = dirWorld(0, -1, 0);
+    const down = V().set(0, -1, 0).transformDirection(bar.matrixWorld);
     if (!fitted) fit();
+    const grab = d ? d.grab || 0 : 0;
     for (const [s, side] of [['L', 1], ['R', -1]]) {
       const b = bones[s];
       // hands on the bar a shoulder-and-a-half apart, the wrist just under it; elbows out and down
-      const grip = V().set(side * BENCH.grip, 0, 0).applyMatrix4(bar.matrixWorld);
+      const grip = V().set(side * (B.grip - 0.18 * grab), 0.03 * grab, 0).applyMatrix4(bar.matrixWorld);
       ik(b.upper, b.fore, b.hand, grip.clone().addScaledVector(down, GC.off), dirWorld(side * 0.7, -0.7, 0.1));
       const f = b.fingers;
       if (f[2][0]) {
@@ -338,7 +499,11 @@ async function benchPress(actor, a) {
         f.forEach((ch, i) => ch.forEach((bone, j) => { if (bone) { bone.rotateOnAxis(AXIS[GC.axis], GC.sign * GC.curl * amt[i][j]); bone.updateMatrixWorld(true); } }));
       }
       // feet planted either side of the bench
-      ik(b.thigh, b.calf, b.foot, toWorld(V().set(side * BENCH.feet[0], BENCH.feet[1], BENCH.feet[2])), dirWorld(side * 0.2, 1, 0.4));
+      ik(b.thigh, b.calf, b.foot, toWorld(V().set(side * B.feet[0], B.feet[1], B.feet[2])), dirWorld(side * 0.2, 1, 0.4));
+    }
+    if (d && d.head && bones.head) {   // his face turns (to the phone): about the line of his body
+      const h = bones.head, r2 = new THREE.Quaternion().setFromAxisAngle(dirWorld(0, 0, 1), d.head), pq = h.parent.getWorldQuaternion(new THREE.Quaternion());
+      h.quaternion.premultiply(pq.clone().invert().multiply(r2).multiply(pq)); h.updateMatrixWorld(true);
     }
   };
   return a;

@@ -132,7 +132,7 @@ async function floorSet(id, onProgress) {
   }
   // its chain, set at the start: the vision poses it along its own clock, and nothing it does makes a sound or breaks
   const bursts = makeBursts(room.group);
-  const kit = { room, bursts, scene, camera, reduced: () => calm, prop, part, sound: { play: () => {} } };
+  const kit = { room, bursts, scene, camera, reduced: () => calm, prop, part, who: f.who || null, sound: { play: () => {} } };
   const chain = cfg.make(room, kit);
   chain.pose(0, NO_CUT());
   f.kit = kit; f.chain = chain;

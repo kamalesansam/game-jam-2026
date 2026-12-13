@@ -175,7 +175,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
         const a = actorOf(by);
         o.position.set(a.pos.x + Math.sin(a.facing) * 0.32, 1.02, a.pos.z + Math.cos(a.facing) * 0.32);
         o.quaternion.copy(rest.get(s.id).q);
-      } else if (st.set[s.id]) { o.position.fromArray(s.to); o.quaternion.copy(rest.get(s.id).q); }
+      } else if (st.set[s.id] && !(s.place && s.place(o))) { o.position.fromArray(s.to); o.quaternion.copy(rest.get(s.id).q); }   // place(o): the level puts it (a collar on a moving bar)
     }
   }
   // by: 'host' or 'guest'. how: 'take' or 'set' for a thing that is carried.
