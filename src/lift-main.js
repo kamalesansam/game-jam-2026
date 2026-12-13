@@ -367,16 +367,24 @@ function pressButton(t, fromHost = false) {
   mode = 'ride'; ui.tip(''); ui.dot(null);
   if (floor !== target.floor) readyOf(floor).catch((e) => console.warn('floor could not be built', e));   // its view through the doors
 }
+// out of the car onto a floor's own page, once (a guest's car and the host's word can both say so)
+let leaving = false;
+function leave(o, after = 0) {
+  if (leaving) return;
+  leaving = true; dark.style.opacity = '1';
+  setTimeout(() => location.assign(floorPage(o, coParams())), after);
+}
 // the car stops at the floor asked for
 async function arrived() {
   const to = ride.to; ride = null;
   if (to === target.floor) {
     mode = 'go'; clock.on = false;
     tell('go', { floor: target.floor });
-    if (guest()) return;   // the host's word takes the guest out
+    // the host's word takes the guest out. Their car can get there first, and then the word has already come or is lost:
+    // the guest does not wait in a dark car for it, they step out on the floor their partner went to
+    if (guest()) { setTimeout(() => leave(target), 2500); return; }
     hunt.tries[target.floor] = 0; store(hunt);
-    dark.style.opacity = '1';
-    setTimeout(() => location.assign(floorPage(target, coParams())), 700);
+    leave(target, 700);
     return;
   }
   // the wrong floor: the doors open on it, quiet, its person at what they are doing; then the doors shut and the next
@@ -532,7 +540,7 @@ let coop = null;
         // the host knows who is safe: a guest that thinks otherwise takes the host's word and starts its lift again
         const agree = (m) => { const theirs = (m && m.saved) || []; if (theirs.length === hunt.saved.length && theirs.every((f) => hunt.saved.includes(f))) return true; hunt.saved = [...theirs]; store(hunt); location.reload(); return false; };
         net.on('vision', (m) => { if (agree(m) && mode === 'walk') vision(true); });
-        net.on('go', (m) => { const o = byFloor(m && m.floor) || target; if (mode !== 'go') { mode = 'go'; dark.style.opacity = '1'; setTimeout(() => location.assign(floorPage(o, coParams())), 300); } });
+        net.on('go', (m) => { mode = 'go'; leave(byFloor(m && m.floor) || target, 300); });
       }
     } catch (err) { console.warn('co-op room could not open, the lift is yours alone', err); }
   }
