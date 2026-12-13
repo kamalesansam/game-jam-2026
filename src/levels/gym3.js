@@ -33,6 +33,28 @@ const armTop = (dy) => RACK.rig.armTop + dy;
 const THROAT = 0.6;                          // the bar's middle, resting on his neck
 const COLLAR_FLOOR = rk(0.95, 0, 0.55), PHONE_FLOOR = rk(0.36, 0.005, -0.12);
 let joel = null;                             // Joel's bench (activity.js benchPress), once he is lying on it
+const BOOMBOX_FLOOR = [4.62, 0, 2.62];       // on the floor against the east wall, by his rack (room.json had it inside the dumbbell rack)
+
+// The machines as the shapes they are. room.json gives one box per model, as wide as its widest part, and 6.5 m2 of
+// open floor round the flat bench, the rack, the bar on the platform and the pulldown stopped the leads with nothing
+// there. Each is now a few boxes, measured from its own mesh at body height on a 5 cm grid, each as tall as what it
+// covers (a bench pad is low, an upright is tall). [x, z, half x, half z, top, bottom]
+const SOLIDS = {
+  lat_pulldown: [[-4.475, 1.575, 0.075, 0.025, 2.3], [-4.525, 0.45, 0.125, 0.4, 2.3], [-4.25, 0.45, 1.0, 0.2, 2.3], [-4.025, 1.15, 0.525, 0.1, 2.3], [-4.175, 1.4, 0.475, 0.15, 2.3], [-3.725, 0.575, 0.475, 0.475, 1.4]],
+  bench_press: [[-0.5, 2.7, 0.25, 0.8, 0.5], [-0.5, 1.775, 1.2, 0.175, 1.27]],
+  barbell: [[2.075, -0.9, 0.075, 0.15, 0.45], [1.775, -0.925, 0.075, 0.175, 0.45], [1.35, -0.925, 0.1, 0.225, 0.45], [0.5, -0.95, 0.1, 0.25, 0.45], [0.85, -0.95, 0.1, 0.25, 0.45], [1.85, -0.325, 0.1, 0.125, 0.45], [0.95, -0.6, 1.1, 0.1, 0.45]],
+  power_rack: [[2.9, 1.9, 0.2, 0.65, 0.5], [2.325, 2.375, 0.125, 0.525, 2.2], [3.475, 2.375, 0.125, 0.525, 2.2], [2.9, 3.025, 0.9, 0.125, 2.2],
+    [2.9, 1.33, 0.38, 0.15, 0.6],                 // Joel's legs and feet, off the end of the bench
+    [2.9, 2.27, 1.12, 0.32, 1.35, 0.45]],         // his loaded bar, wherever it is in a rep, out past the uprights
+};
+// the room's boxes for those machines, swapped for their shapes (once: the lift page builds this room too)
+function shapeSolids(room) {
+  const d = room.data;
+  if (d.shaped) return;
+  d.shaped = true;
+  d.colliders = d.colliders.filter((c) => !SOLIDS[c.name]).concat(Object.entries(SOLIDS).flatMap(([name, list]) =>
+    list.map(([x, z, hx, hz, top, bottom = 0]) => ({ name, pos: [x, (top + bottom) / 2, z], half: [hx, (top - bottom) / 2, hz], rotY: 0 }))));
+}
 const bench = () => (joel && joel.bench) || null;
 
 const level = {
@@ -41,10 +63,10 @@ const level = {
   who: { id: 'joel', name: 'Joel', at: [1.85, 1.6], face: [2.9, 2.0], talkAt: rk(0, 0.95, 0.25), away: [3.2, 3.62], path: [[1.8, 3.5]], danger: [RX, RZ] },
   start: { a: [-2.2, 1.8], b: [-2.9, 1.25], look: [2.4, 1.9] },   // out in the room, the rack in view
   clock: [23, 16, 0], clockText: '11:16 PM', read: 120,
-  light: { fill: 6.0, reach: 8, ambient: 1.7 },   // the gym is dark: more light rides with the camera (t4nu's settings)
-  look: { exposure: 1.6, bake: { walls: 2.4, dark: 1.8 } },
+  light: { fill: 6.0, reach: 8, ambient: 2.6 },   // the gym's lights are on (owner: see the whole room); more rides with the camera
+  look: { exposure: 1.85, cool: 0.25, bake: { walls: 2.4, dark: 2.2, floor: 1.6 } },
   models: ['phone'],
-  slimKeep: ['bench_press', 'platform', 'barbell', 'power_rack'],
+  slimKeep: ['bench_press', 'platform', 'barbell', 'power_rack', 'lat_pulldown', 'treadmill', 'dumbbell_rack'],   // exact shapes, drawn in no further
   card: ['11:14 PM. The gym.', 'Joel is benching alone. Earbuds in, no spotter.'],
   cardLine: 'Floor 21, 11:16 PM',
   next: '/?level=4',
@@ -81,6 +103,8 @@ const level = {
   },
   // his phone is a thing of the room (hands need it before the room is made solid): on the floor by his head
   arrange(room) {
+    shapeSolids(room);
+    if (room.props.boombox) room.props.boombox.position.set(...BOOMBOX_FLOOR);
     if (room.props.phone) return;
     try {
       const phone = prop('phone', { longest: 0.15 });
@@ -136,6 +160,10 @@ const level = {
     // a work light over the rack, so the bench reads in the dark gym
     const lamp = new THREE.SpotLight(0xffd9b0, 12, 5, 0.75, 0.6, 1.6);
     lamp.position.fromArray(rk(0.3, 2.7, 0.5)); lamp.target.position.fromArray(rk(0, 0.4, 0.3)); room.group.add(lamp, lamp.target);
+    // the gym's ceiling lights, on: a soft neutral white over each corner of the room, so every machine reads
+    for (const [x, z] of [[-2.6, -1.8], [2.6, -1.8], [-2.6, 2.0], [2.2, 2.0]]) {
+      const l = new THREE.PointLight(0xfff1e2, 7, 7.5, 2); l.position.set(x, 3.3, z); room.group.add(l);
+    }
 
     const T = { lift: 0, rep0: 0.4, rep: 2.2, phone: 7.0, turn: 7.1, dip: 7.5, slide: 7.65, off: 8.0, tip: 8.05, drop: 8.45, freeze: 9.3 };
     const falls = (cut) => !cut.root && !cut.a && !cut.b;
