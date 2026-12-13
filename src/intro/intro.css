@@ -18,8 +18,9 @@
 */
 
 :root {
-  /* The title sheet is the owner's reference picture: black lettering on a deep red ground (12 Dec). */
-  --intro-ground: #af0102; /* the sheet: the red of that picture */
+  /* The title sheet is the owner's reference picture: black lettering on a deep red ground (12 Dec),
+     taken a little darker to a blood red on the owner's ask (13 Dec). */
+  --intro-ground: #8a0303; /* the sheet: blood red (was #af0102, the red of that picture) */
   --intro-ink: #000000; /* the outline and the letters: black */
   --intro-glow: none; /* black letters give no light */
   /* If the script never arrives, the cover lifts by itself after this long. */
