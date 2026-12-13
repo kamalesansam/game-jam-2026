@@ -621,10 +621,10 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
   // from its east bearing, so from the east landing it drops away out of sight under your feet: it is seen from the
   // west landing, high, over the heads of anyone there, looking east down the span. The look follows the span part way
   // down as it swings, so the whole of it stays in the picture, hanging, with the people on the far landing beyond.
-  const fallAt = new THREE.Vector3(), FALL_FROM = [x0 - 2.1, 2.25, 0.25], FALL_REST = [1.2, 0.35, 0];
+  const fallAt = new THREE.Vector3(), FALL_FROM = [x0 - 2.1, 2.25, 0.25], FALL_REST = [1.2, -1.0, 0];
   function fallCam() {
     span.updateMatrixWorld(); fallAt.fromArray(FALL_REST).applyMatrix4(spanRestInv).applyMatrix4(span.matrixWorld);
-    const k = 0.6, look = [FALL_REST[0] + (fallAt.x - FALL_REST[0]) * k, FALL_REST[1] + (fallAt.y - FALL_REST[1]) * k, FALL_REST[2]];
+    const k = 0.85, look = [FALL_REST[0] + (fallAt.x - FALL_REST[0]) * k, FALL_REST[1] + (fallAt.y - FALL_REST[1]) * k, FALL_REST[2]];
     return { pos: FALL_FROM, look };
   }
   function stepDoor(dt, t) {
@@ -1300,7 +1300,7 @@ export async function makeSkywalkLevel({ room, play, scene, camera, renderer, po
     if (st.phase === 'premo' && st.roll && st.wake == null && !reduced.matches) camera.rotateZ(THREE.MathUtils.degToRad(st.roll));   // a burst's knocked frame (aim)
     if (st.phase === 'won' || st.phase === 'done') {   // the span goes, and nobody can miss it
       play.cinema = fallCam();
-      if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
+      if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); }
     }
     if (st.phase === 'door') {   // the one instruction: open the door, then through it
       const g = doorGuide();
