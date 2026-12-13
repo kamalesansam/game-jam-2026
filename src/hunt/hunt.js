@@ -63,3 +63,28 @@ export function addClue(who, text) {
   return true;
 }
 export const clues = () => { const c = load().clues; return Array.isArray(c) ? c : []; };
+
+// Telling people the vision (owner, 13 Dec): nothing on screen says who dies first or where. The lead can tell anyone
+// they talk to what they saw, and that person guesses where in the tower it could be, from what they know of it. The
+// person it is about recognises their own room. What the lead says is the first look of the next person's vision.
+const SAW = {
+  15: { say: 'I saw a drop of water swelling on a cold pipe, right over a power strip. And a clock. Eleven fourteen.',
+    them: 'A sweating pipe over a power strip? That sounds like a kitchen. The cafe on fifteen has one like that.',
+    own: 'A sweating pipe? Ours has been dripping all week, right by the power strip. You mean here?' },
+  21: { say: 'I saw a pin sliding out of something heavy. And a clock. Eleven sixteen.',
+    them: 'A pin out of something heavy? Weights, maybe. There is a gym on twenty-one.',
+    own: 'A pin? The stack on that machine has had a loose one for weeks.' },
+  3: { say: 'I saw a steel flask by a stair door, at the top of a ramp. And a clock. Eleven eighteen.',
+    them: 'A ramp and a stair door? Only the car park has ramps. That is the basement, B1.',
+    own: 'A flask by the stair door? There is one up there right now, at the top of my ramp.' },
+  29: { say: 'I saw a coaster a hair over the edge of a bar. And a clock. Eleven twenty.',
+    them: 'A bar? The only bar in this tower is in the studio, right at the top. Twenty-nine.',
+    own: 'A coaster on the edge of the bar? That would be mine. Over there.' },
+};
+// what the lead says about the vision, and what `who` (a person's id) answers; null before any vision this night
+export function sawTalk(who, h = load()) {
+  const up = next(h);
+  if (!up || !SAW[up.floor] || !(h.told || (h.seen || {})[up.floor])) return null;
+  const s = SAW[up.floor];
+  return { say: s.say, reply: up.who === who ? s.own : s.them };
+}
