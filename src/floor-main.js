@@ -14,7 +14,7 @@ import { makeFloorLevel } from './levels/floor-level.js';
 import { contactShadows, faceLight, applyLook } from './levels/look.js';
 import { juice } from './engine/juice.js';
 import { floorJuice } from './levels/floor-juice.js';
-import { inHunt, liftPage, byFloor, markSaved, load as loadHunt } from './hunt/hunt.js';
+import { inHunt, liftPage, byFloor, markSaved, load as loadHunt, next as nextUp } from './hunt/hunt.js';
 
 // Levels 3 to 6, each built on the page that plays it: /?level=3 the gym, 4 the car park, 5 the studio, 6 the west
 // landing (src/main.js sends them here). The page is the home page's, so the loading screen, the begin card and the
@@ -32,6 +32,10 @@ if (cfg.next && !LEVELS[new URLSearchParams(cfg.next.split('?')[1] || '').get('l
 // the hunt (src/hunt/hunt.js): this floor was picked in the lift. Saved, the leads go back to the lift for whoever is next.
 const hunted = inHunt(q) && !!byFloor(cfg.floor) && byFloor(cfg.floor).level === cfg.id;
 if (hunted) { cfg.next = liftPage(cfg.floor, q); cfg.last = false; cfg.hunt = true; cfg.onSaved = () => markSaved(cfg.floor); }
+// A floor whose person is not the next to die (or is already safe) is a quiet floor (owner, 13 Dec: nothing tells the
+// player who or where; they work it out from the vision). No hint visions, no clock, no card: the leads can wander,
+// talk, ask and use things, and the lift takes them on. Only the right floor's night is running.
+if (hunted) { const h = loadHunt(), up = nextUp(h); cfg.quiet = h.saved.includes(cfg.floor) || !up || up.floor !== cfg.floor; }
 document.title = `By a Thread: ${cfg.place}`;
 preloadPeople(['sam', 'tanu', ...(cfg.who && cfg.who.id !== 'partner' ? [cfg.who.id] : [])]);
 
