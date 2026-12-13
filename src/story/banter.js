@@ -10,7 +10,8 @@
 // each screen. The openers are picked by how many visions this page has shown, not at random, so the two screens agree.
 //
 // Each line also asks for a face: window event 'bat:react' { actor, expression, secs } (src/engine/react.js eases the
-// face into it and back to calm). Nothing listens yet on a page without faces, and nothing breaks.
+// face into it and back to calm), and for a front shot of whoever says it: window event 'bat:talkcam' (the camera comes
+// round in front of the speaker, src/cinema/talk-cam.js). Nothing listens on a page without them, and nothing breaks.
 
 // the first vision of a level, then every one after it
 const OPEN = { seer: 'Oh my god... I just saw something.', partner: 'What? What did you see?' };
@@ -69,6 +70,7 @@ export const VISIONS = {
 export const ALL_LINES = [OPEN.seer, OPEN.partner, ...AGAIN.flatMap((a) => [a.seer, a.partner]), ...Object.values(VISIONS).flat()];
 
 const shown = new Map();   // level -> visions this page has shown
+let exchanges = 0;
 
 const react = (actor, expression, secs) => window.dispatchEvent(new CustomEvent('bat:react', { detail: { actor, expression, secs } }));
 
@@ -80,12 +82,19 @@ export function afterVision(talk, { seer, partner, key, pin = false }) {
   const level = String(key).split(':')[0], n = shown.get(level) || 0;
   shown.set(level, n + 1);
   const o = n === 0 ? OPEN : AGAIN[(n - 1) % AGAIN.length], v = VISIONS[key];
-  const face = (actor, expression) => ({ on: (secs) => react(actor, expression, secs) });
   // a speaker talk.js cannot place on screen is said as a subtitle: same name, same voice, no bubble over a head
   const sub = (a) => (pin ? { id: a.id, root: { visible: false, position: a.root.position } } : a);
   const S = sub(seer), P = sub(partner);
-  const lines = [[S, o.seer, face(seer, 'gasp')], [P, o.partner, face(partner, 'fear')]];
-  if (v) lines.push([S, v[0], face(seer, 'fear')], [P, v[1], face(partner, 'calm')]);
+  // Each line asks for a face, and for the camera to come round in front of whoever says it, so their reaction is seen
+  // (owner, 13 Dec; src/cinema/talk-cam.js does it on pages that made one): every line after the premonition, the first
+  // three after a hint, the last one (where to look) back in the game. ex tells one exchange from the next.
+  const ex = (exchanges += 1), every = /:premo$/.test(String(key));
+  const line = (actor, text, expression, i) => [actor === seer ? S : P, text, { on: (secs) => {
+    react(actor, expression, secs);
+    window.dispatchEvent(new CustomEvent('bat:talkcam', { detail: { actor, other: actor === seer ? partner : seer, text, talk, secs, front: every || i < 3, ex } }));
+  } }];
+  const lines = [line(seer, o.seer, 'gasp', 0), line(partner, o.partner, 'fear', 1)];
+  if (v) lines.push(line(seer, v[0], 'fear', 2), line(partner, v[1], 'calm', 3));
   talk.say(lines, { interrupt: true });
   return true;
 }

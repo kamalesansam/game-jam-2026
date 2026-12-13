@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { linesOf } from './lines.js';
 import { springCollar, RACK } from '../engine/activity.js';
+import { prop } from '../engine/assets.js';
 
 // Level 3. The gym, 11:16 PM. Joel. The chain is teammate t4nu's (branch tx4nu-dev, src/levels/gym3.js at 9f1dc17), on
 // this room's own models: Joel benches in the power rack (its own bench and J-hooks, its own safety arms: activity.js
@@ -49,7 +50,7 @@ const level = {
   next: '/?level=4',
   text: {
     goal: 'Something in this room kills Joel at 11:16. Find what starts it, and stop it.',
-    keys: 'W A S D to move. Mouse to look. E uses what you are looking at.',
+    keys: 'W A S D to move. Mouse to look. E uses or picks up what you are looking at. G throws.',
     run: 'T lets 11:16 come. Or keep looking.',
     back: 'It has not happened yet.',
     miss: 'The bar came down on Joel. It is 11:14 again.',
@@ -65,16 +66,40 @@ const level = {
     { id: 'collar', kind: 'carry', prop: 'collar', name: 'Spring collar', action: 'Pick it up', reach: 1.7, cut: 'root', to: rk(0.86, 0.98, -0.295), toName: 'Bare end of the bar', toAction: 'Clip the collar on', toReach: 1.7, sound: 'locked',
       place: (o) => { const b = bench(); if (!b) return false; b.collarOn(o, o.userData.thick); return true; },
       say: ['Collar is on. Those plates are not going anywhere.', 'Clipped on. The plates cannot creep now.'] },
-    { id: 'phone', kind: 'carry', prop: 'phone', name: 'Joel\'s phone', action: 'Take it', reach: 1.7, cut: 'a', to: [0.5, 0.005, 3.4], toName: 'Out of his sight', toAction: 'Put the phone down', toReach: 1.6, sound: 'tray',
+    // hands on (src/levels/hands.js): his phone counts once it is out of his sight, picked up, set down or thrown
+    { id: 'phone', kind: 'hold', prop: 'phone', away: 1.0, cut: 'a', sound: 'tray',
       say: ['His phone is out of sight. Nothing to look at.', 'Got his phone. He will not turn his head now.'] },
     { id: 'arms', kind: 'press', name: 'Safety arms', action: 'Raise them to his chest', at: rk(0.57, 0.42, 0.0), reach: 1.6, cut: 'b', sound: 'locked',
       say: ['Safety arms are up. If the bar drops, it lands on steel.', 'Arms are just under his chest now. The bar cannot reach his throat.'] },
   ],
+  // what the leads can pick up, carry, set down anywhere, throw or shove (kg; sound when it hits something)
+  hands: {
+    phone: { name: 'Joel\'s phone', mass: 0.2, sound: 'plastic' },
+    flask: { name: 'Steel flask', mass: 0.7, sound: 'metal' },
+    medicine_ball: { name: 'Medicine ball', mass: 5, sound: 'card', high: 0.95 },
+    boombox: { name: 'Boombox', mass: 3, sound: 'plastic' },
+  },
+  // his phone is a thing of the room (hands need it before the room is made solid): on the floor by his head
+  arrange(room) {
+    if (room.props.phone) return;
+    try {
+      const phone = prop('phone', { longest: 0.15 });
+      phone.position.fromArray(PHONE_FLOOR); phone.rotation.y = 0.4; phone.name = 'phone';
+      phone.traverse((m) => { if (m.isMesh) m.material = m.material.clone(); });
+      room.group.add(phone); room.props.phone = phone;
+    } catch { /* no phone model: the rest of the night still runs */ }
+  },
   talk: {
     open: ['One more set. I am going for a new best.', 'Spotter? Nah, I do this every night.', 'Do not touch the music, it is my zone.', 'If my phone goes, ignore it.'],
     // a line can be a list of variants: the level says them in turn, and each has its own voice file
     good: [['Joel, the night desk is calling for you. Something about your car.', 'Joel, the desk downstairs wants you. They said it is about your car.', 'Joel! Night desk on the phone for you. Your car, they said.'],
       ['My car? Ugh. Fine, I will go see.', 'My car? Now? All right, all right, I am going.', 'Seriously? Fine. Do not touch my bar.']],
+    // asking what they have seen (owner, 13 Dec): each question once, the answer goes in the leads' notebook (src/ui/clues.js)
+    ask: [
+      ['Seen anything strange in here tonight, Joel?', 'People keep pulling the collars off the bars. One of mine fell on the floor somewhere. I do not need it, the plates are tight.'],
+      ['Is that rack set up right for you?', 'The safety arms? Still in the bottom hole from my squats. I never miss a rep on bench, so I leave them.'],
+      ['Who keeps lighting up your phone?', 'Everyone, all night. I keep it on the floor by my head so I can see who it is between reps.'],
+    ],
     bad: [
       [['Joel, that bar is going to kill you!', 'Joel, please, get out from under that bar!', 'Joel, stop! Something in here is going to kill you!'], ['It is a hundred kilos, I have done it a hundred times.', 'Relax. I lift this every night.', 'You are in my light. Move.']],
       [['Nice form.', 'Looking strong, Joel.'], ['Thanks. Now let me finish.', 'I know. One more set.']],
@@ -101,14 +126,13 @@ const level = {
       collar.rotation.set(0, 0.6, Math.PI / 2); collar.name = 'collar';
       room.group.add(collar); P.collar = collar;
     }
-    let phone = null, screen = [], glow = null;
-    try {
-      phone = kit.prop('phone', { longest: 0.15 });
-      phone.position.fromArray(PHONE_FLOOR); phone.rotation.y = 0.4; phone.name = 'phone';
-      phone.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); screen.push(m.material); } });
+    level.arrange(room);   // the lift page's film set has had it too; here it is made if it was not
+    const phone = P.phone || null, screen = [];
+    let glow = null;
+    if (phone) {
+      phone.traverse((m) => { if (m.isMesh) screen.push(m.material); });
       glow = new THREE.PointLight(0x9cc8ff, 0, 1.6, 2); glow.position.y = 0.12; phone.add(glow);
-      room.group.add(phone); P.phone = phone;
-    } catch { phone = null; }
+    }
     // a work light over the rack, so the bench reads in the dark gym
     const lamp = new THREE.SpotLight(0xffd9b0, 12, 5, 0.75, 0.6, 1.6);
     lamp.position.fromArray(rk(0.3, 2.7, 0.5)); lamp.target.position.fromArray(rk(0, 0.4, 0.3)); room.group.add(lamp, lamp.target);

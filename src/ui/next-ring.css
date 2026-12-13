@@ -1,0 +1,15 @@
+/* The ring in a bottom corner that fills as the next part loads (src/ui/next-ring.js). Quiet: it takes no clicks. */
+#next-ring {
+  position: fixed; bottom: 20px; z-index: 20; width: 34px; height: 34px; pointer-events: auto;
+  transition: opacity 500ms ease;
+}
+#next-ring[data-corner="right"] { right: 20px; }
+/* on the home screen it stands above the key hints, in line with their right edge (menu.css --inset) */
+#next-ring[data-raise] { bottom: 64px; right: clamp(16px, 4.5vw, 72px); }
+#next-ring[data-corner="left"] { left: 20px; }
+#next-ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+#next-ring circle { fill: none; stroke-width: 4; }
+#next-ring .track { stroke: #2b2f37; }
+#next-ring .arc { stroke: #3d8bfd; stroke-linecap: round; transition: stroke-dashoffset 300ms linear; }
+#next-ring.gone { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #next-ring .arc, #next-ring { transition: none; } }

@@ -11,6 +11,7 @@ import { beaten } from './ui/access.js';
 import { music } from './engine/music.js';
 import { preloadPeople } from './engine/people.js';
 import { juice } from './engine/juice.js';
+import { makeTalkCam } from './cinema/talk-cam.js';
 import { kitchenJuice } from './missions/kitchen-juice.js';
 import { inHunt, liftPage, markSaved } from './hunt/hunt.js';
 
@@ -90,16 +91,19 @@ const play = await makePlay({ canvas, camera, room: kitchen, scene });
 loadStep(loadTotal - 2, 'Setting the chain');
 const mission = await makeKitchenMission({ room: kitchen, play, scene, camera, renderer, cameras: kitchen.cameras });
 juice.attach({ play });   // the player's own steps and speed reach the camera too
+// after the kitchen's vision the two leads talk it over, the camera round in front of whoever is speaking
+// (src/cinema/talk-cam.js); never in a film or a pause
+makeTalkCam({ camera, post, allow: () => play.active && !(cinema && cinema.active) && !mission.st.paused && !mission.st.menu });
 const feel = kitchenJuice(mission);
 loadStep(loadTotal - 1, 'Almost there');
 let lastDt = 0;
-// The level's premonition film (src/cinema, from the design thread). Loaded only if those files are present, so the
+// The level's hint vision (src/cinema, from the design thread). Loaded only if those files are present, so the
 // game still runs without them: the kitchen then opens straight on its title card.
 const filmFiles = import.meta.glob('./cinema/*.js');
 if (filmFiles['./cinema/cinema.js'] && filmFiles['./cinema/premo-kitchen.js']) {
-  const [{ makeCinema }, { kitchenPremonition }] = await Promise.all([filmFiles['./cinema/cinema.js'](), filmFiles['./cinema/premo-kitchen.js']()]);
-  cinema = makeCinema({ camera, canvas });
-  film = () => kitchenPremonition({ mission, renderer });
+  const [{ makeCinema }, { kitchenHint }] = await Promise.all([filmFiles['./cinema/cinema.js'](), filmFiles['./cinema/premo-kitchen.js']()]);
+  cinema = makeCinema({ camera, canvas, post });
+  film = () => kitchenHint({ mission });   // a hint: only level 1 has a full premonition
   // the film camera's shaders compile now, behind the loading screen, not on the film's opening shot
   if (!new URLSearchParams(location.search).has('nofilm')) post.warm();
 }
@@ -124,7 +128,7 @@ async function walk(opts = {}) {
     // a restart from the pause screen arrives with the level still running: during the film it is not, so Esc skips
     // the film as it does the first time, instead of opening the pause screen over it
     play.active = false;
-    music.play('kitchen'); music.dread('film', true);   // the premonition: people die in it, so the dark drone, not the underscore
+    music.play('kitchen'); music.dread('film', true);   // the hint vision: Death's own look at the room, so the dark drone, not the underscore
     // the film camera (depth of field, motion blur) is on for the film only: src/engine/lens.js
     await post.film.play(cinema, film(), { pose: (t) => mission.pose(t, { lever: null, breaker: null }), reduced: () => !!mission.st.calm });
     music.dread('film', false);

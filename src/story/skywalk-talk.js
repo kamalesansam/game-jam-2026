@@ -86,7 +86,9 @@ export function makeSkywalkTalk({ camera, st, T, player, partner, seerIsMe = () 
     },
     // once a frame, real seconds
     frame(dt) {
-      if (film) { track.tick(st.t, dt, st.whiteT !== null && st.whiteT !== undefined); deathSays.tick(st.t); }
+      // the vision is over (the white flash, or the way out through the lead's eyes): its line is out of sight, so the
+      // word "Premonition" never sits on the real world
+      if (film) { track.tick(st.t, dt, (st.whiteT !== null && st.whiteT !== undefined) || st.wake != null); deathSays.tick(st.t); }
       // sending your partner to the door button, the first time in a run: "Go!"
       if (st.phase === 'live' && st.sent && !sent) { sent = true; talk.say(LINES.sent(player), { next: true }); }
       // a paused level holds the line where it is, voice and all

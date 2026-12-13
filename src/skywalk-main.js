@@ -4,6 +4,7 @@ import { makePost } from './engine/post.js';
 import { buildSkywalk, lampLights, SKY_TURN } from './rooms/skywalk.js';
 import { makePlay } from './play.js';
 import { makeSkywalkLevel } from './levels/skywalk1.js';
+import { makeTalkCam } from './cinema/talk-cam.js';
 import { addLobby, makeWayOn } from './levels/skywalk-lobby.js';
 import { sound } from './engine/sound.js';
 import { makeQuality } from './engine/quality.js';
@@ -85,9 +86,12 @@ room.data.colliders.push(
 loadStep(loadTotal - 3, 'Waking the people');
 const play = await makePlay({ canvas, camera, room, scene });
 loadStep(loadTotal - 2, 'Setting the chain');
-const level = await makeSkywalkLevel({ room, play, scene, camera, renderer });
+const level = await makeSkywalkLevel({ room, play, scene, camera, renderer, post });
 const way = makeWayOn({ room, play, camera, level });
 juice.attach({ play });   // the player's own steps and speed reach the camera too
+// after the premonition the two leads talk it over, the camera round in front of whoever is speaking
+// (src/cinema/talk-cam.js); only while they stand at the crack or walk the span, never in a film or a pause
+makeTalkCam({ camera, post, allow: () => play.active && !level.st.paused && !level.st.menu && (level.st.phase === 'before' || level.st.phase === 'live') });
 const feel = skywalkJuice(level);
 loadStep(loadTotal - 1, 'Almost there');
 
@@ -100,8 +104,8 @@ function begin() {
   hudView.textContent = ''; hudStats.hidden = !q.has('stats'); document.getElementById('hud-title').hidden = true;
   level.start();
 }
-// the night can be paused while it is yours to play: the 45 s at the crack, the chain itself, and the walk to the lift
-const walking = () => level.st.phase === 'live' || level.st.phase === 'before' || level.st.phase === 'lobby';
+// the night can be paused while it is yours to play: the 45 s at the crack, the chain itself, the tower door after it, and the walk to the lift
+const walking = () => level.st.phase === 'live' || level.st.phase === 'before' || level.st.phase === 'door' || level.st.phase === 'lobby';
 // the mouse let go: with the window still in front that was Esc, the player's own pause (on two laptops a pause that is
 // not their own is ignored); with the window left behind it is only a lost focus
 play.input.onLockLost = () => { if (play.active && walking()) level.pause(true, !document.hasFocus()); };
@@ -172,3 +176,8 @@ loadStep(loadTotal, 'Ready');
 if (q.has('view')) show(q.get('view') || 'hero'); else show('hero');
 // the waiting view says how to start; the menu's Begin skips it (?play)
 if (q.has('play')) begin(); else document.getElementById('press').hidden = false;
+
+// What comes next, the lift (lift.html, the lobby on floor 24 and the first vision), comes down while the skywalk plays,
+// with the ring in the corner (src/ui/next-ring.js). Nothing of it is built here: this page and all it holds are freed
+// when the lift's page opens, and that page finds its files in the cache.
+if (q.has('play')) setTimeout(() => { import('./ui/next-ring.js').then(({ loadNext }) => loadNext('lift', { label: 'The lift' })); }, 3000);

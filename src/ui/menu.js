@@ -3,7 +3,8 @@
 import { access, ACTIONS, canBind, keyName } from './access.js';   // first: the player's own keys are turned before the menu reads them
 import './menu.css';
 import './cursor.js';
-import { boot } from './loader.js';
+import { boot, onScreen } from './loader.js';
+import { loadNext } from './next-ring.js';
 import { emblem, glyph, wordmark } from './emblem.js';
 import { makeLiveLobby } from './lobby3d.js';
 import { openRoom, supabaseReady } from '../net/room.js';
@@ -21,10 +22,10 @@ const LEVELS = [
   { id: 6, name: 'The west landing', who: 'Sam and Tanu', time: '11:22 PM', built: true, page: '/?level=6', pageCheck: false, img: '/home/level-landing.jpg', text: 'The span is gone and the four are safe. That leaves the two of you, at the edge where it was. A steel bolt cap by the lift doors is about to start something.' },
 ];
 const doneLevels = () => { try { const v = JSON.parse(localStorage.getItem('bat.saved')); return Array.isArray(v) ? v : []; } catch { return []; } };
-const ALL_OPEN = new URLSearchParams(location.search).has('all');
 // the level select: level 1 is always open, and beating any level opens every built level and the ending, so a player
 // (or a judge) short on time can go straight to the one they want. A level that was beaten says so.
-const selectOpen = () => ALL_OPEN || doneLevels().length > 0;
+// every floor is open from the start (owner, 13 Dec: walk round the tower, find out what is going on with each of them)
+const selectOpen = () => true;
 for (const l of LEVELS) Object.defineProperty(l, 'open', { get: () => l.built && (l.id === 1 || selectOpen()) });
 for (const l of LEVELS) Object.defineProperty(l, 'done', { get: () => doneLevels().includes(l.id) });
 // the ending has its own page (ending.html, src/ending-main.js). It is listed under the levels once it is in the build.
@@ -72,7 +73,7 @@ const el = (tag, attrs = {}, ...kids) => {
 };
 const kbd = (k) => el('kbd', { text: k });
 const state = { mode: 'solo', lead: store.get('lead', 'sam'), backTo: null, tab: 'home', paused: false };
-const savedCount = () => store.get('saved', []).length;
+const savedCount = () => store.get('saved', []).filter((v) => typeof v === 'number').length;   // levels only: the list also holds 'end' once the ending has been seen
 
 // ------------------------------------------------------------------ the shell
 const TABS = [
@@ -157,7 +158,7 @@ fetch(`${LOBBY.dir}lobby.json`).then((r) => (r.ok ? r.json() : Promise.reject(ne
   setLobby(state.lead); layoutLobby();
 }).catch(() => { /* the values above stand */ });
 
-const fsBtn = el('button', { class: 'fs', type: 'button', 'aria-pressed': 'false', tabindex: '-1', on: { click: () => setFull(!document.fullscreenElement) } }, el('kbd', { text: 'F' }), el('span', { text: 'Full screen' }));
+const fsBtn = el('button', { class: 'fs', type: 'button', 'aria-pressed': 'false', tabindex: '-1', on: { click: () => (window.__toggleFullscreen ? window.__toggleFullscreen() : setFull(!document.fullscreenElement)) } }, el('kbd', { text: 'F' }), el('span', { text: 'Full screen' }));
 const root = el('div', { id: 'home', 'data-font': settings.font, role: 'dialog', 'aria-label': 'By a Thread' });
 const meName = el('strong'); const meSub = el('span');
 const tabBtns = TABS.map(([id, label, fn]) => el('button', { class: 'tab', type: 'button', 'aria-label': label, 'data-tab': id, on: { click: fn } }, glyph(id === 'home' ? 'home' : id, 22)));
@@ -503,7 +504,7 @@ function host() {
     ticker.textContent = on ? `${pn || 'Your partner'} is in.` : 'Waiting for your partner.';
     if (on) begin.focus();
   };
-  openRoom(code, 'host').then((r) => {
+  openRoom(code, 'host', { chat: false }).then((r) => {
     lobbyRoom = r; r.hello({ lead: state.lead, code });
     r.onPartner(setHere);
     r.on('hi', (h) => { if (r.here && h?.name) setHere(true); });   // their name can arrive a moment after they do
@@ -526,7 +527,7 @@ function join() {
     const code = input.value.trim().toUpperCase(), mine = ++trying;
     leaveRoom();
     msg.replaceChildren(el('b', { text: 'Looking for the room.' }));
-    openRoom(code, 'guest').then((r) => {
+    openRoom(code, 'guest', { chat: false }).then((r) => {
       if (mine !== trying) { r.close(); return; }
       lobbyRoom = r; r.hello({ joined: true });
       const lost = setTimeout(() => { if (!r.here) msg.replaceChildren(el('b', { text: 'No room with that code.' }), ' Check the four letters with your partner.'); }, 6000);
@@ -634,7 +635,7 @@ document.addEventListener('fullscreenchange', () => {
 });
 // a player who left full screen on stays in it: the first click or key of a new visit goes back in
 if (settings.fullscreen) {
-  const again = () => { setFull(true); window.removeEventListener('pointerdown', again, true); window.removeEventListener('keydown', again, true); };
+  const again = (e) => { if (e?.code === 'KeyF') return; setFull(true); window.removeEventListener('pointerdown', again, true); window.removeEventListener('keydown', again, true); };
   window.addEventListener('pointerdown', again, true); window.addEventListener('keydown', again, true);
 }
 function step(s, dir) {
@@ -685,7 +686,7 @@ function keysScreen(focusId = ACTIONS[0].id, note = '') {
   const desc = box('Description', { text: [note || ACTIONS.find((a) => a.id === focusId).desc] });
   const say = (t) => { desc.querySelector('.tx p').textContent = t; };
   let held = !!note;   // what just happened stays up until the selection moves
-  const fixed = [['Look', 'Mouse'], ['Walk', 'Arrows'], ['Answer', '1 2 3'], ['Pause', 'Esc'], ['Full screen', 'F']];
+  const fixed = [['Look', 'Mouse'], ['Walk', 'Arrows'], ['Answer', '1 2 3'], ['Pause', 'Esc'], ['Throw', 'G'], ['Full screen', 'F']];
   const rows = ACTIONS.map((a) => {
     const r = row(a.label, () => {
       r.querySelector('.val').textContent = 'Press a key'; r.classList.add('listening');
@@ -790,7 +791,7 @@ function pause() {
     player.name ? el('div', { class: 'n who' }, el('span', { text: 'Playing' }), el('span', { text: player.name })) : null,
     el('div', { class: 'n' }, el('span', { text: 'Saved' }), el('span', { text: String(savedCount()) })),
     el('div', { class: 'n' }, el('span', { text: 'In progress' }), el('span', { text: '1' })),
-    el('div', { class: 'n' }, el('span', { text: 'Still to come' }), el('span', { text: String(MISSIONS.length - savedCount() - 1) })));
+    el('div', { class: 'n' }, el('span', { text: 'Still to come' }), el('span', { text: String(Math.max(0, MISSIONS.length - savedCount() - 1)) })));
   screen('pause', [el('div', { class: 'pausewrap' }, el('div', { class: 'crest' }, emblem({ size: 260, wire: true }), tally), wheel)], { backTo: resume, hints: [['Up Down', 'Move'], ['Enter', 'OK']] });
   setKeys([['Up Down', 'Move'], ['Enter', 'OK'], ['Esc', 'Resume']]);
   lay(); requestAnimationFrame(lay);
@@ -841,16 +842,15 @@ function start(id) {
   const here = pageUrl && pageUrl.pathname === location.pathname && pageUrl.searchParams.get('level') === new URLSearchParams(location.search).get('level');
   if (level?.page && !here) { hide(); location.assign(level.page); return; }
   hide();
-  // walk() captures the mouse, so it has to run inside a click or key press
-  const card = el('div', { id: 'begin' }, el('button', { type: 'button', text: 'Click to begin' }));
-  const btn = card.querySelector('button');
-  btn.addEventListener('click', () => {
+  // no "click to begin" card (owner, 13 Dec): the level starts the moment its page has built it. The browser only lets
+  // a click capture the mouse, so the lock asked for here may be refused: the first click in the level takes it, and
+  // until then the keys walk and a drag looks around (src/engine/input.js).
+  const go = () => {
     const game = window.__game;
-    if (!game) { btn.textContent = 'Still loading. Click again in a moment.'; return; }   // a level page can be faster than its level
-    card.remove(); game.walk();
-  });
-  document.body.append(card);
-  card.querySelector('button').focus();
+    if (!game?.walk || (game.menu && here)) { setTimeout(go, 100); return; }   // a level page can be faster than its level
+    game.walk();
+  };
+  go();
 }
 
 function show() {
@@ -887,14 +887,19 @@ function moveFocus(dir) {
 }
 // while the menu or the begin card is up, the game's own keys (Enter walks, 1 2 3 change the shot) stay quiet.
 window.addEventListener('keydown', (e) => {
-  // F switches full screen anywhere: in the menus, in a level, on the pause screen (never while typing)
-  if ((e.key === 'f' || e.key === 'F') && !keyListen && !e.repeat && !e.metaKey && !e.ctrlKey && document.activeElement?.tagName !== 'INPUT') { setFull(!document.fullscreenElement); }
+  // F (full screen, at any moment) is public/fullscreen-key.js, loaded first by every page: it never reaches here
   if (document.getElementById('intro')) return;
   if (/^play/.test(document.documentElement.dataset.intro || '')) return;   // the opening (src/intro) is over the page: keys are its own
   if (root.hidden) {
     if (document.getElementById('begin')) e.stopPropagation();
     // in a mission with the mouse already free, Esc opens the pause screen
-    else if (e.key === 'Escape' && window.__game?.play?.active && !document.pointerLockElement) { e.stopPropagation(); pause(); }
+    // (the level stops with it: with the mouse free it may still be running, and the wheel must never open over a
+    // night whose clock is counting down behind it. Resume takes the pause off again; Esc leaves the level's own card.)
+    else if (e.key === 'Escape' && window.__game?.play?.active && !document.pointerLockElement) {
+      e.stopPropagation();
+      try { const g = window.__game; (g.mission || g.level)?.pause?.(true); } catch { /* the wheel still opens */ }
+      pause();
+    }
     return;
   }
   e.stopPropagation();
@@ -948,3 +953,6 @@ const lobbyUp = () => new Promise((resolve) => {
   const l = LEVELS.find((x) => x.id === goLevel);
   if (l && l.built) start(l.id);   // the menu checked it was open before sending the player here
 });
+// The moment the lobby is on screen, level 1 starts coming down behind it, with the ring in the corner. New game then
+// opens a page that finds most of it in the cache; its loading screen covers only what had not arrived.
+if (!goLevel && !new URLSearchParams(location.search).has('still')) onScreen.then(() => loadNext('skywalk', { label: 'Level 1', raise: true }));

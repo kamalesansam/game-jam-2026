@@ -7,6 +7,7 @@ import { addRoomFx, roomLook } from './rooms/fx.js';
 import { buildSkywalk, SKY_TURN } from './rooms/skywalk.js';
 import { makePlay } from './play.js';
 import { makeCinema } from './cinema/cinema.js';
+import { makeTalkCam } from './cinema/talk-cam.js';
 import { sound } from './engine/sound.js';
 import { preloadPeople } from './engine/people.js';
 import { makeFloorLevel } from './levels/floor-level.js';
@@ -75,8 +76,10 @@ scene.add(room.group);
 renderer.shadowMap.needsUpdate = true;
 // where the leads stand at the start: the level says
 room.data.spots = { ...(room.data.spots || {}), start_a: [cfg.start.a[0], 0, cfg.start.a[1]], start_b: [cfg.start.b[0], 0, cfg.start.b[1]] };
-room.loose = {};   // nothing here is shoved about: what moves is moved by the chain or carried
-if (cfg.arrange) cfg.arrange(room);   // a level's own furniture moves, before it becomes solid
+if (cfg.arrange) cfg.arrange(room);   // a level's own furniture moves, and its own loose things are made, before they become solid
+// the things a lead can get their hands on (the level's `hands`, src/levels/hands.js): real bodies that are picked up,
+// set down, thrown and shoved. Everything else stays where the chain puts it.
+room.loose = Object.fromEntries(Object.entries(cfg.hands || {}).filter(([n]) => room.props && room.props[n]).map(([n, v]) => [n, { mass: v.mass, friction: v.friction, restitution: v.restitution, sound: v.sound }]));
 if (cfg.colliders) room.data.colliders.push(...cfg.colliders);
 // Room to move: every piece of furniture is a box that stops a person, as wide as its widest part. Each is drawn in a
 // little on the floor, so the lanes between things are wider and a person brushes past a corner instead of stopping on it.
@@ -109,6 +112,7 @@ loadStep(loadTotal - 1, 'Almost there');
 // a soft fill riding with the camera, the way a crew lights faces in a dark room; it reaches only a few metres
 const lit = cfg.light || {};
 const fill = new THREE.PointLight(0xdfe6ff, lit.fill ?? 1.4, lit.reach ?? 4.5, 2); scene.add(fill);
+const up = new THREE.Vector3(0, 0.25, 0);
 if (lit.ambient) scene.add(new THREE.HemisphereLight(0xc8d4ff, 0x2a2622, lit.ambient));
 const look = cfg.look || {};
 if (!landing) applyLook({ renderer, scene, post, room }, look);   // the landing keeps the skywalk's own look
@@ -146,6 +150,23 @@ function keepCameraIn() {
   }
   if (cfg.cameraBoxes) camera.lookAt(ahead.copy(p).addScaledVector(f.fwd, 6));
 }
+
+// the talk after a hint, seen from in front of whoever is speaking (src/cinema/talk-cam.js); the fill and the face key
+// that ride with the camera go round to that side of the face, as far off it as the game's own camera keeps them (at
+// the front shot's own distance they wash the face out)
+const toCam = new THREE.Vector3();
+makeTalkCam({ camera, post, boxes, allow: () => play.active && !cinema.active && !level.filming && !level.st.paused && !level.st.menu,
+  light: (c, at, side) => {
+    toCam.copy(c).sub(at).setY(0).normalize();
+    fill.position.copy(at).addScaledVector(toCam, 2.8).add(up);
+    crew.key.position.copy(at).addScaledVector(toCam, 2.8).addScaledVector(side, 1.4); crew.key.position.y += 1.2;
+    crew.key.target.position.copy(at); crew.key.target.position.y -= 0.4;
+    // the rim goes behind the speaker as this shot sees them (left where the game camera put it, it sits in front of
+    // their face and greys it out)
+    crew.rim.position.copy(at).addScaledVector(toCam, -2.2).addScaledVector(side, -0.8); crew.rim.position.y += 1.3;
+    crew.rim.target.position.copy(at); crew.rim.target.position.y -= 0.5;
+    return null;
+  } });
 
 // the waiting view, behind the begin card
 const wait = room.cameras.hero || Object.values(room.cameras)[0];
@@ -195,7 +216,6 @@ try { applySettings(window.__settings || JSON.parse(localStorage.getItem('bat.se
 
 const clock = new THREE.Clock();
 let frames = 0, acc = 0, slow = 0, quick = 0;
-const up = new THREE.Vector3(0, 0.25, 0);
 renderer.info.autoReset = false;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;

@@ -122,7 +122,7 @@ const USE = [
 ];
 
 const S = {
-  camera: null, post: null, scene: null, play: null, t: 0, last: 0, seed: 0,
+  camera: null, post: null, scene: null, play: null, before: null, t: 0, last: 0, seed: 0,
   trauma: 0, rumble: 0, rumbleT: 0, off: new THREE.Vector3(), vel: new THREE.Vector3(), fov: 0, fovV: 0,
   push: null, pushFov: 0, stop: 0, slow: null, slowK: 1,
   want: 0, hold: 0, danger: 0, beatT: 0, beat: 0, tense: 0,
@@ -182,9 +182,6 @@ function move(dt) {
   let side = 0;
   if (on && sp > 0.2) { c.getWorldDirection(f); side = a.vel.x * -f.z + a.vel.y * f.x; }   // metres a second to the camera's right
   S.lean += (clamp(side / 2.6, -1, 1) * -0.5 * rad - S.lean) * Math.min(1, dt * 3.5);
-  // the step's dip and roll: springs, a little under-damped, so each footfall is one soft bounce
-  S.bobV += (-2 * 0.55 * 15 * S.bobV - 225 * S.bob) * dt; S.bob += S.bobV * dt;
-  S.tiltV += (-2 * 0.6 * 13 * S.tiltV - 169 * S.tilt) * dt; S.tilt += S.tiltV * dt;
   if (on) {
     // pulled up short: from a jog to nothing in a stride
     if (S.lastSpeed > a.speed * 1.25 && sp < S.lastSpeed - 9 * dt && want < 0.4 && S.t - S.stopAt > 0.6) { S.stopAt = S.t; juice.kick(0, -0.004, -0.014, 0.5); vary(CLOTH, { gain: 0.35, spread: 0.15 }); }
@@ -293,6 +290,9 @@ const seen = new WeakMap();
 // from the level still belongs to that press (frames, not milliseconds: the level answers a key in its next step)
 const used = { left: 0, verb: '', qLeft: 0 };
 const taking = () => !S.play || (S.play.input ? S.play.input.enabled !== false : true) && !S.play.frozen;   // is the game taking keys (not paused, not in a menu)
+// the clock on screen: the tower's, on a page that has it (the lift builds a level's HUD for its film sets, hidden),
+// else a level's
+const clockEl = () => document.getElementById('t-clock') || document.getElementById('m-clock');
 function again(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 function tick(gain = 0.5) { const now = performance.now(); if (now - lastTick < 110) return; lastTick = now; vary(TICKS, { gain }); }
 function changed(el, key) { const was = seen.get(el); seen.set(el, key); return was !== undefined ? was !== key : key !== ''; }
@@ -306,8 +306,7 @@ function watchUi() {
       if (changed(p, key) && key) { again(p, 'j-pop'); if (p.dataset.close === 'true') tick(0.45); }
       S.focusWant = !p.hidden && p.dataset.close === 'true' ? -1.1 : 0;
     }
-    const tip = document.getElementById('m-tip');
-    if (tip && changed(tip, tip.textContent) && tip.textContent) again(tip, 'j-in');
+    for (const id of ['m-tip', 't-tip']) { const tip = document.getElementById(id); if (tip && changed(tip, tip.textContent) && tip.textContent) again(tip, 'j-in'); }
     for (const id of ['m-choice', 'choice']) { const c = document.getElementById(id); if (c && changed(c, c.hidden ? '' : 'open') && !c.hidden) tick(0.4); }
   };
   new MutationObserver(check).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'data-close'] });
@@ -336,6 +335,23 @@ function watchUi() {
 }
 
 // ------------------------------------------------------------------------------------------------ the frame
+// The camera's springs: the kick and the lens spring back (critically damped: one swing, no ringing); the step's dip and
+// roll are a little under-damped, so each footfall is one soft bounce. Stepped a 60th of a second at a time at most:
+// springs this stiff, stepped whole, blow up on any frame longer than about 40 ms (a hitch, a slow laptop, a tab coming
+// back), and the picture goes black.
+function springs(dt) {
+  const n = Math.min(8, Math.max(1, Math.ceil(dt * 60 - 1e-3))), h = dt / n, w = SPRING;
+  for (let i = 0; i < n; i++) {
+    for (const ax of ['x', 'y', 'z']) { S.vel[ax] += (-2 * w * S.vel[ax] - w * w * S.off[ax]) * h; S.off[ax] += S.vel[ax] * h; }
+    S.fovV += (-2 * w * 0.7 * S.fovV - w * w * 0.5 * S.fov) * h; S.fov += S.fovV * h;
+    S.bobV += (-2 * 0.55 * 15 * S.bobV - 225 * S.bob) * h; S.bob += S.bobV * h;
+    S.tiltV += (-2 * 0.6 * 13 * S.tiltV - 169 * S.tilt) * h; S.tilt += S.tiltV * h;
+  }
+  if (!Number.isFinite(S.off.x + S.off.y + S.off.z + S.vel.x + S.vel.y + S.vel.z + S.fov + S.fovV + S.bob + S.bobV + S.tilt + S.tiltV)) {
+    S.off.set(0, 0, 0); S.vel.set(0, 0, 0); S.fov = S.fovV = S.bob = S.bobV = S.tilt = S.tiltV = 0;
+  }
+}
+
 function update(dt) {
   S.t += dt;
   if (used.left > 0) used.left -= 1;
@@ -343,10 +359,7 @@ function update(dt) {
   // the shake lets go; a slow world shakes slowly
   S.trauma = Math.max(0, S.trauma - DECAY * dt);
   S.rumbleT -= dt; if (S.rumbleT <= 0) S.rumble = Math.max(0, S.rumble - dt * 0.9);
-  // the kick springs back (critically damped: one swing, no ringing)
-  const w = SPRING;
-  for (const ax of ['x', 'y', 'z']) { S.vel[ax] += (-2 * w * S.vel[ax] - w * w * S.off[ax]) * dt; S.off[ax] += S.vel[ax] * dt; }
-  S.fovV += (-2 * w * 0.7 * S.fovV - w * w * 0.5 * S.fov) * dt; S.fov += S.fovV * dt;
+  springs(dt);
   if (S.push) { const p = S.push; p.t += dt; S.pushFov = p.fov * ease(Math.min(1, p.t / p.seconds)); if (p.t >= p.seconds) S.push = null; }
   else if (S.pushFov) { S.pushFov *= Math.exp(-dt * 5); if (Math.abs(S.pushFov) < 0.004) S.pushFov = 0; }
   if (S.stop > 0) S.stop -= dt;
@@ -369,10 +382,10 @@ function update(dt) {
     if (S.beatT <= 0) {
       S.beatT = 1.05 - 0.6 * S.danger;   // 57 a minute, up to 133
       S.beat = 1; sound.shot('heartbeat', { gain: 0.28 + 0.55 * S.danger, rate: 0.95 + 0.1 * S.danger });
-      if (!still()) { S.fovV -= 3.2 * S.danger; if (S.danger > 0.5) again(document.getElementById('m-clock'), 'j-tick'); }
+      if (!still()) { S.fovV -= 3.2 * S.danger; if (S.danger > 0.5) again(clockEl(), 'j-tick'); }
     }
   } else S.beatT = Math.min(S.beatT, 0.25);
-  const clock = typeof document !== 'undefined' ? document.getElementById('m-clock') : null;
+  const clock = typeof document !== 'undefined' ? clockEl() : null;
   if (clock) clock.classList.toggle('j-hot', S.danger > 0.62 && S.want > 0.5);
   S.flash = Math.max(0, S.flash - dt * 5); S.aberr = Math.max(0, S.aberr - dt * 3.2); S.blur = Math.max(0, S.blur - dt * 3.4); S.grit = Math.max(0, S.grit - dt * 2.2);
   // the lights dip: down at once, stuttering, then back (a brown-out, not a blackout)
@@ -399,9 +412,11 @@ export const juice = {
   get state() { return { trauma: S.trauma, rumble: S.rumble, danger: S.danger, slow: S.slowK, stop: Math.max(0, S.stop), off: S.off.toArray(), fov: S.fov, bob: S.bob, lean: S.lean, runFov: S.runFov, focus: S.focus, held: S.held, blur: S.blur, dip: !!S.dip, muffle: S.muffle, push: S.pushFov }; },
 
   // once per page. Draws itself around post.render, so the page's loop needs no other call. Call again with a new
-  // scene (the tower moves between floors), camera or play.
-  attach({ camera, post, scene, play } = {}) {
+  // scene (the tower moves between floors), camera or play. before(t, dt): something the page draws itself with the
+  // camera where the picture will see it (the lift draws the floor beyond its doors into a picture of its own).
+  attach({ camera, post, scene, play, before } = {}) {
     if (camera) S.camera = camera;
+    if (before !== undefined) S.before = before;
     if (scene) S.scene = scene;
     if (play) S.play = play;
     if (typeof window !== 'undefined' && !reducedMedia) reducedMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -412,7 +427,7 @@ export const juice = {
         const now = performance.now() / 1000, real = S.last ? Math.min(0.1, now - S.last) : 0; S.last = now;
         if (!juice.manual) update(real);   // a frame-by-frame recording steps it itself (juice.step)
         put();
-        try { draw(t, dt); } finally { take(); }
+        try { if (S.before) S.before(t, dt); draw(t, dt); } finally { take(); }
       };
     }
     if (!wired) {   // the recordings are named once, however many times a page attaches (a new play, a new scene)

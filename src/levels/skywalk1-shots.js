@@ -4,6 +4,10 @@
 // The level only reads what makeShots returns; contract in the previous header:
 //   { to, cam(t) => { pos, look, fov }, slow?, cardFor? }, chain time in seconds from 11:10:51, +x east, +y up, north -z.
 // Lenses are given in mm (36 mm wide sensor) and turned into a vertical field of view for a 16:9 screen.
+// The vision is cut to docs/cinema/shot-grammar.md (the owner's reference): holds creep in on a slowly longer lens,
+// bursts run a little faster than life (speed: 1.3) with the frame knocked over and coming level (cam returns roll, in
+// degrees), the two hardest cuts get a white frame (flash: seconds), and what kills comes at its real speed until the
+// level freezes it an instant before it lands and goes in on the face (slow: the stranger; src/levels/skywalk1.js aim).
 const fov = (mm) => (2 * Math.atan(Math.tan(Math.atan(18 / mm)) / (16 / 9)) * 180) / Math.PI;
 
 export function makeShots(k) {
@@ -53,30 +57,35 @@ export function makeShots(k) {
   return [
     ...opening,
     // the vision. 11. floor level, looking west: the hairline creeps under the four's feet while they walk on. Slow push.
-    { to: T.bolt - 0.25, flash: !!boy, cam: (t) => { const x = crackX(); return { pos: P(x + 1.6 - 0.4 * span01(t, T.crack, T.bolt), 0.18, -0.8), look: P(x - 0.6, 0.35, -0.05), fov: fov(50) }; } },   // from the south side: the boy is on the north side, looking down
+    { to: T.bolt - 0.25, flash: !!boy, cam: (t) => { const x = crackX(), u = span01(t, T.crack, T.bolt); return { pos: P(x + 1.6 - 0.4 * u, 0.18, -0.8), look: P(x - 0.6, 0.35, -0.05), fov: fov(50 + 16 * u) }; } },   // from the south side: the boy is on the north side, looking down
     // 9. Claire on the threshold looks down
     { to: T.bolt, cam: () => ({ pos: P(d.bolt[0] + 1.1, 1.6, 0.9), look: P(d.bolt[0] - 0.4, 1.45, 0.2), fov: fov(50) }) },
-    // 10-11. the bolt shears; handheld from the west landing as the four scramble back toward camera
-    { to: T.strip, cam: (t) => ({ pos: P(d.bolt[0] - 1.2 + 0.6 * ease(t, T.bolt, T.strip), 1.35, -0.4), look: P(d.bolt[0] + 2.5, 1.2, 0.2), fov: fov(35) }) },
+    // 10-11. the bolt shears: a white frame, then handheld from the west landing as the four scramble back toward camera,
+    //        the frame knocked over by the bang and coming level
+    { to: T.strip, flash: 0.1, cam: (t) => { const u = ease(t, T.bolt, T.strip); return { pos: P(d.bolt[0] - 1.2 + 0.6 * u, 1.35, -0.4), look: P(d.bolt[0] + 2.5, 1.2, 0.2), fov: fov(35), roll: 7 * (1 - u) }; } },
     // 12-13. stranger 1 turning toward the bang, the strip swinging down above him. Slows into the card.
     { to: T.power, cam: (t) => ({ pos: P(wsx(s[0]) + 2.2, 1.55, 0.55), look: P(wsx(s[0]), 1.7 + 0.4 * (1 - span01(t, T.strip, T.power)), -0.2), fov: fov(50) }), slow: s[0] },
     // 15. blackout: the east door's lock light snaps from green to red
-    { to: T.brace, cam: () => ({ pos: P(doorX - 0.35, 1.55, -0.5), look: P(doorX - 3.5, 1.45, 0.2), fov: fov(35) }) },
+    //     A burst: faster than life, the frame tipped the other way.
+    { to: T.brace, speed: 1.3, cam: (t) => ({ pos: P(doorX - 0.35, 1.55, -0.5), look: P(doorX - 3.5, 1.45, 0.2), fov: fov(35), roll: -6 * (1 - ease(t, T.power, T.brace)) }) },
     // 16-17. low and wide: the brace springs across at chest height toward stranger 2
     { to: T.rail - 0.6, cam: (t) => ({ pos: P(wsx(s[1]) + 1.6, 0.7, 0.6), look: P(wsx(s[1]) - 0.3, 1.5, -0.5), fov: fov(24) }), slow: s[1] },
     // 19-20. you two at the east door, pushing it: locked
-    { to: T.rail, cam: () => ({ pos: P(doorX - 0.3, 1.6, 0.6), look: P(doorX - 2.6, 1.5, -0.1), fov: fov(50) }) },
+    //        A burst: faster than life, the lens jabbing in.
+    { to: T.rail, speed: 1.3, cam: (t) => { const u = ease(t, T.rail - 0.6, T.rail); return { pos: P(doorX - 0.3, 1.6, 0.6), look: P(doorX - 2.6, 1.5, -0.1), fov: fov(50 + 20 * u), roll: 4 * (1 - u) }; } },
     // 22-23. long lens, compressed down the handrail as it rips out of its posts toward camera
     { to: T.railEnd + 0.2, cam: (t) => { const f = railFront(t); return { pos: P(f + 3.2, 1.15, -1.2), look: P(f - 2.0, 1.05, -1.2), fov: fov(135) }; }, slow: s[2] },
     // 21. held breath: the whole span, dark, wind through the open bay. Nothing moves.
-    { to: T.rib - 1.0, cam: () => ({ pos: P(-4.4, 2.9, 1.3), look: P(4.0, 0.7, -0.6), fov: fov(18) }) },
+    //     The lens creeps in.
+    { to: T.rib - 1.0, cam: (t) => ({ pos: P(-4.4, 2.9, 1.3), look: P(4.0, 0.7, -0.6), fov: fov(18 + 4 * span01(t, T.railEnd + 0.2, T.rib - 1.0)) }) },
     // 25-26. straight up at the rib splice, then her face
-    { to: T.rib - 0.6, cam: (t) => ({ pos: P(wsx(s[3]) - 0.2, 1.6, 0.0), look: P(wsx(s[3]), 3.4, -0.1), fov: fov(85) }) },
+    { to: T.rib - 0.6, cam: (t) => ({ pos: P(wsx(s[3]) - 0.2, 1.6, 0.0), look: P(wsx(s[3]), 3.4, -0.1), fov: fov(85 + 25 * span01(t, T.rib - 1.0, T.rib - 0.6)) }) },
     { to: T.bearing, cam: () => ({ pos: P(wsx(s[3]) + 1.3, 1.55, 0.6), look: P(wsx(s[3]), 1.6, -0.1), fov: fov(50) }), slow: s[3] },
     // 28. floor level, looking west, as the floor tilts and everything loose slides past
-    { to: T.bearing + 0.5, cam: () => ({ pos: P(doorX - 2.6, 0.55, 0.3), look: P(-4.0, 0.5, 0), fov: fov(24) }) },
+    //     A white frame on the cut, and the frame goes over with the floor.
+    { to: T.bearing + 0.5, flash: 0.1, cam: (t) => ({ pos: P(doorX - 2.6, 0.55, 0.3), look: P(-4.0, 0.5, 0), fov: fov(24), roll: 9 * ease(t, T.bearing, T.bearing + 0.5) }) },
     // 29. across the dark span: the four on the west landing, watching. Long lens.
-    { to: T.partner, cam: () => ({ pos: P(doorX - 2.2, 1.55, 0.6), look: P(-5.6, 1.5, 0), fov: fov(135) }) },
+    { to: T.partner, cam: (t) => ({ pos: P(doorX - 2.2, 1.55, 0.6), look: P(-5.6, 1.5, 0), fov: fov(135 + 35 * span01(t, T.bearing + 0.5, T.partner)) }) },
     // 30. your partner reaching for you; their card
     { to: T.you, cam: () => ({ pos: P(doorX - 1.1, 1.55, 0.9), look: P(doorX - 0.1, 1.3, -0.7), fov: fov(50) }), cardFor: 'partner' },
     // 32. through your eyes: their hand, the red lock light rising away. Your card.

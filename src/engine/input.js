@@ -22,9 +22,9 @@ export class Input {
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;
-      if (was && !this.locked && this.onLockLost) this.onLockLost();
+      if (was && !this.locked && this.onLockLost && !window.__chatOpen) this.onLockLost();   // the co-op chat box lets the mouse go on purpose (src/net/chat.js)
     });
-    canvas.addEventListener('mousedown', () => { this.dragging = true; });
+    canvas.addEventListener('mousedown', (e) => { this.dragging = true; if (this.enabled && this.locked && e.button === 0) this.pressed.add('Mouse0'); });   // a click with the mouse captured: throw what you hold
     window.addEventListener('mouseup', () => { this.dragging = false; });
     window.addEventListener('mousemove', (e) => {
       if (!this.enabled) return;
@@ -32,7 +32,8 @@ export class Input {
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
-  lock() { if (!this.locked && this.canvas.requestPointerLock) this.canvas.requestPointerLock(); }
+  // (the browser may say no: asked too soon after Esc, or with no click yet. The next click asks again, so the refusal is not an error)
+  lock() { if (!this.locked && this.canvas.requestPointerLock) { try { this.canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* older browsers throw instead */ } } }
   unlock() { if (this.locked) document.exitPointerLock(); }
   down(code) { return this.keys.has(code); }
   hit(code) { return this.pressed.has(code); }
