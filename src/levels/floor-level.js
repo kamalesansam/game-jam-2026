@@ -245,7 +245,8 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
       if (s.kind === 'carry') {
         list.push({ id: s.id, name: s.name, action: s.action, reach: s.reach ?? 1.4, at: () => propOf(s).getWorldPosition(new THREE.Vector3()), when: () => st.phase === 'read' && !st.carry[s.id] && !st.set[s.id], use: () => useSave(s, 'take') });
         list.push({ id: s.id + ':set', name: s.toName, action: s.toAction, reach: s.toReach ?? 1.5, at: at3(s.to), when: () => st.phase === 'read' && st.carry[s.id] === me(), use: () => useSave(s, 'set') });
-      } else list.push({ id: s.id, name: s.name, action: s.action, reach: s.reach ?? 1.4, at: at3(s.at), when: () => st.phase === 'read' && !st.cut[s.cut], use: () => useSave(s) });
+      } else if (s.kind === 'hold' || s.kind === 'block') continue;   // read from where things are: their prompts are the things' own (below)
+      else list.push({ id: s.id, name: s.name, action: s.action, reach: s.reach ?? 1.4, at: at3(s.at), when: () => st.phase === 'read' && !st.cut[s.cut], use: () => useSave(s) });
     }
     // while something is in your hands, E only sets it down
     const free = () => !hands.heldBy(me());

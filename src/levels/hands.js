@@ -40,8 +40,22 @@ export function makeHands({ play, room, specs, actorOf }) {
 
   // where a held thing rides: in front of the chest, as far out as it is deep; a pushed one at its own height.
   // A wall between the chest and that point draws it back to the wall.
-  function holdPoint(h, a, out) {
+  // the right hand of a person's skeleton (Rocketbox 'Bip01 R Hand', Mixamo 'RightHand'), found once
+  const handOf = (a) => {
+    if (a.__rhand === undefined) { a.__rhand = null; a.root.traverse((o) => { if (!a.__rhand && o.isBone && /(R[ _.]?Hand|RightHand)$/i.test(o.name)) a.__rhand = o; }); }
+    return a.__rhand;
+  };
+  const hw = new THREE.Vector3();
+  function holdPoint(h, a, out, front = false) {
     const f = a.facing, fx = Math.sin(f), fz = Math.cos(f);
+    // a thing you can carry in one hand hangs from it, a little out from the leg, and swings as the arm does
+    const hand = !front && !h.spec.push && h.spec.grip !== 'front' && handOf(a);
+    if (hand) {
+      hand.getWorldPosition(hw);
+      const rx = -fz, rz = fx;   // the holder's right
+      const side = Math.min(0.06, h.size.x / 4);
+      return out.set(hw.x + rx * side + fx * 0.02, hw.y - h.size.y * 0.28, hw.z + rz * side + fz * 0.02);
+    }
     const reach = h.spec.push ? Math.max(h.size.x, h.size.z) / 2 + 0.42 : 0.38 + Math.min(0.35, Math.max(h.size.x, h.size.z) / 2);
     const y = h.spec.push ? h.y0 : (h.spec.high ?? 1.0);
     let d = reach;
@@ -84,17 +98,20 @@ export function makeHands({ play, room, specs, actorOf }) {
     const h = byName[held[by]];
     if (!h) return null;
     if (h.spec.push) { letGo(h, [0, 0, 0], [0, 0, 0], false); sound.play('scrape', 0.25); return h.name; }
+    // it goes down just in front of you, where you are looking, not beside your leg
+    const a = actorOf(by);
+    if (a) { const pose = poseFor(h, a, holdPoint(h, a, new THREE.Vector3(), true)); h.o.position.copy(pose.p); h.o.quaternion.copy(pose.q); }
     h.o.updateMatrixWorld(true);
     box.setFromObject(h.o, true);
     const c = box.getCenter(new THREE.Vector3());
     ray.set(tmp.set(c.x, box.min.y + 0.02, c.z), down); ray.far = 3;
-    let floorY = 0;
+    let floorY = 0; h.on = 'floor';
     for (const x of ray.intersectObject(room.group, true)) {
       let mine = false; for (let o = x.object; o; o = o.parent) if (o === h.o) { mine = true; break; }
       if (mine || !x.object.visible || !x.face) continue;
       const n = x.face.normal.clone().transformDirection(x.object.matrixWorld);
       if (n.y < 0.6) continue;   // a side, not something to stand a thing on
-      floorY = x.point.y; break;
+      floorY = x.point.y; h.on = x.object.name; break;
     }
     h.o.position.y += floorY - box.min.y + 0.004;
     letGo(h, [0, 0, 0], [0, 0, 0], true);
