@@ -10,7 +10,7 @@ import { emblem, glyph, wordmark } from './emblem.js';
 import { makeLiveLobby } from './lobby3d.js';
 import { openRoom, supabaseReady } from '../net/room.js';
 import { music } from '../engine/music.js';
-import { player, cleanName, cleanCode, showCode, clockText } from '../net/player.js';
+import { player, cleanName, cleanCode, showCode, clockText, resetGame } from '../net/player.js';
 
 // one mission in six levels, in the order the four would have died. A level opens when the one before it is done:
 // a level page records that by adding its id to localStorage 'bat.saved' (a JSON array). ?all opens every built level.
@@ -326,8 +326,22 @@ window.addEventListener('pointerdown', (e) => { if (leadMenu && !e.target.closes
 // A nickname and nothing else, with a Skip. It is written on the screen where the game would say "You" (the SAVED card,
 // the credits, the pause and Levels screens, your partner's screen in a room) and never spoken: the voices are recorded.
 // A named player's progress and save times are kept online under a six-character code (src/net/player.js).
-const newGame = () => nameScreen();
-function nameScreen({ next = modePick, back = home, path = [['Home', home], ['New game', newGame]], renaming = false, note = '' } = {}) {
+// New game goes straight to how you play: the name was asked once, after the opening (askNameOnce below)
+const newGame = () => modePick();
+// After the opening and the judges' note, the first visit asks for a name once, with Play as guest beside it.
+// Asked once per browser ('bat.asked'); a player can still set or change it under Settings, Player.
+function askNameOnce() {
+  if (goLevel || player.name || new URLSearchParams(location.search).has('noname')) return;
+  try { if (localStorage.getItem('bat.asked')) return; } catch { return; }
+  const ask = () => {
+    if (root.hidden || state.tab !== 'home') return;
+    try { localStorage.setItem('bat.asked', '1'); } catch { /* this visit only */ }
+    nameScreen({ next: home, back: home, path: [['Home', home], ['Your name', () => {}]], first: true });
+  };
+  if (window.__aboutNote === 'up') addEventListener('bat:about-note-done', () => setTimeout(ask, 150), { once: true });
+  else setTimeout(() => { if (window.__aboutNote === 'up') addEventListener('bat:about-note-done', () => setTimeout(ask, 150), { once: true }); else ask(); }, 900);
+}
+function nameScreen({ next = modePick, back = home, path = [['Home', home], ['New game', newGame]], renaming = false, note = '', first = false } = {}) {
   const had = player.name;
   const input = el('input', { type: 'text', id: 'player-name', maxlength: String(player.NAME_MAX), autocomplete: 'off', spellcheck: 'false', 'data-first': true, value: had, 'aria-describedby': 'player-name-msg' });
   const msg = el('p', { class: 'error', id: 'player-name-msg', 'aria-live': 'polite' }, note ? el('b', { text: note }) : null);
@@ -343,13 +357,13 @@ function nameScreen({ next = modePick, back = home, path = [['Home', home], ['Ne
   const go = (e) => {
     e?.preventDefault();
     const n = cleanName(input.value);
-    if (!n) { msg.replaceChildren(el('b', { text: 'Type a name first.' }), renaming ? '' : ' Or choose Skip: the game plays the same without one.'); input.focus(); return; }
+    if (!n) { msg.replaceChildren(el('b', { text: 'Type a name first.' }), renaming ? '' : ' Or choose Play as guest: the game plays the same without one.'); input.focus(); return; }
     if (renaming) player.rename(n); else player.enter(n);
     drawHud(); next();
   };
   const goRow = row('Continue', go, { sub: `Up to ${player.NAME_MAX} letters. No account, nothing personal` });
   const rows = [goRow];
-  if (!renaming && !had) rows.push(row('Skip', () => next(), { sub: 'Play without a name. Your progress stays on this laptop' }));
+  if (!renaming && !had) rows.push(row('Play as guest', () => next(), { sub: 'No name needed. Your progress stays on this laptop' }));
   if (!renaming && had) rows.push(row(`Not ${had}`, () => { player.forget(true); drawHud(); nameScreen({ next, back, path, note: 'A new player. The night starts from the beginning.' }); }, { sub: 'Somebody else is playing: start them fresh' }));
   if (!renaming) rows.push(row('I have a save code', () => codeScreen({ back: () => nameScreen({ next, back, path }), path: [...path, ['Save code', () => {}]] }), { sub: 'Carry on a game from another laptop' }));
   input.addEventListener('input', draw);
@@ -358,7 +372,7 @@ function nameScreen({ next = modePick, back = home, path = [['Home', home], ['Ne
     box('Your name', { text: [el('form', { on: { submit: go }, novalidate: true }, el('label', { class: 'lbl', for: 'player-name' }, 'What should the game call you', input)), msg] }),
     box('Where it shows', { kids: [subStrip('On screen'), kSave, kEnd, kRoom, kv('Spoken', 'Never. The voices are recorded'),
       subStrip('Kept online'), kv('What', 'Name, floors, times'), kv('Why', 'Saves follow you. Fastest saves'), kv('Status', serverText())] }),
-  )], { backTo: back, tab: state.tab === 'settings' ? 'settings' : 'home', hints: [['Enter', 'OK']], say: 'A nickname is all the game asks for. You can skip it.' });
+  )], { backTo: back, tab: state.tab === 'settings' ? 'settings' : 'home', hints: [['Enter', 'OK']], say: 'A nickname is all the game asks for. Or play as a guest.' });
   draw(); input.select?.();
 }
 // a save from another laptop, by its six-character code
@@ -687,6 +701,17 @@ function settingsScreen(focusKey = 'master') {
     listCol([['Home', back], ['Settings', () => settingsScreen()]], 'General', [...rows,
       row('Keys', () => keysScreen(), { value: changedKeys() ? `${changedKeys()} changed` : 'Change', onFocus: () => { cur = 'keys'; desc.querySelector('.tx p').textContent = 'Choose your own keys for walking, Use, Send your partner and Try again.'; desc.classList.remove('sampling'); for (const o of rows) o.removeAttribute('aria-current'); drawSum(); } }),
       row('Player', () => playerScreen(), { value: player.name || 'No name', onFocus: () => { cur = 'player'; desc.querySelector('.tx p').textContent = 'Your name, your save code, and loading a save from another laptop.'; desc.classList.remove('sampling'); for (const o of rows) o.removeAttribute('aria-current'); drawSum(); } }),
+      (() => {   // Reset game: asks once more before it clears every save on this browser, then opens a fresh home screen
+        let armed = -1e9;   // when it was last pressed: a second press within 5 s resets
+        const r = row('Reset game', () => {
+          const lab = r.querySelector('.lab span');
+          if (performance.now() - armed < 5000) { lab.textContent = 'Resetting'; resetGame(); hide(); location.assign('/'); return; }
+          armed = performance.now(); lab.textContent = 'Press again to erase all progress';
+          desc.querySelector('.tx p').textContent = 'This clears every save, the floors you opened, the hunt and your name on this laptop, and starts the game as on a first visit. Your settings stay.';
+          setTimeout(() => { if (r.isConnected && performance.now() - armed >= 5000) lab.textContent = 'Reset game'; }, 5100);
+        }, { chev: false, onFocus: () => { cur = 'reset'; desc.querySelector('.tx p').textContent = 'Start the whole game again as on a first visit: only New game, nothing saved. Asks once more first.'; desc.classList.remove('sampling'); for (const o of rows) o.removeAttribute('aria-current'); drawSum(); } });
+        return r;
+      })(),
       row('Reset all', () => { Object.assign(settings, DEFAULTS, { keys: {} }); step(SETTINGS[0], 0); settingsScreen(); }, { chev: false })]),
     desc, sum,
   )], { backTo: back, tab: 'settings', hints: [['Up Down', 'Move'], ['Left Right', 'Change']], say: 'Settings are saved on this laptop as you change them.' });
@@ -974,6 +999,7 @@ const lobbyUp = () => new Promise((resolve) => {
 });
 if (!pauseOnly) (new URLSearchParams(location.search).has('noboot') ? Promise.resolve() : loaderJs().then(({ boot }) => boot({ view: lobbyUp }))).then(() => {
   show();
+  askNameOnce();   // after the opening and the judges' note, once per browser
   const l = LEVELS.find((x) => x.id === goLevel);
   if (l && l.built) start(l.id);   // the menu checked it was open before sending the player here
 });
