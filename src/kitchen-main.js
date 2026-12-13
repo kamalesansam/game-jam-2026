@@ -55,6 +55,10 @@ scene.environmentIntensity = kitchen.look.env ?? 0.9;
 if (kitchen.look.exposure !== undefined) renderer.toneMappingExposure = kitchen.look.exposure;
 if (kitchen.look.fog) { scene.fog.color.setRGB(...kitchen.look.fog.color); scene.fog.density = kitchen.look.fog.density; }
 scene.add(kitchen.group);
+// when the lead is backed into a dark corner the follow camera rises over them (src/engine/follow.js): a soft fill
+// rides just above it then, so the lead seen from above is not a black shape; it is off at the shoulder view, so the
+// kitchen's own light is untouched in ordinary play
+const cornerFill = new THREE.PointLight(0xdfe6ff, 0, 4.5, 2); cornerFill.castShadow = false; scene.add(cornerFill);
 renderer.shadowMap.needsUpdate = true;
 
 const post = makePost(renderer, scene, camera, kitchen.look.post || {});
@@ -211,7 +215,7 @@ renderer.setAnimationLoop(() => {
   const t = clock.elapsedTime;
   kitchen.tick(t, camera);
   if (cinema && cinema.active) { cinema.tick(dt); mission.grace.update(dt); }
-  else if (play.active) { play.update(dt * juice.scale); mission.frame(dt, t); feel(); } else controls.update();
+  else if (play.active) { play.update(dt * juice.scale); mission.frame(dt, t); feel(); cornerFill.intensity = 1.4 * Math.min(1, play.follow.lift / 0.9); cornerFill.position.copy(camera.position).y += 0.2; } else controls.update();
   if (!kitchenDone && (mission.st.phase === 'saved' || mission.st.phase === 'done')) {
     // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
     kitchenDone = true;
