@@ -30,6 +30,8 @@ def make(name, sources, layers, peak=-2.0, tail=''):
 LOW = ',lowpass=f=3500'
 # ---- the skywalk
 make('glass_crack', [504028], [(0, 0, 1.3, 0, 0, '')], -4)
+# two single ticks out of the same recording: the crack running on a few centimetres while you are on the glass
+for n, (a, b) in enumerate([(0.832, 0.905), (0.912, 0.975)], 1): make(f'glass_tick_{n}', [504028], [(0, a, b, 0, 0, '')], -6)
 make('bolt_shear', [606770, 450251], [(0, 0, 1.07, 0, 0, ''), (1, 0, 2.2, 0.01, -4, '')], -1)
 make('arc_1', [404229], [(0, 0, 1.6, 0, 0, '')], -5)
 make('strip_land', [504033, 606770], [(0, 0, 1.8, 0, 0, ''), (1, 0, 0.8, 0, -8, '')], -4)

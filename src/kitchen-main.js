@@ -10,6 +10,11 @@ import { makeQuality } from './engine/quality.js';
 import { beaten } from './ui/access.js';
 import { music } from './engine/music.js';
 import { preloadPeople } from './engine/people.js';
+import { inHunt, liftPage, markSaved } from './hunt/hunt.js';
+
+// the hunt (src/hunt/hunt.js): the cafe was picked in the lift, which has already shown Grace's visions. Saved, the leads
+// go back to the lift for whoever is next.
+const hunted = inHunt();
 
 // the kitchen's three people, fetched side by side from the start while the room builds
 preloadPeople(['sam', 'tanu', 'grace']);
@@ -106,7 +111,7 @@ async function walk(opts = {}) {
   controls.enabled = false;
   play.input.lock();   // inside the click that started the level, so the mouse is captured for after the film
   hudView.textContent = ''; document.getElementById('hud-title').hidden = true;
-  if (cinema && film && opts.film !== false && !new URLSearchParams(location.search).has('nofilm')) {
+  if (cinema && film && opts.film !== false && !hunted && !new URLSearchParams(location.search).has('nofilm')) {
     // the film plays on the live room: Grace at her mat, the leads out of shot
     mission.grace.root.visible = true; mission.player.root.visible = false; mission.partner.root.visible = false;
     mission.grace.teleport(kitchen.data.spots.mat[0], kitchen.data.spots.mat[2]);
@@ -144,8 +149,8 @@ window.addEventListener('keydown', (e) => {
     else if (mission.st.paused && (e.key === 'r' || e.key === 'R')) { mission.restart(); play.input.lock(); }
     // to the menu: a fresh page, so the kitchen is freed (src/main.js)
     else if ((mission.st.paused || mission.st.menu || mission.st.phase === 'done' || mission.st.phase === 'lost') && (e.key === 'm' || e.key === 'M')) location.assign('/');
-    // Grace is saved: Enter goes on to level 3, the gym
-    else if (mission.st.phase === 'done' && e.key === 'Enter' && !mission.st.paused) toGym(true);
+    // Grace is saved: Enter goes on, to the lift in the hunt or to level 3, the gym
+    else if (mission.st.phase === 'done' && e.key === 'Enter' && !mission.st.paused) goOn(true);
     return;
   }
   const i = '123'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);
@@ -165,18 +170,23 @@ function applySettings(v) {
   quality.use(v.quality);
   if (FONTS[v.font]) document.documentElement.style.setProperty('--font-ui', `${FONTS[v.font]}, "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif`);
 }
-// On to level 3, the gym (src/floor-main.js), with the room code if two are playing. Either lead's Enter takes both:
-// the one who pressed it tells the other laptop, which follows (as levels 3 to 6 do), so nobody is left behind.
+// On from the end screen: back to the lift in the hunt (src/hunt/hunt.js), otherwise to level 3, the gym
+// (src/floor-main.js), with the room code if two are playing. Either lead's Enter takes both: the one who pressed it
+// tells the other laptop, which follows (as levels 3 to 6 do), so nobody is left behind.
 let going = false;
-function toGym(tell) {
+function goOn(tell) {
   if (going) return; going = true;
-  const here = new URLSearchParams(location.search), to = new URLSearchParams({ level: '3' });
-  for (const k of ['room', 'as', 'lead', 'local']) if (here.has(k)) to.set(k, here.get(k));
+  let page = liftPage(15);
+  if (!hunted) {
+    const here = new URLSearchParams(location.search), to = new URLSearchParams({ level: '3' });
+    for (const k of ['room', 'as', 'lead', 'local']) if (here.has(k)) to.set(k, here.get(k));
+    page = '/?' + to;
+  }
   const c = mission.coop, two = tell && c && !c.solo && c.room.here;
   if (two) c.room.send('next');
-  setTimeout(() => location.assign('/?' + to), two ? 250 : 0);
+  setTimeout(() => location.assign(page), two ? 250 : 0);
 }
-mission.coop?.room.on('next', () => { if (!mission.coop.solo && (mission.st.phase === 'done' || mission.st.phase === 'saved')) toGym(false); });
+mission.coop?.room.on('next', () => { if (!mission.coop.solo && (mission.st.phase === 'done' || mission.st.phase === 'saved')) goOn(false); });
 window.addEventListener('bat:settings', (e) => applySettings(e.detail));
 const clock = new THREE.Clock();
 let frames = 0, acc = 0, warm = 0, slow = 0, lowQuality = false;
@@ -194,9 +204,10 @@ renderer.setAnimationLoop(() => {
   if (!kitchenDone && (mission.st.phase === 'saved' || mission.st.phase === 'done')) {
     // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
     kitchenDone = true;
+    if (hunted) markSaved(15);
     try { const v = JSON.parse(localStorage.getItem('bat.saved') || '[]'); const got = Array.isArray(v) ? v : []; if (!got.includes(2)) localStorage.setItem('bat.saved', JSON.stringify([...got, 2])); } catch { /* storage off */ }
   }
-  if (kitchenDone && mission.st.phase === 'done' && !nextTold && mission.st.t > 9) { nextTold = true; mission.hud.tip('Enter for the next level: the gym. M for the menu.', 600); }
+  if (kitchenDone && mission.st.phase === 'done' && !nextTold && mission.st.t > 9) { nextTold = true; mission.hud.tip(hunted ? 'Enter for the lift. Someone else in the tower is next. M for the menu.' : 'Enter for the gym. M for the menu.', 600); }
   renderer.info.reset();
   post.render(t, dt);
   quality.frame(dt, play.active);   // a slow machine steps the picture down by itself
