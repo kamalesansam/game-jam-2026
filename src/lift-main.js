@@ -89,6 +89,25 @@ function setOf(id, onProgress = () => {}) {
   return sets[id];
 }
 const built = [];
+// A floor seen through the car's doors has to be there when they open: built, its shaders made and its textures on the
+// GPU (what warmScene does behind the loading screen, done here without ever drawing on the screen: the car is on it).
+// `shown` holds the floors that are ready to be looked at.
+const shown = {}, readying = {};
+const warmTarget = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(64, 64) });
+async function warmSet(f) {
+  const into = (fn) => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(warmTarget); try { return fn(); } finally { renderer.setRenderTarget(was); } };
+  try {
+    await into(() => renderer.compileAsync(f.scene, camera));   // (the shaders are picked for the kind of target in place as the call is made)
+    const culled = [];
+    f.scene.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+    try { into(() => renderer.render(f.scene, camera)); } finally { for (const o of culled) o.frustumCulled = true; }
+  } catch (e) { console.warn('floor could not be made ready', e); }
+  return f;
+}
+function readyOf(id) {
+  if (!readying[id]) readying[id] = setOf(id).then(warmSet).then((f) => { shown[id] = f; return f; });
+  return readying[id];
+}
 const KEEP = { exposure: 0, fog: 0 };
 async function floorSet(id, onProgress) {
   const cfg = (await LEVELS[FILE[id]]()).default;
@@ -345,7 +364,7 @@ function pressButton(t, fromHost = false) {
   ride = { to: floor };
   tell('press', { floor });
   mode = 'ride'; ui.tip(''); ui.dot(null);
-  if (floor !== target.floor) setOf(floor).catch((e) => console.warn('floor could not be built', e));   // its view through the doors
+  if (floor !== target.floor) readyOf(floor).catch((e) => console.warn('floor could not be built', e));   // its view through the doors
 }
 // the car stops at the floor asked for
 async function arrived() {
@@ -362,8 +381,16 @@ async function arrived() {
   // the wrong floor: the doors open on it, quiet, its person at what they are doing; then the doors shut and the next
   // vision shows a little more
   hunt.tries[target.floor] = (hunt.tries[target.floor] || 0) + 1; store(hunt);
-  let f = null;
-  try { f = await Promise.race([setOf(to), new Promise((r) => setTimeout(() => r(null), 4000))]); } catch { f = null; }
+  // (a room that is still on its way holds the doors shut, off the clock: on a real connection the car got there first,
+  // the doors opened on a black doorway and the lead said the person there was fine)
+  let f = shown[to] || null;
+  if (!f) {
+    const ticking = clock.on;
+    car.shut(); clock.on = false;
+    try { f = await Promise.race([readyOf(to), new Promise((r) => setTimeout(() => r(null), 12000))]); } catch { f = null; }
+    if (mode !== 'ride') return;   // the night went on without this floor (on a guest's laptop, at the host's word)
+    clock.on = ticking; car.openDoors();
+  }
   look = { f, t: 4.5 };
   mode = 'look';
   // the lead turns to the doors, to see the floor
