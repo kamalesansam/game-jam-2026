@@ -93,7 +93,7 @@ const mission = await makeKitchenMission({ room: kitchen, play, scene, camera, r
 juice.attach({ play });   // the player's own steps and speed reach the camera too
 // after the kitchen's vision the two leads talk it over, the camera round in front of whoever is speaking
 // (src/cinema/talk-cam.js); never in a film or a pause
-makeTalkCam({ camera, post, allow: () => play.active && !(cinema && cinema.active) && !mission.st.paused && !mission.st.menu });
+makeTalkCam({ camera, post, people: () => play.actors, allow: () => play.active && !(cinema && cinema.active) && !mission.st.paused && !mission.st.menu });
 const feel = kitchenJuice(mission);
 loadStep(loadTotal - 1, 'Almost there');
 let lastDt = 0;

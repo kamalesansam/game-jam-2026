@@ -93,7 +93,7 @@ const way = makeWayOn({ room, play, camera, level });
 juice.attach({ play });   // the player's own steps and speed reach the camera too
 // after the premonition the two leads talk it over, the camera round in front of whoever is speaking
 // (src/cinema/talk-cam.js); only while they stand at the crack or walk the span, never in a film or a pause
-makeTalkCam({ camera, post, allow: () => play.active && !level.st.paused && !level.st.menu && (level.st.phase === 'before' || level.st.phase === 'live') });
+makeTalkCam({ camera, post, people: () => play.actors, allow: () => play.active && !level.st.paused && !level.st.menu && (level.st.phase === 'before' || level.st.phase === 'live') });
 const feel = skywalkJuice(level);
 loadStep(loadTotal - 1, 'Almost there');
 
