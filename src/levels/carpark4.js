@@ -40,7 +40,7 @@ const level = {
   next: '/?level=5',
   text: {
     goal: 'Something down here kills Frank at 11:18. Find what starts it, and stop it.',
-    keys: 'W A S D to move. Mouse to look. E uses or picks up what you are looking at. F throws.',
+    keys: 'W A S D to move. Mouse to look. E uses or picks up what you are looking at. G throws.',
     run: 'T lets 11:18 come. Or keep looking: one small thing may not be enough.',
     back: 'It has not happened yet.',
     miss: 'The PARK sign came down on Frank. It is 11:16 again.',

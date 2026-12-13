@@ -44,7 +44,7 @@ const level = {
   next: '/?level=6',
   text: {
     goal: 'Something in this room kills Claire at 11:20. Find what starts it, and stop it.',
-    keys: 'W A S D to move. Mouse to look. E uses or picks up what you are looking at. F throws.',
+    keys: 'W A S D to move. Mouse to look. E uses or picks up what you are looking at. G throws.',
     run: 'T lets 11:20 come. Or keep looking for the smallest thing.',
     back: 'It has not happened yet.',
     miss: 'The hoist came down on Claire. It is 11:18 again.',
