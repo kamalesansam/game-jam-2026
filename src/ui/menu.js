@@ -963,6 +963,7 @@ if (home3d) {
     if (c && document.getElementById('boot')) { c.style.transition = 'none'; void c.offsetWidth; c.style.transition = ''; }
   });
   live?.setLead(state.lead);   // the lead's model comes down with the room, not after it
+  live?.preload(LEADS.map((l) => l.id));   // and the other lead's, behind the opening, so changing the lead is instant
   live?.loaded.then(() => { if (liveWanted()) { live.wanted = true; live.setLead(state.lead); live.start(); } });
 }
 // resolves once the live lobby shows (or never will: no WebGL, less motion, a load that failed)

@@ -95,9 +95,14 @@ export function makeLiveLobby(box, { reduced = () => false } = {}) {
   // unless Sam asks.
   const loader = new GLTFLoader();
   const cache = {};
+  const made = [];   // every lead built so far, shown or not: warm() sends all their textures to the graphics card
+  const fetchLead = (id) => {
+    if (!cache[id]) cache[id] = Promise.resolve(afterIntroPictures()).then(() => loader.loadAsync(`/home/lobby/avatars/${id}.glb`)).then((g) => { const p = makePerson(g); made.push(p); return p; }).catch(() => null);
+    return cache[id];
+  };
   async function setLead(id) {
     leadId = id;
-    if (!cache[id]) cache[id] = Promise.resolve(afterIntroPictures()).then(() => loader.loadAsync(`/home/lobby/avatars/${id}.glb`)).then((g) => makePerson(g)).catch(() => null);
+    fetchLead(id);
     const p = await cache[id];
     if (leadId !== id) return;              // chosen again meanwhile
     if (lead) scene.remove(lead.root);
@@ -240,9 +245,11 @@ vec3 lookUnfilm( vec3 c ) {
     if (warmed || !room) return warmed;
     warmed = (async () => {
       const maps = new Set();
-      scene.traverse((o) => {
-        for (const m of [].concat(o.material || [])) for (const v of Object.values(m)) if (v?.isTexture && !v.isRenderTargetTexture) maps.add(v);
-      });
+      const take = (o) => { for (const m of [].concat(o.material || [])) for (const v of Object.values(m)) if (v?.isTexture && !v.isRenderTargetTexture) maps.add(v); };
+      scene.traverse(take);
+      // the lead not standing here too, so changing the lead shows them at once, with no first-frame stall
+      await Promise.all(Object.values(cache));
+      for (const p of made) p.root.traverse(take);
       for (const t of maps) {
         if (!/^play/.test(document.documentElement.dataset.intro || '')) break;   // over already: the first frame does the rest
         try { renderer.initTexture(t); } catch { /* the first frame sends it */ }
@@ -285,6 +292,7 @@ vec3 lookUnfilm( vec3 c ) {
     failed: false,
     onChange(f) { listeners.add(f); },
     setLead,
+    preload(ids) { for (const id of ids) fetchLead(id); },   // both leads come down behind the opening: changing the lead is instant
     start() {
       if (running || api.failed || reduced() || !room) return;
       running = true; last = 0; raf = requestAnimationFrame(frame);
