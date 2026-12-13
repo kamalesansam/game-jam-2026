@@ -462,6 +462,13 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
       if (st.phase === 'off') return;
       if (st.phase === 'read' || st.phase === 'card') hud.clock(clock());
       coopSend();
+      // two laptops: the night carries on with whoever is still here, and says so when the other one drops out or comes back
+      if (coop && !filming) {   // a change during a film is said when the film is over
+        const here = !!coop.room.here;
+        if (coop.met && here !== coop.wasHere) hud.tip(here ? 'Your partner is back.' : 'Your partner dropped out. The night goes on: carry on alone until they are back.', here ? 4 : 8);
+        if (here) coop.met = true;   // only after the check: the first time they arrive is not a return
+        coop.wasHere = here;
+      }
     },
     async start({ film: withFilm = true } = {}) {
       let lead = player.id;
@@ -481,10 +488,10 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     // co-op: pausing only takes your hands off; the night and your partner carry on
     pause(on, auto) {
       if (st.phase === 'off' || filming) return;
-      if (together()) { if (auto || !!st.menu === on) return; st.menu = on; play.input.enabled = !on; play.input.release(); hud.card(on ? 'Paused' : null, on ? 'The night goes on for your partner. Esc to come back.' : ''); return; }
+      if (together()) { if (auto || !!st.menu === on) return; st.menu = on; play.input.enabled = !on; play.input.release(); hud.card(on ? 'Paused' : null, on ? keysOf('The night goes on without you. Click to carry on. M for the menu.') : ''); return; }
       if (st.paused === on) return;
       st.paused = on; play.frozen = on;
-      hud.card(on ? 'Paused' : null, on ? keysOf('Esc to carry on. R to start this floor again. M for the menu.') : '');
+      hud.card(on ? 'Paused' : null, on ? keysOf('Click to carry on. R starts again. M for the menu.') : '');   // with the mouse free, Esc is the menu's
     },
     restart() { st.paused = false; st.menu = false; play.input.enabled = true; play.frozen = false; hud.card(null); if (leads()) newRound(); },
     // for the checks

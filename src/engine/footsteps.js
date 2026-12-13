@@ -46,4 +46,5 @@ export function footfall(actor, run = 0, weight = 1) {
   const kind = floorUnder(actor.physics && actor.physics.data, actor.pos.x);
   steps.count += 1; steps.last = { who: actor.name, kind, run, gain };
   sound.step(kind, gain * (1 + 0.5 * run), run > 0.5);
+  if (steps.onStep) steps.onStep(actor, run, weight, kind);   // the game feel dips the camera with the player's own steps (src/engine/juice.js)
 }

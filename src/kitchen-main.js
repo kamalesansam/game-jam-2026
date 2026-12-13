@@ -10,6 +10,8 @@ import { makeQuality } from './engine/quality.js';
 import { beaten } from './ui/access.js';
 import { music } from './engine/music.js';
 import { preloadPeople } from './engine/people.js';
+import { juice } from './engine/juice.js';
+import { kitchenJuice } from './missions/kitchen-juice.js';
 import { inHunt, liftPage, markSaved } from './hunt/hunt.js';
 
 // the hunt (src/hunt/hunt.js): the cafe was picked in the lift, which has already shown Grace's visions. Saved, the leads
@@ -55,6 +57,7 @@ scene.add(kitchen.group);
 renderer.shadowMap.needsUpdate = true;
 
 const post = makePost(renderer, scene, camera, kitchen.look.post || {});
+juice.attach({ camera, post, scene });   // the game feel: shake, hit-stop, heartbeat, dust (src/engine/juice.js)
 let cinema = null, film = null;   // the premonition film, set up below once the mission exists
 let quality = null;   // the Picture setting and its automatic step down (src/engine/quality.js)
 let wonSaid = false;   // the kitchen's save has been recorded for the level select
@@ -86,6 +89,8 @@ loadStep(loadTotal - 3, 'Waking the people');
 const play = await makePlay({ canvas, camera, room: kitchen, scene });
 loadStep(loadTotal - 2, 'Setting the chain');
 const mission = await makeKitchenMission({ room: kitchen, play, scene, camera, renderer, cameras: kitchen.cameras });
+juice.attach({ play });   // the player's own steps and speed reach the camera too
+const feel = kitchenJuice(mission);
 loadStep(loadTotal - 1, 'Almost there');
 let lastDt = 0;
 // The level's hint vision (src/cinema, from the design thread). Loaded only if those files are present, so the
@@ -149,9 +154,8 @@ window.addEventListener('keydown', (e) => {
     else if (mission.st.paused && (e.key === 'r' || e.key === 'R')) { mission.restart(); play.input.lock(); }
     // to the menu: a fresh page, so the kitchen is freed (src/main.js)
     else if ((mission.st.paused || mission.st.menu || mission.st.phase === 'done' || mission.st.phase === 'lost') && (e.key === 'm' || e.key === 'M')) location.assign('/');
-    // Grace is saved: Enter goes on to level 3, the gym (src/floor-main.js), with the room code if two are playing
-    else if (mission.st.phase === 'done' && e.key === 'Enter' && !mission.st.paused && hunted) location.assign(liftPage(15));
-    else if (mission.st.phase === 'done' && e.key === 'Enter' && !mission.st.paused) { const here = new URLSearchParams(location.search), to = new URLSearchParams({ level: '3' }); for (const k of ['room', 'as', 'lead', 'local']) if (here.has(k)) to.set(k, here.get(k)); location.assign('/?' + to); }
+    // Grace is saved: Enter goes on, to the lift in the hunt or to level 3, the gym
+    else if (mission.st.phase === 'done' && e.key === 'Enter' && !mission.st.paused) goOn(true);
     return;
   }
   const i = '123'.indexOf(e.key); if (i >= 0 && names[i]) show(names[i]);
@@ -167,10 +171,27 @@ function applySettings(v) {
   v = { master: 80, effects: 80, sensitivity: 50, quality: 'auto', reducedMotion: false, font: 'archivo', ...(v || {}) };
   sound.volume((v.master / 100) * (v.effects / 100) * 0.9);
   play.follow.sens = 0.0008 + (v.sensitivity / 100) * 0.0032;
-  mission.st.calm = !!v.reducedMotion;
+  mission.st.calm = !!v.reducedMotion; juice.calm = !!v.reducedMotion;
   quality.use(v.quality);
   if (FONTS[v.font]) document.documentElement.style.setProperty('--font-ui', `${FONTS[v.font]}, "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif`);
 }
+// On from the end screen: back to the lift in the hunt (src/hunt/hunt.js), otherwise to level 3, the gym
+// (src/floor-main.js), with the room code if two are playing. Either lead's Enter takes both: the one who pressed it
+// tells the other laptop, which follows (as levels 3 to 6 do), so nobody is left behind.
+let going = false;
+function goOn(tell) {
+  if (going) return; going = true;
+  let page = liftPage(15);
+  if (!hunted) {
+    const here = new URLSearchParams(location.search), to = new URLSearchParams({ level: '3' });
+    for (const k of ['room', 'as', 'lead', 'local']) if (here.has(k)) to.set(k, here.get(k));
+    page = '/?' + to;
+  }
+  const c = mission.coop, two = tell && c && !c.solo && c.room.here;
+  if (two) c.room.send('next');
+  setTimeout(() => location.assign(page), two ? 250 : 0);
+}
+mission.coop?.room.on('next', () => { if (!mission.coop.solo && (mission.st.phase === 'done' || mission.st.phase === 'saved')) goOn(false); });
 window.addEventListener('bat:settings', (e) => applySettings(e.detail));
 const clock = new THREE.Clock();
 let frames = 0, acc = 0, warm = 0, slow = 0, lowQuality = false;
@@ -184,7 +205,7 @@ renderer.setAnimationLoop(() => {
   const t = clock.elapsedTime;
   kitchen.tick(t, camera);
   if (cinema && cinema.active) { cinema.tick(dt); mission.grace.update(dt); }
-  else if (play.active) { play.update(dt); mission.frame(dt, t); } else controls.update();
+  else if (play.active) { play.update(dt * juice.scale); mission.frame(dt, t); feel(); } else controls.update();
   if (!kitchenDone && (mission.st.phase === 'saved' || mission.st.phase === 'done')) {
     // the menu opens a level once the one before it is done: it reads the ids in 'bat.saved'
     kitchenDone = true;
@@ -206,6 +227,6 @@ renderer.setAnimationLoop(() => {
   }
 });
 
-window.__game = { scene, renderer, camera, controls, kitchen, post, show, play, walk, mission, cinema };
+window.__game = { scene, renderer, camera, controls, kitchen, post, show, play, walk, mission, cinema, feel, juice };
 loadStep(loadTotal, 'Ready');
 canvas.addEventListener('click', () => { if (!play.active) return; if (mission.st.paused || mission.st.menu) mission.pause(false); play.input.lock(); });
