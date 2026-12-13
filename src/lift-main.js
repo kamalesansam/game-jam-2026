@@ -12,6 +12,7 @@ import { levelBoot } from './ui/level-boot.js';
 import { makeKitchenMission } from './missions/kitchen1.js';
 import { makeCinema } from './cinema/cinema.js';
 import { hintFilm } from './cinema/hint-film.js';
+import { makeTalkCam } from './cinema/talk-cam.js';
 import { readyFace } from './engine/react.js';
 import { sound } from './engine/sound.js';
 import { captions } from './story/captions.js';
@@ -315,6 +316,10 @@ const seen = () => hunt.seen[target.floor] || 0;
 function tag(text) { captions.show(''); const el = document.querySelector('#premo-cap .tag'); if (el) { el.textContent = text; el.hidden = !text; } }
 // where a camera may be in the car or the lobby: inside its walls (the car's physics has no wall on its door side)
 const roomBox = (f) => { const [W, H, D] = f.room.data.size, m = 0.15; return [{ lo: [-W / 2 + m, 0.3, -D / 2 + m], hi: [W / 2 - m, H - 0.2, D / 2 - m] }]; };
+// the talk after a vision, seen from in front of whoever is speaking (src/cinema/talk-cam.js): in the car, standing
+// still; the face lamp the way in and out use lights them, and goes dark again after each frame
+makeTalkCam({ camera, post, boxes: () => roomBox(car), allow: () => mode === 'walk' && home === car && !paused && !cinema.active,
+  light: (c) => { const l = car.faceLamp; if (!l) return null; l.position.copy(c); l.position.y += 0.22; l.intensity = 0.6; return () => { l.intensity = 0; }; } });
 async function vision(fromHost = false) {
   if (guest() && !fromHost) { nextVision(); return; }   // the host's visions are the guest's
   tell('vision', { saved: hunt.saved });

@@ -16,8 +16,9 @@ import { readFor } from '../story/captions.js';
 //   4. the way out: the vision's last frame is pulled straight back into the lead's eyes with the radial blur and
 //      glitch, while the camera flies out of those eyes in the real world (rule 9). Nothing turns.
 // and before all of it, the way in (owner, 13 Dec: "the exact same motion radial blur on the lead whenever they get a
-// vision"): their face in the real world, the camera rushing at their eyes, and that frame pulled into them with the
-// same blur and glitch while the vision streams in around it.
+// vision"; "the zoom out happens after seeing the vision, not before"): their face in the real world, the camera
+// rushing at their eyes and on into one, that frame swelling past the lens with the same blur and glitch while the
+// vision opens out of the eye.
 //
 // A hint never shows what the thing leads to: every stretch of clock played here is inside the one the level wrote for
 // that hint, or before it. The camera never leaves the spot the level chose for a look (it only turns and zooms), so
@@ -28,7 +29,7 @@ const WHIP = 0.3;     // seconds: the whip onto the new thing
 const BURST = 0.28;   // seconds: one look back at an earlier thing
 const OUT = 1.1;      // seconds: the way out through the lead's eyes
 const IN = 0.55;      // seconds: the way in, the lead's face rushing at the lens as the vision takes them
-const INTO = 0.7;     // seconds: that last real frame pulled into their eye while the vision streams in around it
+const INTO = 0.7;     // seconds: on into their eye, that last real frame swelling past while the vision opens out of it
 const PUSH = 1.3;     // the hold ends on a lens this much longer than it began
 const FAR = 1.5;      // metres from the lead's eyes where the way out ends, when there is room
 const FACE = 0.45;    // metres of them, top to bottom, in the last frame of the way out: a close up, whatever the room

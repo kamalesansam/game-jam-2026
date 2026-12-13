@@ -11,6 +11,7 @@ import { beaten } from './ui/access.js';
 import { music } from './engine/music.js';
 import { preloadPeople } from './engine/people.js';
 import { juice } from './engine/juice.js';
+import { makeTalkCam } from './cinema/talk-cam.js';
 import { kitchenJuice } from './missions/kitchen-juice.js';
 import { inHunt, liftPage, markSaved } from './hunt/hunt.js';
 
@@ -90,6 +91,9 @@ const play = await makePlay({ canvas, camera, room: kitchen, scene });
 loadStep(loadTotal - 2, 'Setting the chain');
 const mission = await makeKitchenMission({ room: kitchen, play, scene, camera, renderer, cameras: kitchen.cameras });
 juice.attach({ play });   // the player's own steps and speed reach the camera too
+// after the kitchen's vision the two leads talk it over, the camera round in front of whoever is speaking
+// (src/cinema/talk-cam.js); never in a film or a pause
+makeTalkCam({ camera, post, allow: () => play.active && !(cinema && cinema.active) && !mission.st.paused && !mission.st.menu });
 const feel = kitchenJuice(mission);
 loadStep(loadTotal - 1, 'Almost there');
 let lastDt = 0;
