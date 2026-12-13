@@ -21,6 +21,7 @@ export function linesOf(cfg) {
     add([who], K.open, 'calm');
     add(leads, K.good[0], 'calm'); add([who], K.good[1], 'calm');
     for (const [say, reply] of K.bad) { add(leads, say, 'scared'); add([who], reply, 'calm'); }
+    for (const [say, reply] of K.ask || []) { add(leads, say, 'calm'); add([who], reply, 'calm'); }
   }
   for (const s of cfg.saves || []) add(leads, s.say, 'shaken');
   if (who || duo) for (const l of Object.values(cfg.text?.after || {})) add(duo ? leads : [who], l, duo ? 'shaken' : 'calm');

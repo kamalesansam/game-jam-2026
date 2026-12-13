@@ -18,8 +18,18 @@ export const ANSWERS = [
 export const GOOD = [['Grace, the front door is banging open in the wind. Could you check it before the rain gets in?', 'Grace, the front door\'s blown open. The rain is pouring in!'],
   ['Oh, not again. Thanks, love, I will go and shut it.', 'Oh, for heaven\'s sake. Right, I\'m going.']];
 
+// asking her what she has seen (owner, 13 Dec): each question once, and what she says goes in the leads' notebook
+// (src/ui/clues.js). Her answers point at the chain without knowing it: the sweating pipe over the power strip, the
+// skillet, the steam lever and the breaker, the pot rack over her mat.
+export const ASK = [
+  ['Seen anything strange in here tonight, Grace?', 'That cold pipe over the counter has been sweating all week. It drips right by the power strip. I keep meaning to unplug it.'],
+  ['Has anything in here been playing up?', 'The steam lever on the coffee machine sticks open, and the breaker box by the door trips late if it trips at all.'],
+  ['Where do you stand when you close up?', 'On my mat, under the pot rack. It has creaked since the storm started, but that peg has held for years.'],
+];
+
 export function allKitchenLines() {
   const out = [];
+  for (const [lead, grace] of ASK) { for (const s of ['sam', 'tanu']) out.push({ speaker: s, text: lead, mood: 'calm' }); out.push({ speaker: 'grace', text: grace, mood: 'calm' }); }
   for (const [leads, grace] of [...ANSWERS, GOOD]) {
     for (const t of leads) for (const s of ['sam', 'tanu']) out.push({ speaker: s, text: t, mood: 'urgent' });
     for (const t of grace) out.push({ speaker: 'grace', text: t, mood: 'calm' });

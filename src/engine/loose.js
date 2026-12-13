@@ -230,7 +230,7 @@ export function makeLoose(physics, objects) {
     // after each physics step (the room's group is assumed unturned at the origin)
     step(dt = 1 / 60) {
       clock += dt;
-      for (const it of items) { if (it.broken) continue; physics.pose(it.body, p, q); show(it); }
+      for (const it of items) { if (it.broken || it.held) continue; physics.pose(it.body, p, q); show(it); }   // held: in someone's hands (src/levels/hands.js)
       for (let i = api.splashes.length - 1; i >= 0; i--) if (!api.splashes[i](dt)) api.splashes.splice(i, 1);
     },
     // what the last step's knocks and landings mean: a sound for each (by what hit and how hard, fainter further

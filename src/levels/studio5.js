@@ -44,7 +44,7 @@ const level = {
   next: '/?level=6',
   text: {
     goal: 'Something in this room kills Claire at 11:20. Find what starts it, and stop it.',
-    keys: 'W A S D to move. Mouse to look. E uses what you are looking at.',
+    keys: 'W A S D to move. Mouse to look. E uses or picks up what you are looking at. F throws.',
     run: 'T lets 11:20 come. Or keep looking for the smallest thing.',
     back: 'It has not happened yet.',
     miss: 'The hoist came down on Claire. It is 11:18 again.',
@@ -57,15 +57,30 @@ const level = {
   },
   // everything that can save her, each with the shared prompt (src/ui/prompt.js)
   saves: [
-    { id: 'coaster', kind: 'press', name: 'Coaster', action: 'Slide it back from the edge', at: [-2.4, 0.98, -0.43], reach: 1.6, cut: 'root', moves: 'coaster', sound: 'tray', say: ['The coaster is well back on the bar. Nothing left on the edge to fall.', 'One coaster, a hair over the edge. Not any more.'] },
+    // hands on (src/levels/hands.js): these count by where the thing ends up, not by a key
+    { id: 'coaster', kind: 'hold', prop: 'coaster', away: 0.14, cut: 'root', sound: 'tray', say: ['The coaster is well back on the bar. Nothing left on the edge to fall.', 'One coaster, a hair over the edge. Not any more.'] },
     { id: 'tap', kind: 'press', name: 'Boiling tap', action: 'Shut its lever', at: [-4.3, 1.15, -1.05], reach: 1.7, cut: 'a', moves: 'tap', sound: 'switch', say: ['The tap is shut. No boiling water, no steam.', 'Lever is closed. Whatever comes back on, that tap stays dry.'] },
-    { id: 'bucket', kind: 'carry', prop: 'ice_bucket', name: 'Ice bucket', action: 'Take it', reach: 1.7, cut: 'a', to: [-1.0, 0.74, -3.1], toName: 'Desk', toAction: 'Set the bucket down', toReach: 1.7, sound: 'tray', say: ['The ice bucket is off the bar. Nothing under that tap to boil off.', 'No ice under the tap, no cloud for the sensor.'] },
+    { id: 'bucket', kind: 'hold', prop: 'ice_bucket', away: 0.4, cut: 'a', sound: 'tray', say: ['The ice bucket is off the bar. Nothing under that tap to boil off.', 'No ice under the tap, no cloud for the sensor.'] },
   ],
+  // what the leads can pick up, carry, set down anywhere, throw or shove (kg; sound when it hits something)
+  hands: {
+    coaster: { name: 'Coaster', mass: 0.05, sound: 'card', reach: 1.6 },
+    ice_bucket: { name: 'Ice bucket', mass: 2.5, sound: 'metal', reach: 1.7 },
+    notes: { name: 'Notepads', mass: 0.4, sound: 'card' },
+    goblets: { name: 'Brass goblets', mass: 0.8, sound: 'metal' },
+    vase_a: { name: 'Vase', mass: 1.4, sound: 'ceramic' },
+  },
   talk: {
     open: ['Oh! You made me jump. Nobody comes up here this late.', 'Listen to that storm on the glass.', 'I left the bar tap open, I think. Is it hissing?', 'Do not touch the floor panel by the bar, it runs the whole room.'],
     // a line can be a list of variants: the level says them in turn, and each has its own voice file
     good: [['Claire, there is a car with its lights on downstairs. Is it yours?', 'Claire, someone left their headlights on in the car park. A small grey one. Yours?', 'Claire! There is a car down in B1 with its lights on. I think it is yours.'],
       ['Oh no, my battery. Thank you!', 'Not again. I will run down. Thank you!', 'My battery! I will be two minutes.']],
+    // asking what they have seen (owner, 13 Dec): each question once, the answer goes in the leads' notebook (src/ui/clues.js)
+    ask: [
+      ['Seen anything strange up here tonight, Claire?', 'Someone left the boiling tap on the bar open, right over the ice bucket. And a coaster is sitting a hair over the edge of the bar.'],
+      ['Has anything up here been playing up?', 'The blinds come down on their own when the steam sensor sees a cloud. And the panel in the floor by the bar runs the whole room.'],
+      ['What is that hoist over the table?', 'A showpiece, from when this was a warehouse. It hangs on one open hook, no latch. I sit right under it to work.'],
+    ],
     bad: [
       [['Claire, the hoist is going to fall on you!', 'Claire, please, move! That hoist is coming down!', 'Claire, get away from that table. Now!'], ['That hoist has hung there since they built this place.', 'It is a showpiece. It has not moved in years.', 'You are making me nervous. Stop it.']],
       [['Nice view.', 'Some view you have up here.'], ['It is better without the storm.', 'On a clear night you can see the river.']],
@@ -156,7 +171,7 @@ const level = {
     const SLID = V([-2.55, 0.95, -0.72]);
     function pose(t, cut) {
       const c = reset('coaster');
-      if (c && cut.moved.has('coaster')) c.position.copy(SLID);
+      if (c && cut.moved.has('coaster')) { /* taken off the edge: it lies wherever it was put */ }
       else if (c && t > T.coaster) { const k = span(t, T.coaster, T.panel); c.position.set(-2.4 + 0.1 * k, 0.95 * (1 - fall(k)) + 0.035, -0.43 + 0.75 * k); tilt(c, X, k * 6); }
       const run = !cut.root && t > T.panel;
       glow.intensity = run ? 0.22 * ease(span(t, T.panel, T.panel + 0.3)) : 0;
