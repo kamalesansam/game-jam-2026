@@ -33,6 +33,10 @@ import { death } from '../story/death.js';
 //   warp    { eye: () => Vector3 }: the vision ends. The last vision frame is held and pulled straight back into the
 //           seer's eye with a radial motion blur and a glitch, never a turn, while the camera flies out of it (needs
 //           the post chain's warp, given to makeCinema as post). No roll on a warp shot.
+//   warpIn  { eye: () => Vector3, dur }: the vision begins (owner, 13 Dec: the same radial blur whenever a lead gets a
+//           vision). The shot before it is the real world, the lead's face rushing at the lens; its last frame is held
+//           and pulled straight into their eye with the same radial blur and glitch, for dur seconds, while this shot
+//           (the vision) plays around it. The eye is where it was in that last real frame.
 const SCOPE = 2.39;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (k) => k * k * (3 - 2 * k);
@@ -77,10 +81,15 @@ export function makeCinema({ camera, canvas, post = null }) {
   function begin(i) {
     const s = run.shots[i]; run.i = i; run.local = 0;
     if (!s) return finish();
+    // the way in: where the lead's eye is in the last real frame, read before this shot moves anything
+    // (it runs on its own real-time clock, over as many of the vision's first cuts as it takes)
+    if (s.warpIn && post && post.warp && !reduced.matches) { camera.updateMatrixWorld(); eyeV.copy(s.warpIn.eye()).project(camera); run.into = { at: [eyeV.x * 0.5 + 0.5, eyeV.y * 0.5 + 0.5], t: 0, dur: s.warpIn.dur || 0.7 }; }
     for (const n of s.sounds || []) sound.play(n);
     if (s.caption !== undefined) pace.want(s.caption);
     if (s.voice) death.say(s.voice);
-    if (!s.flash) flashEl.style.opacity = 0;
+    // no white frame while the way in plays: the warp is the cut
+    run.flashOk = !!s.flash && !run.into;
+    if (!run.flashOk) flashEl.style.opacity = 0;
     if (s.start) s.start();
     if (s.card) {
       card.show({ portrait: s.card.portrait ? s.card.portrait() : null, name: s.card.name || '', line: s.card.line || '', len: s.card.len || 'level', reduced: reduced.matches, seed: s.card.seed || 7 });
@@ -89,8 +98,9 @@ export function makeCinema({ camera, canvas, post = null }) {
     card.hide();
     if (s.lens) lens(s.lens);
     if (post && post.warp) {
-      if (s.warp) post.warp.hold();
-      else if (run.shots[i + 1] && run.shots[i + 1].warp) post.warp.arm();
+      if (s.warp || (s.warpIn && run.into)) post.warp.hold();
+      else if (run.into) { /* the way in still holds the real world's last frame */ }
+      else if (run.shots[i + 1] && (run.shots[i + 1].warp || run.shots[i + 1].warpIn)) post.warp.arm();
       else post.warp.off();
     }
   }
@@ -138,7 +148,7 @@ export function makeCinema({ camera, canvas, post = null }) {
         a.fromArray(s.cam.look); b.fromArray((s.to || s.cam).look); look.lerpVectors(a, b, s.to ? m : 0);
       }
       if (s.zoom && s.lens) { const z = s.zoomIn ? u * u : smooth(u); lens(s.lens + (s.zoom - s.lens) * z); }
-      if (s.flash) flashEl.style.opacity = reduced.matches ? 0 : Math.max(0, 1 - run.local / s.flash) ** 2 * 0.9;
+      if (s.flash && run.flashOk) flashEl.style.opacity = reduced.matches ? 0 : Math.max(0, 1 - run.local / s.flash) ** 2 * 0.9;
       if (s.shake && !reduced.matches) {
         const w = s.shake, q = run.local * 31;
         tmp.x += Math.sin(q * 1.3) * w; tmp.y += Math.sin(q * 1.7 + 1) * w * 0.7; look.x += Math.sin(q * 0.9 + 2) * w * 0.5;
@@ -148,6 +158,18 @@ export function makeCinema({ camera, canvas, post = null }) {
       if (s.warp && post && post.warp) {
         camera.updateMatrixWorld(); eyeV.copy(s.warp.eye()).project(camera);
         post.warp.set(u, eyeV.x * 0.5 + 0.5, eyeV.y * 0.5 + 0.5, reduced.matches ? 0 : 1, run.local);
+      }
+      if (run.into && post && post.warp) {
+        // the real world's last frame goes into the lead's eye, the vision's first cuts streaming in around it; then it
+        // is gone and the vision plays on its own
+        const w = run.into; w.t += dt;
+        const k = w.t / w.dur;
+        if (k < 1) post.warp.set(k, w.at[0], w.at[1], 1, w.t);
+        else {
+          run.into = null;
+          const next = run.shots[run.i + 1];
+          if (next && (next.warp || next.warpIn)) post.warp.arm(); else post.warp.off();
+        }
       }
       run.onFrame(run.local, s);
       if (run.local >= s.dur) begin(run.i + 1);
