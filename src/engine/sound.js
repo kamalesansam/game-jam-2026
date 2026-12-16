@@ -160,6 +160,8 @@ export const sound = {
     FILES[name] = built; GAIN[name] = gain; if (file !== name) ALIAS[name] = file;
     delete samples[name]; if (ctx) loadSamples();
   },
+  // whether a recording has arrived (a caller with a fallback of its own asks first)
+  has(name) { return !!samples[name]; },
   // one recording, at a level and a speed of the caller's choosing (a heartbeat that quickens, a whoosh slowed down)
   shot(name, { gain = 1, rate = 1 } = {}) {
     if (!ctx || ctx.state !== 'running' || !samples[name]) return;

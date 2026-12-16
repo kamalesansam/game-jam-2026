@@ -103,7 +103,9 @@ const REC = {
   rewind: [0.6, 'rewind', 'rewind'], toaster: [0.7, 'toaster', 'toaster'], surge: [0.45, 'surge', 'surge'], send: [0.65, 'ui_tick2', 'send'], saved: [0.5, 'whoosh', 'saved'],
 };
 // what a loose thing sounds like when it is knocked, by what it is made of (src/engine/loose.js names the material)
-const KNOCK = { metal: ['knock_metal1', 'knock_metal2'], wood: ['knock_wood1', 'knock_wood2'], glass: ['knock_glass1', 'knock_glass2', 'knock_glass3'], ceramic: ['knock_ceramic1', 'knock_ceramic2', 'knock_ceramic3'] };
+const KNOCK = { metal: ['knock_metal1', 'knock_metal2'], wood: ['knock_wood1', 'knock_wood2'], glass: ['knock_glass1', 'knock_glass2', 'knock_glass3'], ceramic: ['knock_ceramic1', 'knock_ceramic2', 'knock_ceramic3'],
+  // no recordings of their own: a hard plastic case knocks like light wood, and a tyre, a ball or paper lands as a dull bump
+  plastic: ['knock_wood1'], card: ['bump'] };
 // one of a few recordings of the same thing, never the same one twice running, never at quite the same pitch
 const lastOf = {};
 function vary(names, { gain = 1, rate = 1, spread = 0.06 } = {}) {

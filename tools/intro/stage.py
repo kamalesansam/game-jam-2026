@@ -114,7 +114,6 @@ sky.put('fx-sparks', X=-1.25, W=0.65, mid=1.56, depth=0.12, turn=20)
 sky.put('fx-sparks', X=1.25, W=0.65, mid=1.56, depth=0.121, turn=-20, flip=True)
 # the two leads, falling back from the middle. Their feet are the lowest thing in each picture
 sky.see('sam-guard', -46, 12, h=64, depth=-0.08, why='Sam, an arm out behind him, keeping people back from the crack')
-sky.see('tanu-kneel', 45, 21, h=48, depth=-0.081, why='Tanu, down on one knee with her phone as a torch, reading the floor')
 sky.put('bolts', X=-0.6, W=0.22, on=0, depth=-0.05, why='sheared, at the foot of the pane')
 # glass, flying out of the hole toward us: small by the pane, large as it nears the eye
 sky.raw('fx-glass', -15, 13, 34, -0.06, 15, why='the burst, low and left of the hole so the way through stays open')
@@ -157,7 +156,6 @@ kit.see('copper-pot', 70, -27, 26, depth=-0.101, turn=24, flip=True)
 # the two of them behind the counter, either side of the lift: Sam taking the steel jug of water away from the strip,
 # Tanu with the strip's plug pulled out in her hand
 kit.put('sam-jug', X=-0.94, H=1.8, on=0.05, depth=-0.2, why='Sam, carrying the water away from the strip')
-kit.put('tanu-plug', X=1.0, H=1.72, on=0.1, depth=-0.201, why='Tanu, the plug pulled, its lead in her hand')
 kit.put('rack-falling', X=0.0, W=1.7, mid=2.28, depth=-0.04, why='the rack, coming down between them')
 kit.put('rack-peg', X=0.62, H=0.12, mid=2.15, depth=-0.3, turn=40, why='the peg that let go')
 kit.put('copper-pot', X=-0.5, W=0.26, mid=1.2, depth=-0.14, turn=-50, why='two pots already off the rack, one each side of the doors')
@@ -204,7 +202,6 @@ gym.see('phone', 18, 45, 5, depth=-0.16, turn=80)
 gym.see('rail-falling', -70, -24, h=44, depth=-0.3, turn=-12, flip=True, why='one rail already loose, near us')
 gym.see('fx-sparks', -54, -41, 22, depth=-0.3, turn=-40, flip=True)
 # the two of them either side of the collar: Tanu lighting the loose rail with her torch, Sam holding a bar up over his head
-gym.see('tanu-torch', -44, 13, h=62, depth=-0.05, why='Tanu, her torch on the rail that has come loose')
 gym.see('sam-rail', 47, 8, h=72, depth=-0.051, why='Sam, holding a bar up over his head')
 gym.see('cotter-pin', -72, 40, 26, depth=-0.4, turn=35, why='what starts it here, nearest of all')
 gym.see('tangle', 76, 43, 24, depth=-0.45, turn=15, why='the thread')
@@ -227,7 +224,6 @@ pent.see('compact-steamer', -70, 20, 20, depth=-0.08)
 pent.see('glass-bar', 70, 26, 32, depth=-0.08)
 # the two of them behind the sofa, either side of the door: Sam carrying the ice bucket off the bar, Tanu reading her phone
 pent.see('sam-bucket', -40, 6, h=66, depth=-0.1, why='Sam, taking the ice bucket across the room')
-pent.see('tanu-phone', 40, 8, h=62, depth=-0.101, why='Tanu, reading her phone')
 pent.see('bottle', 78, 6, h=17, depth=-0.091)
 pent.see('sofa', 0, 45, 96, depth=-0.2, why='the sofa, near, across the bottom')
 pent.see('sprinkler', -62, -40, 30, depth=-0.3, turn=-8, why='what starts it here')
@@ -244,8 +240,7 @@ hero = Scene('dome', U=40, cam=1.0, note='5. Sam and Tanu, standing: where it co
 hero.raw('dome-near', 0, 0, 186 * 1.6, 0.6, why='the roof and the moon, sharp, in front of its own blurred backdrop')
 hero.see('tangle', 0, -6, 78, depth=0.3, why='the thread, large behind them')
 # seen from the knee up, as tall as the screen: they are what the whole flight was coming to
-hero.see('sam-stand', -19, 16, h=116, depth=-0.06, why='Sam, the red thread in his hand')
-hero.see('tanu-stand', 19, 19, h=110, depth=-0.08, why='Tanu, half a step forward, torch in hand')
+hero.see('sam-stand', 0, 16, h=116, depth=-0.06, why='Sam, the red thread in his hand')
 hero.see('lamp-torn', -64, -33, 58, depth=-0.3, turn=-10, why='the skywalk lamp')
 hero.see('copper-pot', 70, -30, 34, depth=-0.3, turn=22, why='the kitchen pot')
 hero.see('umbrella', -80, 14, 40, depth=-0.35, turn=200)
