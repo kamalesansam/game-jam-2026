@@ -20,6 +20,27 @@ import { sound } from '../engine/sound.js';
 //   reset()      everything back, out of everyone's hands
 //   snap() / apply(s)  co-op: the host's poses and hands, and the guest following them
 // }
+// What handling a thing sounds like, by what it is made of (the spec's `sound`: 'metal', 'wood', 'glass', 'ceramic',
+// 'plastic', 'card'). Once these all played strip_land, the skywalk's light strip landing, which is a recording of glass
+// breaking: every cup, phone and tyre shattered in your hands. Picked up: a metal thing is the kettle lifted off the
+// stove (pickup), a glass or ceramic one a light clink of itself, anything else the rustle of a sleeve. Set down: a
+// metal thing the kettle put back (setdown), anything else a soft knock of its own material. Thrown: a swish; where it
+// lands is the knock of its material, from src/engine/loose.js.
+const HARD = new Set(['metal']), CLINK = new Set(['glass', 'ceramic']);
+function rec(name, opts, otherwise) { if (sound.has(name)) sound.shot(name, opts); else if (otherwise) otherwise(); }
+export const handSound = {
+  grab(kind) {
+    if (HARD.has(kind)) rec('pickup', { gain: 0.8, rate: 0.95 + Math.random() * 0.1 }, () => sound.hit(kind, 0.25));
+    else if (CLINK.has(kind)) sound.hit(kind, 0.18);
+    else rec('cloth2', { gain: 0.5, rate: 1 + Math.random() * 0.15 });
+  },
+  set(kind) {
+    if (HARD.has(kind)) rec('setdown', { gain: 0.8, rate: 0.95 + Math.random() * 0.1 }, () => sound.hit(kind, 0.3));
+    else sound.hit(kind || 'wood', 0.3);
+  },
+  toss() { rec('whoosh', { gain: 0.3, rate: 1.6 + Math.random() * 0.2 }); },
+};
+
 export function makeHands({ play, room, specs, actorOf }) {
   const physics = play.physics;
   const p = new THREE.Vector3(), q = new THREE.Quaternion(), yq = new THREE.Quaternion(), tmp = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
@@ -81,7 +102,7 @@ export function makeHands({ play, room, specs, actorOf }) {
     h.q0.copy(q); h.yaw0 = a.facing; h.y0 = centre(name, tmp).y;
     physics.park(h.it.body);   // out of the world while it is in hands: it does not stop its own holder walking
     a.play && a.play('reach', { once: true });
-    sound.play(h.spec.push ? 'scrape' : 'strip_land', 0.3);
+    if (h.spec.push) sound.play('scrape'); else handSound.grab(h.spec.sound);
     return true;
   }
   // back into the world at the model's pose: dynamic, with a velocity, or asleep exactly where it was stood
@@ -121,7 +142,7 @@ export function makeHands({ play, room, specs, actorOf }) {
     }
     h.o.position.y += floorY - box.min.y + 0.004;
     letGo(h, [0, 0, 0], [0, 0, 0], true);
-    sound.play('strip_land', 0.35);
+    handSound.set(h.spec.sound);
     return h.name;
   }
   function toss(by) {
@@ -136,7 +157,7 @@ export function makeHands({ play, room, specs, actorOf }) {
     const v = Math.min(7.5, 5.2 / Math.sqrt(Math.max(0.35, h.spec.mass ?? 1)));   // light things fly further
     letGo(h, [Math.sin(a.facing) * v, 1.7 + v * 0.12, Math.cos(a.facing) * v], [Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 6 - 3], false);
     a.play && a.play('reach', { once: true });
-    sound.play('scrape', 0.3);
+    handSound.toss();   // where it lands is heard by what it is made of (src/engine/loose.js)
     return h.name;
   }
 

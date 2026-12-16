@@ -23,7 +23,7 @@ import { work } from '../engine/activity.js';
 import { hintFilm } from '../cinema/hint-film.js';
 import { FLOOR_TIME, sawTalk } from '../hunt/hunt.js';
 import { notebook } from '../ui/clues.js';
-import { makeHands } from './hands.js';
+import { makeHands, handSound } from './hands.js';
 
 // a line that names keys (W A S D, E, R): the same line with the keys the player chose (Settings, Keys)
 const keysOf = (text) => String(text).replace(/\b[WASDEQR]\b/g, (k) => access.show(k));
@@ -49,7 +49,11 @@ const keysOf = (text) => String(text).replace(/\b[WASDEQR]\b/g, (k) => access.sh
 const NONE = () => ({ root: false, a: false, b: false, away: false, moved: new Set() });
 // t4nu's sound names, on main's recordings (public/sfx: the owner wants real recordings, never built tones)
 const SND = { crash: 'tray_crash', bang: 'brace_hit', spark: 'arc_1', surge: 'arc_2', slide: 'scrape', peg: 'peg_snap', steam: 'pipe_burst', valve: 'pipe_burst',
-  glass: 'glass_crack', tray: 'strip_land', box: 'rib_hit', pans: 'tray_crash', switch: 'locked', tear: 'metal_tear', groan: 'groan', fall: 'collapse' };
+  glass: 'glass_crack', box: 'rib_hit', pans: 'tray_crash', switch: 'locked', tear: 'metal_tear', groan: 'groan', fall: 'collapse' };
+// cues that are a thing knocking down, by what it is made of: 'tray' was strip_land, a recording of glass breaking,
+// so a steel flask or a barbell plate landing broke glass
+const KNOCKS = { tray: ['metal', 0.7] };
+const cue = (n) => { if (KNOCKS[n]) sound.hit(...KNOCKS[n]); else sound.play(SND[n] || n); };
 const pad = (n) => String(n).padStart(2, '0');
 
 export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer, cinema, post }) {
@@ -105,7 +109,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
   const again = (i, text, reply) => { const kind = i === 0 ? 'warn' : /saw the future|how tonight ends/i.test(text) ? 'future' : null; let r = null; if (kind && againReply) { try { r = againReply(W.id, kind); } catch { r = null; } } return (typeof r === 'string' ? r : r && r.text) || reply; };
 
   // ------------------------------------------------------------ the chain
-  const kit = { room, bursts, scene, camera, reduced, prop, part, who, sound: { play: (n) => sound.play(SND[n] || n) } };
+  const kit = { room, bursts, scene, camera, reduced, prop, part, who, sound: { play: cue } };
   const chain = cfg.make(room, kit);
   const T = chain.T;
   const st = { phase: 'off', left: cfg.read, t: 0, cut: NONE(), n: 0, paused: false, menu: false, calm: false, carry: {}, set: {}, pressed: {}, done: {}, told: {}, hint: 0, hintIn: 0, cardT: 0, missT: 0, doneT: 0, asked: 0, asked2: new Set(), result: null };
@@ -201,7 +205,7 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
       if (s.kind === 'snap') st.cut.moved.add(s.prop);
       if (s.kind === 'hold') { if (now) st.cut.moved.add(s.prop); else st.cut.moved.delete(s.prop); }
       if (s.moves && s.kind === 'block') { if (now) st.cut.moved.add(s.moves); else st.cut.moved.delete(s.moves); }
-      if (now && !st.told[s.id]) { st.told[s.id] = true; sound.play(SND[s.sound] || s.sound || 'strip_land'); said(s); }
+      if (now && !st.told[s.id]) { st.told[s.id] = true; const h = s.prop && hands.byName[s.prop]; if (h && s.sound === 'tray') sound.hit(h.spec.sound || 'wood', 0.5); else cue(s.sound || 'tray'); said(s); }
     }
     st.snapNow = null;
     if (changed) cutsFromSaves();
@@ -241,14 +245,14 @@ export async function makeFloorLevel({ cfg, room, play, scene, camera, renderer,
     if (!s) return;
     if (s.kind === 'snap') { if (hands.heldBy(by) === s.prop) { st.snapNow = s.id; judge(); } return; }
     if (s.kind === 'carry') {
-      if (how === 'set') { if (st.carry[id] === by) { st.carry = { ...st.carry, [id]: null }; st.set = { ...st.set, [id]: true }; sound.play(SND[s.sound] || s.sound || 'strip_land'); } }
+      if (how === 'set') { if (st.carry[id] === by) { st.carry = { ...st.carry, [id]: null }; st.set = { ...st.set, [id]: true }; if (s.sound) cue(s.sound); else handSound.set((cfg.hands && cfg.hands[s.prop] && cfg.hands[s.prop].sound) || 'metal'); } }
       else if (!st.carry[id] && !st.set[id]) { st.carry = { ...st.carry, [id]: by }; st.cut.moved.add(s.prop); if (s.cut) st.cut[s.cut] = true; said(s, by); }
       return;
     }
     if (st.cut[s.cut]) return;
     st.cut[s.cut] = true; st.pressed[s.id] = true;
     if (s.moves) st.cut.moved.add(s.moves);   // a thing taken out of the chain by name: the level's pose leaves it where it was put
-    sound.play(SND[s.sound] || s.sound || 'locked');
+    cue(s.sound || 'locked');
     if (s.apply) s.apply(room, true);
     poseAt(0, st.cut, true);   // what was done shows at once: the level's pose knows every cut
     said(s, by);

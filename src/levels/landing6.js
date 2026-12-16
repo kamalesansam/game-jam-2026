@@ -72,7 +72,7 @@ const level = {
     after: { root: ['That was it? One bolt cap?', 'A bolt cap. All of tonight, and it ends on a bolt cap.'], any: ['We are still here. Both of us.', 'Still standing. You and me.'] },
   },
   saves: [
-    { id: 'cap', kind: 'press', name: 'Bolt cap', action: 'Pick it up', at: [CAP[0], 0.05, CAP[2]], reach: 0.9, cut: 'root', moves: 'cap', sound: 'tray', say: ['I have the bolt cap. Nothing loose on this floor now.', 'One steel cap, off the granite. Let it blow.'] },
+    { id: 'cap', kind: 'press', name: 'Bolt cap', action: 'Pick it up', at: [CAP[0], 0.05, CAP[2]], reach: 0.9, cut: 'root', moves: 'cap', sound: 'pickup', say: ['I have the bolt cap. Nothing loose on this floor now.', 'One steel cap, off the granite. Let it blow.'] },
     { id: 'breaker', kind: 'press', name: 'Breaker panel', action: 'Throw the lamp feed breaker', at: [PANEL[0] + 0.1, 1.3, -1.45], reach: 1.0, cut: 'a', moves: 'breaker', sound: 'switch', say: ['The lamp feed is dead. That cable can lie in all the water it likes.', 'Breaker is off. The torn feed is just a cable now.'] },
     { id: 'sleeve', kind: 'press', name: 'Handrail stub', action: 'Slide its sleeve home', at: [-4.62, 1.1, 1.4], reach: 1.1, cut: 'b', moves: 'sleeve', sound: 'locked', say: ['The sleeve is home. That rail will take a hand on it now.', 'Sleeve is over the joint. The stub is one piece with the wall again.'] },
   ],
