@@ -19,27 +19,26 @@ export const worlds = [
       { image: pic('fx-sparks'), x: 50.0, y: -27.2, w: 26.0, depth: 0.1223, turn: -20, flip: true },
       { image: pic('fx-sparks'), x: -50.0, y: -27.2, w: 26.0, depth: 0.1212, turn: 20 },
       { image: pic('glass'), x: -2.5, y: 1.9, w: 36.0, depth: 0.0000 },  // the pane, standing on the floor. Its hole is the way through
-      { image: pic('bolts'), x: -24.0, y: 31.7, w: 8.8, depth: -0.0484 },  // sheared, at the foot of the pane
-      { image: pic('fx-glass'), x: -15.0, y: 13.0, w: 34.0, depth: -0.0583, turn: 15 },  // the burst, low and left of the hole so the way through stays open
-      { image: pic('fx-glass'), x: 14.0, y: -13.0, w: 28.0, depth: -0.0682, turn: 190, flip: true },
+      { image: pic('bolts'), x: -24.0, y: 31.7, w: 8.8, depth: -0.0485 },  // sheared, at the foot of the pane
+      { image: pic('fx-glass'), x: -15.0, y: 13.0, w: 34.0, depth: -0.0584, turn: 15 },  // the burst, low and left of the hole so the way through stays open
+      { image: pic('fx-glass'), x: 14.0, y: -13.0, w: 28.0, depth: -0.0683, turn: 190, flip: true },
       { image: pic('sam-guard'), x: -42.3, y: 11.0, w: 37.7, depth: -0.0786 },  // Sam, an arm out behind him, keeping people back from the crack
-      { image: pic('tanu-kneel'), x: 41.4, y: 19.3, w: 33.3, depth: -0.0795 },  // Tanu, down on one knee with her phone as a torch, reading the floor
-      { image: pic('shard-6'), x: 10.8, y: 8.1, w: 3.6, depth: -0.0980, turn: -40 },
-      { image: pic('shard-4'), x: -11.7, y: -6.3, w: 4.0, depth: -0.0981, turn: 20 },
-      { image: pic('shard-2'), x: -8.0, y: 11.6, w: 4.8, depth: -0.1079, turn: 70 },
-      { image: pic('shard-8'), x: 12.3, y: -8.8, w: 4.0, depth: -0.1178, turn: 130 },
-      { image: pic('shard-1'), x: -18.0, y: -9.0, w: 5.2, depth: -0.2477, turn: -25 },
-      { image: pic('shard-3'), x: 16.3, y: -14.1, w: 4.4, depth: -0.2576, turn: 60 },
-      { image: pic('shard-7'), x: 19.4, y: 10.1, w: 5.2, depth: -0.2775, turn: -70 },
-      { image: pic('shard-2'), x: -17.5, y: 13.3, w: 4.8, depth: -0.2974, turn: 200 },
+      { image: pic('shard-6'), x: 10.8, y: 8.1, w: 3.6, depth: -0.0981, turn: -40 },
+      { image: pic('shard-4'), x: -11.7, y: -6.3, w: 4.0, depth: -0.0982, turn: 20 },
+      { image: pic('shard-2'), x: -8.0, y: 11.6, w: 4.8, depth: -0.1080, turn: 70 },
+      { image: pic('shard-8'), x: 12.3, y: -8.8, w: 4.0, depth: -0.1179, turn: 130 },
+      { image: pic('shard-1'), x: -18.0, y: -9.0, w: 5.2, depth: -0.2478, turn: -25 },
+      { image: pic('shard-3'), x: 16.3, y: -14.1, w: 4.4, depth: -0.2577, turn: 60 },
+      { image: pic('shard-7'), x: 19.4, y: 10.1, w: 5.2, depth: -0.2776, turn: -70 },
+      { image: pic('shard-2'), x: -17.5, y: 13.3, w: 4.8, depth: -0.2975, turn: 200 },
       { image: pic('sign'), x: 53.9, y: 23.1, w: 11.9, depth: -0.2993, turn: -8 },  // the wet floor sign, big in the other corner
       { image: pic('umbrella'), x: -53.2, y: 25.9, w: 28.0, depth: -0.2996, turn: 158 },  // dropped, upturned, big in the near corner
-      { image: pic('bolt-cover'), x: 16.8, y: 18.4, w: 4.0, depth: -0.3471, turn: 25 },
-      { image: pic('fx-glass'), x: -18.0, y: 16.2, w: 26.4, depth: -0.3973, turn: -30 },  // glass about to pass us
-      { image: pic('bolts'), x: 42.0, y: 23.2, w: 8.0, depth: -0.4469, turn: 140 },  // and one more shearing off toward us
-      { image: pic('fx-glass'), x: 17.0, y: 15.0, w: 25.0, depth: -0.4972, turn: 140, flip: true },
-      { image: pic('tangle'), x: -34.4, y: 18.4, w: 12.0, depth: -0.5968, turn: 20 },  // the thread
-      { image: pic('pebble'), x: -4.8, y: 3.6, w: 3.6, depth: -0.5970, turn: -20 },  // what started it, nearest of all
+      { image: pic('bolt-cover'), x: 16.8, y: 18.4, w: 4.0, depth: -0.3472, turn: 25 },
+      { image: pic('fx-glass'), x: -18.0, y: 16.2, w: 26.4, depth: -0.3974, turn: -30 },  // glass about to pass us
+      { image: pic('bolts'), x: 42.0, y: 23.2, w: 8.0, depth: -0.4470, turn: 140 },  // and one more shearing off toward us
+      { image: pic('fx-glass'), x: 17.0, y: 15.0, w: 25.0, depth: -0.4973, turn: 140, flip: true },
+      { image: pic('tangle'), x: -34.4, y: 18.4, w: 12.0, depth: -0.5969, turn: 20 },  // the thread
+      { image: pic('pebble'), x: -4.8, y: 3.6, w: 3.6, depth: -0.5971, turn: -20 },  // what started it, nearest of all
     ],
     door: {"d": "M10.8 0 L9.8 1.6 L9.1 2.9 L8.4 4.3 L8.7 6.3 L7.7 7.7 L5.9 8.2 L4.7 9.2 L3.2 9.7 L1.8 11.5 L0 12.1 L-2 12.6 L-3.4 10.6 L-5.7 11.3 L-6.2 8.5 L-6.3 6.3 L-8.1 5.9 L-10 5.1 L-10.2 3.3 L-8.8 1.4 L-7.5 0 L-6.8 -1.1 L-8.8 -2.9 L-8.4 -4.3 L-7.7 -5.6 L-8 -8 L-5.8 -8 L-4.8 -9.4 L-3.6 -11.1 L-2 -12.5 L0 -12.3 L1.9 -11.9 L3.5 -10.7 L4.8 -9.3 L6.7 -9.2 L7.5 -7.5 L8 -5.8 L8.3 -4.2 L8.6 -2.8 L10 -1.6Z"},
   },
@@ -56,27 +55,26 @@ export const worlds = [
       { image: pic('copper-pot'), x: 42.0, y: -31.2, w: 11.2, depth: 0.1518, turn: 15 },
       { image: pic('copper-pot'), x: -42.0, y: -31.2, w: 11.2, depth: 0.1507, turn: -15, flip: true },
       { image: pic('lift'), x: 0.0, y: 14.1, w: 56.0, depth: 0.0000 },  // the lift, standing on the floor. Its open doors are the way through
-      { image: pic('rack-falling'), x: 0.0, y: -34.4, w: 68.0, depth: -0.0387 },  // the rack, coming down between them
+      { image: pic('rack-falling'), x: 0.0, y: -34.4, w: 68.0, depth: -0.0388 },  // the rack, coming down between them
       { image: pic('copper-pot'), x: -63.0, y: -24.3, w: 23.4, depth: -0.0991, turn: -24 },  // two big pots off the rack, one each side, over their heads
       { image: pic('copper-pot'), x: 62.9, y: -24.3, w: 23.4, depth: -0.1000, turn: 24, flip: true },
-      { image: pic('copper-pot'), x: -20.0, y: 8.8, w: 10.4, depth: -0.1385, turn: -50 },  // two pots already off the rack, one each side of the doors
-      { image: pic('copper-pot'), x: 20.0, y: 8.8, w: 10.4, depth: -0.1394, turn: 50, flip: true },
+      { image: pic('copper-pot'), x: -20.0, y: 8.8, w: 10.4, depth: -0.1386, turn: -50 },  // two pots already off the rack, one each side of the doors
+      { image: pic('copper-pot'), x: 20.0, y: 8.8, w: 10.4, depth: -0.1395, turn: 50, flip: true },
       { image: pic('sam-jug'), x: -37.6, y: 18.8, w: 72.0, depth: -0.1989 },  // Sam, carrying the water away from the strip
-      { image: pic('tanu-plug'), x: 40.0, y: 18.4, w: 68.8, depth: -0.1998 },  // Tanu, the plug pulled, its lead in her hand
-      { image: pic('copper-pot'), x: -34.0, y: 15.0, w: 10.4, depth: -0.2678 },
-      { image: pic('closed-roll'), x: 39.2, y: 17.4, w: 18.0, depth: -0.2689 },
-      { image: pic('spice-jar'), x: -22.0, y: 19.2, w: 2.4, depth: -0.2773 },
-      { image: pic('island'), x: 0.0, y: 46.3, w: 136.0, depth: -0.2981 },  // the counter; its top is 0.93 m up
-      { image: pic('skillet'), x: -62.0, y: -23.2, w: 12.0, depth: -0.2983, turn: -50 },
-      { image: pic('rack-peg'), x: 24.8, y: -29.2, w: 4.8, depth: -0.2986, turn: 40 },  // the peg that let go
-      { image: pic('steel-tray'), x: 62.0, y: -23.2, w: 18.0, depth: -0.2992, turn: 35 },
-      { image: pic('toaster'), x: 54.8, y: 17.2, w: 12.8, depth: -0.3062 },
-      { image: pic('espresso-machine'), x: -52.0, y: 11.6, w: 24.8, depth: -0.3080 },
-      { image: pic('iced-glass'), x: -8.0, y: 20.2, w: 3.4, depth: -0.4076, turn: 85 },  // tipped over beside the strip
-      { image: pic('power-strip'), x: 5.6, y: 17.8, w: 16.8, depth: -0.4177 },  // where it starts
-      { image: pic('fx-water'), x: -2.0, y: 17.2, w: 16.8, depth: -0.4275 },  // the water that reached it
-      { image: pic('fx-sparks'), x: 10.8, y: 14.4, w: 22.0, depth: -0.4374 },
-      { image: pic('tangle'), x: 36.0, y: 18.8, w: 12.0, depth: -0.5971, turn: -25, flip: true },  // the thread
+      { image: pic('copper-pot'), x: -34.0, y: 15.0, w: 10.4, depth: -0.2679 },
+      { image: pic('closed-roll'), x: 39.2, y: 17.4, w: 18.0, depth: -0.2690 },
+      { image: pic('spice-jar'), x: -22.0, y: 19.2, w: 2.4, depth: -0.2774 },
+      { image: pic('island'), x: 0.0, y: 46.3, w: 136.0, depth: -0.2982 },  // the counter; its top is 0.93 m up
+      { image: pic('skillet'), x: -62.0, y: -23.2, w: 12.0, depth: -0.2984, turn: -50 },
+      { image: pic('rack-peg'), x: 24.8, y: -29.2, w: 4.8, depth: -0.2987, turn: 40 },  // the peg that let go
+      { image: pic('steel-tray'), x: 62.0, y: -23.2, w: 18.0, depth: -0.2993, turn: 35 },
+      { image: pic('toaster'), x: 54.8, y: 17.2, w: 12.8, depth: -0.3063 },
+      { image: pic('espresso-machine'), x: -52.0, y: 11.6, w: 24.8, depth: -0.3081 },
+      { image: pic('iced-glass'), x: -8.0, y: 20.2, w: 3.4, depth: -0.4077, turn: 85 },  // tipped over beside the strip
+      { image: pic('power-strip'), x: 5.6, y: 17.8, w: 16.8, depth: -0.4178 },  // where it starts
+      { image: pic('fx-water'), x: -2.0, y: 17.2, w: 16.8, depth: -0.4276 },  // the water that reached it
+      { image: pic('fx-sparks'), x: 10.8, y: 14.4, w: 22.0, depth: -0.4375 },
+      { image: pic('tangle'), x: 36.0, y: 18.8, w: 12.0, depth: -0.5972, turn: -25, flip: true },  // the thread
     ],
     door: {"x": 0, "y": 21.0, "w": 33.7, "h": 70.6},
   },
@@ -93,8 +91,7 @@ export const worlds = [
       { image: pic('platform'), x: 0.0, y: 45.1, w: 114.4, depth: 0.1007 },
       { image: pic('barbell'), x: 0.0, y: 35.6, w: 99.4, depth: 0.0808 },
       { image: pic('collar'), x: -4.0, y: -1.8, w: 56.0, depth: 0.0000, flip: true },  // the collar. Its ring is the way through
-      { image: pic('tanu-torch'), x: -41.8, y: 12.3, w: 58.9, depth: -0.0484 },  // Tanu, her torch on the rail that has come loose
-      { image: pic('sam-rail'), x: 44.6, y: 7.6, w: 45.7, depth: -0.0493 },  // Sam, holding a bar up over his head
+      { image: pic('sam-rail'), x: 44.6, y: 7.6, w: 45.7, depth: -0.0494 },  // Sam, holding a bar up over his head
       { image: pic('shaker'), x: 38.7, y: 33.4, w: 4.4, depth: -0.1189 },
       { image: pic('dumbbell-rack'), x: -45.8, y: 29.0, w: 31.7, depth: -0.1191 },
       { image: pic('medicine-ball'), x: 25.8, y: 32.7, w: 12.9, depth: -0.1390, turn: 30 },
@@ -102,8 +99,8 @@ export const worlds = [
       { image: pic('flask'), x: -20.2, y: 36.1, w: 7.6, depth: -0.1588, turn: 90 },  // Joel's flask, rolling
       { image: pic('fx-sparks'), x: -37.8, y: -28.7, w: 15.4, depth: -0.2985, turn: -40, flip: true },
       { image: pic('rail-falling'), x: -49.0, y: -16.8, w: 23.1, depth: -0.2986, turn: -12, flip: true },  // one rail already loose, near us
-      { image: pic('cotter-pin'), x: -43.2, y: 24.0, w: 15.6, depth: -0.3982, turn: 35 },  // what starts it here, nearest of all
-      { image: pic('tangle'), x: 41.8, y: 23.7, w: 13.2, depth: -0.4481, turn: 15 },  // the thread
+      { image: pic('cotter-pin'), x: -43.2, y: 24.0, w: 15.6, depth: -0.3983, turn: 35 },  // what starts it here, nearest of all
+      { image: pic('tangle'), x: 41.8, y: 23.7, w: 13.2, depth: -0.4482, turn: 15 },  // the thread
     ],
     door: {"shape": "ellipse", "x": 0, "y": 1, "w": 30.4, "h": 30.3},
   },
@@ -120,15 +117,14 @@ export const worlds = [
       { image: pic('clock'), x: 0.0, y: -38.9, w: 40.3, depth: -0.0399 },  // 11:11
       { image: pic('glass-bar'), x: 64.4, y: 23.9, w: 29.4, depth: -0.0792 },
       { image: pic('compact-steamer'), x: -64.4, y: 18.4, w: 18.4, depth: -0.0793 },
-      { image: pic('bottle'), x: 70.9, y: 5.5, w: 15.5, depth: -0.0899 },
+      { image: pic('bottle'), x: 70.9, y: 5.5, w: 15.5, depth: -0.0900 },
       { image: pic('sam-bucket'), x: -36.0, y: 5.4, w: 59.4, depth: -0.0991 },  // Sam, taking the ice bucket across the room
-      { image: pic('tanu-phone'), x: 36.0, y: 7.2, w: 55.7, depth: -0.1000 },  // Tanu, reading her phone
-      { image: pic('sofa'), x: 0.0, y: 36.0, w: 76.8, depth: -0.1988 },  // the sofa, near, across the bottom
-      { image: pic('smoke-sensor'), x: 43.4, y: -28.0, w: 16.8, depth: -0.2986 },
-      { image: pic('sprinkler'), x: -43.4, y: -28.0, w: 21.0, depth: -0.2987, turn: -8 },  // what starts it here
-      { image: pic('steel-coaster'), x: 40.8, y: 29.9, w: 7.5, depth: -0.3184 },
-      { image: pic('notebook'), x: -39.4, y: 29.2, w: 8.8, depth: -0.3185, turn: -18 },
-      { image: pic('tangle'), x: -44.0, y: 22.0, w: 13.2, depth: -0.4483, turn: -20 },  // the thread
+      { image: pic('sofa'), x: 0.0, y: 36.0, w: 76.8, depth: -0.1989 },  // the sofa, near, across the bottom
+      { image: pic('smoke-sensor'), x: 43.4, y: -28.0, w: 16.8, depth: -0.2987 },
+      { image: pic('sprinkler'), x: -43.4, y: -28.0, w: 21.0, depth: -0.2988, turn: -8 },  // what starts it here
+      { image: pic('steel-coaster'), x: 40.8, y: 29.9, w: 7.5, depth: -0.3185 },
+      { image: pic('notebook'), x: -39.4, y: 29.2, w: 8.8, depth: -0.3186, turn: -18 },
+      { image: pic('tangle'), x: -44.0, y: 22.0, w: 13.2, depth: -0.4484, turn: -20 },  // the thread
     ],
     door: {"x": 0, "y": 3, "w": 49.9, "h": 57.5},
   },
@@ -138,18 +134,17 @@ export const worlds = [
     layers: [
       { image: pic('dome-near'), x: 0.0, y: 0.0, w: 297.6, depth: 0.6000 },  // the roof and the moon, sharp, in front of its own blurred backdrop
       { image: pic('tangle'), x: 0.0, y: -7.8, w: 101.4, depth: 0.3001 },  // the thread, large behind them
-      { image: pic('sam-stand'), x: -17.9, y: 15.0, w: 109.0, depth: -0.0598 },  // Sam, the red thread in his hand
-      { image: pic('tanu-stand'), x: 17.5, y: 17.5, w: 101.2, depth: -0.0797 },  // Tanu, half a step forward, torch in hand
-      { image: pic('shard-6'), x: 33.6, y: -8.0, w: 4.0, depth: -0.1987, turn: -30 },
-      { image: pic('shard-3'), x: -33.6, y: -4.8, w: 4.0, depth: -0.1988, turn: 40 },
-      { image: pic('bolts'), x: -23.8, y: 31.5, w: 6.3, depth: -0.2989, turn: 30 },
-      { image: pic('pebble'), x: 25.2, y: 31.5, w: 6.3, depth: -0.2990 },
-      { image: pic('copper-pot'), x: 49.0, y: -21.0, w: 23.8, depth: -0.2995, turn: 22 },  // the kitchen pot
-      { image: pic('lamp-torn'), x: -44.8, y: -23.1, w: 40.6, depth: -0.2996, turn: -10 },  // the skywalk lamp
-      { image: pic('rail-falling'), x: 52.0, y: 7.8, w: 25.4, depth: -0.3493, turn: -14 },  // the gym rail
-      { image: pic('umbrella'), x: -52.0, y: 9.1, w: 26.0, depth: -0.3494, turn: 200 },
-      { image: pic('cotter-pin'), x: 34.8, y: 24.6, w: 15.6, depth: -0.3991, turn: 35 },
-      { image: pic('spool'), x: -33.6, y: 24.6, w: 14.4, depth: -0.3992, turn: -14 },  // the thread it all hangs by
+      { image: pic('sam-stand'), x: 0.0, y: 15.0, w: 109.0, depth: -0.0598 },  // Sam, the red thread in his hand
+      { image: pic('shard-6'), x: 33.6, y: -8.0, w: 4.0, depth: -0.1988, turn: -30 },
+      { image: pic('shard-3'), x: -33.6, y: -4.8, w: 4.0, depth: -0.1989, turn: 40 },
+      { image: pic('bolts'), x: -23.8, y: 31.5, w: 6.3, depth: -0.2990, turn: 30 },
+      { image: pic('pebble'), x: 25.2, y: 31.5, w: 6.3, depth: -0.2991 },
+      { image: pic('copper-pot'), x: 49.0, y: -21.0, w: 23.8, depth: -0.2996, turn: 22 },  // the kitchen pot
+      { image: pic('lamp-torn'), x: -44.8, y: -23.1, w: 40.6, depth: -0.2997, turn: -10 },  // the skywalk lamp
+      { image: pic('rail-falling'), x: 52.0, y: 7.8, w: 25.4, depth: -0.3494, turn: -14 },  // the gym rail
+      { image: pic('umbrella'), x: -52.0, y: 9.1, w: 26.0, depth: -0.3495, turn: 200 },
+      { image: pic('cotter-pin'), x: 34.8, y: 24.6, w: 15.6, depth: -0.3992, turn: 35 },
+      { image: pic('spool'), x: -33.6, y: 24.6, w: 14.4, depth: -0.3993, turn: -14 },  // the thread it all hangs by
     ],
   },
 ];
