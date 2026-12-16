@@ -47,7 +47,7 @@ const MISSIONS = LEVELS;
 const openLevels = () => LEVELS.filter((l) => l.open);
 const INTRO = { src: '/intro/intro.mp4', poster: '/home/skywalk.jpg' };
 const LEADS = [
-  // img: the face from the lead's reference sheet (the HAIRLINE pack: Characters/Sam, and Characters/Sky for Tanu). figure: the whole sheet view.
+  // img: the lead's face, figure: the whole lead, both rendered from the game's own models (public/characters/) since 16 Dec.
   { id: 'sam', name: 'Sam', role: 'Saw the skywalk fall', img: '/home/lead-sam.jpg', figure: '/home/ref-sam.jpg', sheet: '#7f7e7e' },
   { id: 'tanu', name: 'Sky', role: 'Saw the skywalk fall', img: '/home/lead-tanu.jpg', figure: '/home/ref-tanu.jpg', sheet: '#9f9f9f' },
 ];
@@ -487,12 +487,12 @@ function leadPick(from) {
         el('div', { class: 'title' }, el('span', { text: 'Who are you' }), el('small', { text: `${LEADS.indexOf(lead) + 1}/${LEADS.length}` })),
         el('div', { class: 'faces-box' }, el('div', { class: 'faces' }, faces)))),
     el('section', { class: 'detail' },
-      el('div', { class: 'figure', style: `background-color: ${lead.sheet}` }, el('img', { src: lead.figure, alt: `${lead.name}, from the character sheet: front three-quarter view.` })),
+      el('div', { class: 'figure', style: `background-color: ${lead.sheet}` }, el('img', { src: lead.figure, alt: `${lead.name}, as they look in the game: front three-quarter view.` })),
       el('div', { class: 'top' }, el('strong', { text: lead.name }), el('span', { text: 'Lead' })),
       el('div', { class: 'body' }, el('p', { text: `${lead.role}.` }), el('p', { text: store.get('alone', false) && state.mode === 'solo' ? 'Only you tonight. Your lead talks you through it.' : 'In solo, the other lead goes where you send them.' }),
         el('button', { class: 'primary', type: 'button', text: from.label, on: { click: from.begin } })),
       el('div', { class: 'cond' }, el('span', { text: 'The other four' }), el('span', { text: 'Grace, Joel, Frank and Claire are the people you save.' }))),
-  )], { backTo: from.backTo(), tab: 'home', hints: [['Arrows', 'Choose'], ['Enter', 'OK']], say: 'Choose your lead. Each is shown from their character sheet.' });
+  )], { backTo: from.backTo(), tab: 'home', hints: [['Arrows', 'Choose'], ['Enter', 'OK']], say: 'Choose your lead. Each is shown as they look in the game.' });
 }
 
 // ------------------------------------------------------------------ play together
